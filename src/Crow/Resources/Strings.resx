@@ -119,6 +119,8 @@
   <data name="ColorWhite" xml:space="preserve"><value>Blanc</value></data>
   <data name="ToolText" xml:space="preserve"><value>Texte</value></data>
   <data name="ToolStep" xml:space="preserve"><value>Étape numérotée</value></data>
+  <data name="ToolPen" xml:space="preserve"><value>Dessin libre</value></data>
+  <data name="ToolHighlighter" xml:space="preserve"><value>Surligneur</value></data>
   <data name="EditorFont" xml:space="preserve"><value>Police</value></data>
   <data name="EditorTextSize" xml:space="preserve"><value>Taille du texte</value></data>
 </root>

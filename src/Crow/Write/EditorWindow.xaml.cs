@@ -32,14 +32,14 @@ sealed partial class EditorWindow : Window
     public EditorWindow(BitmapSource image)
     {
         source = image;
-        var style = App.Settings.Style;
+        static Style Usable(Style s) => s with { Thickness = Math.Clamp(s.Thickness, 1, 100) };
         // Empreinte de l'image calculée à l'enregistrement du projet (T-117).
-        session = new(new(new("", image.PixelWidth, image.PixelHeight), new(0, 0, image.PixelWidth, image.PixelHeight), []), style with { Thickness = Math.Clamp(style.Thickness, 1, 100) }, App.Settings.TextLook with { Size = Math.Clamp(App.Settings.TextLook.Size, 8, 1000) }) { Tool = Tool.Arrow };
+        session = new(new(new("", image.PixelWidth, image.PixelHeight), new(0, 0, image.PixelWidth, image.PixelHeight), []), Usable(App.Settings.Style), App.Settings.TextLook with { Size = Math.Clamp(App.Settings.TextLook.Size, 8, 1000) }, Usable(App.Settings.Highlighter)) { Tool = Tool.Arrow };
         InitializeComponent();
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         SizeToImage();
 
-        string[] tools = [Strings.ToolSelect, Strings.ToolArrow, Strings.ToolLine, Strings.ToolRectangle, Strings.ToolEllipse, Strings.ToolText, Strings.ToolStep]; // ordre de Tool
+        string[] tools = [Strings.ToolSelect, Strings.ToolArrow, Strings.ToolLine, Strings.ToolRectangle, Strings.ToolEllipse, Strings.ToolText, Strings.ToolStep, Strings.ToolPen, Strings.ToolHighlighter]; // ordre de Tool
         foreach (var (i, button) in Tools.Children.Cast<RadioButton>().Index())
         {
             Describe(button, tools[i], (string)button.Tag);
@@ -69,7 +69,7 @@ sealed partial class EditorWindow : Window
             if (session.Typing is null) Canvas.Focus();
             e.Handled = true; // sans quoi la fenêtre reprendrait le clavier à la zone de saisie
         };
-        Canvas.MouseMove += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed) { session.MoveTo(At(e), Shift); Refresh(); } else ShowCursor(At(e)); };
+        Canvas.MouseMove += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed) { session.MoveTo(At(e), Shift, Passed(e)); Refresh(); } else ShowCursor(At(e)); };
         Canvas.MouseLeftButtonUp += (_, _) => Canvas.ReleaseMouseCapture();
         Canvas.LostMouseCapture += (_, _) => { session.Release(); Refresh(); }; // aussi quand une autre fenêtre prend la souris
         Canvas.ViewChanged += () => { ActualButton.Content = Canvas.Zoom.ToString("P0"); ShowTextEditor(); };
@@ -82,6 +82,15 @@ sealed partial class EditorWindow : Window
     static bool Shift => Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
     double Reach => Canvas.ImageLength(HandleReach);
     Point At(MouseEventArgs e) => Canvas.ToImage(e.GetPosition(Canvas));
+
+    /// <summary>Points parcourus depuis le dernier message : Windows en regroupe plusieurs quand le geste est rapide.</summary>
+    IEnumerable<Point> Passed(MouseEventArgs e)
+    {
+        if (e.StylusDevice is { } pen) return pen.GetStylusPoints(Canvas).Select(p => Canvas.ToImage(p.ToPoint()));
+        int count = Mouse.GetIntermediatePoints(Canvas, trail); // du plus récent au plus ancien
+        return count > 0 ? trail.Take(count).Reverse().Select(Canvas.ToImage) : [At(e)];
+    }
+    readonly Point[] trail = new Point[64];
 
     static void Describe(FrameworkElement element, string name, string keys)
     {
@@ -96,7 +105,7 @@ sealed partial class EditorWindow : Window
         var displays = Displays.All();
         var display = displays.FirstOrDefault(d => d.Bounds.Contains(mouse.X, mouse.Y)) ?? displays[0];
         double width = display.Bounds.Width / display.Scale * 0.9, height = display.Bounds.Height / display.Scale * 0.85;
-        Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 1220), width);
+        Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 1296), width);
         Height = Math.Min(Math.Max(source.PixelHeight / display.Scale + 180, 480), height);
     }
 
@@ -109,9 +118,10 @@ sealed partial class EditorWindow : Window
         ((RadioButton)Tools.Children[(int)session.Tool]).IsChecked = true;
         foreach (RadioButton swatch in Swatches.Children) swatch.IsChecked = (Color)swatch.Tag == session.Style.Color;
         bool text = session.Selected is TextNote || (session.Selected is null && session.Tool == Tool.Text), step = session.Selected is Step || (session.Selected is null && session.Tool == Tool.Step);
+        bool free = session.Selected is Stroke || session.Tool is Tool.Pen or Tool.Highlighter;
         FontBox.Visibility = TextSizeBox.Visibility = text ? Visibility.Visible : Visibility.Collapsed;
         ThicknessBox.Visibility = text || step ? Visibility.Collapsed : Visibility.Visible;
-        FillBox.Visibility = step ? Visibility.Collapsed : Visibility.Visible;
+        FillBox.Visibility = step || free ? Visibility.Collapsed : Visibility.Visible;
         Offer(ThicknessBox, Thicknesses, session.Style.Thickness);
         if (text)
         {
@@ -174,7 +184,8 @@ sealed partial class EditorWindow : Window
         var color = Swatches.Children.Cast<RadioButton>().FirstOrDefault(s => s.IsChecked == true)?.Tag as Color? ?? session.Style.Color;
         Color? fill = FillBox.SelectedIndex switch { 1 => Color.FromArgb(LightFill, color.R, color.G, color.B), 2 => color, _ => null };
         session.SetStyle(new(color, ThicknessBox.SelectedItem as double? ?? session.Style.Thickness, fill));
-        if (App.Settings.Style != session.Style) App.Update(App.Settings with { Style = session.Style });
+        var settings = session.Marking ? App.Settings with { Highlighter = session.Style } : App.Settings with { Style = session.Style };
+        if (App.Settings != settings) App.Update(settings);
         Refresh();
     }
 

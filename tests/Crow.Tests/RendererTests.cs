@@ -56,13 +56,22 @@ public class RendererTests
         new Step(new(270, 110), 40) { Style = new(Colors.Navy, 4) },
         new Step(new(245, 160), 24) { Style = new(Colors.White, 4) });
 
-    static CrowDocument Named(string name) => name switch { "fleches" => Arrows, "formes" => Shapes, _ => Texts };
+    static readonly CrowDocument Strokes = Document(320, 200,
+        new TextNote(new(20, 15), "Texte surligné", "Segoe UI", 20) { Style = new(Colors.Black, 4) },
+        new Stroke(true, [new(20, 30), new(160, 30)]) { Style = new(Amber, 24) },
+        new Stroke(true, [.. Enumerable.Range(0, 60).Select(i => new Point(90 + 60 * Math.Sin(i * 0.2), 125 + 45 * Math.Sin(i * 0.1)))]) { Style = new(Amber, 16) },
+        new Stroke(false, [.. Enumerable.Range(0, 100).Select(i => new Point(180 + i * 1.2, 50 + 25 * Math.Sin(i * 0.2)))]) { Style = Filled }, // le fond ne concerne pas un trait
+        new Stroke(false, [new(190, 170), new(220, 110), new(225, 175), new(290, 100)]) { Style = Thick }, // angles arrondis
+        new Stroke(false, [new(300, 170)]) { Style = new(Colors.Navy, 12) }); // simple clic : un point
+
+    static CrowDocument Named(string name) => name switch { "fleches" => Arrows, "formes" => Shapes, "traits" => Strokes, _ => Texts };
 
     /// <summary>Après un changement voulu : lancer avec CROW_REFERENCES=1, puis regarder les images modifiées.</summary>
     [Theory]
     [InlineData("fleches")]
     [InlineData("formes")]
     [InlineData("textes")]
+    [InlineData("traits")]
     public void Matches_the_reference_image(string name)
     {
         var image = DocumentRenderer.Flatten(Named(name), Source(320, 200));
@@ -184,6 +193,17 @@ public class RendererTests
         canvas.Fit();
         n = 0;
         Report("forme modifiée à chaque image", Frames(90, () => canvas.Show(document with { Items = document.Items.SetItem(50, new Shape(ShapeKind.Ellipse, new(100, 100), new(500 + n++ * 5, 900)) { Style = Filled }) }, source)));
+        foreach (bool highlighter in new[] { false, true }) // T-113 : tracé en cours, allongé de 10 points par image
+        {
+            var session = new EditorSession(Document(3440, 1440), Thick, marker: new(Amber, 24)) { Tool = highlighter ? Tool.Highlighter : Tool.Pen };
+            IEnumerable<Point> Loop(int from, int count) => Enumerable.Range(from, count).Select(i => new Point(Math.Round(1700 + 1500 * Math.Sin(i * 0.0033)), Math.Round(700 + 600 * Math.Sin(i * 0.0071))));
+            session.Press(new(1700, 700), 8);
+            session.MoveTo(default, false, Loop(1, 5000));
+            n = 5001;
+            Report($"tracé de 5 000 points, surligneur {highlighter}", Frames(60, () => { session.MoveTo(default, false, Loop(n, 10)); n += 10; canvas.Show(session.Shown, source); }));
+            session.Release();
+            Report($"  une fois simplifié ({((Stroke)session.Document.Items[0]).Points.Length} points)", Frames(60, () => canvas.Show(session.Shown, source)));
+        }
         window.Close();
 
         static void Report(string what, List<double> ms) { ms.Sort(); TestContext.Current.SendDiagnosticMessage($"{what} : p50 {ms[ms.Count / 2]:F1} ms, p95 {ms[(int)(ms.Count * 0.95) - 1]:F1} ms, max {ms[^1]:F1} ms"); Console.WriteLine($"{what} : p50 {ms[ms.Count / 2]:F1} ms, p95 {ms[(int)(ms.Count * 0.95) - 1]:F1} ms, max {ms[^1]:F1} ms"); }

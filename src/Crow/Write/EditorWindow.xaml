@@ -62,6 +62,8 @@
                     <RadioButton Style="{StaticResource Tool}" Tag="E"><Path Style="{StaticResource Icon}" Data="M1 8 A7 5 0 1 0 15 8 A7 5 0 1 0 1 8 Z" /></RadioButton>
                     <RadioButton Style="{StaticResource Tool}" Tag="T"><Path Style="{StaticResource Icon}" Data="M2.5 4.5 V2.5 H13.5 V4.5 M8 2.5 V13.5 M5.5 13.5 H10.5" /></RadioButton>
                     <RadioButton Style="{StaticResource Tool}" Tag="N"><Path Style="{StaticResource Icon}" Data="M1 8 A7 7 0 1 0 15 8 A7 7 0 1 0 1 8 Z M6.3 6 L8.5 4.5 V11.5" /></RadioButton>
+                    <RadioButton Style="{StaticResource Tool}" Tag="D"><Path Style="{StaticResource Icon}" Data="M1.5 12 C3 4 6 2.5 7 5 S4 12.5 7 12.5 S10 6 12 6.5 S12 11 14.5 10" /></RadioButton>
+                    <RadioButton Style="{StaticResource Tool}" Tag="H"><Path Style="{StaticResource Icon}" Data="M5 8.5 L11 2 L14 5 L7.5 11 Z M5 8.5 L3.5 11.5 L4.5 12.5 L7.5 11 M1.5 15 H14.5" /></RadioButton>
                 </StackPanel>
                 <StackPanel x:Name="Swatches" Orientation="Horizontal" Margin="0,0,12,4" />
                 <!-- Largeur fixe : si la barre changeait de hauteur avec l'outil, l'image bougerait sous la souris. -->
@@ -86,7 +88,8 @@
             <TextBlock x:Name="Message" VerticalAlignment="Center" Margin="16,0,0,0" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
         <Grid ClipToBounds="True">
-            <w:EditorCanvas x:Name="Canvas" AutomationProperties.Name="{x:Static r:Strings.EditorSurface}" />
+            <!-- Stylet : sans l'appui long ni les gestes de Windows, qui retiendraient le début du trait. -->
+            <w:EditorCanvas x:Name="Canvas" Stylus.IsPressAndHoldEnabled="False" Stylus.IsFlicksEnabled="False" AutomationProperties.Name="{x:Static r:Strings.EditorSurface}" />
             <!-- Saisie posée sur l'image, à l'endroit et à la taille du texte final. Cadre dessiné hors du texte. -->
             <TextBox x:Name="TextEditor" Padding="0" BorderThickness="0" MinWidth="0" MinHeight="0" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" AcceptsReturn="True" AutomationProperties.Name="{x:Static r:Strings.ToolText}" TextChanged="OnTyped">
                 <TextBox.Template>

@@ -346,7 +346,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Résultat** : application en Release, frappe simulée. « Éléphant œuvre ça » sur deux lignes : la saisie tombe au même pixel que le texte final ; l'éditeur et la copie ne diffèrent que par le lissage des bords (33 niveaux au plus). Les lettres qui servent de raccourcis s'écrivent normalement. Reprise par double-clic, une seule étape d'annulation par saisie. Trois étapes posées, la deuxième supprimée : la troisième devient 2. Chiffre noir ou blanc, 4,5:1 au moins sur 4 096 couleurs. Image de référence ajoutée.
 - **Écart** : texte et étapes sont dans `EditorSession`, sans `TextTool.cs` ni `StepTool.cs`. Le texte est dessiné par le contour de ses lettres, pour être le même à tous les zooms. Seules les polices installées sont acceptées : un nom de police peut désigner un fichier du réseau, et un projet peut venir d'ailleurs. Sur un fond plein, le texte passe en noir ou en blanc. Barre à largeur réservée : si elle changeait de hauteur avec l'outil, l'image bougerait sous la souris.
 
-### [ ] T-113 — Surligneur et dessin libre ∥
+### [x] T-113 — Surligneur et dessin libre ∥
 - **Objectif** : marquer rapidement.
 - **Exigences** : WRT-05.
 - **Fichiers** : `Write/Tools/StrokeTool.cs`, `Write/DocumentRenderer.cs`, `StrokeTests.cs`.
@@ -354,6 +354,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Étapes** : tracé simplifié au relâchement ; surligneur semi-transparent sans accumulation sur un même trait ; stylet et souris.
 - **Vérification** : un trait qui se croise garde une teinte uniforme ; un tracé de 5 000 points reste fluide.
 - **Terminé** : définition commune.
+- **Résultat** : teinte identique au croisement, à l'angle et sur un trait repassé. Tracé de 5 000 points, aussi serrés que ceux d'une souris, sur 3440 × 1440 : p95 12,1 ms par image, au stylo comme au surligneur. Cas extrême mesuré aussi : 5 000 points répartis sur toute l'image, avec de très nombreux croisements, p95 30 ms. Application en Release, gestes simulés : un cercle tracé en 0,2 s reste rond ; trait complet avec un stylet simulé. Aucun vrai stylet essayé. Image de référence ajoutée.
+- **Écart** : les outils sont dans `EditorSession`, sans `StrokeTool.cs`. Simplification à un demi-pixel près. Ces deux outils dessinent toujours et ne choisissent rien : en écrivant, les traits se croisent. Le surligneur garde sa couleur et sa largeur à part. `Maj` trace droit. Changer d'outil désélectionne, sauf vers Sélection : la barre montre les réglages du nouvel outil.
 
 ### [ ] T-114 — Masquage, flou et pixellisation ∥
 - **Objectif** : cacher réellement, ou atténuer visuellement.

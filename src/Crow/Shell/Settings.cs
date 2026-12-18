@@ -36,6 +36,7 @@ public sealed record Settings
     /// <summary>Dernier style choisi dans l'éditeur.</summary>
     public TextLook TextLook { get; init; } = new(DocumentRenderer.DefaultFont, 24);
     public Style Style { get; init; } = new(System.Windows.Media.Color.FromRgb(0xE5, 0x39, 0x35), 4);
+    public Style Highlighter { get; init; } = new(System.Windows.Media.Color.FromRgb(0xFF, 0xB0, 0x00), 24);
 
     public Hotkey? HotkeyOf(HotkeyAction action) => action == HotkeyAction.Capture ? CaptureHotkey : LastRegionHotkey;
     public Settings With(HotkeyAction action, Hotkey? hotkey) =>

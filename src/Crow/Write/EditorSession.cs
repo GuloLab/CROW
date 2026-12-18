@@ -2,12 +2,12 @@ using System.Windows;
 
 namespace Crow.Write;
 
-public enum Tool { Select, Arrow, Line, Rectangle, Ellipse, Text, Step }
+public enum Tool { Select, Arrow, Line, Rectangle, Ellipse, Text, Step, Pen, Highlighter }
 
 public sealed record TextLook(string Font, double Size);
 
 /// <summary>Gestes de l'éditeur, en pixels de l'image. Un geste, de l'appui au relâchement, n'est qu'une étape d'annulation.</summary>
-public sealed class EditorSession(CrowDocument start, Style style, TextLook? look = null)
+public sealed class EditorSession(CrowDocument start, Style style, TextLook? look = null, Style? marker = null)
 {
     readonly History history = new(start);
     CrowDocument? draft; // geste en cours
@@ -18,9 +18,23 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     Point from;
     double tolerance;
 
-    public Tool Tool { get; set { Commit(); field = value; } }
+    public Tool Tool
+    {
+        get;
+        set
+        {
+            if (pressed || value == field) return;
+            Commit();
+            field = value;
+            if (value != Tool.Select) selected = null; // la barre montre alors les réglages du nouvel outil
+        }
+    }
+
+    Style style = style, marker = marker ?? style; // le surligneur garde les siens : large et clair
+    /// <summary>Le style est celui du surligneur.</summary>
+    public bool Marking => Selected is { } item ? item is Stroke { Highlighter: true } : Tool == Tool.Highlighter;
     /// <summary>Style de la prochaine annotation ; aussi celui de l'annotation choisie.</summary>
-    public Style Style { get; private set; } = style;
+    public Style Style { get => Marking ? marker : style; private set { if (Marking) marker = value; else style = value; } }
     public TextLook Look { get; private set; } = look ?? new(DocumentRenderer.DefaultFont, 24);
     double stepSize = 36;
     /// <summary>Texte en cours de saisie. Il n'entre dans le document qu'à <see cref="Commit"/> : la saisie entière est une seule étape.</summary>
@@ -38,6 +52,14 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         if (pressed) return;
         Commit();
         (from, this.tolerance, pressed, creating) = (at, tolerance, true, false);
+        if (Tool is Tool.Pen or Tool.Highlighter) // dessine toujours, même sur une annotation : en écrivant, les traits se croisent
+        {
+            selected = null;
+            held = new Stroke(Tool == Tool.Highlighter, [at]) { Style = Style };
+            creating = true;
+            draft = Document with { Items = Document.Items.Add(held) };
+            return;
+        }
         handle = HandleAt(at, tolerance);
         // Quel que soit l'outil : on ajuste souvent ce qu'on vient de poser. Mais un texte ou une étape se pose aussi sur une forme choisie.
         if (handle >= 0 || (Selected?.Touches(at, tolerance) == true && Tool switch { Tool.Text => Selected is TextNote, Tool.Step => Selected is Step, _ => true })) { held = Selected; return; }
@@ -66,8 +88,15 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     }
 
     /// <param name="constrain">Touche Maj.</param>
-    public void MoveTo(Point at, bool constrain)
+    /// <param name="passed">Points parcourus depuis le dernier appel, <paramref name="at"/> compris : un geste rapide reste rond.</param>
+    public void MoveTo(Point at, bool constrain, IEnumerable<Point>? passed = null)
     {
+        if (pressed && creating && held is Stroke s)
+        {
+            held = s with { Points = constrain ? [s.Points[0], AnnotationEditing.Snap(s.Points[0], at)] : s.Points.AddRange(passed ?? [at]) };
+            draft = history.Current with { Items = history.Current.Items.Add(held) };
+            return;
+        }
         if (!pressed || held is null || (draft is null && (at - from).Length < tolerance / 2)) return; // une main tremble en cliquant
         var now = handle >= 0 ? held.Resize(handle, Rounded(at), constrain) : held.Move((Vector)Rounded((Point)(at - from)));
         var current = history.Current;
@@ -79,7 +108,12 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     {
         if (!pressed) return;
         pressed = false;
-        if (Tool == Tool.Text && draft is null && handle < 0)
+        if (creating && held is Stroke s) // pas choisi : le trait suivant ne doit pas le déplacer
+        {
+            draft = history.Current with { Items = history.Current.Items.Add(s with { Points = AnnotationEditing.Simplify(s.Points, 0.5) }) };
+            Commit();
+        }
+        else if (Tool == Tool.Text && draft is null && handle < 0)
             Type(held as TextNote ?? new(Rounded(from - new Vector(0, Look.Size * 0.66)), "", Look.Font, Look.Size) { Style = Style }); // première ligne à hauteur du clic
         else if (creating && draft is null) Select(Document.Hit(from, tolerance)); // simple clic avec un outil de forme : choisir
         else { Commit(); TakeStyle(); }

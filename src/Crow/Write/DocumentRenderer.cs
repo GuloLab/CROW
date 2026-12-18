@@ -54,6 +54,12 @@ public static class DocumentRenderer
                 if (fill is not null) dc.DrawGeometry(fill, null, Outline(t));
                 dc.DrawGeometry(Brush(InkOf(t.Style)), null, Layout(t).Ink);
                 break;
+            case Stroke { Highlighter: true } s:
+                dc.DrawGeometry(null, PenOf(s, Frozen(new SolidColorBrush(s.Style.Color) { Opacity = 0.4 })), Outline(s)); // un seul tracé : la teinte ne s'accumule pas aux croisements
+                break;
+            case Stroke s:
+                dc.DrawGeometry(null, PenOf(s, color), Outline(s));
+                break;
             default:
                 dc.DrawGeometry(fill, Pen(color, item.Style.Thickness), Outline(item));
                 break;
@@ -108,6 +114,7 @@ public static class DocumentRenderer
         Shape { Kind: ShapeKind.Ellipse } s => Frozen(new EllipseGeometry(new(s.From, s.To))),
         Step s => Frozen(new EllipseGeometry(s.At, s.Size / 2, s.Size / 2)),
         TextNote t => Frozen(new RectangleGeometry(Around(t), t.Size / 6, t.Size / 6)),
+        Stroke s => Outline(s),
         _ => throw new NotSupportedException($"Rendu de {item.GetType().Name}"), // l'omettre livrerait une image fausse, au pire un secret sans son masque
     };
 
@@ -129,7 +136,20 @@ public static class DocumentRenderer
         return Frozen(g);
     }
 
+    static Geometry Outline(Stroke s)
+    {
+        var g = new StreamGeometry();
+        using (var c = g.Open())
+        {
+            c.BeginFigure(s.Points[0], isFilled: false, isClosed: false);
+            c.PolyLineTo([.. s.Points.Skip(s.Points.Length == 1 ? 0 : 1)], isStroked: true, isSmoothJoin: false); // un seul point : une pastille
+        }
+        return Frozen(g);
+    }
+
+    static Pen PenOf(Stroke s, Brush brush) => Pen(brush, s.Style.Thickness, PenLineJoin.Round);
+
     static SolidColorBrush Brush(Color c) => Frozen(new SolidColorBrush(c));
-    internal static Pen Pen(Brush brush, double thickness) => Frozen(new Pen(brush, thickness) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
+    internal static Pen Pen(Brush brush, double thickness, PenLineJoin join = PenLineJoin.Miter) => Frozen(new Pen(brush, thickness) { LineJoin = join, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
     static T Frozen<T>(T value) where T : Freezable { value.Freeze(); return value; }
 }

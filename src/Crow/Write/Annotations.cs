@@ -44,6 +44,7 @@ public sealed record TextNote(Point At, string Text, string Font, double Size) :
 /// <param name="Size">Diamètre.</param>
 public sealed record Step(Point At, double Size) : Annotation;
 
+/// <param name="Highlighter">Surligneur : laisse voir l'image dessous.</param>
 public sealed record Stroke(bool Highlighter, ImmutableArray<Point> Points) : Annotation;
 
 /// <summary>Masque opaque : cache réellement, contrairement à <see cref="Effect"/>.</summary>
