@@ -1,0 +1,51 @@
+<Window x:Class="Crow.Shell.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="clr-namespace:Crow.Resources"
+        Title="{x:Static r:Strings.SettingsTitle}" Icon="/Resources/crow.ico"
+        Background="{DynamicResource CrowBackground}" Width="640" Height="440" MinWidth="480" MinHeight="320" WindowStartupLocation="CenterScreen">
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button x:Name="CloseButton" Content="{x:Static r:Strings.SettingsClose}" IsCancel="True" MinWidth="96" Style="{DynamicResource AccentButtonStyle}" Click="OnClose" />
+        </StackPanel>
+        <TabControl>
+            <TabItem Header="{x:Static r:Strings.SettingsGeneral}">
+                <StackPanel Margin="8,16">
+                    <StackPanel Orientation="Horizontal">
+                        <Image x:Name="AppLogo" Source="/Resources/crow.ico" Width="48" Height="48" />
+                        <!-- branding/svg/crow-symbol-mono-*.svg -->
+                        <Viewbox x:Name="MonoLogo" Width="48" Height="48">
+                            <Path Width="256" Height="256" Fill="{DynamicResource TextFillColorPrimaryBrush}"
+                                  Data="F0 M28 228V106C28 63 63 28 106 28C131 28 151 36 166 50C194 55 214 70 228 98L158 108C127 112 110 128 104 154C95 190 66 213 28 228ZM94 76a14 14 0 1 0 28 0a14 14 0 1 0 -28 0Z M228 144V228H144V200H200V144Z" />
+                        </Viewbox>
+                        <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Static r:Strings.AppName}" FontSize="20" FontWeight="SemiBold" />
+                            <TextBlock x:Name="VersionText" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,24,0,0">
+                        <Label Content="{x:Static r:Strings.SettingsTheme}" Target="{Binding ElementName=ThemeBox}" VerticalAlignment="Center" Padding="0" Margin="0,0,16,0" />
+                        <ComboBox x:Name="ThemeBox" MinWidth="260" SelectionChanged="OnTheme" />
+                    </StackPanel>
+                    <TextBlock Text="{x:Static r:Strings.SettingsPrivacy}" TextWrapping="Wrap" Margin="0,24,0,16" />
+                    <Button Content="{x:Static r:Strings.SettingsOpenLogs}" HorizontalAlignment="Left" Click="OnOpenLogs" />
+                </StackPanel>
+            </TabItem>
+            <TabItem Header="{x:Static r:Strings.SettingsHotkeys}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="8,16">
+                        <TextBlock Text="{x:Static r:Strings.HotkeyHint}" TextWrapping="Wrap" Margin="0,0,0,16" />
+                        <Grid x:Name="HotkeyGrid">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                        </Grid>
+                        <TextBlock x:Name="HotkeyMessage" TextWrapping="Wrap" Margin="0,16,0,0" AutomationProperties.LiveSetting="Assertive" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

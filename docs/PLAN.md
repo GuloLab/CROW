@@ -1,0 +1,472 @@
+# CROW — Plan d'exécution
+
+Documents liés : [PRD](PRD.md), [ARCHITECTURE](ARCHITECTURE.md) (« ARCH »), [ROADMAP](ROADMAP.md).
+
+## Mode d'emploi pour l'agent
+
+1. Prendre la première tâche non cochée dont les dépendances sont terminées.
+2. Lire les exigences liées dans le PRD et la section citée d'ARCH. Ne pas élargir la tâche.
+3. Implémenter, exécuter la vérification, cocher, noter tout écart en une ligne sous la tâche.
+4. Une mesure qui contredit un document impose de corriger ce document dans la même tâche.
+
+**Définition de terminé commune** (complétée par chaque tâche)
+- `dotnet build Crow.slnx -warnaserror` et `dotnet test --solution Crow.slnx` réussissent.
+- L'application se lance et les fonctions des tâches précédentes marchent encore.
+- Aucun texte d'interface en dur, aucune donnée sensible au journal.
+- Aucune dépendance absente du tableau d'ARCH § 2.
+
+Les commits, la publication et toute modification de réglages Windows hors de l'application demandent l'accord de l'utilisateur. **∥** signale les tâches réalisables en parallèle.
+
+## Vue d'ensemble
+
+```mermaid
+flowchart LR
+    T001 --> T002 & T003 & T005 & T006
+    T003 --> T004
+    T006 --> T007
+    T002 & T004 & T005 & T007 --> T008
+    T008 --> T101 & T109
+    T101 --> T102 --> T103
+    T102 & T105 --> T121
+    T101 --> T104 --> T105 --> T106 & T107
+    T102 --> T105
+    T107 --> T108
+    T109 --> T110 --> T111
+    T105 --> T111
+    T111 --> T112 & T113 & T114 & T115
+    T111 & T114 --> T116
+    T114 & T115 --> T117
+    T103 & T106 & T108 & T112 & T113 & T116 & T117 & T121 --> T118 --> T119 --> T120
+```
+
+Groupes parallélisables : **T-002, T-003, T-005, T-006** ; **T-101 et T-109** ; **T-102 et T-104** ; **T-112 à T-115**, à condition d'isoler les écritures dans `Write/`.
+
+---
+
+# M0 — Prototypes
+
+Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas repris tel quel. Chaque résultat va dans `docs/SPIKES.md` : configuration, mesure, décision.
+
+### [x] T-001 — Créer la solution
+- **Objectif** : base compilable avec une application vide et un projet de tests.
+- **Exigences** : NFR-10.
+- **Fichiers** : `Crow.slnx`, `.gitignore`, `global.json`, `src/Crow/` (`Crow.csproj`, `app.manifest`, `App.xaml`, `NativeMethods.txt`, `Resources/Strings.resx`), `tests/Crow.Tests/`.
+- **Dépendances** : aucune.
+- **Étapes** :
+  1. Initialiser le dépôt Git avec l'accord de l'utilisateur.
+  2. Fixer le SDK 10.0 dans `global.json` (le SDK 11 est aussi installé).
+  3. Cibler `net10.0-windows10.0.26100.0`, WPF, `Nullable` activé ; manifeste `PerMonitorV2` et `asInvoker`.
+  4. Ajouter CsWin32 et Vortice (Direct3D 11, DXGI), puis un test trivial.
+- **Vérification** : `dotnet run --project src/Crow` ouvre une fenêtre vide ; `dotnet --version` affiche 10.0.x dans le dépôt.
+- **Terminé** : définition commune.
+- **Écart** : tests exécutés par Microsoft.Testing.Platform (déclaré dans `global.json`), car `dotnet test` sous .NET 10 refuse VSTest avec xUnit v3 ; la commande devient `dotnet test --solution Crow.slnx`.
+
+### [x] T-002 — P-01 : touche `Impr. écran` ∥
+- **Objectif** : savoir comment obtenir la touche de façon fiable.
+- **Exigences** : TRG-01, TRG-02.
+- **Fichiers** : `spikes/PrintScreen/`, `docs/SPIKES.md`.
+- **Dépendances** : T-001. **Accord requis** : écrit un réglage clavier de l'utilisateur.
+- **Étapes** :
+  1. Relever l'état d'origine de `PrintScreenKeyForSnippingEnabled` (absent sur ce poste).
+  2. Tester `RegisterHotKey(MOD_NOREPEAT, VK_SNAPSHOT)` avec la valeur absente, à 1, puis à 0, sans redémarrer.
+  3. Refaire après redémarrage de l'Explorateur, puis après réouverture de session si nécessaire.
+  4. Tester avec une fenêtre administrateur et un jeu en plein écran au premier plan.
+  5. En cas d'échec seulement, tester `WH_KEYBOARD_LL`. Rétablir l'état d'origine.
+- **Vérification** : 20 appuis, 20 réceptions, aucune ouverture de l'Outil Capture ; `reg query "HKCU\Control Panel\Keyboard" /v PrintScreenKeyForSnippingEnabled` redonne l'état initial.
+- **Terminé** : stratégie retenue notée, ARCH § 5 ajustée.
+- **Écart** : `RegisterHotKey` échoue, hook retenu. Essai complété le 17 décembre 2026 : devant un programme administrateur, seul un relais administrateur reçoit la touche, d'où T-121. Jeu en plein écran reporté en T-102.
+
+### [x] T-003 — P-02 : figer les écrans ∥
+- **Objectif** : choisir entre WGC et `BitBlt`, mesurer le délai réel.
+- **Exigences** : CAP-06, CAP-08, CAP-09, NFR-01.
+- **Fichiers** : `spikes/Freeze/`, `docs/SPIKES.md`.
+- **Dépendances** : T-001.
+- **Étapes** :
+  1. Capturer tous les écrans par WGC, puis par `BitBlt`, à froid et à chaud.
+  2. Afficher chaque image dans une fenêtre WPF par écran ; mesurer jusqu'au premier rendu, 50 fois.
+  3. Répéter avec menu contextuel, infobulle et fenêtre administrateur.
+  4. Afficher une mire de 200 × 100 pixels physiques sur chaque écran, l'un étant passé à 150 %.
+- **Vérification** : tableau p50 et p95 par méthode ; comparaison pixel à pixel de la mire sans différence.
+- **Terminé** : règle de décision d'ARCH § 4.1 tranchée ; NFR-01 confirmée ou révisée avec la mesure.
+- **Écart** : menu et infobulle testés dans le processus du prototype seulement ; menus d'autres applications reportés en T-105.
+
+### [x] T-004 — P-03 : conversion HDR
+- **Objectif** : valider la formule de conversion.
+- **Exigences** : CAP-10.
+- **Fichiers** : `spikes/Hdr/`, `docs/SPIKES.md`.
+- **Dépendances** : T-003.
+- **Étapes** :
+  1. Détecter les écrans HDR et lire leur blanc SDR.
+  2. Capturer une mire SDR en HDR actif, au format FP16, pour trois réglages de luminosité SDR.
+  3. Convertir selon ARCH § 4.3 ; comparer au résultat de `BitBlt`.
+- **Vérification** : écart maximal par canal ≤ 3 sur 255 pour chaque réglage.
+- **Terminé** : résultat noté. Sans écran HDR, test synthétique réalisé et risque marqué « ouvert ».
+
+### [x] T-005 — P-04 : bordure, exclusion, protection ∥
+- **Objectif** : établir ce que Windows autorise à une application non empaquetée.
+- **Exigences** : OVL-08, CAP-09.
+- **Fichiers** : `spikes/Affinity/`, `docs/SPIKES.md`.
+- **Dépendances** : T-001.
+- **Étapes** :
+  1. Filmer un écran par WGC avec `IsBorderRequired = false`, avec et sans `RequestAccessAsync`.
+  2. Appliquer `WDA_EXCLUDEFROMCAPTURE` à une fenêtre ordinaire et à une fenêtre transparente ; vérifier WGC et `BitBlt`.
+  3. Lire `GetWindowDisplayAffinity` sur des fenêtres d'un autre processus, *layered* ou non.
+  4. Capturer une vidéo DRM dans un navigateur.
+- **Vérification** : la couleur témoin des fenêtres exclues est absente de toutes les images ; tableau des résultats rempli.
+- **Terminé** : ARCH § 4.4 et § 6 mises à jour.
+- **Écart** : vidéo protégée constatée dans Edge ; trop peu de mesures pour conclure dans Brave.
+
+### [x] T-006 — P-05 : encodage et arrêt brutal ∥
+- **Objectif** : choisir le format d'écriture résistant et vérifier les débits.
+- **Exigences** : REC-05, REC-06, NFR-03.
+- **Fichiers** : `spikes/Encode/`, `docs/SPIKES.md`.
+- **Dépendances** : T-001.
+- **Étapes** :
+  1. Encoder 10 minutes d'une animation 2560 × 1440 à 60 images/s par Sink Writer matériel, puis logiciel. Incruster le numéro d'image.
+  2. Vérifier que Vortice expose les appels Media Foundation nécessaires, sinon utiliser CsWin32.
+  3. Écrire en MP4 fragmenté, tuer le processus à 5 minutes, lire le fichier. Refaire avec des segments de 10 s.
+  4. Remplir un volume virtuel de petite taille pendant l'enregistrement.
+- **Vérification** : ≤ 1 % d'images absentes d'après les numéros ; perte ≤ 10 s après arrêt ; fichier lisible dans le Lecteur multimédia Windows.
+- **Terminé** : format retenu inscrit dans ARCH § 7.
+- **Écart** : segments de 10 s non essayés, le MP4 fragmenté suffit. Recopie finale vers un MP4 classique à valider au début de M2.
+
+### [x] T-007 — P-06 : synchronisation du son
+- **Objectif** : valider l'horloge et le comblement des silences.
+- **Exigences** : REC-04, NFR-04.
+- **Fichiers** : `spikes/AudioSync/`, `docs/SPIKES.md`.
+- **Dépendances** : T-006.
+- **Étapes** :
+  1. Enregistrer un métronome (flash et bip) 60 minutes : son système, puis micro.
+  2. Insérer 5 minutes sans aucun son et une pause de 10 s.
+  3. Débrancher puis rebrancher le périphérique.
+- **Vérification** : écart flash/bip au début et à la fin ; différence ≤ 40 ms.
+- **Terminé** : correction décrite dans ARCH § 7, choix de NAudio confirmé ou écarté.
+- **Écart** : son du micro non relu dans la vidéo ; seule son horloge est mesurée, pour ne rien enregistrer. À vérifier en E-202.
+
+### [x] T-008 — Conclure M0
+- **Objectif** : aligner les quatre documents sur les mesures.
+- **Exigences** : celles préparées par M0.
+- **Fichiers** : `docs/*.md`.
+- **Dépendances** : T-002, T-004, T-005, T-007.
+- **Étapes** : relire `SPIKES.md` ; corriger décisions, seuils et replis ; lister les risques ouverts.
+- **Vérification** : chaque P-0x a une mesure et une décision ; aucune mention « P-0x » d'ARCH ne reste sans réponse.
+- **Terminé** : validation de l'utilisateur pour lancer M1.
+- **État** : documents alignés, risques ouverts listés dans `SPIKES.md` (« Bilan de M0 ») . M0 validé par l'utilisateur le 17 décembre 2026.
+
+---
+
+# M1 — MVP
+
+### [x] T-101 — Socle de l'application ∥
+- **Objectif** : application résidente, réglages et journal.
+- **Exigences** : TRG-03, TRG-06, NFR-07, NFR-08.
+- **Fichiers** : `App.xaml.cs`, `Shell/TrayIcon.cs`, `Shell/Settings.cs`, `Shell/Log.cs`, `Shell/SettingsWindow.xaml`.
+- **Dépendances** : T-008.
+- **Étapes** :
+  1. Mutex de session ; un second lancement demande à l'instance existante d'ouvrir les réglages, puis se ferme.
+  2. Icône par `Shell_NotifyIcon`, menu complet, recréation si l'Explorateur redémarre.
+  3. Réglages JSON, écriture atomique, reprise sur fichier illisible.
+  4. Journal rotatif et interception des exceptions imprévues.
+- **Vérification** : lancer deux fois, un seul `Crow.exe` ; corrompre `settings.json`, l'application démarre et crée un `.bak` ; redémarrer l'Explorateur, l'icône revient.
+- **Terminé** : définition commune.
+- **Écart** : un événement nommé remplace le mutex et sert aussi à ouvrir les réglages. Retour de l'icône vérifié en la retirant puis en envoyant `TaskbarCreated`, sans relancer l'Explorateur. « Capturer » et « Captures récentes » restent inactifs jusqu'à T-105 et T-117.
+
+### [x] T-102 — Raccourcis globaux ∥
+- **Objectif** : associer des raccourcis configurables à des actions.
+- **Exigences** : TRG-01, TRG-04.
+- **Fichiers** : `Trigger/HotkeyService.cs`, `Trigger/PrintScreenHook.cs`, `Trigger/Hotkey.cs`, page « Raccourcis » des réglages, `HotkeyTests.cs`.
+- **Dépendances** : T-101.
+- **Étapes** :
+  1. Hook sur fil dédié pour `Impr. écran` et ses combinaisons, selon les règles d'ARCH § 5.
+  2. `RegisterHotKey`, `UnregisterHotKey` et `MOD_NOREPEAT` pour les autres touches.
+  3. Champ de saisie d'un raccourci ; nouvel enregistrement **avant** retrait de l'ancien.
+  4. Refus des doublons internes et des raccourcis déjà pris, avec message.
+- **Vérification** : tests de la décision du hook, de la sérialisation et des doublons ; 20 appuis physiques sur 20 reçus, interface bloquée 2 s comprise ; `Alt+Impr. écran` et `Win+Impr. écran` gardent leur effet Windows ; essai dans un jeu en plein écran ; un raccourci occupé laisse l'ancien actif.
+- **Terminé** : réserves de P-01 levées ou confirmées dans `SPIKES.md`.
+- **Écart** : thèmes de la charte ajoutés à la demande de l'utilisateur (`Shell/Theme.cs`, `PaletteTests.cs`). Tant que T-105 n'est pas fait, une action n'affiche qu'une notification. `Win+Impr. écran` vérifié par test automatique seulement.
+
+### [ ] T-103 — Premier lancement
+- **Objectif** : donner `Impr. écran` à CROW avec l'accord de l'utilisateur.
+- **Exigences** : TRG-01, TRG-02, TRG-05.
+- **Fichiers** : `Shell/FirstRunWindow.xaml`, `Shell/Startup.cs`, `App.xaml.cs`.
+- **Dépendances** : T-102.
+- **Étapes** :
+  1. Assistant à deux choix, puis essai guidé (ARCH § 5).
+  2. Dans les réglages, état du relais administrateur : actif ou absent.
+  3. Option de lancement au démarrage, désactivée par défaut.
+- **Vérification** : parcours manuel d'acceptation, puis de refus ; CROW fermé, la touche ouvre l'Outil Capture ; `PrintScreenKeyForSnippingEnabled` inchangé.
+- **Terminé** : CROW répond à `Impr. écran` sur le poste de développement.
+
+### [x] T-104 — Moteur de capture ∥
+- **Objectif** : fournir des images figées exactes de tous les écrans.
+- **Exigences** : CAP-06, CAP-08, CAP-10.
+- **Fichiers** : `Capture/PixelRect.cs`, `Capture/Displays.cs`, `Capture/ScreenCapturer.cs`, `Capture/FrozenDesktop.cs`, `Capture/HdrToSdr.cs`, tests associés.
+- **Dépendances** : T-101.
+- **Étapes** :
+  1. `PixelRect` et énumération des écrans (position, échelle, HDR, blanc SDR).
+  2. Capture WGC, en FP16 sur les écrans HDR et en 8 bits sur les autres ; conversion selon ARCH § 4.3 ; repli `BitBlt`.
+  3. Recadrage à cheval sur plusieurs écrans, vides transparents.
+  4. Libération complète par `Dispose` ; gestion d'un écran débranché.
+- **Vérification** : tests de géométrie avec écran à x = −2560 ; tests HDR synthétiques ; 100 captures successives sans croissance durable de la mémoire.
+- **Terminé** : mire exacte sur les trois écrans, celui de gauche étant à 150 %.
+- **Résultat** : mire de 200 × 100 exacte au pixel, WGC et `BitBlt`, sur les trois écrans et deux zones à cheval, avec l'écran de gauche puis celui de droite à 150 % (10 et 5 essais), et 150 essais à 100 %. Écran débranché absent du résultat. 100 captures : mémoire stable ; les handles se stabilisent après environ 300 captures (préparation interne de Windows). Trois écrans figés en 39 ms (p50) et 86 ms (p95) ; première capture 370 ms sans préparation, que T-105 ajoute.
+- **Écart** : HDR et blanc SDR lus par `DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2`, sans DXGI ; images figées en mémoire native, une image WPF n'étant créée que pour l'affichage et la découpe (ARCH § 10). Essais sur écrans réels : `LiveCaptureTests`, à lancer avec `-explicit only`.
+
+### [x] T-105 — Overlay de sélection et zone libre
+- **Objectif** : `Impr. écran`, glisser, image copiée.
+- **Exigences** : OVL-01, CAP-01, CAP-08, NFR-01.
+- **Fichiers** : `Overlay/SelectionSession.cs`, `Overlay/SelectionWindow.cs`.
+- **Dépendances** : T-104 ; T-102 pour le déclenchement.
+- **Étapes** :
+  1. Une fenêtre opaque par écran, créée à l'avance, cachée et vidée entre deux captures ; périphérique et sessions WGC préparés au lancement, sans capture (P-02).
+  2. Voile sombre, sélection claire, glisser entre écrans, `Échap` pour fermer.
+  3. Seconde pression de `Impr. écran` ignorée tant que le sélecteur est ouvert.
+  4. Transitoirement, copier le résultat dans le presse-papiers.
+- **Vérification** : 50 ouvertures mesurées avec l'écran HDR en FP16, p95 ≤ seuil de NFR-01 ; menus contextuels de l'Explorateur et d'un navigateur présents dans l'image ; mémoire au repos ≤ 150 Mo après dix captures ; sélection à cheval sur deux écrans exacte.
+- **Terminé** : capture collée dans Paint, aux dimensions affichées.
+- **Résultat** : 50 ouvertures en Release, écran HDR en FP16 : p50 129 ms, p95 141 ms, max 152 ms ; premier appui après lancement 164 ms. 60 glissers simulés, dont certains à cheval sur l'écran de gauche à 150 % : image copiée identique au pixel près à la zone affichée. `Échap` : 50 fermetures sur 50. Essai de l'utilisateur avec la vraie touche : menus de l'Explorateur et de Brave présents dans l'image, collage dans Paint aux bonnes dimensions. **Mémoire au repos : 153 à 163 Mo** une minute après dix captures, pour 150 visés ; reporté en T-118.
+- **Écart** : `SelectionWindow` écrite en code, sans XAML. À la fermeture, le clavier revient à la fenêtre active d'avant, le périphérique graphique est rendu et le ramasse-miettes forcé (270 → environ 160 Mo, +10 ms à l'ouverture suivante). Position lue dans l'événement souris, pas par `GetCursorPos` (zone trop petite sinon). Un clic sans glisser est ignoré jusqu'à T-107. `SetProcessWorkingSetSize` essayé puis écarté : chiffre trompeur et +30 ms.
+
+### [x] T-121 — Relais administrateur
+- **Objectif** : `Impr. écran` fonctionne aussi devant les programmes administrateur.
+- **Exigences** : TRG-01, TRG-02.
+- **Fichiers** : `src/Crow.Relay/` (`Crow.Relay.csproj`, `Program.cs`), `Trigger/RelayTarget.cs`, `installer/relay.ps1`, `Crow.slnx`.
+- **Dépendances** : T-102, T-105. **Accord requis** : crée une tâche planifiée et un dossier dans `Program Files`.
+- **Étapes** :
+  1. Relais selon ARCH § 5, en réutilisant la décision du hook de T-102 ; une seule instance.
+  2. Fenêtre de messages de CROW et combinaisons publiées.
+  3. Sélecteur au premier plan avec le clavier, même par-dessus une fenêtre administrateur.
+  4. Script d'installation et de retrait, repris ensuite par l'installeur.
+- **Vérification** : 20 appuis physiques sur 20 devant un terminal administrateur et le Gestionnaire des tâches ; `Échap` ferme le sélecteur ; CROW fermé, la touche revient à Windows ; un seul sélecteur par appui ; relais ≤ 10 Mo ; `/security-review` sans constat bloquant ; retrait complet.
+- **Terminé** : définition commune.
+- **Résultat** : essai de l'utilisateur, 20 appuis physiques sur 20 devant un terminal administrateur et le Gestionnaire des tâches, `Échap` compris ; le journal ne montre aucun appui ayant ouvert deux sélecteurs. Appuis simulés devant une application ordinaire : 10 sur 10 transmis par le relais, clavier rendu au sélecteur puis à l'application d'avant, p50 131 ms. Relais : 1,6 Mo sur disque, 3,5 à 3,8 Mo de mémoire privée. CROW fermé, relais actif : l'Outil Capture s'ouvre. Retrait puis réinstallation : tâche, processus et dossier retirés. Revue de sécurité : aucun constat bloquant (ARCH § 11).
+- **Écart** : pas de `RelayTarget.cs` ; la publication des combinaisons (`SetProp`) et la réception du message tiennent dans `HotkeyService`. Le relais compile le même `PrintScreenHook.cs` (constante `RELAY`). La compilation en code natif exige `vswhere.exe` dans le `PATH`. Constat pendant l'essai : sans le réglage `PrintScreenKeyForSnippingEnabled`, Windows s'était mis à copier l'écran au lieu d'ouvrir l'Outil Capture, que CROW et le relais tournent ou non ; l'utilisateur a réactivé l'option dans Paramètres, qui l'a écrite à 1.
+
+### [ ] T-106 — Précision : loupe et clavier ∥
+- **Objectif** : sélectionner au pixel, sans souris si besoin.
+- **Exigences** : CAP-07, NFR-05.
+- **Fichiers** : `Overlay/Magnifier.cs`, `Overlay/SelectionKeyboard.cs`, `SelectionKeyboardTests.cs`.
+- **Dépendances** : T-105.
+- **Étapes** :
+  1. Loupe sans lissage, coordonnées et dimensions en pixels, repositionnée près des bords.
+  2. Curseur au clavier, `Entrée` pour fixer un coin puis valider, flèches et `Maj+flèches`.
+  3. Ajustement de la sélection avant validation si `Alt` est maintenu au relâchement.
+- **Vérification** : tests des déplacements et des limites ; capture complète sans souris.
+- **Terminé** : définition commune.
+
+### [ ] T-107 — Fenêtre, écran, tous, dernière zone ∥
+- **Objectif** : couvrir les modes courants dans le même sélecteur.
+- **Exigences** : CAP-02, CAP-03, CAP-04, CAP-05.
+- **Fichiers** : `Capture/WindowSnapshot.cs`, `Overlay/SelectionToolbar.xaml`, `Overlay/SelectionSession.cs`, `WindowHitTests.cs`.
+- **Dépendances** : T-105.
+- **Étapes** :
+  1. Relever les fenêtres visibles au moment du gel, dans l'ordre Z.
+  2. Survol : surbrillance ; clic sans glisser : capture de la fenêtre.
+  3. Barre de modes avec touches `E` (écran), `T` (tous), `D` (dernière zone).
+  4. Dernière zone mémorisée ; si elle n'est plus visible, message et ouverture du sélecteur.
+- **Vérification** : tests de sélection sur liste de fenêtres fictive ; essai sur fenêtre maximisée, partiellement hors écran et de l'application Paramètres.
+- **Terminé** : `Maj+Impr. écran` refait la dernière zone sans afficher le sélecteur.
+
+### [ ] T-108 — Contenus refusés
+- **Objectif** : ne jamais livrer une image noire sans explication.
+- **Exigences** : CAP-09.
+- **Fichiers** : `Capture/CaptureDiagnostics.cs`, `CaptureDiagnosticsTests.cs`.
+- **Dépendances** : T-107.
+- **Étapes** :
+  1. `GetWindowDisplayAffinity`, puis avertissement si la moitié centrale de l'image est noire (0, 0, 0) à 98 % ou plus (P-04).
+  2. Message non bloquant ; l'image reste disponible.
+  3. Échec sur bureau sécurisé ou session verrouillée : message au retour.
+- **Vérification** : tests sur images noires et sombres (une image sombre ne déclenche rien) ; fenêtre de test protégée ; Netflix dans Edge et Brave, en fenêtre et en plein écran.
+- **Terminé** : définition commune.
+
+### [ ] T-109 — Modèle du document et historique ∥
+- **Objectif** : document immuable, sérialisable, annulable.
+- **Exigences** : WRT-01, WRT-09.
+- **Fichiers** : `Write/CrowDocument.cs`, `Write/Annotations.cs`, `Write/History.cs`, `Write/DocumentJson.cs`, tests associés.
+- **Dépendances** : T-008.
+- **Étapes** :
+  1. Types d'ARCH § 8.1 nécessaires à M1 seulement.
+  2. Historique : ajouter, annuler, rétablir, vider.
+  3. JSON polymorphe avec `formatVersion = 1`.
+- **Vérification** : 200 annulations et rétablissements redonnent des états égaux ; aller-retour JSON de chaque type ; type inconnu refusé proprement.
+- **Terminé** : définition commune.
+
+### [ ] T-110 — Moteur de rendu
+- **Objectif** : un rendu commun à l'écran et à l'export.
+- **Exigences** : WRT-02, WRT-11, NFR-09.
+- **Fichiers** : `Write/DocumentRenderer.cs`, `Write/EditorCanvas.cs`, `RendererTests.cs`, images de référence.
+- **Dépendances** : T-109.
+- **Étapes** :
+  1. `Draw` pour l'image source, la flèche, la ligne, le rectangle et l'ellipse.
+  2. Surface d'édition : zoom de 10 à 800 %, déplacement, ajustement à la fenêtre.
+  3. Rendu aplati à 96 ppp, à l'échelle 1.
+- **Vérification** : comparaison aux images de référence ; mesure avec 100 annotations sur 3440 × 1440, p95 ≤ 16 ms.
+- **Terminé** : rendu à 100 % et rendu aplati identiques sur le test.
+
+### [ ] T-111 — Éditeur, sélection et formes
+- **Objectif** : ouvrir la capture et y poser des formes modifiables.
+- **Exigences** : WRT-01, WRT-02, WRT-09, WRT-10.
+- **Fichiers** : `Write/EditorWindow.xaml`, `Write/Tools/` (sélection, formes), `Write/StylePanel.xaml`, `HitTestTests.cs`.
+- **Dépendances** : T-105, T-110.
+- **Étapes** :
+  1. Ouverture après capture ; copie automatique immédiate, désactivable.
+  2. Sélection, poignées, déplacement, suppression, duplication ; flèches du clavier.
+  3. Flèche, ligne, rectangle, ellipse, contrainte par `Maj`.
+  4. Couleur, épaisseur, remplissage ; dernier style mémorisé.
+  5. `Ctrl+Z`, `Ctrl+Y`, une étape par geste.
+- **Vérification** : tests de sélection sur formes fines et superposées ; parcours manuel des outils ; `Ctrl+C` puis collage dans Paint.
+- **Terminé** : premier parcours complet capture, flèche, collage.
+
+### [ ] T-112 — Texte et étapes ∥
+- **Objectif** : expliquer et numéroter.
+- **Exigences** : WRT-03, WRT-04.
+- **Fichiers** : `Write/Tools/TextTool.cs`, `Write/Tools/StepTool.cs`, `Write/DocumentRenderer.cs`, `StepNumberingTests.cs`.
+- **Dépendances** : T-111.
+- **Étapes** :
+  1. Saisie sur place dans une zone de texte positionnée sur l'image, multiligne.
+  2. Police, taille, couleur, fond optionnel.
+  3. Étapes numérotées d'après leur ordre ; contraste du chiffre automatique.
+- **Vérification** : test de renumérotation ; « Éléphant œuvre ça » sur deux lignes identique dans l'éditeur et l'export.
+- **Terminé** : définition commune.
+
+### [ ] T-113 — Surligneur et dessin libre ∥
+- **Objectif** : marquer rapidement.
+- **Exigences** : WRT-05.
+- **Fichiers** : `Write/Tools/StrokeTool.cs`, `Write/DocumentRenderer.cs`, `StrokeTests.cs`.
+- **Dépendances** : T-111.
+- **Étapes** : tracé simplifié au relâchement ; surligneur semi-transparent sans accumulation sur un même trait ; stylet et souris.
+- **Vérification** : un trait qui se croise garde une teinte uniforme ; un tracé de 5 000 points reste fluide.
+- **Terminé** : définition commune.
+
+### [ ] T-114 — Masquage, flou et pixellisation ∥
+- **Objectif** : cacher réellement, ou atténuer visuellement.
+- **Exigences** : WRT-06, WRT-07.
+- **Fichiers** : `Write/Tools/RedactTool.cs`, `Write/PixelEffects.cs`, `Write/DocumentRenderer.cs`, `RedactionTests.cs`.
+- **Dépendances** : T-111.
+- **Étapes** :
+  1. Masque opaque aligné sur les pixels entiers, dessiné en dernier, sans transparence possible.
+  2. Flou et pixellisation avec cache ; mention « effet visuel, ne protège pas un secret ».
+- **Vérification** : test sur motif aléatoire, chaque pixel masqué égal à la couleur du masque, bords compris, à plusieurs positions fractionnaires.
+- **Terminé** : le test échoue si l'ordre de rendu est modifié.
+
+### [ ] T-115 — Recadrage ∥
+- **Objectif** : recadrer sans perdre l'original.
+- **Exigences** : WRT-08.
+- **Fichiers** : `Write/Tools/CropTool.cs`, `CropTests.cs`.
+- **Dépendances** : T-111.
+- **Étapes** : poignées, dimensions affichées, `Entrée` pour valider, action « Rétablir le cadre » ; les annotations gardent leur position.
+- **Vérification** : recadrer, annuler, rétablir ; dimensions de l'export égales au cadre.
+- **Terminé** : définition commune.
+
+### [ ] T-116 — Copie, export, glisser-déposer
+- **Objectif** : sortir l'image vers toute application.
+- **Exigences** : WRT-06, WRT-10, WRT-11, WRT-12.
+- **Fichiers** : `Write/ImageExporter.cs`, `Write/ClipboardWriter.cs`, `ExportTests.cs`.
+- **Dépendances** : T-111, T-114.
+- **Étapes** :
+  1. PNG et JPG sans métadonnée, qualité JPG réglable, écriture atomique.
+  2. Presse-papiers : formats standard et PNG, nouvelles tentatives, `CanUploadToCloudClipboard = 0`.
+  3. Glisser depuis un bouton dédié, fichier temporaire aplati.
+  4. Nom proposé : `CROW_AAAA-MM-JJ_HHMMSS`, sans titre de fenêtre.
+- **Vérification** : tests sur les blocs PNG et segments JPG autorisés ; relecture PNG identique au rendu ; collage dans Word, Paint et un navigateur ; dépôt dans l'Explorateur.
+- **Terminé** : aucun octet de l'original masqué dans les sorties testées.
+
+### [ ] T-117 — Projet, sauvegarde, récupération, purge
+- **Objectif** : ne jamais perdre une capture, ni conserver un secret malgré soi.
+- **Exigences** : WRT-13, WRT-27, LIB-01, LIB-02.
+- **Fichiers** : `Library/CrowFile.cs`, `Library/AutoSave.cs`, `Library/RecentCaptures.cs`, `Library/Purge.cs`, `Shell/TrayIcon.cs`, tests associés.
+- **Dépendances** : T-109, T-114, T-115.
+- **Étapes** :
+  1. Lecture et écriture `.crow` avec les contrôles d'ARCH § 9.1.
+  2. Sauvegarde automatique après 2 s, remplacement atomique, dernière écriture à la fermeture.
+  3. Dix captures récentes dans le menu de l'icône, vignettes aplaties.
+  4. Marqueur de session et proposition de reprise.
+  5. Purge confirmée : pixels masqués ou hors du cadre supprimés, historique vidé.
+- **Vérification** : aller-retour complet ; archive tronquée, image géante et version 99 refusées sans plantage ; `taskkill /f` 3 s après une annotation, puis reprise ; après purge, l'ancienne image est absente de l'archive.
+- **Terminé** : définition commune.
+
+### [ ] T-118 — Accessibilité, textes et mesures
+- **Objectif** : atteindre les seuils de qualité de M1.
+- **Exigences** : NFR-01, NFR-02, NFR-05, NFR-06, NFR-07, NFR-08, NFR-09, NFR-10.
+- **Fichiers** : `Resources/`, fenêtres existantes, `ContrastTests.cs`, `docs/SPIKES.md`.
+- **Dépendances** : T-103, T-106, T-108, T-112, T-113, T-116, T-117, T-121.
+- **Étapes** :
+  1. Thèmes de la charte (faits en T-102) appliqués à toutes les fenêtres, contraste élevé ; noms d'automatisation sur les boutons à icône.
+  2. Ordre de tabulation, focus visible, raccourcis d'outils affichés en infobulle.
+  3. Mesurer chaque NFR de M1 ; corriger les dépassements.
+- **Vérification** : parcours complet sans souris ; test de contraste ; aucun texte français trouvé dans les fichiers XAML et C# hors ressources ; tableau des mesures.
+- **Terminé** : tous les seuils sont atteints, ou l'écart est accepté par l'utilisateur.
+
+### [ ] T-119 — Installeur
+- **Objectif** : installer et désinstaller sans trace indésirable.
+- **Exigences** : TRG-02, TRG-05.
+- **Fichiers** : `installer/crow.iss`, `THIRD-PARTY-NOTICES.txt`.
+- **Dépendances** : T-118. **Accord requis** : installation d'Inno Setup.
+- **Étapes** :
+  1. Publication autonome `win-x64`, `PublishReadyToRun` activé.
+  2. Installation dans `Program Files` avec le relais et sa tâche planifiée, association `.crow`, mise à jour par-dessus avec fermeture de l'instance.
+  3. Désinstallation : fermeture de l'instance, retrait du relais, de sa tâche et du démarrage automatique, question sur la bibliothèque.
+- **Vérification** : sur un compte Windows neuf, installer, capturer, désinstaller ; `Impr. écran` ouvre de nouveau l'Outil Capture ; bibliothèque conservée par défaut.
+- **Terminé** : définition commune.
+
+### [ ] T-120 — Recette de M1
+- **Objectif** : démontrer le critère de sortie.
+- **Exigences** : toutes les exigences Must de M1.
+- **Fichiers** : `docs/RECETTE-M1.md`.
+- **Dépendances** : T-119.
+- **Étapes** : dérouler chaque critère d'acceptation Must du PRD, noter le résultat, corriger les échecs, puis cinq jours d'usage réel.
+- **Vérification** : chaque critère est marqué réussi avec sa date ; aucun échec ouvert.
+- **Terminé** : validation de l'utilisateur, version 0.1.
+
+---
+
+# Jalons suivants — épopées
+
+À détailler au même format au lancement de chaque jalon, après relecture des mesures du précédent.
+
+## M2 — Record
+
+| Épopée | Contenu | Exigences |
+|---|---|---|
+| E-201 | Horloge, boucle vidéo, encodage matériel et repli, cadence et qualité | REC-01, REC-05, REC-11, NFR-03 |
+| E-202 | Son système, micro, mixage, silences, périphériques | REC-02, REC-04, REC-10, NFR-04 |
+| E-203 | Choix des sources, compte à rebours, pause, barre de contrôle, indicateur | REC-03, REC-07, OVL-08 |
+| E-204 | Écriture résistante, disque plein, récupération | REC-06 |
+| E-205 | Composition : webcam, clics, touches | OVL-05, OVL-06, OVL-07 |
+| E-206 | Aperçu, découpe, export GIF | REC-08, REC-09 |
+
+Ordre : E-201 → E-202 → E-203 → E-204 ; E-205 et E-206 ensuite, parallélisables.
+
+À lever d'abord, d'après M0 : recopie du MP4 fragmenté vers un MP4 classique (E-204), son du micro relu dans la vidéo et changement de périphérique par défaut (E-202), encodeur Intel (E-201).
+
+## M3 — Overlay et capture complète
+
+| Épopée | Contenu | Exigences |
+|---|---|---|
+| E-301 | Captures épinglées | OVL-02 |
+| E-302 | Dessin en direct, à l'écran puis en vidéo | OVL-03, OVL-04 |
+| E-303 | Défilement automatique et manuel | CAP-12 |
+| E-304 | Élément d'interface, fenêtre complète, curseur | CAP-11, CAP-14, CAP-17 |
+| E-305 | Délai, taille fixe, préréglages | CAP-13, CAP-15, CAP-16 |
+| E-306 | OCR de zone, pipette, règle | CAP-18, CAP-19 |
+
+## M4 — Write complet
+
+| Épopée | Contenu | Exigences |
+|---|---|---|
+| E-401 | Connecteurs, aimantation, alignement, groupes, canevas vierge | WRT-16, WRT-17, WRT-25 |
+| E-402 | Calques | WRT-18 |
+| E-403 | Bulles, tampons, loupe, projecteur | WRT-14, WRT-15 |
+| E-404 | Taille, rotation, bordure, ombre, suppression d'une bande, images incrustées | WRT-19, WRT-20, WRT-21 |
+| E-405 | Styles et thèmes | WRT-22 |
+| E-406 | Export WebP et PDF ; migration du format de projet | WRT-23 |
+
+## M5 — Bibliothèque et automatisation
+
+| Épopée | Contenu | Exigences |
+|---|---|---|
+| E-501 | Vignettes, recherche, étiquettes, texte des captures | LIB-03, LIB-04, LIB-05 |
+| E-502 | Capture d'étapes et guides | CAP-20 |
+| E-503 | Recapture et modèles | CAP-21, WRT-26 |
+| E-504 | Détection des données sensibles | WRT-24 |
+| E-505 | Ligne de commande | TRG-07 |

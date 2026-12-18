@@ -1,0 +1,511 @@
+# CROW — Architecture
+
+Documents liés : [PRD](PRD.md), [ROADMAP](ROADMAP.md), [PLAN](PLAN.md).
+
+**Conventions.** « P-0x » : point que la documentation ne tranche pas, mesuré par un prototype de M0 ; résultats dans [SPIKES](SPIKES.md). « À vérifier » : non confirmé dans une source officielle.
+
+## 1. Vue d'ensemble
+
+Un seul exécutable WPF et un seul processus, aucun service. Seule exception : un relais administrateur de quelques dizaines de lignes pour `Impr. écran` (§ 5). Les quatre piliers sont des dossiers et des espaces de noms, pas des projets séparés.
+
+```mermaid
+flowchart TD
+    Shell["Shell<br/>démarrage, icône, réglages, journal"]
+    Trigger["Trigger<br/>raccourcis, conflit Impr. écran"]
+    Capture["Capture<br/>image figée, écrans, fenêtres"]
+    Overlay["Overlay<br/>sélection, épingles, dessin, incrustations"]
+    Record["Record<br/>vidéo, audio, encodage"]
+    Write["Write<br/>document, rendu, éditeur, export"]
+    Library["Library<br/>projets, récentes, récupération"]
+
+    Shell --> Trigger
+    Shell --> Overlay
+    Shell --> Record
+    Shell --> Write
+    Shell --> Library
+    Overlay --> Capture
+    Overlay --> Write
+    Record --> Capture
+    Record --> Overlay
+    Library --> Write
+```
+
+| Module | Responsabilité | Ne fait pas |
+|---|---|---|
+| Shell | Cycle de vie, instance unique, icône, réglages, journal ; relie les autres modules | Aucune logique de capture ni de rendu |
+| Trigger | Hook pour `Impr. écran`, `RegisterHotKey` pour le reste, conflits | N'ouvre aucune fenêtre métier |
+| Capture | Énumère écrans et fenêtres, produit des images en pixels physiques | N'affiche rien |
+| Overlay | Fenêtres superposées et textures à incruster dans la vidéo | N'encode rien |
+| Record | Horloge, mixage, composition, encodage, découpe | Ne gère pas la sélection de zone |
+| Write | Modèle du document, rendu unique écran et export, éditeur | N'accède pas aux écrans |
+| Library | Fichiers `.crow`, sauvegarde automatique, récupération, recherche | Ne rend rien |
+
+Les dépendances vont dans le sens des flèches, sans cycle. Les appels sont directs : pas de bus d'événements, pas de conteneur d'injection, pas d'interface à implémentation unique.
+
+## 2. Pile technique
+
+| Critère | **.NET 10 + WPF (retenu)** | WinUI 3 + Win2D | Electron |
+|---|---|---|---|
+| Accès aux API Windows | Direct par interop et WinRT | Direct | Module natif à écrire |
+| Fenêtres superposées, transparentes, traversantes | Pris en charge de longue date | Interop supplémentaire | Possible, mise à l'échelle mixte délicate |
+| Éditeur vectoriel et texte | `DrawingContext`, texte WPF | Win2D, très adapté | Canvas ou SVG |
+| Mémoire au repos (NFR-02) | Compatible avec la cible, à mesurer | Comparable | Un moteur de navigateur complet |
+| Dépendances de base | Aucune hors SDK | Windows App SDK, Win2D | Chromium, Node |
+
+**Choix : .NET 10 et WPF**, cible `net10.0-windows10.0.26100.0`. .NET 10 (LTS) et .NET 11 (STS) sont pris en charge jusqu'à la même date, le 14 novembre 2028 ([politique de support](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core)) ; .NET 11 n'apporte rien dont CROW ait besoin.
+
+**Critère de révision, vérifié par P-02** : l'overlay WPF apparaît en 163 ms au 95ᵉ centile pour 200 ms visés (NFR-01). WPF est conservé ; le passage en Direct2D n'est pas nécessaire.
+
+### Dépendances et licences
+
+| Composant | Usage | Jalon | Licence | Obligation |
+|---|---|---|---|---|
+| .NET 10, WPF | Exécution, interface | M0 | MIT | Joindre les avis de licence du runtime distribué |
+| [CsWin32](https://github.com/microsoft/CsWin32) | Génération des appels Win32, à la compilation | M0 | MIT | Aucune à l'exécution |
+| [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) | Direct3D 11, DXGI ; Media Foundation en M2 | M0 | MIT | Joindre l'avis |
+| xUnit | Tests | M0 | Apache 2.0 | Non distribué |
+| [NAudio](https://github.com/naudio/NAudio) | Paquet `NAudio.Wasapi` : WASAPI, périphériques (P-06) | M2 | MIT | Joindre l'avis |
+| [SkiaSharp](https://github.com/mono/SkiaSharp) | Export WebP et PDF uniquement | M4 | MIT ; avis de Skia à joindre | Joindre les avis |
+| [Inno Setup](https://jrsoftware.org/files/is/license.txt) | Installeur | M1 | Licence Inno Setup, usage commercial permis | Conserver les mentions |
+
+Les encodeurs H.264 et AAC sont ceux de Windows ou du pilote graphique, appelés par Media Foundation : CROW ne redistribue aucun codec. FFmpeg n'est pas utilisé. L'OCR est celui de Windows.
+
+Une nouvelle dépendance doit être ajoutée à ce tableau avec la raison pour laquelle Windows ou .NET ne suffit pas.
+
+## 3. Séquences principales
+
+### 3.1 De `Impr. écran` à l'éditeur
+
+```mermaid
+sequenceDiagram
+    actor U as Utilisateur
+    participant T as Trigger
+    participant C as Capture
+    participant O as Overlay
+    participant W as Write
+    participant L as Library
+    U->>T: Impr. écran
+    T->>C: Freeze()
+    par Avant tout affichage
+        C->>C: une image par écran
+        C->>C: liste des fenêtres (ordre Z, cadres)
+    end
+    C-->>O: FrozenDesktop
+    O->>O: affiche une fenêtre par écran
+    U->>O: glisse (zone) ou clique (fenêtre)
+    O->>C: Crop(rectangle physique)
+    C-->>W: image source
+    W->>W: copie dans le presse-papiers
+    W->>L: crée le projet
+    W-->>U: éditeur ouvert
+    Note over C: FrozenDesktop libéré à la fermeture du sélecteur
+```
+
+L'image est prise **avant** que CROW affiche ou active une fenêtre : les menus et infobulles y figurent même s'ils se ferment ensuite (CAP-08).
+
+### 3.2 Enregistrement
+
+```mermaid
+sequenceDiagram
+    actor U as Utilisateur
+    participant O as Overlay
+    participant R as Recorder
+    participant G as Fil vidéo
+    participant A as Fil audio
+    participant M as Sink Writer
+    U->>O: zone et sources
+    O->>R: Start(options)
+    R->>M: ouvre le fichier (matériel, sinon logiciel)
+    R->>O: compte à rebours, barre de contrôle
+    par Jusqu'à l'arrêt
+        loop Chaque période de 1/30 ou 1/60 s
+            G->>G: dernière image WGC + incrustations
+            G->>M: WriteSample(vidéo, temps)
+        end
+    and
+        loop Chaque bloc audio
+            A->>A: mixe, comble les silences
+            A->>M: WriteSample(audio, temps)
+        end
+    end
+    U->>R: Pause
+    R->>R: mémorise l'instant
+    U->>R: Reprise
+    R->>R: décale l'horloge de la durée de pause
+    U->>R: Stop
+    R->>M: Finalize
+    R->>R: recopie en MP4 classique
+    R-->>U: aperçu et découpe
+```
+
+## 4. Capture
+
+### 4.1 Source des images
+
+| Usage | Méthode | Raison |
+|---|---|---|
+| Image figée | `Windows.Graphics.Capture` (WGC), un `GraphicsCaptureItem` par écran via `IGraphicsCaptureItemInterop.CreateForMonitor` | Prend en charge le format HDR |
+| Repli image | `BitBlt` depuis le bureau | Sans bordure ni session, SDR uniquement |
+| Vidéo d'écran ou de zone | WGC sur l'écran, recadrage sur GPU | — |
+| Vidéo de fenêtre, capture CAP-17 | WGC `CreateForWindow` | Image de la fenêtre seule, même recouverte |
+
+**Décision P-02** : WGC pour tous les écrans, `BitBlt` seulement si WGC échoue. En 8 bits, les deux tiennent NFR-01 avec des délais équivalents et une mire exacte au pixel. Le format FP16 des écrans HDR ajoute de 15 à 50 ms (P-03) ; délai complet à mesurer en T-105. Au lancement, CROW crée le périphérique graphique et prépare les sessions sans les démarrer : le premier appui prend alors environ 125 ms au lieu de 310, sans qu'aucune image ne soit prise.
+
+**Échecs** : un écran en échec n'empêche pas les autres. S'il a été débranché ou modifié entre sa lecture et la capture, il est absent du résultat ; sinon, repli sur `BitBlt`. Une erreur n'est signalée que si aucun écran n'a pu être capturé.
+
+Points d'attention WGC : la surface peut dépasser le contenu, seul le rectangle `ContentSize` est valide ([documentation](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/screen-capture)) ; un changement de taille impose `Recreate` sur le pool.
+
+### 4.2 Coordonnées et mise à l'échelle
+
+- Le processus est déclaré `PerMonitorV2` dans le manifeste.
+- **Toute coordonnée interne est en pixels physiques du bureau virtuel**, de type `PixelRect` (entiers, négatifs admis). Les unités WPF n'existent que dans les fenêtres, converties à leur frontière.
+- Une fenêtre de sélection **par écran**, positionnée par `SetWindowPos` en pixels physiques. Une fenêtre unique étirée sur des écrans d'échelles différentes serait floue ou décalée.
+- Une sélection peut traverser plusieurs écrans : elle est assemblée à partir des images figées.
+- Les cadres de fenêtre viennent de `DwmGetWindowAttribute(DWMWA_EXTENDED_FRAME_BOUNDS)`, sans la bordure invisible. Les fenêtres masquées par le système (`DWMWA_CLOAKED`) sont ignorées.
+
+### 4.3 HDR
+
+1. Pool en `R16G16B16A16Float` sur un écran HDR, `B8G8R8A8UIntNormalized` sinon.
+2. En scRGB, la valeur 1,0 vaut 80 nits sur un écran HDR ([documentation](https://learn.microsoft.com/en-us/windows/win32/direct3darticles/high-dynamic-range)). Le blanc SDR de l'écran vaut `SDRWhiteLevel / 1000` dans cette échelle ([DISPLAYCONFIG_SDR_WHITE_LEVEL](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-displayconfig_sdr_white_level)).
+3. Division par ce blanc, puis encodage sRGB par une table de 65 536 valeurs, une par valeur `Half`.
+4. Si une composante dépasse 1, les trois sont divisées par la plus grande : un orange très lumineux reste orange au lieu de virer au jaune ou au blanc.
+
+Mesures P-03 ([SPIKES](SPIKES.md)) : contenu SDR restitué sans aucun écart, de 80 à 480 nits. En 8 bits, Windows écrête le contenu HDR à 80 nits et peut le rendre entièrement blanc : le format FP16 est donc obligatoire sur un écran HDR.
+
+**Limite assumée** : les détails entre blancs plus lumineux que le blanc SDR sont perdus. Les conserver obligerait à assombrir le contenu SDR, ce que CAP-10 interdit.
+
+### 4.4 Cas refusés par Windows
+
+| Cas | Détection | Réponse |
+|---|---|---|
+| Fenêtre protégée par son application | `GetWindowDisplayAffinity`, interrogeable depuis un autre processus | Message nommant la cause |
+| Vidéo DRM | Aucun signal de Windows ; moitié centrale de l'image noire (0, 0, 0) à 98 % ou plus | Avertissement « contenu probablement protégé » |
+| Fenêtre élevée (administrateur) | Niveau d'intégrité du processus | Image capturée normalement (P-02) ; défilement automatique refusé avec message |
+| Bureau sécurisé (UAC), session verrouillée | Échec de capture, notification de session | Message ; un enregistrement est mis en pause au verrouillage |
+
+Mesures P-04 ([SPIKES](SPIKES.md)) : `GetWindowDisplayAffinity` rend la bonne valeur pour toute fenêtre d'un autre processus, *layered* ou non. Netflix dans Edge donne un centre noir à 99–100 %, sans protection déclarée : le seuil de 98 % vient de là.
+
+### 4.5 Défilement (CAP-12)
+
+- **Automatique** : `ScrollPattern` de UI Automation si disponible, sinon molette simulée par `SendInput`.
+- **Manuel** : l'utilisateur fait défiler, CROW assemble. Même algorithme.
+- Assemblage : recherche du décalage vertical par comparaison de lignes entre deux images ; les bandes identiques en haut et en bas sont traitées comme fixes. Sans recouvrement sûr, arrêt et conservation du résultat partiel.
+- Fonction pure `(image, image) → décalage?`, testée sur des images enregistrées.
+
+### 4.6 Élément d'interface (CAP-11)
+
+`ElementFromPoint` renverrait l'overlay de CROW. La recherche part donc de la fenêtre mémorisée au moment du gel (`AutomationElement.FromHandle`), puis descend vers l'enfant contenant le point, hors du fil d'interface et avec un délai maximal de 200 ms. Au-delà, la fenêtre entière est proposée.
+
+## 5. Trigger : la touche `Impr. écran`
+
+Windows 11 attribue par défaut cette touche à l'Outil Capture. Mesures P-01 sur 24H2, détaillées dans [SPIKES](SPIKES.md) :
+
+| Méthode | Application ordinaire | Programme administrateur au premier plan |
+|---|---|---|
+| `RegisterHotKey`, réglage Windows absent, à 1 ou à 0 | Aucun appui reçu, malgré un enregistrement annoncé réussi | Aucun appui reçu |
+| Hook `WH_KEYBOARD_LL` sur fil dédié | Tous les appuis reçus, Outil Capture jamais lancé | Aucun appui reçu |
+| Même hook dans un programme administrateur | — | **Tous les appuis reçus** |
+
+**Choix** : `Impr. écran` et ses combinaisons passent par le hook, les autres raccourcis par `RegisterHotKey` avec `MOD_NOREPEAT`. **CROW ne modifie aucun réglage Windows** : à sa fermeture, la touche revient d'elle-même à l'Outil Capture.
+
+```mermaid
+flowchart TD
+    A[Appui sur une touche] --> B{"Impr. écran ?"}
+    B -- non --> P[Laisser passer]
+    B -- oui --> C{"Combinaison affectée<br/>à une action CROW ?"}
+    C -- non --> P
+    C -- oui --> D[Poster l'action au fil d'interface]
+    D --> E[Consommer la touche]
+```
+
+**Règles du hook**
+- Fil dédié qui ne fait que pomper les messages. La fonction de rappel compare, poste et rend la main : ni fichier, ni allocation notable, ni attente. Windows limite le délai de réponse et peut retirer sans prévenir un hook trop lent ([documentation](https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc)).
+- Comme ce retrait n'est pas détectable, le hook est réinstallé au déverrouillage de la session, à la sortie de veille et toutes les 5 minutes.
+- Le relâchement est consommé comme l'appui. `Alt+Impr. écran` et `Win+Impr. écran` passent à Windows.
+- La fonction ne lit que le code de la touche et l'état des modificateurs. Les autres touches ne sont ni mémorisées ni journalisées.
+- Si l'utilisateur affecte `Impr. écran` à « Aucune action », le hook n'est pas installé.
+
+**Relais administrateur.** Devant un programme administrateur, Windows ne livre `Impr. écran` qu'à un autre programme administrateur (P-01). `Crow.Relay.exe` tient ce rôle :
+- Il pose le même hook, limité à `Impr. écran`, et prévient CROW par `PostMessage`. Rien d'autre : ni fichier, ni réseau, ni réglage lu, ni commande acceptée.
+- CROW publie sur une fenêtre de messages les combinaisons qu'il veut recevoir (`SetProp`). Le relais les lit à chaque appui, sans attendre CROW. Sans cette fenêtre, CROW est fermé et la touche est laissée à Windows.
+- Les deux hooks coexistent : le premier servi consomme la touche, l'autre ne la voit pas. Sans relais, CROW fonctionne partout sauf devant les programmes administrateur.
+- Il est lancé à l'ouverture de session par une tâche planifiée « autorisations maximales », créée par l'installeur. L'accord administrateur n'est demandé qu'à l'installation.
+- Compilé en code natif (Native AOT) et placé dans `Program Files` : un programme ordinaire ne peut ni le remplacer, ni y injecter du code par les variables d'environnement de .NET.
+
+**Limites restantes.** Un logiciel qui lit le clavier directement, comme Steam en jeu, réagit aussi à la touche : CROW ne peut pas l'en empêcher sans s'injecter dans le jeu, ce qui est exclu. L'écran d'autorisation de Windows (UAC) et l'écran verrouillé restent inaccessibles. Sur un compte sans droits administrateur, le relais n'a pas d'effet ; l'icône de notification permet de capturer.
+
+**Rejetés** : CROW entier en administrateur, droits inutiles et glisser-déposer compromis ; `uiAccess`, qui exige une signature de confiance ; réglage Windows à 0, sans effet devant un programme administrateur.
+
+**Premier lancement.** Un essai guidé demande d'appuyer sur `Impr. écran`. Sans réception en 30 s, CROW propose `Ctrl+Maj+F11`, reçu 5 fois sur 5 par `RegisterHotKey`.
+
+## 6. Overlay
+
+| Fenêtre | Particularités | Visible dans les captures |
+|---|---|---|
+| Sélection | Opaque, affiche l'image figée ; une par écran, créée au démarrage, cachée et vidée entre deux captures | Non, capture déjà faite |
+| Barre de contrôle | Premier plan, ne prend pas le focus | Non |
+| Cadre de la zone filmée | Transparent et traversant, dessiné à l'extérieur de la zone | Non |
+| Épingle | Premier plan ; `WS_EX_TRANSPARENT` en mode traversant | Oui, comme une fenêtre ordinaire |
+| Dessin en direct | Transparente, plein écran ; devient traversante hors dessin | Oui en image ; composée par CROW en vidéo |
+
+**Règle unique en vidéo** : aucune fenêtre de commande de CROW n'est filmée, et les incrustations (webcam, clics, touches, dessin) sont composées par `Record`. Le résultat est ainsi identique pour une zone, un écran ou une fenêtre.
+
+L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documentation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity)). Vérifiée par P-04 pour WGC et `BitBlt`, fenêtre ordinaire ou transparente, écran HDR ou non : la fenêtre est absente et le fond reste visible. Si l'appel échoue, la barre est réduite à l'icône de notification.
+
+**Bordure système.** Windows encadre par défaut l'élément capturé par WGC. `IsBorderRequired = false` la supprime sans demande à l'utilisateur ni empaquetage (P-04), alors que la [documentation](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.graphicscapturesession.isborderrequired) mentionne une capacité de paquet. Ce comportement peut changer : si la bordure réapparaît, elle est acceptée. Elle ne sert donc jamais d'indicateur d'enregistrement.
+
+## 7. Record
+
+| Sujet | Choix |
+|---|---|
+| Conteneur et codecs | MP4, H.264, AAC 48 kHz stéréo, par `IMFSinkWriter` |
+| Encodage matériel | `MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS = TRUE` : le Sink Writer ne l'utilise pas par défaut ([documentation](https://learn.microsoft.com/en-us/windows/win32/medfound/mf-readwrite-enable-hardware-transforms)). En cas d'échec, réouverture à `FALSE` et message. Coût mesuré en 1440p à 60 images/s : 0,6 % du processeur et 0,3 Go avec NVIDIA, 4 % et 1 Go en logiciel |
+| Cadence | Constante. WGC ne livre une image que si l'écran change ; CROW répète la dernière |
+| Horloge | `QueryPerformanceCounter` unique pour image et son |
+| Taille | Figée au départ, dimensions paires. Une fenêtre redimensionnée est ajustée avec bandes. Largeur supérieure à 4096 pixels réduite |
+| Son système | WASAPI loopback, mode partagé. Chaque bloc est placé d'après son horodatage QPC, jamais d'après le nombre d'échantillons reçus |
+| Silences | Sans aucun son, le loopback ne livre aucun bloc (P-06) ; le trou reste en silence, selon l'horloge |
+| Dérive | Écart entre position audio et horloge mesuré en continu, corrigé par rééchantillonnage linéaire limité à 0,2 % ; recalage au-delà de 50 ms. Un micro de webcam dérive de 120 ms par heure sans correction (P-06) |
+| Mixage | 200 ms après le temps réel, pour attendre les blocs en retard |
+| Changement de périphérique | Erreur 0x88890004 : silence, nouvelle tentative toutes les 500 ms, message (REC-10). Débranchement vérifié par P-06 |
+| Webcam | `MediaCapture` et `MediaFrameReader` |
+| Clics et touches | Raw Input, actif seulement si l'option l'est |
+| Découpe | Source Reader vers Sink Writer avec réencodage, précis à l'image |
+| GIF | Encodeur WIC avec délais et boucle ; cadence réduite à 10 ou 15 images/s |
+
+**Arrêt brutal (REC-06).** Écriture en MP4 fragmenté (`MFTranscodeContainerType_FMPEG4`) : après un processus tué à 5 minutes, les 18 000 images sont relues, alors qu'un MP4 classique est illisible (P-05). La durée annoncée par un fichier fragmenté est fausse ; à l'arrêt comme à la récupération, les flux sont recopiés sans réencodage dans un MP4 classique. L'original n'est supprimé qu'après relecture de la copie ; si la place manque, il est gardé tel quel.
+
+**Images.** Un `IMFMediaBuffer` neuf par image, seules les textures sont réutilisées : sinon l'encodeur logiciel reçoit l'image précédente. Aucune image B (`CODECAPI_AVEncMPVDefaultBPictureCount = 0`) : elles retardent la vidéo de 33 ms. `MinUpdateInterval` à 10 ms pour 60 images/s.
+
+**Disque plein.** Espace libre contrôlé toutes les 5 s ; arrêt propre sous 500 Mo.
+
+**File d'attente.** Douze textures au plus en cours d'encodage, nombre utilisé sans perte par P-05. Si aucune n'est libre, l'image est abandonnée et comptée (NFR-03) ; le son n'est jamais abandonné.
+
+## 8. Write
+
+### 8.1 Modèle du document
+
+```mermaid
+classDiagram
+    class CrowDocument {
+        int FormatVersion
+        ImageRef Source
+        PixelRect Crop
+        ImmutableList~Annotation~ Items
+    }
+    class Annotation {
+        <<abstract>>
+        Guid Id
+        Style Style
+    }
+    class Arrow
+    class Shape
+    class TextNote
+    class Step
+    class Stroke
+    class Redaction
+    class Effect
+    class Connector {
+        Guid? From
+        Guid? To
+    }
+    CrowDocument *-- Annotation
+    Annotation <|-- Arrow
+    Annotation <|-- Shape
+    Annotation <|-- TextNote
+    Annotation <|-- Step
+    Annotation <|-- Stroke
+    Annotation <|-- Redaction
+    Annotation <|-- Effect
+    Annotation <|-- Connector
+```
+
+- Enregistrements (`record`) **immuables**. Coordonnées en pixels de l'image source, en `double`.
+- L'ordre de la liste est l'ordre d'affichage. Le numéro d'une étape est calculé depuis cet ordre, jamais stocké.
+- Les types de M4 (`Connector`, bulle, tampon, image, groupe) sont ajoutés en M4, pas avant.
+
+### 8.2 Annulation
+
+L'historique est une liste de `CrowDocument`. Les versions partagent leurs éléments inchangés : une étape coûte quelques références. Un glisser ne produit qu'une étape, au relâchement. Pas de classe de commande par action.
+
+Les opérations qui créent une nouvelle image (WRT-20) ajoutent un fichier d'image temporaire plutôt que de garder chaque version en mémoire.
+
+### 8.3 Rendu unique
+
+`DocumentRenderer.Draw(DrawingContext, CrowDocument)` sert à l'écran et à l'export. L'export passe par `RenderTargetBitmap` à 96 ppp, à l'échelle 1 : une unité vaut un pixel.
+
+Ordre : image source, effets (flou, pixellisation), annotations, **masques opaques en dernier**. Un masque ne peut donc pas être recouvert par un contenu situé en dessous de lui, et son rectangle est aligné sur des pixels entiers, sans lissage des bords.
+
+Les effets sont calculés une fois par zone puis mis en cache.
+
+### 8.4 Export et masquage
+
+1. Rendu aplati dans une image neuve.
+2. Encodage sans métadonnée ni vignette.
+3. Écriture dans un fichier temporaire, puis remplacement.
+
+Garanties de WRT-06 : l'original n'est jamais transmis à l'encodeur. Le flou et la pixellisation peuvent parfois être inversés ; l'interface le précise et recommande le masque.
+
+**Purge (WRT-27)** : supprime de l'image source les pixels masqués et ceux hors du recadrage, retire les anciennes images du projet et vide l'historique. Action confirmée, irréversible. Elle vise les fichiers de CROW, pas les sauvegardes ni les copies faites ailleurs.
+
+**Presse-papiers** : formats image standard et PNG, avec nouvelles tentatives si le presse-papiers est occupé. `CanUploadToCloudClipboard = 0` évite la synchronisation entre appareils sans retirer l'image de l'historique local ([documentation](https://learn.microsoft.com/en-us/windows/win32/dataxchg/clipboard-formats)).
+
+## 9. Format de projet et stockage
+
+### 9.1 Fichier `.crow`
+
+Archive ZIP lue et écrite avec `System.IO.Compression` et `System.Text.Json` :
+
+| Entrée | Contenu |
+|---|---|
+| `document.json` | `formatVersion`, date, annotations, recadrage, étiquettes |
+| `images/<sha256>.png` | Images sources |
+| `preview.png` | Vignette **aplatie**, masques compris |
+
+- **Version** : entier, 1 au départ. Une version plus récente que celle de l'application est refusée avec un message, sans écriture.
+- **Migration** : une fonction `JsonNode → JsonNode` par version, appliquées en chaîne à l'ouverture. L'ancien fichier n'est remplacé qu'à l'enregistrement.
+- **Contrôles à la lecture** : seules les entrées attendues sont lues, sans extraction sur disque ; document limité à 50 Mo, image à 32 768 pixels par côté et 200 mégapixels.
+
+### 9.2 Emplacements
+
+| Donnée | Emplacement |
+|---|---|
+| Projets et vidéos | `%LOCALAPPDATA%\CROW\Library\`, modifiable |
+| Réglages | `%LOCALAPPDATA%\CROW\settings.json` |
+| Journaux | `%LOCALAPPDATA%\CROW\logs\`, 5 fichiers de 1 Mo |
+| Temporaires | `%LOCALAPPDATA%\CROW\temp\`, vidé au démarrage après récupération |
+
+Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser, ce qui contredirait la promesse locale.
+
+- **Sauvegarde automatique** : 2 s après la dernière modification, dans un fichier temporaire, puis `File.Replace`.
+- **Récupération** : un fichier marqueur signale une session active ; présent au démarrage, il déclenche la proposition de reprise.
+- **Bibliothèque** : les fichiers `.crow` font foi. L'index est en mémoire, avec un cache JSON reconstruisible. Plafond visé : 10 000 éléments ; au-delà, SQLite.
+- **Réglages illisibles** : fichier renommé en `.bak`, valeurs par défaut, message.
+
+## 10. Fils d'exécution et ressources
+
+| Fil | Travail | Règle |
+|---|---|---|
+| Interface (STA) | Fenêtres, raccourcis, éditeur | Aucune attente de plus de 50 ms |
+| Pool .NET | Encodage d'images, sauvegarde, OCR, UI Automation | Reçoit des données immuables ou des images gelées (`Freeze()`) |
+| Vidéo | Images WGC (`CreateFreeThreaded`), composition, envoi | Contexte D3D immédiat partagé avec les rappels WGC, protégé par `SetMultithreadProtected` |
+| Audio | Un par source, plus le mixage | Jamais bloqué par la vidéo |
+
+**Ressources GPU**
+- Un `ID3D11Device` par processus, créé à la première utilisation et recréé après `DEVICE_REMOVED`.
+- Chaque image WGC est libérée dès sa copie ; toute ressource native est en `using`.
+- L'image figée de trois écrans (2560 × 1440, 3440 × 1440, 2560 × 1440) pèse environ 49 Mo en 32 bits. Elle est libérée à la fermeture du sélecteur.
+- À la fermeture aussi, chaque fenêtre de sélection perd son image et passe à 1 × 1 pixel. Sans cela, l'application garde environ 280 Mo au repos au lieu de 137 (P-02, cible NFR-02 : 150).
+- Les pixels figés sont en mémoire native (`FrozenScreen`), rendue dès la fermeture du sélecteur sans attendre le ramasse-miettes. Une image WPF n'est créée que pour l'affichage et pour la zone découpée.
+- Quand le sélecteur est fermé et l'application inactive, le périphérique graphique est rendu et le ramasse-miettes forcé : les images WPF ne rendent leur mémoire native qu'à leur finalisation. L'appui suivant recrée le périphérique pour environ 10 ms (T-105 : p95 141 ms ; mémoire au repos 153 à 163 Mo, à reprendre en T-118).
+- Perte du périphérique pendant un enregistrement : finalisation du fichier, message, pas de reprise automatique.
+
+## 11. Erreurs, journal et sécurité
+
+**Erreurs.** Une opération échouée est interceptée au niveau de l'action (capturer, exporter, enregistrer) : message en français avec cause et geste possible, détail technique au journal. Une exception imprévue déclenche une sauvegarde du document ouvert avant la fermeture.
+
+**Thème.** Cinq thèmes tirés de `branding/charte.html` : Plume, Encre, Ambre, et deux à une seule couleur. « Automatique », par défaut, choisit Plume ou Encre selon Windows. Chacun pose une dizaine de couleurs (`Shell/Theme.cs`) sur les styles Windows 11 fournis par `ThemeMode`, API de WPF encore marquée expérimentale. Le contraste élevé de Windows passe avant la charte.
+
+**Journal.** Le message des exceptions est omis, car il contient souvent un chemin ou un nom de document ; restent le type, le code et la pile d'appels. Version, configuration des écrans, durées, codes d'erreur. Jamais de titre de fenêtre, chemin utilisateur, texte reconnu, touche ni image.
+
+| Menace | Réponse |
+|---|---|
+| Secret retrouvé dans un export masqué | Aplatissement et tests sur les octets (WRT-06) |
+| Secret conservé dans le projet | Vignette aplatie, purge proposée, avertissement au partage d'un `.crow` |
+| Frappe d'un mot de passe filmée | Par défaut, seules les combinaisons avec `Ctrl`, `Alt` ou `Win` et les touches de fonction sont affichées ; le mode complet exige une confirmation. Rien n'est écrit sur disque hors de la vidéo |
+| Hook clavier perçu comme un espion, ou détourné | Seule `Impr. écran` est examinée ; aucune touche conservée ; code isolé dans un seul fichier |
+| Relais administrateur détourné pour obtenir des droits | Aucune entrée hors des combinaisons autorisées, code natif, dossier protégé en écriture ; s'il est compromis par un bogue, le § 5 borne ce qu'il sait faire |
+| Programme ordinaire se faisant passer pour CROW auprès du relais (fenêtre du même nom, mutex pris d'avance) | Il ne reçoit qu'un numéro de combinaison et le droit de passer au premier plan ; au pire `Impr. écran` cesse de marcher. Accepté (revue T-121) |
+| Relais remplacé avant son installation | Le script de développement `installer/relay.ps1` copie le relais depuis le dépôt, modifiable sans droits : à n'utiliser que sur le poste de développement. L'installeur, qui embarque le relais compilé, le remplace (T-119) |
+| Enregistrement à l'insu de l'utilisateur | Indicateur permanent, pas de démarrage sans action |
+| Fichier `.crow` piégé | Contrôles du § 9.1, aucun code ni chemin dans le format |
+| Fuite réseau | Aucun code réseau (NFR-08) |
+
+## 12. Dépôt
+
+```text
+CROW/
+├─ Crow.slnx
+├─ docs/                  PRD, ARCHITECTURE, ROADMAP, PLAN, SPIKES
+├─ installer/crow.iss
+├─ spikes/                prototypes M0, hors de l'application
+├─ src/Crow/
+│  ├─ Crow.csproj         app.manifest, NativeMethods.txt
+│  ├─ App.xaml(.cs)
+│  ├─ Shell/  Trigger/  Capture/  Overlay/  Write/  Library/
+│  ├─ Record/             à partir de M2
+│  └─ Resources/          Strings.resx, thèmes, icônes
+├─ src/Crow.Relay/        relais administrateur, Native AOT
+└─ tests/Crow.Tests/
+```
+
+## 13. Distribution
+
+- **Publication** : `win-x64`, autonome, ReadyToRun (premier appui plus court, P-02), sans élagage (non pris en charge par WPF, à vérifier pour .NET 10).
+- **Installeur** : Inno Setup, dans `Program Files`, avec accord administrateur : le relais l'exige. CROW lui-même tourne sans droits particuliers.
+- **Signature** : aucune pour l'usage personnel ; SmartScreen peut avertir à l'installation. Certificat nécessaire avant toute diffusion.
+- **Mise à jour** : nouvelle installation par-dessus. Aucune vérification en ligne.
+- **Désinstallation** : retire le relais, sa tâche planifiée et le lancement au démarrage, demande s'il faut conserver la bibliothèque (oui par défaut).
+
+## 14. Décisions
+
+| N° | Contexte | Choix | Rejeté | Conséquence |
+|---|---|---|---|---|
+| D-01 | Pile | .NET 10 + WPF | WinUI 3, Electron | Interop pour la capture et la vidéo |
+| D-02 | Structure | Un exécutable, un projet | Un projet par pilier | Discipline de dépendances par convention |
+| D-03 | Contenu éphémère | Figer puis afficher | Overlay transparent sur l'écran vivant | Environ 49 Mo le temps du choix |
+| D-04 | Annulation | Versions immuables | Patron Commande | Le modèle doit rester immuable |
+| D-05 | Rendu | Un seul, WPF, pour écran et export | Skia pour l'export | Export sur processeur, acceptable pour une image |
+| D-06 | Vidéo | Media Foundation | FFmpeg | Pas de codec à distribuer, API plus verbeuse |
+| D-07 | Incrustations | Composées par CROW | Filmées à l'écran | Résultat identique pour fenêtre, zone et écran |
+| D-08 | Stockage | Fichiers `.crow` | Base SQLite | Recherche limitée à environ 10 000 éléments |
+| D-09 | Empaquetage | Inno Setup | MSIX | Aucune sur la bordure WGC, retirée sans MSIX (P-04) |
+| D-10 | Masquage | Masque opaque distinct du flou | Flou présenté comme protection | Deux outils à expliquer |
+| D-11 | `Impr. écran` | Hook clavier, réglage Windows intact | `RegisterHotKey` et modification du registre | Relais nécessaire devant un programme administrateur |
+| D-12 | Format pendant l'enregistrement | MP4 fragmenté, recopié à l'arrêt | MP4 classique, segments de 10 s | Espace doublé le temps de la recopie |
+| D-13 | Fenêtres administrateur | Relais séparé, minimal | CROW en administrateur, `uiAccess` | Installation avec accord administrateur, second processus |
+
+## 15. Tests
+
+**Automatisés** (`dotnet test --solution Crow.slnx`)
+- Géométrie : coordonnées négatives, sélections sur plusieurs écrans, conversions d'échelle.
+- Document : 200 annulations et rétablissements, numérotation, aller-retour JSON, migrations, fichiers corrompus.
+- Rendu : comparaison à des images de référence, avec tolérance pour le texte.
+- **Masquage** : après export, chaque pixel de la zone vaut la couleur du masque ; les blocs PNG et segments JPG sont limités à une liste autorisée.
+- Conversion HDR sur valeurs synthétiques ; assemblage du défilement sur images enregistrées.
+- Horloge d'enregistrement : pauses, silences et périphérique qui dérive, sur blocs audio synthétiques, sans matériel.
+- Décision du hook (consommer, laisser passer, action) : fonction pure testée pour chaque combinaison de modificateurs.
+
+**Manuels, sur matériel réel**
+
+| Vérification | Configuration |
+|---|---|
+| Échelles mixtes, écran à gauche | Trois écrans du poste, l'un passé à 150 % |
+| HDR | Écran principal du poste, à deux réglages de luminosité SDR |
+| Encodage matériel et repli | NVIDIA, Intel, puis matériel désactivé |
+| Dérive audio | 60 minutes, métronome |
+| Menus, UAC, vidéo DRM, fenêtre administrateur | Windows 11 24H2 |
+| Arrêt brutal, disque plein | Processus tué ; volume virtuel de petite taille |
+
+## 16. Couverture des dix contraintes
+
+| Contrainte | Section | Prototype | Repli |
+|---|---|---|---|
+| 1. `Impr. écran` | 5 | P-01, conclu | Autre raccourci, icône de notification |
+| 2. Écrans multiples | 4.2 | P-02, conclu | Sans objet |
+| 3. HDR | 4.3 | P-03, conclu | `BitBlt` avec avertissement, exact pour le contenu SDR seulement |
+| 4. WGC, bordure, curseur, exclusion | 4.1, 6 | P-04, conclu | Bordure acceptée, icône seule |
+| 5. Cas refusés | 4.4 | P-02 et P-04, conclus | Avertissement sur image noire |
+| 6. Contenu éphémère | 3.1 | P-02, conclu | Capture retardée |
+| 7. Vidéo | 7 | P-05 et P-06, conclus | Encodage logiciel |
+| 8. Masquage irréversible | 8.4 | Tests automatisés | — |
+| 9. Vie privée | 6, 11 | — | — |
+| 10. Licences | 2 | — | — |
+
+**Curseur** : WGC permet de l'inclure ou non (`IsCursorCaptureEnabled`). Pour l'image, CROW capture sans curseur et mémorise sa forme et sa position, ce qui permettra de l'ajouter après coup (CAP-14).
+
+## 17. Hypothèses
+
+- Windows 11 24H2 (build 26100) est la version minimale testée.
+- Configuration de référence : RTX 4070 Ti SUPER, Intel UHD 770, trois écrans à 100 %, dont un en coordonnées négatives (x = −2560) et le principal en mode HDR.
+- L'OCR Windows fonctionne sans empaquetage : constaté sur ce poste (français et anglais installés, limite de 10 000 pixels par côté).

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AppName" xml:space="preserve"><value>CROW</value></data>
+  <data name="TrayCapture" xml:space="preserve"><value>_Capturer</value></data>
+  <data name="TrayRecent" xml:space="preserve"><value>Captures _récentes</value></data>
+  <data name="TrayNoRecent" xml:space="preserve"><value>Aucune capture récente</value></data>
+  <data name="TraySettings" xml:space="preserve"><value>_Réglages…</value></data>
+  <data name="TrayQuit" xml:space="preserve"><value>_Quitter CROW</value></data>
+  <data name="SettingsTitle" xml:space="preserve"><value>Réglages de CROW</value></data>
+  <data name="SettingsGeneral" xml:space="preserve"><value>Général</value></data>
+  <data name="SettingsVersion" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="SettingsPrivacy" xml:space="preserve"><value>CROW travaille uniquement sur cet ordinateur. Le journal ne contient ni image, ni texte, ni nom de fichier.</value></data>
+  <data name="SettingsOpenLogs" xml:space="preserve"><value>_Ouvrir le dossier du journal</value></data>
+  <data name="SettingsClose" xml:space="preserve"><value>Fermer</value></data>
+  <data name="SettingsResetTitle" xml:space="preserve"><value>Réglages réinitialisés</value></data>
+  <data name="SettingsResetText" xml:space="preserve"><value>Le fichier de réglages était illisible. Les valeurs par défaut sont utilisées et l'ancien fichier est conservé sous le nom settings.json.bak.</value></data>
+  <data name="SettingsLockedText" xml:space="preserve"><value>Les réglages n'ont pas pu être lus. Les valeurs par défaut sont utilisées pour cette session.</value></data>
+  <data name="UnexpectedError" xml:space="preserve"><value>Une erreur imprévue oblige CROW à se fermer. Le détail technique est dans le journal.</value></data>
+  <data name="KeyPrintScreen" xml:space="preserve"><value>Impr. écran</value></data>
+  <data name="KeyControl" xml:space="preserve"><value>Ctrl</value></data>
+  <data name="KeyShift" xml:space="preserve"><value>Maj</value></data>
+  <data name="KeyAlt" xml:space="preserve"><value>Alt</value></data>
+  <data name="KeyWindows" xml:space="preserve"><value>Win</value></data>
+  <data name="ActionCapture" xml:space="preserve"><value>Capturer</value></data>
+  <data name="ActionLastRegion" xml:space="preserve"><value>Reprendre la dernière zone</value></data>
+  <data name="SettingsHotkeys" xml:space="preserve"><value>Raccourcis</value></data>
+  <data name="HotkeyHint" xml:space="preserve"><value>Cliquez sur un raccourci, puis appuyez sur les touches voulues. Échap annule.</value></data>
+  <data name="HotkeyNone" xml:space="preserve"><value>Aucun</value></data>
+  <data name="HotkeyPress" xml:space="preserve"><value>Appuyez sur les touches…</value></data>
+  <data name="HotkeyClear" xml:space="preserve"><value>Retirer</value></data>
+  <data name="HotkeyClearFor" xml:space="preserve"><value>Retirer le raccourci : {0}</value></data>
+  <data name="HotkeyUnusable" xml:space="preserve"><value>{0} ne peut pas servir seul : ajoutez Ctrl, Alt ou Win. L'ancien raccourci reste actif.</value></data>
+  <data name="HotkeyReserved" xml:space="preserve"><value>{0} est réservé à Windows. L'ancien raccourci reste actif.</value></data>
+  <data name="HotkeyUsedByCrow" xml:space="preserve"><value>{0} sert déjà à « {1} ». L'ancien raccourci reste actif.</value></data>
+  <data name="HotkeyUsedElsewhere" xml:space="preserve"><value>{0} est déjà pris par une autre application. L'ancien raccourci reste actif.</value></data>
+  <data name="HotkeyStartTitle" xml:space="preserve"><value>Raccourci indisponible</value></data>
+  <data name="HotkeyStartText" xml:space="preserve"><value>{0} est déjà pris par une autre application. Choisissez-en un autre dans les réglages de CROW.</value></data>
+  <data name="SettingsSaveError" xml:space="preserve"><value>Les réglages n'ont pas pu être enregistrés. Le changement reste actif jusqu'à la fermeture de CROW.</value></data>
+  <data name="NotReadyText" xml:space="preserve"><value>Cette action n'est pas encore disponible.</value></data>
+  <data name="SettingsTheme" xml:space="preserve"><value>_Thème</value></data>
+  <data name="ThemeAuto" xml:space="preserve"><value>Automatique, selon Windows</value></data>
+  <data name="ThemePlume" xml:space="preserve"><value>Plume, clair</value></data>
+  <data name="ThemeInk" xml:space="preserve"><value>Encre, sombre</value></data>
+  <data name="ThemeAmber" xml:space="preserve"><value>Ambre</value></data>
+  <data name="ThemeMonoInk" xml:space="preserve"><value>Une couleur, encre sur blanc</value></data>
+  <data name="ThemeMonoWhite" xml:space="preserve"><value>Une couleur, blanc sur encre</value></data>
+  <data name="CaptureFailedTitle" xml:space="preserve"><value>Capture impossible</value></data>
+  <data name="CaptureFailedText" xml:space="preserve"><value>Windows refuse la capture pour l'instant, par exemple pendant une demande d'autorisation. Réessayez dans un instant.</value></data>
+  <data name="ClipboardBusyText" xml:space="preserve"><value>Le presse-papiers est occupé par une autre application. Recommencez la capture.</value></data>
+</root>

@@ -1,0 +1,130 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using Crow.Resources;
+using Crow.Overlay;
+using Crow.Shell;
+using Crow.Trigger;
+using Microsoft.Win32;
+using Windows.Win32;
+
+namespace Crow;
+
+public partial class App : Application
+{
+    static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CROW");
+    internal static readonly string LogFolder = Path.Combine(Folder, "logs");
+    static readonly string SettingsPath = Path.Combine(Folder, "settings.json");
+
+    EventWaitHandle? showSettings;
+    TrayIcon? tray;
+    HotkeyService? hotkeys;
+    SettingsWindow? settingsWindow;
+    SelectionSession? selector;
+
+    internal static Settings Settings { get; private set; } = new();
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        // Un seul objet, propre à la session Windows : son existence désigne l'instance active, son signal lui demande d'ouvrir les réglages.
+        bool first;
+        try { showSettings = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\CROW.ShowSettings", out first); }
+        catch (UnauthorizedAccessException) { first = false; } // instance existante lancée en administrateur
+        if (!first)
+        {
+            PInvoke.AllowSetForegroundWindow(PInvoke.ASFW_ANY);
+            showSettings?.Set();
+            Shutdown();
+            return;
+        }
+
+        Log.Start(LogFolder);
+        DispatcherUnhandledException += (_, x) =>
+        {
+            x.Handled = true;
+            Log.Error("Exception imprévue", x.Exception);
+            tray?.Dispose();
+            MessageBox.Show(Strings.UnexpectedError, Strings.AppName, MessageBoxButton.OK, MessageBoxImage.Error);
+            Environment.Exit(1);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, x) => Log.Error("Exception imprévue hors du fil d'interface", (Exception)x.ExceptionObject);
+        TaskScheduler.UnobservedTaskException += (_, x) => { Log.Error("Tâche en échec", x.Exception); x.SetObserved(); };
+        Log.Info($"Démarrage {typeof(App).Assembly.GetName().Version?.ToString(3)}, {RuntimeInformation.OSDescription}, {RuntimeInformation.FrameworkDescription}");
+
+        (Settings, var state) = Settings.Load(SettingsPath);
+        Palette.Apply(Settings.Theme);
+        SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
+        tray = new TrayIcon(() => Run(HotkeyAction.Capture), ShowSettings, Shutdown);
+        selector = new SelectionSession(Copy);
+        selector.Prepare();
+        ThreadPool.RegisterWaitForSingleObject(showSettings!, (_, _) => Dispatcher.BeginInvoke(ShowSettings), null, Timeout.Infinite, executeOnlyOnce: false);
+        hotkeys = new HotkeyService(Run);
+        foreach (var action in Enum.GetValues<HotkeyAction>())
+            if (Settings.HotkeyOf(action) is { } hotkey && hotkeys.Set(action, hotkey) is var result and not HotkeyResult.Ok)
+            {
+                Log.Info($"Raccourci refusé : {action}, {result}");
+                tray.Notify(Strings.HotkeyStartTitle, string.Format(Strings.HotkeyStartText, hotkey.Display()));
+            }
+        if (state != SettingsState.Ok) tray.Notify(Strings.SettingsResetTitle, state == SettingsState.Reset ? Strings.SettingsResetText : Strings.SettingsLockedText);
+    }
+
+    // Mode clair ou sombre, ou contraste élevé, changé dans Windows.
+    void OnPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Accessibility or UserPreferenceCategory.Color) Dispatcher.BeginInvoke(() => Palette.Apply(Settings.Theme));
+    }
+
+    async void Run(HotkeyAction action)
+    {
+        if (action != HotkeyAction.Capture) { tray!.Notify(SettingsWindow.NameOf(action), Strings.NotReadyText); return; } // T-107
+        try { await selector!.Open(); }
+        catch (Exception e)
+        {
+            Log.Error("Capture", e);
+            tray!.Notify(Strings.CaptureFailedTitle, Strings.CaptureFailedText);
+        }
+    }
+
+    // Provisoire : l'éditeur prendra le relais en T-110.
+    void Copy(System.Windows.Media.Imaging.BitmapSource image)
+    {
+        try { Clipboard.SetImage(image); }
+        catch (COMException e)
+        {
+            Log.Error("Presse-papiers", e);
+            tray!.Notify(Strings.CaptureFailedTitle, Strings.ClipboardBusyText);
+        }
+    }
+
+    /// <summary>Enregistre les réglages. Faux si le fichier n'a pas pu être écrit.</summary>
+    internal static bool Update(Settings settings)
+    {
+        Settings = settings;
+        try { settings.Save(SettingsPath); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Réglages non enregistrés", e); return false; }
+    }
+
+    void ShowSettings()
+    {
+        if (settingsWindow is null)
+        {
+            settingsWindow = new SettingsWindow(hotkeys!);
+            settingsWindow.Closed += (_, _) => settingsWindow = null;
+            settingsWindow.Show();
+        }
+        if (settingsWindow.WindowState == WindowState.Minimized) settingsWindow.WindowState = WindowState.Normal;
+        settingsWindow.Activate();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (tray is not null) Log.Info("Arrêt");
+        SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
+        hotkeys?.Dispose();
+        selector?.Dispose();
+        tray?.Dispose();
+        base.OnExit(e);
+    }
+}

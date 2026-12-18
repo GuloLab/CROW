@@ -1,0 +1,131 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Crow.Resources;
+using Crow.Trigger;
+
+namespace Crow.Shell;
+
+public partial class SettingsWindow : Window
+{
+    readonly HotkeyService hotkeys;
+    readonly Dictionary<HotkeyAction, Button> fields = [];
+    HotkeyAction? recording;
+
+    public SettingsWindow(HotkeyService hotkeys)
+    {
+        this.hotkeys = hotkeys;
+        InitializeComponent();
+        VersionText.Text = string.Format(Strings.SettingsVersion, typeof(App).Assembly.GetName().Version?.ToString(3));
+        ThemeBox.ItemsSource = new[] { Strings.ThemeAuto, Strings.ThemePlume, Strings.ThemeInk, Strings.ThemeAmber, Strings.ThemeMonoInk, Strings.ThemeMonoWhite }; // ordre d'AppTheme
+        ThemeBox.SelectedIndex = (int)App.Settings.Theme;
+        ShowLogo();
+        SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
+        foreach (var action in Enum.GetValues<HotkeyAction>()) AddRow(action);
+        Deactivated += (_, _) => StopRecording();
+        Closed += (_, _) => StopRecording();
+    }
+
+    public static string NameOf(HotkeyAction action) => action == HotkeyAction.Capture ? Strings.ActionCapture : Strings.ActionLastRegion;
+
+    void AddRow(HotkeyAction action)
+    {
+        int row = HotkeyGrid.RowDefinitions.Count;
+        HotkeyGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var field = fields[action] = new Button { MinWidth = 200, Margin = new Thickness(0, 4, 8, 4) };
+        var clear = new Button { Content = Strings.HotkeyClear, Margin = new Thickness(0, 4, 0, 4) };
+        AutomationProperties.SetName(clear, string.Format(Strings.HotkeyClearFor, NameOf(action)));
+        field.Click += (_, _) => StartRecording(action);
+        field.PreviewKeyDown += OnFieldKey;
+        field.LostKeyboardFocus += (_, _) => { if (recording == action) StopRecording(); };
+        clear.Click += (_, _) => Choose(action, null);
+        UIElement[] cells = [new TextBlock { Text = NameOf(action), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap }, field, clear];
+        for (int column = 0; column < cells.Length; column++)
+        {
+            Grid.SetRow(cells[column], row);
+            Grid.SetColumn(cells[column], column);
+            HotkeyGrid.Children.Add(cells[column]);
+        }
+        ShowHotkey(action);
+    }
+
+    void ShowHotkey(HotkeyAction action)
+    {
+        string text = hotkeys[action]?.Display() ?? Strings.HotkeyNone;
+        fields[action].Content = text;
+        AutomationProperties.SetName(fields[action], $"{NameOf(action)}, {text}");
+    }
+
+    void StartRecording(HotkeyAction action)
+    {
+        StopRecording();
+        recording = action;
+        HotkeyMessage.Text = "";
+        fields[action].Content = Strings.HotkeyPress;
+        AutomationProperties.SetName(fields[action], Strings.HotkeyPress);
+        hotkeys.Recorder = h => Choose(action, h); // Impr. écran et les raccourcis déjà actifs n'arrivent pas jusqu'à la fenêtre
+    }
+
+    void StopRecording()
+    {
+        if (recording is not { } action) return;
+        recording = null;
+        hotkeys.Recorder = null;
+        ShowHotkey(action);
+    }
+
+    void OnFieldKey(object sender, KeyEventArgs e)
+    {
+        if (recording is not { } action) return;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.Tab && Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift) return; // changer de champ annule la saisie
+        e.Handled = true;
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin || e.IsRepeat) return;
+        if (key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None) StopRecording();
+        else Choose(action, new Hotkey(Keyboard.Modifiers, key));
+    }
+
+    void Choose(HotkeyAction action, Hotkey? hotkey)
+    {
+        var result = hotkeys.Set(action, hotkey);
+        string name = hotkey?.Display() ?? "";
+        HotkeyMessage.Text = result switch
+        {
+            HotkeyResult.Ok => App.Update(App.Settings.With(action, hotkey)) ? "" : Strings.SettingsSaveError,
+            HotkeyResult.Unusable => string.Format(Strings.HotkeyUnusable, name),
+            HotkeyResult.ReservedByWindows => string.Format(Strings.HotkeyReserved, name),
+            HotkeyResult.UsedByCrow => string.Format(Strings.HotkeyUsedByCrow, name, NameOf(hotkeys.Owner(hotkey!.Value)!.Value)),
+            _ => string.Format(Strings.HotkeyUsedElsewhere, name),
+        };
+        StopRecording();
+        ShowHotkey(action);
+    }
+
+    void OnTheme(object sender, SelectionChangedEventArgs e)
+    {
+        var theme = (AppTheme)ThemeBox.SelectedIndex;
+        if (theme == App.Settings.Theme) return;
+        Palette.Apply(theme);
+        bool saved = App.Update(App.Settings with { Theme = theme });
+        ShowLogo();
+        if (!saved) MessageBox.Show(this, Strings.SettingsSaveError, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    void ShowLogo()
+    {
+        bool mono = App.Settings.Theme is AppTheme.MonoInk or AppTheme.MonoWhite;
+        AppLogo.Visibility = mono ? Visibility.Collapsed : Visibility.Visible;
+        MonoLogo.Visibility = mono ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void OnClose(object sender, RoutedEventArgs e) => Close();
+
+    void OnOpenLogs(object sender, RoutedEventArgs e)
+    {
+        Directory.CreateDirectory(App.LogFolder);
+        Process.Start(new ProcessStartInfo(App.LogFolder) { UseShellExecute = true })?.Dispose();
+    }
+}

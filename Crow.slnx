@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Crow/Crow.csproj" />
+    <Project Path="src/Crow.Relay/Crow.Relay.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Crow.Tests/Crow.Tests.csproj" />
+  </Folder>
+</Solution>
