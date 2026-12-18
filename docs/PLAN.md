@@ -370,7 +370,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Résultat** : sur un motif aléatoire, chaque pixel masqué a la couleur du masque, bords compris, à six positions dont des fractionnaires, et même si une flèche est ajoutée après. Le test échoue bien quand l'ordre de rendu est modifié (essayé). Deux images qui ne diffèrent que sous le masque donnent le même résultat à travers un flou ou une pixellisation. Essai en Release : masque exact, reste de l'image intact. Effet redimensionné en continu : p95 6,1 ms sur 800 × 300 ; sur 3400 × 1400, 12,2 ms pour la pixellisation et 36,4 ms pour le flou.
 - **Écart** : outils dans `EditorSession`, sans `RedactTool.cs`. Un effet est calculé après la pose des masques : sinon, un flou étalerait autour d'un masque la couleur de ce qu'il cache. Corrigé grâce au test : avec des coordonnées démesurées, possibles dans un projet venu d'ailleurs, le masque disparaissait. Le flou et la pixellisation partagent un outil (`P`) ; le masque (`M`) garde sa couleur à part. L'image calculée n'est gardée que tant qu'elle est affichée, pour ne pas gonfler l'historique.
 
-### [ ] T-115 — Recadrage ∥
+### [x] T-115 — Recadrage ∥
 - **Objectif** : recadrer sans perdre l'original.
 - **Exigences** : WRT-08.
 - **Fichiers** : `Write/Tools/CropTool.cs`, `CropTests.cs`.
@@ -378,6 +378,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Étapes** : poignées, dimensions affichées, `Entrée` pour valider, action « Rétablir le cadre » ; les annotations gardent leur position.
 - **Vérification** : recadrer, annuler, rétablir ; dimensions de l'export égales au cadre.
 - **Terminé** : définition commune.
+- **Résultat** : application en Release, gestes simulés. Cadre réglé par les poignées : l'image copiée fait 400 × 350, comme le cadre, et ses pixels, flèche comprise, sont ceux de l'image entière. Annuler, rétablir et « Rétablir le cadre » rendent les bonnes dimensions ; l'image d'origine est retrouvée à l'identique. À 381 % de zoom, l'image ne bouge pas quand on entre dans le recadrage. Le cadre est gardé par le format de projet ; l'enregistrement et la réouverture viennent avec T-117.
+- **Écart** : outil dans `EditorSession`, sans `CropTool.cs`. Changer d'outil, copier ou annuler valide d'abord le cadre, comme une saisie de texte ; `Échap` l'abandonne. Les flèches du clavier déplacent le cadre ; le redimensionner sans souris est à voir dans T-118.
 
 ### [ ] T-116 — Copie, export, glisser-déposer
 - **Objectif** : sortir l'image vers toute application.
@@ -416,7 +418,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   2. Ordre de tabulation, focus visible, raccourcis d'outils affichés en infobulle.
   3. Mesurer chaque NFR de M1 ; corriger les dépassements.
   4. Mémoire au repos : 471 Mo mesurés le 18/12/2026, une minute après dix captures, pour 150 visés. Les versions de T-103 à T-108, recompilées, donnent la même valeur ; T-105 avait relevé 153 à 163 Mo. Cause inconnue ; des mises à jour de Windows ont été installées ce jour-là. Remesurer d'abord après la mise à jour 26H2. Les gros blocs ont la taille des images d'écran.
-  5. Poser et choisir une annotation sans souris.
+  5. Poser et choisir une annotation sans souris, redimensionner le cadre de recadrage.
 - **Vérification** : parcours complet sans souris ; test de contraste ; aucun texte français trouvé dans les fichiers XAML et C# hors ressources ; tableau des mesures.
 - **Terminé** : tous les seuils sont atteints, ou l'écart est accepté par l'utilisateur.
 

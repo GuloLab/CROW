@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Crow.Capture;
 
 namespace Crow.Write;
 
@@ -15,6 +16,7 @@ public sealed class EditorCanvas : FrameworkElement
     bool fitted = true;
     Point? grabbed;
     IReadOnlyList<Point> handles = [];
+    PixelRect? frame;
 
     public EditorCanvas() => (ClipToBounds, UseLayoutRounding, Focusable, FocusVisualStyle) = (true, true, true, null);
 
@@ -22,9 +24,11 @@ public sealed class EditorCanvas : FrameworkElement
     public event Action? ViewChanged;
 
     /// <param name="handles">Poignées de l'annotation choisie, en pixels de l'image ; elles ne font pas partie du document.</param>
-    public void Show(CrowDocument document, BitmapSource source, IReadOnlyList<Point>? handles = null)
+    /// <param name="frame">Cadre en cours de réglage : le reste de l'image est assombri.</param>
+    public void Show(CrowDocument document, BitmapSource source, IReadOnlyList<Point>? handles = null, PixelRect? frame = null)
     {
-        (this.document, this.source, this.handles) = (document, source, handles ?? []);
+        if (this.document is { } old) origin += new Vector(document.Crop.X - old.Crop.X, document.Crop.Y - old.Crop.Y) * Zoom; // l'image ne bouge pas quand le cadre change
+        (this.document, this.source, this.handles, this.frame) = (document, source, handles ?? [], frame);
         Place();
     }
 
@@ -54,6 +58,8 @@ public sealed class EditorCanvas : FrameworkElement
     /// <summary>Longueur dans la surface → longueur dans l'image.</summary>
     public double ImageLength(double length) => length * Dpi / Zoom;
 
+    static readonly Brush Shade = (Brush)new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)).GetAsFrozen();
+    static readonly Pen FrameEdge = DocumentRenderer.Pen(Brushes.Black, 1), FrameDash = (Pen)new Pen(Brushes.White, 1) { DashStyle = new([4, 4], 0) }.GetAsFrozen(); // visible sur tout fond
     static readonly Pen HandleEdge = DocumentRenderer.Pen(Brushes.Black, 1.5);
     double Dpi => VisualTreeHelper.GetDpi(this).DpiScaleX;
     Point Corner => document is null ? default : new(document.Crop.X, document.Crop.Y);
@@ -80,6 +86,13 @@ public sealed class EditorCanvas : FrameworkElement
         dc.PushTransform(new MatrixTransform(Zoom / Dpi, 0, 0, Zoom / Dpi, origin.X / Dpi, origin.Y / Dpi));
         DocumentRenderer.Draw(dc, document, source);
         dc.Pop();
+        if (frame is { } f)
+        {
+            Rect all = new(FromImage(new(0, 0)), FromImage(new(document.Source.Width, document.Source.Height))), kept = new(FromImage(new(f.X, f.Y)), FromImage(new(f.Right, f.Bottom)));
+            dc.DrawGeometry(Shade, null, new GeometryGroup { Children = { new RectangleGeometry(all), new RectangleGeometry(kept) } }); // pair-impair : seulement autour du cadre
+            dc.DrawRectangle(null, FrameEdge, kept);
+            dc.DrawRectangle(null, FrameDash, kept);
+        }
         foreach (var h in handles) dc.DrawEllipse(Brushes.White, HandleEdge, FromImage(h), 5, 5); // blanc cerné de noir : visible sur tout fond
     }
 

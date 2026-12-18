@@ -1,8 +1,9 @@
 using System.Windows;
+using Crow.Capture;
 
 namespace Crow.Write;
 
-public enum Tool { Select, Arrow, Line, Rectangle, Ellipse, Text, Step, Pen, Highlighter, Redact, Effect }
+public enum Tool { Select, Arrow, Line, Rectangle, Ellipse, Text, Step, Pen, Highlighter, Redact, Effect, Crop }
 
 /// <summary>Outils au style distinct : un surligneur est large et clair, un masque est sombre.</summary>
 public enum StyleUse { Common, Highlighter, Mask }
@@ -21,6 +22,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     bool pressed, creating;
     Point from;
     double tolerance;
+    PixelRect? frame, frameBefore; // cadre en cours de réglage, et au début du geste
 
     public Tool Tool
     {
@@ -50,16 +52,19 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     /// <summary>Texte en cours de saisie. Il n'entre dans le document qu'à <see cref="Commit"/> : la saisie entière est une seule étape.</summary>
     public TextNote? Typing { get; private set; }
     public CrowDocument Document => draft ?? history.Current;
-    /// <summary>Document à l'écran : le texte en cours de saisie est montré par la zone de saisie.</summary>
-    public CrowDocument Shown => Typing is null ? Document : Document with { Items = Document.Items.RemoveAll(a => a.Id == Typing.Id) };
+    /// <summary>Cadre à régler, avec l'outil de recadrage. Il n'entre dans le document qu'à <see cref="Commit"/>.</summary>
+    public PixelRect? Frame => Tool == Tool.Crop ? frame ?? Document.Crop : null;
+    /// <summary>Document à l'écran : l'image entière pendant le recadrage ; le texte en cours de saisie est montré par la zone de saisie.</summary>
+    public CrowDocument Shown => Frame is not null ? Document with { Crop = Document.Whole } : Typing is null ? Document : Document with { Items = Document.Items.RemoveAll(a => a.Id == Typing.Id) };
     public Annotation? Selected => Typing ?? Document.Items.Find(a => a.Id == selected);
-    public bool CanUndo => history.CanUndo || draft is not null || Typing is not null;
+    public bool CanUndo => history.CanUndo || draft is not null || Typing is not null || (frame is { } f && f != Document.Crop);
     public bool CanRedo => history.CanRedo;
 
     /// <param name="tolerance">Rayon d'une poignée, en pixels de l'image.</param>
     public void Press(Point at, double tolerance)
     {
         if (pressed) return;
+        if (Tool == Tool.Crop) { PressFrame(at, tolerance); return; }
         Commit();
         (from, this.tolerance, pressed, creating) = (at, tolerance, true, false);
         if (Tool is Tool.Pen or Tool.Highlighter) // dessine toujours, même sur une annotation : en écrivant, les traits se croisent
@@ -104,6 +109,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     /// <param name="passed">Points parcourus depuis le dernier appel, <paramref name="at"/> compris : un geste rapide reste rond.</param>
     public void MoveTo(Point at, bool constrain, IEnumerable<Point>? passed = null)
     {
+        if (Tool == Tool.Crop) { MoveFrame(at, constrain); return; }
         if (pressed && creating && held is Stroke s)
         {
             held = s with { Points = constrain ? [s.Points[0], AnnotationEditing.Snap(s.Points[0], at)] : s.Points.AddRange(passed ?? [at]) };
@@ -121,6 +127,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     {
         if (!pressed) return;
         pressed = false;
+        if (Tool == Tool.Crop) return; // le cadre reste à valider
         if (creating && held is Stroke s) // pas choisi : le trait suivant ne doit pas le déplacer
         {
             draft = history.Current with { Items = history.Current.Items.Add(s with { Points = AnnotationEditing.Simplify(s.Points, 0.5) }) };
@@ -135,8 +142,50 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     /// <summary>Échap : abandonne le geste, sinon la sélection.</summary>
     public void Cancel()
     {
-        if (pressed) (pressed, draft) = (false, null);
+        if (pressed) (pressed, draft, frame) = (false, null, frameBefore);
+        else if (Tool == Tool.Crop) { frame = null; Tool = Tool.Select; }
         else { Commit(); selected = null; }
+    }
+
+    static Shape Outline(PixelRect r) => new(ShapeKind.Rectangle, new(r.X, r.Y), new(r.Right, r.Bottom)) { Style = new(default, 0) };
+
+    void PressFrame(Point at, double tolerance)
+    {
+        (from, this.tolerance, pressed, creating, frameBefore) = (at, tolerance, true, false, frame);
+        handle = HandleAt(at, tolerance);
+        held = Outline(Frame!.Value);
+        if (handle >= 0 || FrameMoves(at)) return;
+        var p = Within(at);
+        held = new Shape(ShapeKind.Rectangle, p, p) { Style = Style };
+        (creating, handle) = (true, held.Handles().Count - 1);
+    }
+
+    /// <summary>Ce point saisit le cadre entier. Un cadre qui prend toute l'image n'a nulle part où aller : on en trace un autre.</summary>
+    public bool FrameMoves(Point at) => Frame is { } f && f != Document.Whole && f.Contains((int)Math.Floor(at.X), (int)Math.Floor(at.Y));
+
+    void MoveFrame(Point at, bool constrain)
+    {
+        if (!pressed || held is not Shape s || (frame == frameBefore && (at - from).Length < tolerance / 2)) return;
+        if (handle < 0) { ShiftFrame(new((int)s.From.X, (int)s.From.Y, (int)(s.To.X - s.From.X), (int)(s.To.Y - s.From.Y)), at - from); return; }
+        var r = DocumentRenderer.PixelBox((Shape)s.Resize(handle, Within(at), constrain));
+        var now = new PixelRect((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height).Intersect(Document.Whole);
+        if (!now.IsEmpty) frame = now; // jamais moins d'un pixel
+    }
+
+    void ShiftFrame(PixelRect r, Vector by) => frame = r with
+    {
+        X = (int)Math.Clamp(Math.Round(r.X + by.X), 0, Document.Source.Width - r.Width),
+        Y = (int)Math.Clamp(Math.Round(r.Y + by.Y), 0, Document.Source.Height - r.Height),
+    };
+
+    Point Within(Point p) => new(Math.Clamp(Math.Round(p.X), 0, Document.Source.Width), Math.Clamp(Math.Round(p.Y), 0, Document.Source.Height));
+
+    /// <summary>Reprend l'image entière.</summary>
+    public void ResetFrame()
+    {
+        if (pressed || Tool != Tool.Crop) return;
+        frame = Document.Whole;
+        Commit();
     }
 
     /// <summary>Ouvre la saisie d'un texte, nouveau ou déjà posé.</summary>
@@ -165,13 +214,19 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     /// <summary>Déplacement au clavier. Une touche maintenue reste un seul geste, jusqu'à <see cref="Commit"/>.</summary>
     public void Nudge(Vector by)
     {
-        if (!pressed && Typing is null && Selected is { } item) draft = With(item.Move(by));
+        if (!pressed && Frame is { } f) ShiftFrame(f, by);
+        else if (!pressed && Typing is null && Selected is { } item) draft = With(item.Move(by));
     }
 
-    /// <summary>Fin d'un geste au clavier ou d'une saisie. Un texte vide disparaît.</summary>
+    /// <summary>Fin d'un geste au clavier, d'une saisie ou d'un recadrage. Un texte vide disparaît.</summary>
     public void Commit()
     {
         if (pressed) return;
+        if (frame is { } f)
+        {
+            frame = null;
+            if (f != history.Current.Crop) history.Add(history.Current with { Crop = f });
+        }
         if (Typing is { } note)
         {
             Typing = null;
@@ -214,11 +269,13 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     public void Undo() { if (pressed) return; Commit(); history.Undo(); TakeStyle(); }
     public void Redo() { if (pressed) return; Commit(); history.Redo(); TakeStyle(); }
 
+    /// <summary>Poignées à l'écran : celles du cadre à régler, ou de l'annotation choisie.</summary>
+    public IReadOnlyList<Point> Handles => Frame is { } f ? Outline(f).Handles() : Typing is null && Selected is { } item ? item.Handles() : [];
+
     /// <summary>Poignée sous ce point, ou -1.</summary>
     public int HandleAt(Point at, double tolerance)
     {
-        if (Typing is not null || Selected is not { } item) return -1;
-        var near = item.Handles().Index().Where(h => (h.Item - at).Length <= tolerance).OrderBy(h => (h.Item - at).Length).ToList();
+        var near = Handles.Index().Where(h => (h.Item - at).Length <= tolerance).OrderBy(h => (h.Item - at).Length).ToList();
         // À égalité, la dernière : une forme toute petite se redimensionne alors du côté où elle a été tracée.
         return near.Count == 0 ? -1 : near.Last(h => (h.Item - at).Length == (near[0].Item - at).Length).Index;
     }

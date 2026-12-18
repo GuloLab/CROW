@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 using Crow.Capture;
 
 namespace Crow.Write;
@@ -13,6 +14,9 @@ public sealed record CrowDocument(ImageRef Source, PixelRect Crop, ImmutableList
 {
     public const int CurrentVersion = 1;
     public int FormatVersion { get; init; } = CurrentVersion;
+
+    /// <summary>Cadre de l'image entière.</summary>
+    [JsonIgnore] public PixelRect Whole => new(0, 0, Source.Width, Source.Height);
 
     /// <summary>Rang parmi les étapes, à partir de 1 : supprimer une étape renumérote les suivantes.</summary>
     public int NumberOf(Step step) => Items.OfType<Step>().TakeWhile(s => s.Id != step.Id).Count() + 1;

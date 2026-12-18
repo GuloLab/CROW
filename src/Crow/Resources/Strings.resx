@@ -123,6 +123,11 @@
   <data name="ToolHighlighter" xml:space="preserve"><value>Surligneur</value></data>
   <data name="ToolRedact" xml:space="preserve"><value>Masque opaque, cache vraiment</value></data>
   <data name="ToolEffect" xml:space="preserve"><value>Flou ou pixellisation, effet visuel seulement</value></data>
+  <data name="ToolCrop" xml:space="preserve"><value>Recadrer</value></data>
+  <data name="CropApply" xml:space="preserve"><value>Valider le cadre</value></data>
+  <data name="CropReset" xml:space="preserve"><value>Rétablir le cadre</value></data>
+  <data name="CropResetHint" xml:space="preserve"><value>Reprendre l'image entière</value></data>
+  <data name="KeyEnter" xml:space="preserve"><value>Entrée</value></data>
   <data name="EffectBlur" xml:space="preserve"><value>Flou</value></data>
   <data name="EffectPixelate" xml:space="preserve"><value>Pixellisation</value></data>
   <data name="EditorEffect" xml:space="preserve"><value>Effet</value></data>
