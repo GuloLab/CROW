@@ -244,10 +244,10 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Résultat** : essai de l'utilisateur, 20 appuis physiques sur 20 devant un terminal administrateur et le Gestionnaire des tâches, `Échap` compris ; le journal ne montre aucun appui ayant ouvert deux sélecteurs. Appuis simulés devant une application ordinaire : 10 sur 10 transmis par le relais, clavier rendu au sélecteur puis à l'application d'avant, p50 131 ms. Relais : 1,6 Mo sur disque, 3,5 à 3,8 Mo de mémoire privée. CROW fermé, relais actif : l'Outil Capture s'ouvre. Retrait puis réinstallation : tâche, processus et dossier retirés. Revue de sécurité indépendante : aucun constat bloquant (ARCH § 11) ; tâche planifiée non modifiable sans droits (accès refusé).
 - **Écart** : pas de `RelayTarget.cs` ; la publication des combinaisons (`SetProp`) et la réception du message tiennent dans `HotkeyService`. Le relais compile le même `PrintScreenHook.cs` (constante `RELAY`). La compilation en code natif exige `vswhere.exe` dans le `PATH`. Constat pendant l'essai : sans le réglage `PrintScreenKeyForSnippingEnabled`, Windows s'était mis à copier l'écran au lieu d'ouvrir l'Outil Capture, que CROW et le relais tournent ou non ; l'utilisateur a réactivé l'option dans Paramètres, qui l'a écrite à 1.
 
-### [ ] T-106 — Précision : loupe et clavier ∥
+### [x] T-106 — Précision : loupe et clavier ∥
 - **Objectif** : sélectionner au pixel, sans souris si besoin.
 - **Exigences** : CAP-07, NFR-05.
-- **Fichiers** : `Overlay/Magnifier.cs`, `Overlay/SelectionKeyboard.cs`, `SelectionKeyboardTests.cs`.
+- **Fichiers** : `Overlay/Magnifier.cs`, `Overlay/SelectionCursor.cs`, `SelectionTests.cs`.
 - **Dépendances** : T-105.
 - **Étapes** :
   1. Loupe sans lissage, coordonnées et dimensions en pixels, repositionnée près des bords.
@@ -255,6 +255,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   3. Ajustement de la sélection avant validation si `Alt` est maintenu au relâchement.
 - **Vérification** : tests des déplacements et des limites ; capture complète sans souris.
 - **Terminé** : définition commune.
+- **Résultat** : touches et souris simulées dans l'application en Release, image copiée comparée à la zone affichée : aucun pixel d'écart. Capture au clavier seul 3 fois sur 3, zone à cheval sur l'écran de gauche 20 fois sur 20, `Alt` au relâchement puis ajustement des deux coins, glisser à la souris. Loupe vérifiée aux bords des écrans. Ouverture : p50 173 ms, p95 179 ms ; la version précédente, mesurée le même jour, donne 173 à 177 ms et 177 à 182 ms. La loupe ne ralentit donc rien ; l'écart avec les 141 ms de T-105 vient du poste, cause non cherchée.
+- **Écart** : `SelectionCursor.cs` porte l'état commun à la souris et au clavier. `Tab` passe à l'autre coin. Pendant l'ajustement, la souris saisit le coin le plus proche. Le pointeur suit les flèches ; ses événements en retard sont ignorés, car ils annulaient des pas. `Alt+F4` ferme le sélecteur au lieu de détruire une de ses fenêtres.
 
 ### [ ] T-107 — Fenêtre, écran, tous, dernière zone ∥
 - **Objectif** : couvrir les modes courants dans le même sélecteur.

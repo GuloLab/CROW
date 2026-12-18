@@ -75,4 +75,7 @@
   <data name="StartupError" xml:space="preserve"><value>Windows a refusé ce changement. Le lancement à l'ouverture de Windows n'a pas été modifié.</value></data>
   <data name="RelayActive" xml:space="preserve"><value>Programmes administrateur : Impr. écran fonctionne aussi devant eux.</value></data>
   <data name="RelayAbsent" xml:space="preserve"><value>Programmes administrateur : Impr. écran ne fonctionne pas devant eux, car le relais de CROW n'est pas lancé. Vous pouvez capturer en cliquant sur l'icône de CROW.</value></data>
+  <data name="SelectorTitle" xml:space="preserve"><value>Sélecteur de CROW</value></data>
+  <data name="SelectorPosition" xml:space="preserve"><value>X {0}   Y {1}</value></data>
+  <data name="SelectorSize" xml:space="preserve"><value>{0} × {1} px</value></data>
 </root>

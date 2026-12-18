@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Crow.Capture;
+using Crow.Resources;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
@@ -23,6 +24,7 @@ sealed unsafe class SelectionWindow : Window
     readonly Image image = new() { Stretch = Stretch.Fill };
     readonly RectangleGeometry hole = new();
     readonly Rectangle frame = new() { Stroke = Amber, StrokeThickness = 1, Visibility = Visibility.Collapsed };
+    readonly Magnifier magnifier = new(Amber);
     static readonly HWND AboveAll = (HWND)(-1);
     Display? display;
 
@@ -31,13 +33,14 @@ sealed unsafe class SelectionWindow : Window
         this.session = session;
         (WindowStyle, ResizeMode, ShowInTaskbar, ShowActivated) = (WindowStyle.None, ResizeMode.NoResize, false, false);
         base.Topmost = true;
+        Title = Strings.SelectorTitle; // lu par les lecteurs d'écran
         Background = Brushes.Black;
         Cursor = Cursors.Cross;
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor); // aucun lissage : pixels exacts à 150 %
         var veil = new Path { Fill = Veil, Data = new GeometryGroup { FillRule = FillRule.EvenOdd, Children = { new RectangleGeometry(new(0, 0, 1e5, 1e5)), hole } } };
         RenderOptions.SetEdgeMode(veil, EdgeMode.Aliased);
         RenderOptions.SetEdgeMode(frame, EdgeMode.Aliased);
-        Content = new Canvas { Children = { image, veil, frame }, ClipToBounds = true };
+        Content = new Canvas { Children = { image, veil, frame, magnifier }, ClipToBounds = true };
         handle = (HWND)new WindowInteropHelper(this).EnsureHandle();
 
         // Premier affichage, invisible : le suivant en est bien plus rapide (P-02).
@@ -63,7 +66,6 @@ sealed unsafe class SelectionWindow : Window
         bitmap.WritePixels(new(0, 0, b.Width, b.Height), screen.Pixels, b.Width * b.Height * 4, b.Width * 4);
         image.Source = bitmap;
         (image.Width, image.Height) = (b.Width / display.Scale, b.Height / display.Scale);
-        ShowSelection(default);
         // Deux fois : changer d'écran peut changer l'échelle, et WPF redimensionne alors la fenêtre.
         for (int i = 0; i < 2; i++) PInvoke.SetWindowPos(handle, AboveAll, b.X, b.Y, b.Width, b.Height, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
         Show();
@@ -75,12 +77,14 @@ sealed unsafe class SelectionWindow : Window
         if (IsMouseCaptured) ReleaseMouseCapture();
         Hide();
         image.Source = null;
+        (hole.Rect, frame.Visibility, magnifier.Visibility) = (Rect.Empty, Visibility.Collapsed, Visibility.Collapsed); // rien de l'ancienne zone à l'ouverture suivante
         if (display is { Bounds: var b }) PInvoke.SetWindowPos(handle, AboveAll, b.X, b.Y, 1, 1, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
     }
 
-    public void ShowSelection(PixelRect selection)
+    public void ShowSelection(FrozenDesktop desktop, (int X, int Y) at, PixelRect selection)
     {
         if (display is null) return;
+        if (display.Bounds.Contains(at.X, at.Y)) magnifier.Show(desktop, display, at, selection); else magnifier.Visibility = Visibility.Collapsed;
         var part = selection.Intersect(display.Bounds);
         double s = display.Scale;
         var r = new Rect((part.X - display.Bounds.X) / s, (part.Y - display.Bounds.Y) / s, part.Width / s, part.Height / s);
@@ -111,18 +115,22 @@ sealed unsafe class SelectionWindow : Window
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        if (IsMouseCaptured) session.Drag(Pointer(e));
+        session.MoveTo(Pointer(e));
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         if (!IsMouseCaptured) return;
         ReleaseMouseCapture();
-        session.Release(Pointer(e));
+        session.Release(Pointer(e), adjust: Keyboard.Modifiers.HasFlag(ModifierKeys.Alt));
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Key == Key.Escape) session.Close();
+        var key = e.Key == Key.System ? e.SystemKey : e.Key; // Alt est peut-être encore tenue
+        // Alt+F4 détruirait cette fenêtre, réutilisée d'une capture à l'autre ; F10 et Alt ouvriraient un menu invisible qui prendrait le clavier.
+        e.Handled = session.Press(e.Key == Key.System && key == Key.F4 ? Key.Escape : key, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 10 : 1) || e.Key == Key.System;
     }
+
+    protected override void OnKeyUp(KeyEventArgs e) => e.Handled = e.Key == Key.System;
 }

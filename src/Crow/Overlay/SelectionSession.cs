@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Crow.Capture;
@@ -16,9 +17,8 @@ sealed class SelectionSession(Action<BitmapSource> selected) : IDisposable
     FrozenDesktop? desktop;
     bool busy;
     HWND previous; // rend le clavier à l'application d'avant, à la fermeture
-    (int X, int Y)? anchor;
-
-    public PixelRect Selection { get; private set; }
+    SelectionCursor? cursor;
+    readonly HashSet<(int X, int Y)> keyed = []; // positions données au pointeur par le clavier, depuis le dernier vrai mouvement
 
     /// <summary>Fenêtres créées et périphérique préparé, sans aucune capture.</summary>
     public void Prepare()
@@ -39,11 +39,12 @@ sealed class SelectionSession(Action<BitmapSource> selected) : IDisposable
             previous = PInvoke.GetForegroundWindow();
             desktop = await Task.Run(capturer.Freeze);
             long frozen = watch.ElapsedMilliseconds;
-            Selection = default;
             foreach (var screen in desktop.Screens) WindowFor(screen.Display.Name).Open(screen);
-            PInvoke.GetCursorPos(out var cursor);
-            var under = desktop.Screens.FirstOrDefault(s => s.Display.Bounds.Contains(cursor.X, cursor.Y)) ?? desktop.Screens[0];
-            windows[under.Display.Name].Activate(); // pour Échap
+            PInvoke.GetCursorPos(out var mouse);
+            cursor = new SelectionCursor([.. desktop.Screens.Select(s => s.Display.Bounds)], (mouse.X, mouse.Y));
+            Refresh();
+            var under = desktop.Screens.First(s => s.Display.Bounds.Contains(cursor.At.X, cursor.At.Y));
+            windows[under.Display.Name].Activate(); // pour le clavier
             Log.Info($"Sélecteur : écrans figés en {frozen} ms, affichés en {watch.ElapsedMilliseconds} ms");
         }
         catch
@@ -59,36 +60,64 @@ sealed class SelectionSession(Action<BitmapSource> selected) : IDisposable
         return w;
     }
 
-    /// <summary>Rectangle entre deux pixels, tous deux compris.</summary>
-    public static PixelRect Between((int X, int Y) a, (int X, int Y) b) =>
-        PixelRect.FromEdges(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X) + 1, Math.Max(a.Y, b.Y) + 1);
+    internal void Press((int X, int Y) at) { cursor?.Press(at); Refresh(); }
 
-    internal void Press((int X, int Y) at) { anchor = at; Drag(at); }
-
-    internal void Drag((int X, int Y) at)
+    internal void MoveTo((int X, int Y) at)
     {
-        if (anchor is not { } a || desktop is null) return;
-        Selection = Between(a, at).Intersect(desktop.Bounds);
-        foreach (var w in windows.Values) w.ShowSelection(Selection);
+        // Écho en retard d'un déplacement au clavier : il annulerait les flèches pressées depuis. GetCursorPos a le même retard et ne peut pas trancher.
+        if (keyed.Contains(at)) return;
+        keyed.Clear();
+        cursor?.To(at);
+        Refresh();
     }
 
-    internal void Release((int X, int Y) at)
+    internal void Release((int X, int Y) at, bool adjust)
     {
-        if (anchor is null || desktop is null) return;
-        Drag(at);
-        anchor = null;
-        if (Selection.Width < 2 && Selection.Height < 2) { Drag(at); Selection = default; ShowNone(); return; } // simple clic : sélection de fenêtre en T-107
-        Log.Info($"Zone {Selection.Width} × {Selection.Height}");
-        var image = desktop.Crop(Selection);
+        if (cursor?.Release(at, adjust) == true) Finish(); else Refresh();
+    }
+
+    /// <summary>Touches du sélecteur, quel que soit l'écran qui a le clavier.</summary>
+    /// <returns>Vrai si la touche a servi.</returns>
+    internal bool Press(Key key, int step)
+    {
+        if (cursor is null) return false;
+        var from = cursor.At;
+        switch (key)
+        {
+            case Key.Escape: Close(); return true;
+            case Key.Enter: if (cursor.Confirm()) Finish(); else Refresh(); return true;
+            case Key.Left: cursor.Move(-step, 0); break;
+            case Key.Right: cursor.Move(step, 0); break;
+            case Key.Up: cursor.Move(0, -step); break;
+            case Key.Down: cursor.Move(0, step); break;
+            case Key.Tab: cursor.SwapCorners(); break;
+            default: return false;
+        }
+        keyed.UnionWith([from, cursor.At]);
+        PInvoke.SetCursorPos(cursor.At.X, cursor.At.Y); // le pointeur suit : la souris peut reprendre de là
+        Refresh();
+        return true;
+    }
+
+    void Refresh()
+    {
+        if (cursor is null || desktop is null) return;
+        foreach (var w in windows.Values) w.ShowSelection(desktop, cursor.At, cursor.Selection);
+    }
+
+    void Finish()
+    {
+        var zone = cursor!.Selection;
+        Log.Info($"Zone {zone.Width} × {zone.Height}");
+        var image = desktop!.Crop(zone);
         Close();
         selected(image);
     }
 
-    void ShowNone() { foreach (var w in windows.Values) w.ShowSelection(default); }
-
     internal void Close()
     {
-        anchor = null;
+        cursor = null;
+        keyed.Clear();
         foreach (var w in windows.Values) w.Clear();
         if (desktop is not null && !previous.IsNull) PInvoke.SetForegroundWindow(previous);
         desktop?.Dispose();

@@ -42,6 +42,7 @@ RegisterWindowMessage
 ReleaseDC
 RemoveProp
 SelectObject
+SetCursorPos
 SetForegroundWindow
 SetProp
 SetTimer
