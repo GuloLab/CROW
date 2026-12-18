@@ -1,0 +1,18 @@
+<Window x:Class="Crow.Shell.FirstRunWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="clr-namespace:Crow.Resources"
+        Title="{x:Static r:Strings.FirstRunTitle}" Icon="/Resources/crow.ico"
+        Background="{DynamicResource CrowBackground}" Width="560" SizeToContent="Height" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="32">
+        <StackPanel Orientation="Horizontal">
+            <Image Source="/Resources/crow.ico" Width="48" Height="48" />
+            <TextBlock x:Name="Heading" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="410" Margin="16,0,0,0" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1" />
+        </StackPanel>
+        <TextBlock x:Name="Body" TextWrapping="Wrap" MinHeight="72" Margin="0,24" AutomationProperties.LiveSetting="Polite" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="Secondary" MinWidth="96" Margin="0,0,8,0" Click="OnSecondary" />
+            <Button x:Name="Primary" MinWidth="96" Style="{DynamicResource AccentButtonStyle}" Click="OnPrimary" />
+        </StackPanel>
+    </StackPanel>
+</Window>

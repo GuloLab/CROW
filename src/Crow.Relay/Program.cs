@@ -10,7 +10,7 @@ static class Relay
 
     static void Main()
     {
-        using var single = new Mutex(true, @"Local\CROW.Relay", out bool first);
+        using var single = new Mutex(true, RelayLink.Mutex, out bool first);
         if (!first) return;
         var rules = new PrintScreenRules();
         // Combinaisons relues à chaque appui : sans fenêtre de CROW, aucune n'est prise et la touche revient à Windows.

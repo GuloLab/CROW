@@ -236,7 +236,7 @@ flowchart TD
 
 **Rejetés** : CROW entier en administrateur, droits inutiles et glisser-déposer compromis ; `uiAccess`, qui exige une signature de confiance ; réglage Windows à 0, sans effet devant un programme administrateur.
 
-**Premier lancement.** Un essai guidé demande d'appuyer sur `Impr. écran`. Sans réception en 30 s, CROW propose `Ctrl+Maj+F11`, reçu 5 fois sur 5 par `RegisterHotKey`.
+**Premier lancement.** Aucun raccourci n'existe par défaut : `Impr. écran` n'est prise qu'après accord dans l'assistant, ou par un choix explicite dans les réglages. En cas de refus, CROW propose `Ctrl+Maj+F11`, reçu 5 fois sur 5 par `RegisterHotKey`. Un essai guidé demande ensuite d'appuyer sur le raccourci retenu ; sans réception en 30 s, CROW propose ce même remplacement. Fermé sans choix, l'assistant revient au lancement suivant.
 
 ## 6. Overlay
 

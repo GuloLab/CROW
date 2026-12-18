@@ -12,6 +12,7 @@ namespace Crow.Shell;
 public partial class SettingsWindow : Window
 {
     readonly HotkeyService hotkeys;
+    readonly Startup startup = new();
     readonly Dictionary<HotkeyAction, Button> fields = [];
     HotkeyAction? recording;
 
@@ -25,6 +26,12 @@ public partial class SettingsWindow : Window
         ShowLogo();
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         foreach (var action in Enum.GetValues<HotkeyAction>()) AddRow(action);
+        Activated += (_, _) => // les deux peuvent changer hors de CROW
+        {
+            StartupBox.IsChecked = startup.Enabled;
+            RelayText.Text = RelayLink.IsRunning ? Strings.RelayActive : Strings.RelayAbsent;
+            foreach (var action in fields.Keys) if (action != recording) ShowHotkey(action);
+        };
         Deactivated += (_, _) => StopRecording();
         Closed += (_, _) => StopRecording();
     }
@@ -112,6 +119,17 @@ public partial class SettingsWindow : Window
         bool saved = App.Update(App.Settings with { Theme = theme });
         ShowLogo();
         if (!saved) MessageBox.Show(this, Strings.SettingsSaveError, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    void OnStartup(object sender, RoutedEventArgs e)
+    {
+        try { startup.Enabled = StartupBox.IsChecked == true; }
+        catch (Exception x) when (x is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            Log.Error("Lancement au démarrage", x);
+            StartupBox.IsChecked = startup.Enabled;
+            MessageBox.Show(this, Strings.StartupError, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     void ShowLogo()

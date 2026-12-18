@@ -1,7 +1,6 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Windows.Input;
 using Crow.Trigger;
 
 namespace Crow.Shell;
@@ -20,11 +19,14 @@ public sealed record Settings
 
     public int FormatVersion { get; init; } = 1;
     public AppTheme Theme { get; init; }
-    public Hotkey? CaptureHotkey { get; init; } = new(ModifierKeys.None, Key.Snapshot);
-    public Hotkey? LastRegionHotkey { get; init; } = new(ModifierKeys.Shift, Key.Snapshot);
+    /// <summary>L'utilisateur a choisi ses raccourcis. Aucun n'existe avant : Impr. écran n'est jamais prise sans accord.</summary>
+    public bool FirstRunDone { get; init; }
+    public Hotkey? CaptureHotkey { get; init; }
+    public Hotkey? LastRegionHotkey { get; init; }
 
     public Hotkey? HotkeyOf(HotkeyAction action) => action == HotkeyAction.Capture ? CaptureHotkey : LastRegionHotkey;
-    public Settings With(HotkeyAction action, Hotkey? hotkey) => action == HotkeyAction.Capture ? this with { CaptureHotkey = hotkey } : this with { LastRegionHotkey = hotkey };
+    public Settings With(HotkeyAction action, Hotkey? hotkey) =>
+        action == HotkeyAction.Capture ? this with { FirstRunDone = true, CaptureHotkey = hotkey } : this with { FirstRunDone = true, LastRegionHotkey = hotkey };
 
     /// <summary>Ne lève jamais : un fichier illisible est gardé en .bak et les valeurs par défaut sont rendues.</summary>
     public static (Settings Settings, SettingsState State) Load(string path)

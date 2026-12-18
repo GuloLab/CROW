@@ -185,7 +185,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Terminé** : réserves de P-01 levées ou confirmées dans `SPIKES.md`.
 - **Écart** : thèmes de la charte ajoutés à la demande de l'utilisateur (`Shell/Theme.cs`, `PaletteTests.cs`). Tant que T-105 n'est pas fait, une action n'affiche qu'une notification. `Win+Impr. écran` vérifié par test automatique seulement.
 
-### [ ] T-103 — Premier lancement
+### [x] T-103 — Premier lancement
 - **Objectif** : donner `Impr. écran` à CROW avec l'accord de l'utilisateur.
 - **Exigences** : TRG-01, TRG-02, TRG-05.
 - **Fichiers** : `Shell/FirstRunWindow.xaml`, `Shell/Startup.cs`, `App.xaml.cs`.
@@ -196,6 +196,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   3. Option de lancement au démarrage, désactivée par défaut.
 - **Vérification** : parcours manuel d'acceptation, puis de refus ; CROW fermé, la touche ouvre l'Outil Capture ; `PrintScreenKeyForSnippingEnabled` inchangé.
 - **Terminé** : CROW répond à `Impr. écran` sur le poste de développement.
+- **Résultat** : essai de l'utilisateur avec la vraie touche, de l'accord jusqu'à « C'est prêt ». Appuis simulés : avant l'accord et après un refus, la touche ouvre l'Outil Capture et jamais CROW ; après l'accord, un appui ouvre un sélecteur ; après un refus, `Ctrl+Maj+F11` l'ouvre ; sans appui pendant 30 s, le remplacement est proposé ; fermé sans choix, l'assistant revient au lancement suivant. `PrintScreenKeyForSnippingEnabled` inchangé.
+- **Écart** : plus aucun raccourci par défaut dans `Settings`, pour ne rien prendre avant l'accord. Le lancement au démarrage (clé `Run` de l'utilisateur) est testé sur une clé d'essai, pas par une vraie ouverture de session ; un refus fait dans le Gestionnaire des tâches est respecté et affiché. L'état du relais se lit par son mutex. Page « Général » rendue défilante.
 
 ### [x] T-104 — Moteur de capture ∥
 - **Objectif** : fournir des images figées exactes de tous les écrans.

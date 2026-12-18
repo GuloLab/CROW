@@ -51,4 +51,28 @@
   <data name="CaptureFailedTitle" xml:space="preserve"><value>Capture impossible</value></data>
   <data name="CaptureFailedText" xml:space="preserve"><value>Windows refuse la capture pour l'instant, par exemple pendant une demande d'autorisation. Réessayez dans un instant.</value></data>
   <data name="ClipboardBusyText" xml:space="preserve"><value>Le presse-papiers est occupé par une autre application. Recommencez la capture.</value></data>
+  <data name="FirstRunTitle" xml:space="preserve"><value>Bienvenue dans CROW</value></data>
+  <data name="FirstRunWelcome" xml:space="preserve"><value>Capturer avec Impr. écran ?</value></data>
+  <data name="FirstRunOffer" xml:space="preserve"><value>Cette touche ouvre d'habitude l'Outil Capture de Windows. CROW peut la prendre tant qu'il est ouvert. Elle revient à Windows dès que vous quittez CROW, et aucun réglage de Windows n'est modifié.</value></data>
+  <data name="FirstRunAccept" xml:space="preserve"><value>_Utiliser Impr. écran avec CROW</value></data>
+  <data name="FirstRunRefuse" xml:space="preserve"><value>_Choisir un autre raccourci</value></data>
+  <data name="FirstRunTry" xml:space="preserve"><value>Essayez : {0}</value></data>
+  <data name="FirstRunTryText" xml:space="preserve"><value>Appuyez maintenant sur ce raccourci. L'écran se fige : tracez une zone avec la souris, ou appuyez sur Échap pour fermer sans capturer.</value></data>
+  <data name="FirstRunSkip" xml:space="preserve"><value>_Passer l'essai</value></data>
+  <data name="FirstRunChoose" xml:space="preserve"><value>Choisir d'autres _touches</value></data>
+  <data name="FirstRunNoKey" xml:space="preserve"><value>Aucun raccourci actif</value></data>
+  <data name="FirstRunNoKeyText" xml:space="preserve"><value>Le raccourci proposé est déjà pris par une autre application. Choisissez d'autres touches, ou capturez en cliquant sur l'icône de CROW près de l'horloge.</value></data>
+  <data name="FirstRunLater" xml:space="preserve"><value>_Plus tard</value></data>
+  <data name="FirstRunMissed" xml:space="preserve"><value>{0} : aucun appui reçu</value></data>
+  <data name="FirstRunMissedText" xml:space="preserve"><value>CROW n'a rien reçu depuis 30 secondes. Si vous avez appuyé sur la touche, un autre logiciel la retient sans doute. Vous pouvez utiliser {0} à la place.</value></data>
+  <data name="FirstRunMissedOther" xml:space="preserve"><value>CROW n'a rien reçu depuis 30 secondes. Si vous avez appuyé sur ce raccourci, un autre logiciel le retient sans doute. Choisissez d'autres touches.</value></data>
+  <data name="FirstRunUse" xml:space="preserve"><value>_Utiliser {0}</value></data>
+  <data name="FirstRunRetry" xml:space="preserve"><value>_Réessayer</value></data>
+  <data name="FirstRunDone" xml:space="preserve"><value>C'est prêt</value></data>
+  <data name="FirstRunDoneText" xml:space="preserve"><value>{0} ouvre maintenant CROW. Le logiciel reste près de l'horloge, dans la zone de notification : un clic sur son icône lance aussi une capture.</value></data>
+  <data name="FirstRunFinish" xml:space="preserve"><value>_Terminer</value></data>
+  <data name="SettingsStartup" xml:space="preserve"><value>_Lancer CROW à l'ouverture de Windows</value></data>
+  <data name="StartupError" xml:space="preserve"><value>Windows a refusé ce changement. Le lancement à l'ouverture de Windows n'a pas été modifié.</value></data>
+  <data name="RelayActive" xml:space="preserve"><value>Programmes administrateur : Impr. écran fonctionne aussi devant eux.</value></data>
+  <data name="RelayAbsent" xml:space="preserve"><value>Programmes administrateur : Impr. écran ne fonctionne pas devant eux, car le relais de CROW n'est pas lancé. Vous pouvez capturer en cliquant sur l'icône de CROW.</value></data>
 </root>

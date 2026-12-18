@@ -47,6 +47,23 @@ public static class RelayLink
     /// <summary>Fenêtre « message seul » de CROW ; propriété qui y publie les combinaisons prises ; message envoyé par le relais.</summary>
     public const string Window = "CROW raccourcis", Taken = "CROW.Taken", Message = "CROW.Relay";
 
+    /// <summary>Détenu par le relais tant qu'il tourne dans cette session.</summary>
+    public const string Mutex = @"Local\CROW.Relay";
+
+    public static bool IsRunning
+    {
+        get
+        {
+            try
+            {
+                if (!System.Threading.Mutex.TryOpenExisting(Mutex, out var mutex)) return false;
+                mutex.Dispose();
+                return true;
+            }
+            catch (UnauthorizedAccessException) { return true; } // cas normal : il existe, mais appartient à un programme administrateur
+        }
+    }
+
     /// <summary>Un bit par combinaison de modificateurs ; null (toutes, pendant la saisie d'un raccourci) donne les 16.</summary>
     public static nint Pack(IReadOnlySet<ModifierKeys>? taken) => taken is null ? 0xFFFF : taken.Aggregate(0, (mask, m) => mask | 1 << (int)m);
 

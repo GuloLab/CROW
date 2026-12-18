@@ -20,6 +20,7 @@ public partial class App : Application
     TrayIcon? tray;
     HotkeyService? hotkeys;
     SettingsWindow? settingsWindow;
+    FirstRunWindow? firstRun;
     SelectionSession? selector;
 
     internal static Settings Settings { get; private set; } = new();
@@ -59,8 +60,8 @@ public partial class App : Application
         tray = new TrayIcon(() => Run(HotkeyAction.Capture), ShowSettings, Shutdown);
         selector = new SelectionSession(Copy);
         selector.Prepare();
-        ThreadPool.RegisterWaitForSingleObject(showSettings!, (_, _) => Dispatcher.BeginInvoke(ShowSettings), null, Timeout.Infinite, executeOnlyOnce: false);
-        hotkeys = new HotkeyService(Run);
+        ThreadPool.RegisterWaitForSingleObject(showSettings!, (_, _) => Dispatcher.BeginInvoke(() => ShowSettings()), null, Timeout.Infinite, executeOnlyOnce: false);
+        hotkeys = new HotkeyService(action => { if (action == HotkeyAction.Capture) firstRun?.Received(); Run(action); });
         foreach (var action in Enum.GetValues<HotkeyAction>())
             if (Settings.HotkeyOf(action) is { } hotkey && hotkeys.Set(action, hotkey) is var result and not HotkeyResult.Ok)
             {
@@ -68,6 +69,11 @@ public partial class App : Application
                 tray.Notify(Strings.HotkeyStartTitle, string.Format(Strings.HotkeyStartText, hotkey.Display()));
             }
         if (state != SettingsState.Ok) tray.Notify(Strings.SettingsResetTitle, state == SettingsState.Reset ? Strings.SettingsResetText : Strings.SettingsLockedText);
+        if (Settings.FirstRunDone) return;
+        firstRun = new FirstRunWindow(hotkeys, () => ShowSettings(hotkeysPage: true));
+        firstRun.Closed += (_, _) => firstRun = null;
+        firstRun.Show();
+        firstRun.Activate();
     }
 
     // Mode clair ou sombre, ou contraste élevé, changé dans Windows.
@@ -106,7 +112,9 @@ public partial class App : Application
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Réglages non enregistrés", e); return false; }
     }
 
-    void ShowSettings()
+    void ShowSettings() => ShowSettings(hotkeysPage: false);
+
+    void ShowSettings(bool hotkeysPage)
     {
         if (settingsWindow is null)
         {
@@ -115,6 +123,7 @@ public partial class App : Application
             settingsWindow.Show();
         }
         if (settingsWindow.WindowState == WindowState.Minimized) settingsWindow.WindowState = WindowState.Normal;
+        if (hotkeysPage) settingsWindow.Tabs.SelectedItem = settingsWindow.HotkeysTab;
         settingsWindow.Activate();
     }
 

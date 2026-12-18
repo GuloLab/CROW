@@ -3,13 +3,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:r="clr-namespace:Crow.Resources"
         Title="{x:Static r:Strings.SettingsTitle}" Icon="/Resources/crow.ico"
-        Background="{DynamicResource CrowBackground}" Width="640" Height="440" MinWidth="480" MinHeight="320" WindowStartupLocation="CenterScreen">
+        Background="{DynamicResource CrowBackground}" Width="640" Height="500" MinWidth="480" MinHeight="320" WindowStartupLocation="CenterScreen">
     <DockPanel Margin="24">
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button x:Name="CloseButton" Content="{x:Static r:Strings.SettingsClose}" IsCancel="True" MinWidth="96" Style="{DynamicResource AccentButtonStyle}" Click="OnClose" />
         </StackPanel>
-        <TabControl>
+        <TabControl x:Name="Tabs">
             <TabItem Header="{x:Static r:Strings.SettingsGeneral}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="8,16">
                     <StackPanel Orientation="Horizontal">
                         <Image x:Name="AppLogo" Source="/Resources/crow.ico" Width="48" Height="48" />
@@ -27,11 +28,13 @@
                         <Label Content="{x:Static r:Strings.SettingsTheme}" Target="{Binding ElementName=ThemeBox}" VerticalAlignment="Center" Padding="0" Margin="0,0,16,0" />
                         <ComboBox x:Name="ThemeBox" MinWidth="260" SelectionChanged="OnTheme" />
                     </StackPanel>
+                    <CheckBox x:Name="StartupBox" Content="{x:Static r:Strings.SettingsStartup}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnStartup" />
                     <TextBlock Text="{x:Static r:Strings.SettingsPrivacy}" TextWrapping="Wrap" Margin="0,24,0,16" />
                     <Button Content="{x:Static r:Strings.SettingsOpenLogs}" HorizontalAlignment="Left" Click="OnOpenLogs" />
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
-            <TabItem Header="{x:Static r:Strings.SettingsHotkeys}">
+            <TabItem x:Name="HotkeysTab" Header="{x:Static r:Strings.SettingsHotkeys}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="8,16">
                         <TextBlock Text="{x:Static r:Strings.HotkeyHint}" TextWrapping="Wrap" Margin="0,0,0,16" />
@@ -42,6 +45,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                         </Grid>
+                        <TextBlock x:Name="RelayText" TextWrapping="Wrap" Margin="0,16,0,0" />
                         <TextBlock x:Name="HotkeyMessage" TextWrapping="Wrap" Margin="0,16,0,0" AutomationProperties.LiveSetting="Assertive" />
                     </StackPanel>
                 </ScrollViewer>
