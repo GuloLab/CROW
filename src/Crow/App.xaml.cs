@@ -1,6 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using Crow.Capture;
 using Crow.Resources;
 using Crow.Overlay;
 using Crow.Shell;
@@ -88,14 +89,22 @@ public partial class App : Application
         catch (Exception e)
         {
             Log.Error("Capture", e);
+            while (!CaptureDiagnostics.DesktopIsShown()) await Task.Delay(500); // le message attend le retour au bureau
             tray!.Notify(Strings.CaptureFailedTitle, Strings.CaptureFailedText);
         }
     }
 
     // Provisoire : l'éditeur prendra le relais en T-110.
-    void Copy(System.Windows.Media.Imaging.BitmapSource image)
+    void Copy(System.Windows.Media.Imaging.BitmapSource image, CaptureIssue issue)
     {
-        try { Clipboard.SetImage(image); }
+        try
+        {
+            Clipboard.SetImage(image);
+            if (issue == CaptureIssue.None) return;
+            Log.Info($"Capture incomplète : {issue}");
+            if (issue == CaptureIssue.ProtectedWindow) tray!.Notify(Strings.ProtectedTitle, Strings.ProtectedWindowText);
+            else tray!.Notify(Strings.BlackCenterTitle, Strings.BlackCenterText);
+        }
         catch (COMException e)
         {
             Log.Error("Presse-papiers", e);

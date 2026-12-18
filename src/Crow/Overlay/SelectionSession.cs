@@ -11,7 +11,7 @@ using Windows.Win32.Foundation;
 namespace Crow.Overlay;
 
 /// <summary>Fige les écrans, affiche le sélecteur sur chacun et rend la zone choisie.</summary>
-sealed class SelectionSession(Action<BitmapSource> selected) : IDisposable
+sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected) : IDisposable
 {
     readonly ScreenCapturer capturer = new();
     readonly Dictionary<string, SelectionWindow> windows = []; // par écran, gardées d'une capture à l'autre
@@ -140,9 +140,9 @@ sealed class SelectionSession(Action<BitmapSource> selected) : IDisposable
     void Finish(PixelRect zone)
     {
         Log.Info($"Zone {zone.Width} × {zone.Height}");
-        var image = desktop!.Crop(zone);
+        var (image, windows) = (desktop!.Crop(zone), visible);
         Close();
-        selected(image);
+        selected(image, CaptureDiagnostics.Check(image, zone, windows));
     }
 
     internal void Close()

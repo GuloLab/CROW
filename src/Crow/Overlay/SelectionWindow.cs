@@ -145,6 +145,9 @@ sealed unsafe class SelectionWindow : Window
         session.Release(Pointer(e), adjust: Keyboard.Modifiers.HasFlag(ModifierKeys.Alt));
     }
 
+    // Au relâchement : fermer dès l'appui laisserait la fin du clic à l'application du dessous, qui ouvrirait son menu.
+    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e) => session.Close();
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key; // Alt est peut-être encore tenue

@@ -32,6 +32,7 @@ GetMessage
 GetModuleHandle
 GetMonitorInfo
 GetSystemMetricsForDpi
+GetWindowDisplayAffinity
 GetWindowLong
 GetWindowRect
 IsIconic
@@ -44,6 +45,7 @@ mouse_event
 NIN_SELECT
 NINF_KEY
 NOTIFYICON_VERSION_4
+OpenInputDesktop
 PostThreadMessage
 QueryDisplayConfig
 RegisterHotKey

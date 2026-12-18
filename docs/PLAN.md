@@ -271,7 +271,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Vérification** : tests de sélection sur liste de fenêtres fictive ; essai sur fenêtre maximisée, partiellement hors écran et de l'application Paramètres.
 - **Terminé** : `Maj+Impr. écran` refait la dernière zone sans afficher le sélecteur.
 - **Résultat** : souris et touches simulées dans l'application en Release. Dimensions exactes pour une fenêtre (clic, `Entrée` deux fois), une fenêtre agrandie, une fenêtre en partie hors écran à 150 %, Paramètres, `E`, `T`, `D`, les boutons Écran et Tous les écrans de la barre et `Maj+Impr. écran`. Aucun pixel d'écart sur les fenêtres agrandie et hors écran ; sur l'écran principal, la comparaison est faussée par la photo témoin, qui éclaircit Discord, et par ce qui bouge à l'écran. Zone jamais prise ou hors des écrans : message et sélecteur ouvert. Ouverture : p50 147 ms, p95 188 ms.
-- **Écart** : défaut antérieur corrigé : après le lancement de CROW, Windows refusait le clavier au sélecteur et les touches allaient à l'application du dessous (5 fois sur 5, puis 0 sur 5). `TakeKeyboard` envoie un mouvement de souris nul puis redemande le premier plan. Reste à essayer au-dessus d'une fenêtre administrateur ; un refus est noté au journal. Sur le bureau, le clic prend l'écran. Les surcouches qui laissent passer les clics sont ignorées. `E` et `T` ne remplacent pas la dernière zone.
+- **Écart** : défaut antérieur corrigé : après le lancement de CROW, Windows refusait le clavier au sélecteur et les touches allaient à l'application du dessous (5 fois sur 5, puis 0 sur 5). `TakeKeyboard` envoie un mouvement de souris nul puis redemande le premier plan. Devant une fenêtre administrateur, ce mouvement est bloqué : il est envoyé par le relais, avant `AllowSetForegroundWindow` (clavier refusé, puis `Échap` confirmé par l'utilisateur, T-108). Un refus est noté au journal et le clic droit annule aussi. Sur le bureau, le clic prend l'écran. Les surcouches qui laissent passer les clics sont ignorées. `E` et `T` ne remplacent pas la dernière zone.
 
 ### [ ] T-108 — Contenus refusés
 - **Objectif** : ne jamais livrer une image noire sans explication.
@@ -284,6 +284,9 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   3. Échec sur bureau sécurisé ou session verrouillée : message au retour.
 - **Vérification** : tests sur images noires et sombres (une image sombre ne déclenche rien) ; fenêtre de test protégée ; Netflix dans Edge et Brave, en fenêtre et en plein écran.
 - **Terminé** : définition commune.
+- **Résultat** : en cours. Fenêtres de test, dans l'application en Release, 7 cas sur 7 : fenêtre protégée noire ou absente signalée, au clic et en écran entier ; rien si elle est hors de la zone ; centre noir signalé ; image presque noire (1, 1, 1) et image ordinaire sans message. Netflix : image visible selon l'utilisateur, navigateur non précisé, aucun avertissement.
+- **À faire**, au plus tard à la recette de M1 (T-120) : 1. capture pendant le verrouillage, puis pendant une demande d'autorisation, message « Capture impossible » attendu au retour ; 2. Netflix dans Edge et dans Brave, en fenêtre et en plein écran, avec avertissement si l'image est noire. La tâche reste ouverte jusque-là.
+- **Écart** : une fenêtre protégée cachée par une autre ne déclenche rien. Le message attend le retour au bureau. Le seuil de noir ignore les vides entre écrans.
 
 ### [ ] T-109 — Modèle du document et historique ∥
 - **Objectif** : document immuable, sérialisable, annulable.

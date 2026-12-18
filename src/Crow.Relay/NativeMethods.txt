@@ -9,6 +9,7 @@ GetProp
 GetWindowThreadProcessId
 HWND_MESSAGE
 KBDLLHOOKSTRUCT
+mouse_event
 PostMessage
 PostThreadMessage
 RegisterWindowMessage

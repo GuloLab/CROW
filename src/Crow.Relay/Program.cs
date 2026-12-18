@@ -1,5 +1,6 @@
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.UI.Input.KeyboardAndMouse;
 
 namespace Crow.Trigger;
 
@@ -28,7 +29,10 @@ static class Relay
         var crow = Crow();
         uint process;
         PInvoke.GetWindowThreadProcessId(crow, &process);
-        PInvoke.AllowSetForegroundWindow(process); // CROW n'a pas reçu la touche : sans cela, Windows lui refuse le premier plan
+        // CROW n'a pas reçu la touche : sans cela, Windows lui refuse le premier plan. Seul l'auteur de la dernière saisie peut
+        // céder ce droit, d'où le mouvement de souris nul ; envoyé par CROW, il serait bloqué devant un programme administrateur.
+        PInvoke.mouse_event(MOUSE_EVENT_FLAGS.MOUSEEVENTF_MOVE, 0, 0, 0, 0);
+        PInvoke.AllowSetForegroundWindow(process);
         PInvoke.PostMessage(crow, Message, (nuint)modifiers, 0);
     }
 }

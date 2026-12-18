@@ -6,7 +6,8 @@ using Windows.Win32.UI.WindowsAndMessaging;
 namespace Crow.Capture;
 
 /// <param name="Bounds">Cadre visible, sans l'ombre ni la bordure invisible.</param>
-public sealed record WindowInfo(nint Handle, PixelRect Bounds);
+/// <param name="Protected">Son application interdit sa capture.</param>
+public sealed record WindowInfo(nint Handle, PixelRect Bounds, bool Protected = false);
 
 /// <summary>Fenêtres visibles à un instant donné, de la plus haute à la plus basse.</summary>
 public static unsafe class WindowSnapshot
@@ -16,7 +17,7 @@ public static unsafe class WindowSnapshot
         var list = new List<WindowInfo>();
         PInvoke.EnumWindows((window, _) =>
         {
-            if (IsCandidate(window) && Bounds(window) is { IsEmpty: false } bounds) list.Add(new((nint)window.Value, bounds));
+            if (IsCandidate(window) && Bounds(window) is { IsEmpty: false } bounds) list.Add(new((nint)window.Value, bounds, IsProtected(window)));
             return true;
         }, default);
         return list;
@@ -44,6 +45,8 @@ public static unsafe class WindowSnapshot
         int length = PInvoke.GetClassName(window, name, 16);
         return new ReadOnlySpan<char>(name, length) is not ("Progman" or "WorkerW");
     }
+
+    static bool IsProtected(HWND window) => PInvoke.GetWindowDisplayAffinity(window, out uint affinity) && affinity != 0;
 
     static PixelRect Bounds(HWND window)
     {

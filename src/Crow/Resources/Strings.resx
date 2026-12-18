@@ -80,7 +80,11 @@
   <data name="ModeScreen" xml:space="preserve"><value>Écran</value></data>
   <data name="ModeAll" xml:space="preserve"><value>Tous les écrans</value></data>
   <data name="ModeLast" xml:space="preserve"><value>Dernière zone</value></data>
-  <data name="SelectorHint" xml:space="preserve"><value>Tracez une zone, ou cliquez sur une fenêtre. Échap annule.</value></data>
+  <data name="SelectorHint" xml:space="preserve"><value>Tracez une zone, ou cliquez sur une fenêtre. Échap ou clic droit annule.</value></data>
   <data name="NoLastRegion" xml:space="preserve"><value>Aucune zone n'a encore été capturée. Tracez-en une, ou cliquez sur une fenêtre.</value></data>
   <data name="LastRegionHidden" xml:space="preserve"><value>La dernière zone n'est plus visible sur les écrans actuels. Tracez-en une autre.</value></data>
+  <data name="ProtectedTitle" xml:space="preserve"><value>Contenu protégé</value></data>
+  <data name="ProtectedWindowText" xml:space="preserve"><value>Une fenêtre de la zone interdit sa capture : elle est noire ou absente de l'image. L'image est tout de même copiée.</value></data>
+  <data name="BlackCenterTitle" xml:space="preserve"><value>Image noire</value></data>
+  <data name="BlackCenterText" xml:space="preserve"><value>Le centre de l'image est noir : le contenu est probablement protégé, comme une vidéo en ligne. L'image est tout de même copiée.</value></data>
 </root>
