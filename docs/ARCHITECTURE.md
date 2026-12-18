@@ -332,7 +332,9 @@ Les opérations qui créent une nouvelle image (WRT-20) ajoutent un fichier d'im
 
 ### 8.3 Rendu unique
 
-`DocumentRenderer.Draw(DrawingContext, CrowDocument)` sert à l'écran et à l'export. L'export passe par `RenderTargetBitmap` à 96 ppp, à l'échelle 1 : une unité vaut un pixel.
+`DocumentRenderer.Draw(DrawingContext, CrowDocument, BitmapSource)` sert à l'écran et à l'export ; l'image d'origine est passée à part, le document n'en garde que l'empreinte. L'export passe par `RenderTargetBitmap` à 96 ppp, à l'échelle 1 : une unité vaut un pixel.
+
+À l'écran, la carte graphique lisse les bords des formes un peu autrement que le processeur à l'export : environ 1,5 % des pixels du test, 47 niveaux d'écart au plus, aucun sur l'image elle-même (T-110). Un type d'annotation sans rendu lève une exception au lieu d'être omis : un masque oublié livrerait le secret.
 
 Ordre : image source, effets (flou, pixellisation), annotations, **masques opaques en dernier**. Un masque ne peut donc pas être recouvert par un contenu situé en dessous de lui, et son rectangle est aligné sur des pixels entiers, sans lissage des bords.
 

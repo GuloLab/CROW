@@ -1,0 +1,241 @@
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Crow.Write;
+using Xunit;
+using Style = Crow.Write.Style;
+
+namespace Crow.Tests;
+
+public class RendererTests
+{
+    static readonly Color Amber = Color.FromRgb(0xFF, 0xB0, 0x00), Glass = Color.FromArgb(0x80, 0xE0, 0x20, 0x20);
+    static readonly Style Thick = new(Amber, 6), Thin = new(Colors.Black, 1), Clear = new(Glass, 10), Filled = new(Colors.Navy, 4, Color.FromArgb(0x60, 0, 0xC0, 0xFF));
+
+    /// <summary>Damier d'un pixel et dégradé : le moindre lissage se voit.</summary>
+    static BitmapSource Source(int width, int height, double dpi = 96)
+    {
+        var pixels = new uint[width * height];
+        for (int i = 0; i < pixels.Length; i++) { int x = i % width, y = i / width; pixels[i] = 0xFF000000 | (uint)((x + y) % 2 * 24 + 200) << 16 | (uint)(200 + x * 40 / width) << 8 | (uint)(200 + y * 40 / height); }
+        return BitmapSource.Create(width, height, dpi, dpi, PixelFormats.Bgra32, null, pixels, width * 4);
+    }
+
+    static CrowDocument Document(int width, int height, params Annotation[] items) => new(new("", width, height), new(0, 0, width, height), [.. items]);
+
+    static uint[] Pixels(BitmapSource image)
+    {
+        var p = new uint[image.PixelWidth * image.PixelHeight];
+        new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0).CopyPixels(p, image.PixelWidth * 4, 0);
+        return p;
+    }
+
+    static readonly CrowDocument Arrows = Document(320, 200,
+        new Arrow(new(20, 180), new(140, 30)) { Style = Thick },
+        new Arrow(new(300, 20), new(170, 20)) { Style = Thin },
+        new Arrow(new(170, 60), new(300, 60)) { Style = Clear }, // teinte uniforme à la jonction
+        new Arrow(new(170, 100), new(182, 100)) { Style = Thick }, // plus courte que sa pointe
+        new Arrow(new(250, 100), new(250, 100)) { Style = Thick }, // longueur nulle : rien
+        new Arrow(new(240, 120), new(340, 220)) { Style = Thick }); // sort de l'image
+
+    static readonly CrowDocument Shapes = Document(320, 200,
+        new Shape(ShapeKind.Line, new(15, 15), new(100, 60)) { Style = Thick },
+        new Shape(ShapeKind.Line, new(15, 80.5), new(100, 80.5)) { Style = Thin },
+        new Shape(ShapeKind.Rectangle, new(210, 90), new(120, 20)) { Style = Filled }, // tracé à l'envers
+        new Shape(ShapeKind.Rectangle, new(230, 20), new(300, 90)) { Style = Clear },
+        new Shape(ShapeKind.Ellipse, new(110, 180), new(20, 110)) { Style = Filled },
+        new Shape(ShapeKind.Ellipse, new(140, 110), new(290, 180)) { Style = Thick });
+
+    static CrowDocument Named(string name) => name == "fleches" ? Arrows : Shapes;
+
+    /// <summary>Après un changement voulu : lancer avec CROW_REFERENCES=1, puis regarder les images modifiées.</summary>
+    [Theory]
+    [InlineData("fleches")]
+    [InlineData("formes")]
+    public void Matches_the_reference_image(string name)
+    {
+        var image = DocumentRenderer.Flatten(Named(name), Source(320, 200));
+        string path = Path.Combine(Folder(), "References", name + ".png");
+        if (Environment.GetEnvironmentVariable("CROW_REFERENCES") == "1")
+        {
+            var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(image) } };
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using var f = File.Create(path);
+            png.Save(f);
+        }
+        using var stream = File.OpenRead(path);
+        var expected = Pixels(BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0]);
+        var actual = Pixels(image);
+        Assert.Equal(expected.Length, actual.Length);
+        // Deux niveaux de tolérance : les arrondis du lissage peuvent dépendre du processeur.
+        Assert.DoesNotContain(expected.Zip(actual), p => Enumerable.Range(0, 4).Any(i => Math.Abs((int)(p.First >> i * 8 & 255) - (int)(p.Second >> i * 8 & 255)) > 2));
+    }
+
+    static string Folder([CallerFilePath] string file = "") => Path.GetDirectoryName(file)!;
+
+    [Theory]
+    [InlineData(96)]
+    [InlineData(144)] // ppp du fichier sans effet sur la taille
+    public void Image_without_annotation_is_untouched(double dpi)
+    {
+        var source = Source(320, 200, dpi);
+        Assert.Equal(Pixels(source), Pixels(DocumentRenderer.Flatten(Document(320, 200), source)));
+    }
+
+    [Fact]
+    public void Crop_cuts_the_full_image()
+    {
+        var full = Pixels(DocumentRenderer.Flatten(Arrows, Source(320, 200)));
+        var cut = DocumentRenderer.Flatten(Arrows with { Crop = new(37, 21, 150, 90) }, Source(320, 200));
+        Assert.Equal((150, 90), (cut.PixelWidth, cut.PixelHeight));
+        Assert.Equal(Enumerable.Range(0, 150 * 90).Select(i => full[(i / 150 + 21) * 320 + i % 150 + 37]), Pixels(cut));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Editor_at_100_percent_shows_the_exported_pixels(double scale) => Sta(() =>
+    {
+        var document = Shapes with { Crop = new(11, 7, 300, 180) };
+        var canvas = Canvas(scale, 300, 180);
+        canvas.Show(document, Source(320, 200));
+        canvas.UpdateLayout();
+        var shown = new RenderTargetBitmap(300, 180, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        shown.Render(canvas);
+        Assert.Equal(1, canvas.Zoom);
+        Assert.Equal(Pixels(DocumentRenderer.Flatten(document, Source(320, 200))), Pixels(shown));
+    });
+
+    [Fact]
+    public void Zoom_and_pan() => Sta(() =>
+    {
+        var canvas = Canvas(1, 400, 300);
+        canvas.Show(Document(1600, 600), Source(1600, 600));
+        Assert.Equal(0.25, canvas.Zoom); // ajusté à la largeur
+        Assert.Equal(new(0, 0), canvas.ToImage(new(0, 75))); // centré en hauteur
+
+        var at = new Point(100, 140);
+        canvas.SetZoom(0.6, at); // plus grande que la surface : elle n'est plus centrée
+        var under = canvas.ToImage(at);
+        for (int i = 0; i < 3; i++) canvas.SetZoom(canvas.Zoom * 1.25, at);
+        Assert.True((canvas.ToImage(at) - under).Length < 3); // à l'arrondi au pixel près
+        canvas.SetZoom(1.004, at);
+        Assert.Equal(1, canvas.Zoom);
+        canvas.SetZoom(100, at);
+        Assert.Equal(EditorCanvas.MaxZoom, canvas.Zoom);
+
+        canvas.Pan(new(1e6, 1e6)); // l'image ne quitte pas la surface
+        Assert.Equal(new(0, 0), canvas.ToImage(new(0, 0)));
+        canvas.Pan(new(-1e6, -1e6));
+        Assert.Equal(new(1600, 600), canvas.ToImage(new(400, 300)));
+        canvas.SetZoom(0, at);
+        Assert.Equal(EditorCanvas.MinZoom, canvas.Zoom);
+        canvas.Fit();
+        Assert.Equal(0.25, canvas.Zoom);
+    });
+
+    static EditorCanvas Canvas(double scale, int width, int height)
+    {
+        var canvas = new EditorCanvas();
+        VisualTreeHelper.SetRootDpi(canvas, new(scale, scale));
+        canvas.Measure(new(width / scale, height / scale));
+        canvas.Arrange(new(0, 0, width / scale, height / scale));
+        return canvas;
+    }
+
+    /// <summary>NFR-09 : 100 annotations sur 3440 × 1440. Fenêtre réelle, sur l'écran principal.</summary>
+    [Fact(Explicit = true)]
+    public void Speed() => Sta(() =>
+    {
+        var random = new Random(1);
+        Point P() => new(random.Next(3440), random.Next(1440));
+        var styles = new[] { Thick, Thin, Clear, Filled };
+        var document = Document(3440, 1440, [.. Enumerable.Range(0, 100).Select(i => (Annotation)(i % 4 == 0 ? new Arrow(P(), P()) { Style = styles[i / 4 % 4] } : new Shape((ShapeKind)(i % 4 - 1), P(), P()) { Style = styles[i / 4 % 4] }))]);
+        var source = Source(3440, 1440);
+        source.Freeze();
+
+        var flat = Times(60, () => DocumentRenderer.Flatten(document, source));
+        Report("export (processeur)", flat);
+
+        var canvas = new EditorCanvas();
+        var window = new Window { Content = canvas, Width = 3440, Height = 1400, Left = 0, Top = 0, WindowStyle = WindowStyle.None, ShowActivated = false };
+        window.Show();
+        canvas.Show(document, source);
+        foreach (double zoom in new[] { 1, 0.5, 0.75, 3 })
+        {
+            canvas.SetZoom(zoom, new(900, 700));
+            Frames(5, () => { });
+            int step = 0;
+            Report($"déplacement à {zoom:P0}", Frames(90, () => canvas.Pan(new(step++ % 40 < 20 ? -9 : 9, 3))));
+        }
+        int n = 0;
+        Report("zoom continu", Frames(90, () => canvas.SetZoom(0.5 + n++ % 50 / 50.0, new(900, 700))));
+        canvas.Fit();
+        n = 0;
+        Report("forme modifiée à chaque image", Frames(90, () => canvas.Show(document with { Items = document.Items.SetItem(50, new Shape(ShapeKind.Ellipse, new(100, 100), new(500 + n++ * 5, 900)) { Style = Filled }) }, source)));
+        window.Close();
+
+        static void Report(string what, List<double> ms) { ms.Sort(); TestContext.Current.SendDiagnosticMessage($"{what} : p50 {ms[ms.Count / 2]:F1} ms, p95 {ms[(int)(ms.Count * 0.95) - 1]:F1} ms, max {ms[^1]:F1} ms"); Console.WriteLine($"{what} : p50 {ms[ms.Count / 2]:F1} ms, p95 {ms[(int)(ms.Count * 0.95) - 1]:F1} ms, max {ms[^1]:F1} ms"); }
+        static List<double> Times(int count, Action act) { act(); return [.. Enumerable.Range(0, count).Select(_ => { var w = Stopwatch.StartNew(); act(); return w.Elapsed.TotalMilliseconds; })]; }
+        // Du changement à la fin du rendu : MediaContext ne rend la main qu'une fois l'image précédente présentée.
+        static List<double> Frames(int count, Action act)
+        {
+            var times = new List<double>();
+            var frame = new System.Windows.Threading.DispatcherFrame();
+            var last = TimeSpan.Zero;
+            EventHandler tick = (_, e) =>
+            {
+                var now = ((RenderingEventArgs)e).RenderingTime;
+                if (now == last) return; // appelé plusieurs fois par image
+                if (last != TimeSpan.Zero) times.Add((now - last).TotalMilliseconds);
+                last = now;
+                if (times.Count >= count) frame.Continue = false; else act();
+            };
+            CompositionTarget.Rendering += tick;
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
+            CompositionTarget.Rendering -= tick;
+            return times;
+        }
+    });
+
+    /// <summary>Ce que l'écran montre réellement à 100 %, dessiné par la carte graphique, face à l'export.</summary>
+    [Fact(Explicit = true)]
+    public void On_screen_at_100_percent() => Sta(() =>
+    {
+        foreach (var display in Crow.Capture.Displays.All())
+            foreach (var document in new[] { Document(320, 200), Arrows, Shapes })
+            {
+                var canvas = new EditorCanvas();
+                var window = new Window { Content = canvas, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowActivated = false, Topmost = true, ShowInTaskbar = false };
+                window.Show();
+                var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+                for (int i = 0; i < 2; i++) SetWindowPos(handle, -1, display.Bounds.X + 200, display.Bounds.Y + 200, 320, 200, 0x10);
+                canvas.Show(document, Source(320, 200));
+                var frame = new System.Windows.Threading.DispatcherFrame();
+                var timer = new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(400), System.Windows.Threading.DispatcherPriority.Normal, (_, _) => frame.Continue = false, window.Dispatcher);
+                System.Windows.Threading.Dispatcher.PushFrame(frame);
+                timer.Stop();
+                using var capturer = new Crow.Capture.ScreenCapturer();
+                using var desktop = capturer.Freeze([display]);
+                var shown = Pixels(desktop.Crop(new(display.Bounds.X + 200, display.Bounds.Y + 200, 320, 200)));
+                window.Close();
+                var gaps = shown.Zip(Pixels(DocumentRenderer.Flatten(document, Source(320, 200)))).Select(p => Enumerable.Range(0, 3).Max(i => Math.Abs((int)(p.First >> i * 8 & 255) - (int)(p.Second >> i * 8 & 255)))).ToList();
+                Console.WriteLine($"écran à {display.Scale:P0}, HDR {display.IsHdr}, {document.Items.Count} annotations, zoom {canvas.Zoom} : {gaps.Count(g => g > 0)} pixels différents sur {gaps.Count}, dont {gaps.Count(g => g > 16)} de plus de 16 niveaux, max {gaps.Max()}");
+            }
+    });
+
+    [System.Runtime.InteropServices.DllImport("user32")]
+    static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+
+    static void Sta(Action test)
+    {
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? error = null;
+        var t = new Thread(() => { try { test(); } catch (Exception e) { error = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e); } });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        t.Join();
+        error?.Throw();
+    }
+}

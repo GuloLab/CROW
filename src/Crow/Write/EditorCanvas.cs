@@ -1,0 +1,100 @@
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace Crow.Write;
+
+/// <summary>Surface d'édition : affiche le document, avec zoom et déplacement. À 100 %, un pixel de l'image vaut un pixel de l'écran.</summary>
+public sealed class EditorCanvas : FrameworkElement
+{
+    public const double MinZoom = 0.1, MaxZoom = 8;
+    CrowDocument? document;
+    BitmapSource? source;
+    Vector origin; // coin du cadre dans la surface, en pixels entiers de l'écran : l'image reste nette
+    bool fitted = true;
+    Point? grabbed;
+
+    public EditorCanvas() => (ClipToBounds, UseLayoutRounding) = (true, true);
+
+    public double Zoom { get; private set; } = 1;
+
+    public void Show(CrowDocument document, BitmapSource source)
+    {
+        (this.document, this.source) = (document, source);
+        Place();
+    }
+
+    /// <summary>Image entière visible, sans jamais l'agrandir ; suit la taille de la fenêtre jusqu'au prochain zoom.</summary>
+    public void Fit() { fitted = true; Place(); }
+
+    /// <param name="at">Point de la surface qui ne doit pas bouger.</param>
+    public void SetZoom(double zoom, Point at)
+    {
+        var fixedPoint = ToImage(at);
+        fitted = false;
+        zoom = Math.Clamp(zoom, MinZoom, MaxZoom);
+        Zoom = Math.Abs(zoom - Math.Round(zoom)) < 0.01 ? Math.Round(zoom) : zoom; // retombe juste sur 100 % malgré les arrondis
+        origin = (Vector)at * Dpi - (fixedPoint - Corner) * Zoom;
+        Place();
+    }
+
+    /// <param name="by">Dans l'unité de la surface.</param>
+    public void Pan(Vector by) { origin += by * Dpi; Place(); }
+
+    /// <summary>Point de la surface → pixel de l'image d'origine.</summary>
+    public Point ToImage(Point at) => Corner + ((Vector)at * Dpi - origin) / Zoom;
+
+    double Dpi => VisualTreeHelper.GetDpi(this).DpiScaleX;
+    Point Corner => document is null ? default : new(document.Crop.X, document.Crop.Y);
+
+    /// <summary>Centre l'image si elle tient dans la surface, sinon empêche de la faire sortir.</summary>
+    void Place()
+    {
+        if (document is null) return;
+        double width = ActualWidth * Dpi, height = ActualHeight * Dpi;
+        if (fitted) Zoom = Math.Max(MinZoom, Math.Min(1, Math.Min(width / document.Crop.Width, height / document.Crop.Height)));
+        origin = new(Along(origin.X, width, document.Crop.Width * Zoom), Along(origin.Y, height, document.Crop.Height * Zoom));
+        // Pixels visibles à 100 % et dès 200 % ; entre les deux, ils seraient de tailles inégales.
+        RenderOptions.SetBitmapScalingMode(this, Zoom is 1 or >= 2 ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
+        InvalidateVisual();
+
+        static double Along(double at, double view, double size) => Math.Round(size <= view ? (view - size) / 2 : Math.Clamp(at, view - size, 0));
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        dc.DrawRectangle(Brushes.Transparent, null, new(RenderSize)); // reçoit la souris partout
+        if (document is null || source is null) return;
+        dc.PushTransform(new MatrixTransform(Zoom / Dpi, 0, 0, Zoom / Dpi, origin.X / Dpi, origin.Y / Dpi));
+        DocumentRenderer.Draw(dc, document, source);
+        dc.Pop();
+    }
+
+    protected override void OnRenderSizeChanged(SizeChangedInfo info) { base.OnRenderSizeChanged(info); Place(); }
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi) { base.OnDpiChanged(oldDpi, newDpi); Place(); }
+
+    // Molette : défilement, horizontal avec Maj, zoom sous le pointeur avec Ctrl. Bouton du milieu : déplacement.
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        double notches = e.Delta / 120.0; // fraction de cran sur un pavé tactile
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) SetZoom(Zoom * Math.Pow(1.25, notches), e.GetPosition(this));
+        else Pan(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? new(notches * 48, 0) : new(0, notches * 48));
+        e.Handled = true;
+    }
+
+    protected override void OnMouseDown(MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.Middle && CaptureMouse()) grabbed = e.GetPosition(this);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if (grabbed is not { } from) return;
+        grabbed = e.GetPosition(this);
+        Pan(grabbed.Value - from);
+    }
+
+    protected override void OnMouseUp(MouseButtonEventArgs e) { if (e.ChangedButton == MouseButton.Middle) ReleaseMouseCapture(); }
+    protected override void OnLostMouseCapture(MouseEventArgs e) => grabbed = null;
+}

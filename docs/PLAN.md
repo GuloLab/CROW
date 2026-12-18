@@ -302,7 +302,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Résultat** : 24 cas de test ajoutés. 200 modifications mêlant ajouts, remplacements et suppressions, annulées puis rétablies : chaque état intermédiaire est retrouvé à l'octet près. Aller-retour des 7 types ; un type ajouté au modèle sans l'être au test le fait échouer. Type inconnu, champ manquant, nombre infini, cadre hors de l'image, identifiant en double ou fichier tronqué : refus par `InvalidDataException`. Version plus récente : `NotSupportedException`, pour un message distinct.
 - **Écart** : un champ inconnu est refusé, car il serait perdu à l'enregistrement ; tout champ ajouté impose donc une nouvelle version du format. Un test fige le texte JSON de la version 1. Date et étiquettes du projet viendront avec T-117.
 
-### [ ] T-110 — Moteur de rendu
+### [x] T-110 — Moteur de rendu
 - **Objectif** : un rendu commun à l'écran et à l'export.
 - **Exigences** : WRT-02, WRT-11, NFR-09.
 - **Fichiers** : `Write/DocumentRenderer.cs`, `Write/EditorCanvas.cs`, `RendererTests.cs`, images de référence.
@@ -313,6 +313,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   3. Rendu aplati à 96 ppp, à l'échelle 1.
 - **Vérification** : comparaison aux images de référence ; mesure avec 100 annotations sur 3440 × 1440, p95 ≤ 16 ms.
 - **Terminé** : rendu à 100 % et rendu aplati identiques sur le test.
+- **Résultat** : images de référence des flèches et des formes relues à l'œil puis comparées à chaque test ; éditeur à 100 % et export identiques hors écran, sur un affichage à 100 et 150 %. Fenêtre réelle de 3440 × 1400, 100 annotations : p95 de 6,1 à 12,1 ms selon le cas (déplacement de 50 à 300 %, zoom continu, forme modifiée à chaque image). Export de la même image : p95 95,5 ms.
+- **Écart** : comparé à l'écran réel sur trois écrans, dont un HDR, l'image est identique mais le bord des formes diffère : 877 et 934 pixels sur 64 000, 47 niveaux au plus, car la carte graphique lisse autrement. Le rendu par le processeur les rendrait identiques mais prendrait environ 92 ms par image, contre 16 visés. Écart accepté par l'utilisateur, WRT-11 précisé. Molette et bouton du milieu à essayer avec la fenêtre de T-111.
 
 ### [ ] T-111 — Éditeur, sélection et formes
 - **Objectif** : ouvrir la capture et y poser des formes modifiables.

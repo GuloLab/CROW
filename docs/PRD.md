@@ -211,7 +211,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 - **WRT-08** — Étant donné une image recadrée et enregistrée en projet, quand je la rouvre, alors je peux rétablir le cadre d'origine.
 - **WRT-09** — Étant donné 200 modifications, quand j'annule 200 fois puis rétablis 200 fois, alors les états initial et final sont retrouvés à l'identique.
 - **WRT-10** — Étant donné une image annotée, quand je fais `Ctrl+C` sans sélection, alors elle se colle dans Word, Paint et un navigateur.
-- **WRT-11** — Étant donné une image annotée, quand j'exporte en PNG, alors le fichier relu est identique au rendu de l'éditeur à 100 %. En JPG, la qualité est réglable.
+- **WRT-11** — Étant donné une image annotée, quand j'exporte en PNG, alors le fichier relu est identique au rendu de l'éditeur à 100 % ; seul le lissage du bord des annotations peut différer, l'écran étant dessiné par la carte graphique. En JPG, la qualité est réglable.
 - **WRT-13** — Étant donné un projet enregistré, quand je le rouvre, alors image, annotations, recadrage et ordre sont identiques. Un fichier corrompu ou trop récent produit un message, sans plantage ni écrasement.
 - **WRT-16** — Étant donné deux formes reliées, quand j'en déplace une, alors le connecteur suit. Quand j'en supprime une, son extrémité devient libre.
 - **WRT-17** — Étant donné plusieurs formes, quand je les aligne ou les groupe, alors elles s'alignent au pixel et le groupe se déplace d'un bloc.
