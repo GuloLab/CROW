@@ -24,6 +24,8 @@ public partial class SettingsWindow : Window
         ThemeBox.ItemsSource = new[] { Strings.ThemeAuto, Strings.ThemePlume, Strings.ThemeInk, Strings.ThemeAmber, Strings.ThemeMonoInk, Strings.ThemeMonoWhite }; // ordre d'AppTheme
         ThemeBox.SelectedIndex = (int)App.Settings.Theme;
         CopyBox.IsChecked = App.Settings.CopyAfterCapture;
+        JpegBox.ItemsSource = new[] { 60, 70, 80, 90, 95, 100 }.Append(App.Settings.JpegQuality).Distinct().Order().ToArray();
+        JpegBox.SelectedItem = App.Settings.JpegQuality;
         ShowLogo();
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         foreach (var action in Enum.GetValues<HotkeyAction>()) AddRow(action);
@@ -38,6 +40,8 @@ public partial class SettingsWindow : Window
     }
 
     void OnCopy(object sender, RoutedEventArgs e) => App.Update(App.Settings with { CopyAfterCapture = CopyBox.IsChecked == true });
+
+    void OnJpeg(object sender, SelectionChangedEventArgs e) { if (JpegBox.SelectedItem is int quality && quality != App.Settings.JpegQuality) App.Update(App.Settings with { JpegQuality = quality }); }
 
     public static string NameOf(HotkeyAction action) => action == HotkeyAction.Capture ? Strings.ActionCapture : Strings.ActionLastRegion;
 

@@ -381,7 +381,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Résultat** : application en Release, gestes simulés. Cadre réglé par les poignées : l'image copiée fait 400 × 350, comme le cadre, et ses pixels, flèche comprise, sont ceux de l'image entière. Annuler, rétablir et « Rétablir le cadre » rendent les bonnes dimensions ; l'image d'origine est retrouvée à l'identique. À 381 % de zoom, l'image ne bouge pas quand on entre dans le recadrage. Le cadre est gardé par le format de projet ; l'enregistrement et la réouverture viennent avec T-117.
 - **Écart** : outil dans `EditorSession`, sans `CropTool.cs`. Changer d'outil, copier ou annuler valide d'abord le cadre, comme une saisie de texte ; `Échap` l'abandonne. Les flèches du clavier déplacent le cadre ; le redimensionner sans souris est à voir dans T-118.
 
-### [ ] T-116 — Copie, export, glisser-déposer
+### [x] T-116 — Copie, export, glisser-déposer
 - **Objectif** : sortir l'image vers toute application.
 - **Exigences** : WRT-06, WRT-10, WRT-11, WRT-12.
 - **Fichiers** : `Write/ImageExporter.cs`, `Write/ClipboardWriter.cs`, `ExportTests.cs`.
@@ -393,6 +393,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   4. Nom proposé : `CROW_AAAA-MM-JJ_HHMMSS`, sans titre de fenêtre.
 - **Vérification** : tests sur les blocs PNG et segments JPG autorisés ; relecture PNG identique au rendu ; collage dans Word, Paint et un navigateur ; dépôt dans l'Explorateur.
 - **Terminé** : aucun octet de l'original masqué dans les sorties testées.
+- **Résultat** : deux captures qui ne diffèrent que sous un masque donnent des fichiers PNG et JPG identiques à l'octet près ; seuls des blocs et segments de pixels sont écrits, même si l'image source portait un commentaire. PNG relu identique au rendu. Application en Release : collage dans Edge, Paint et Word (une image insérée) ; dépôt depuis le bouton dans l'Explorateur et dans Edge ; presse-papiers bloqué 0,6 s par un autre programme, copie réussie quand même ; écran 3440 × 1440 dans le presse-papiers 121 à 134 ms après le choix.
+- **Écart** : qualité JPG dans les réglages, 90 % au départ. Les vides entre deux écrans, transparents en PNG, sont blancs là où la transparence n'existe pas. Le fichier glissé reste dans `temp` jusqu'au prochain démarrage de CROW, car l'autre application peut le lire bien après le dépôt ; un glissement abandonné est effacé aussitôt. Windows propose Documents la première fois, parfois synchronisé par OneDrive : le choix du dossier revient à l'utilisateur.
 
 ### [ ] T-117 — Projet, sauvegarde, récupération, purge
 - **Objectif** : ne jamais perdre une capture, ni conserver un secret malgré soi.

@@ -33,6 +33,9 @@ public sealed record Settings
     /// <summary>Copier l'image dès la capture, avant toute annotation.</summary>
     public bool CopyAfterCapture { get; init; } = true;
 
+    /// <summary>De 1 à 100.</summary>
+    public int JpegQuality { get; init; } = 90;
+
     /// <summary>Dernier style choisi dans l'éditeur.</summary>
     public TextLook TextLook { get; init; } = new(DocumentRenderer.DefaultFont, 24);
     public Style Style { get; init; } = new(System.Windows.Media.Color.FromRgb(0xE5, 0x39, 0x35), 4);

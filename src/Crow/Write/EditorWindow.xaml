@@ -53,6 +53,11 @@
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="12,8">
             <Button x:Name="CopyButton" DockPanel.Dock="Right" VerticalAlignment="Top" Content="{x:Static r:Strings.EditorCopy}" ToolTip="Ctrl+C" MinWidth="88" Style="{DynamicResource AccentButtonStyle}" Click="OnCopy" />
+            <!-- Poignée de glissement : sur l'image, glisser dessine. -->
+            <Border x:Name="DragHandle" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="0,0,8,0" Padding="8" Background="Transparent" Cursor="Hand" ToolTip="{x:Static r:Strings.EditorDrag}" AutomationProperties.Name="{x:Static r:Strings.EditorDrag}" MouseLeftButtonDown="OnDragDown" MouseMove="OnDragMove" MouseLeftButtonUp="OnDragUp" LostMouseCapture="OnDragLost">
+                <Path Width="16" Height="16" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M9 2 H2 V14 H14 V9 M7 9 L14 2 M10 2 H14 V6" />
+            </Border>
+            <Button x:Name="SaveButton" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="0,0,4,0" Padding="8" Click="OnSave"><Path Style="{StaticResource Icon}" Data="M2 2 H11 L14 5 V14 H2 Z M5 2 V6 H10 V2 M5 14 V9.5 H11 V14" /></Button>
             <WrapPanel>
                 <StackPanel x:Name="Tools" Orientation="Horizontal" Margin="0,0,12,4">
                     <RadioButton Style="{StaticResource Tool}" Tag="S"><Path Style="{StaticResource Icon}" Data="M3 1 L3 13 L6.2 10 L8.5 15 L10.5 14 L8.3 9.3 L12.5 9 Z" /></RadioButton>

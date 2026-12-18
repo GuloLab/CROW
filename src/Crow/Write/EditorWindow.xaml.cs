@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using Crow.Capture;
 using Crow.Resources;
 using Crow.Shell;
+using Microsoft.Win32;
 using Windows.Win32;
 
 namespace Crow.Write;
@@ -27,7 +28,10 @@ sealed partial class EditorWindow : Window
     ];
     readonly BitmapSource source;
     readonly EditorSession session;
-    CrowDocument? copied;
+    readonly DateTime captured = DateTime.Now;
+    static int lastFilter = 1; // PNG ou JPG, comme la dernière fois
+    CrowDocument? reported; // document dont parle le message en bas
+    Point? dragFrom;
     bool showing; // l'interface suit le document : ses propres changements ne sont pas des choix de l'utilisateur
 
     public EditorWindow(BitmapSource image)
@@ -59,6 +63,7 @@ sealed partial class EditorWindow : Window
         Describe(UndoButton, Strings.EditorUndo, "Ctrl+Z");
         Describe(RedoButton, Strings.EditorRedo, "Ctrl+Y");
         Describe(DuplicateButton, Strings.EditorDuplicate, "Ctrl+D");
+        Describe(SaveButton, Strings.EditorSave, "Ctrl+S");
         Describe(DeleteButton, Strings.EditorDelete, Strings.KeyDelete);
 
         Canvas.MouseLeftButtonDown += (_, e) =>
@@ -106,7 +111,7 @@ sealed partial class EditorWindow : Window
         var displays = Displays.All();
         var display = displays.FirstOrDefault(d => d.Bounds.Contains(mouse.X, mouse.Y)) ?? displays[0];
         double width = display.Bounds.Width / display.Scale * 0.9, height = display.Bounds.Height / display.Scale * 0.85;
-        Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 1410), width);
+        Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 1494), width);
         Height = Math.Min(Math.Max(source.PixelHeight / display.Scale + 180, 480), height);
     }
 
@@ -116,7 +121,7 @@ sealed partial class EditorWindow : Window
         var size = session.Frame ?? session.Document.Crop;
         SizeText.Text = string.Format(Strings.SelectorSize, size.Width, size.Height);
         ShowTextEditor();
-        if (session.Document != copied || (session.Frame is { } pending && pending != session.Document.Crop)) Message.Text = "";
+        if (session.Document != reported || (session.Frame is { } pending && pending != session.Document.Crop)) Message.Text = "";
         showing = true;
         ((RadioButton)Tools.Children[(int)session.Tool]).IsChecked = true;
         foreach (RadioButton swatch in Swatches.Children) swatch.IsChecked = (Color)swatch.Tag == session.Style.Color;
@@ -228,11 +233,63 @@ sealed partial class EditorWindow : Window
 
     void Zoom(double zoom) => Canvas.SetZoom(zoom, new(Canvas.ActualWidth / 2, Canvas.ActualHeight / 2));
 
-    void Copy()
+    void Say(CrowDocument about, string text)
     {
-        session.Commit();
-        try { Clipboard.SetImage(DocumentRenderer.Flatten(session.Document, source)); copied = session.Document; Message.Text = Strings.EditorCopied; }
-        catch (COMException e) { Log.Error("Presse-papiers", e); Message.Text = Strings.ClipboardBusyText; }
+        reported = about;
+        Message.Text = text;
+        Refresh(); // l'efface si le document a changé entre-temps
+    }
+
+    BitmapSource Flat() { session.Commit(); return DocumentRenderer.Flatten(session.Document, source); }
+
+    async void Copy()
+    {
+        var image = Flat();
+        var document = session.Document;
+        Say(document, await ClipboardWriter.Copy(image) ? Strings.EditorCopied : Strings.ClipboardBusyText);
+    }
+
+    void OnSave(object sender, RoutedEventArgs e) => Do(Save);
+    async void Save()
+    {
+        var image = Flat();
+        var document = session.Document;
+        var dialog = new SaveFileDialog { FileName = ImageExporter.FileName(captured), Filter = Strings.EditorSaveFilter, FilterIndex = lastFilter, DefaultExt = ".png" };
+        dialog.FileOk += (_, e) =>
+        {
+            if (ImageExporter.IsSupported(dialog.FileName)) return;
+            e.Cancel = true;
+            MessageBox.Show(this, Strings.EditorSaveFormat, Strings.EditorSave, MessageBoxButton.OK, MessageBoxImage.Information);
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        lastFilter = dialog.FilterIndex;
+        string path = dialog.FileName;
+        int quality = App.Settings.JpegQuality;
+        try
+        {
+            await Task.Run(() => ImageExporter.Write(path, ImageExporter.IsJpeg(path) ? ImageExporter.Jpeg(image, quality) : ImageExporter.Png(image)));
+            Say(document, string.Format(Strings.EditorSaved, Path.GetFileName(path)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Enregistrement de l'image", e); Say(document, Strings.EditorSaveFailed); }
+    }
+
+    void OnDragDown(object sender, MouseButtonEventArgs e) { if (DragHandle.CaptureMouse()) dragFrom = e.GetPosition(this); } // un geste rapide quitte le bouton dès le premier mouvement
+    void OnDragUp(object sender, MouseButtonEventArgs e) => DragHandle.ReleaseMouseCapture();
+    void OnDragLost(object sender, MouseEventArgs e) => dragFrom = null;
+
+    void OnDragMove(object sender, MouseEventArgs e)
+    {
+        if (dragFrom is not { } from || (Math.Abs(e.GetPosition(this).X - from.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(e.GetPosition(this).Y - from.Y) < SystemParameters.MinimumVerticalDragDistance)) return;
+        DragHandle.ReleaseMouseCapture();
+        string folder = Path.Combine(App.TempFolder, Guid.NewGuid().ToString("N")), file = Path.Combine(folder, ImageExporter.FileName(captured) + ".png"); // un dossier par geste : le fichier précédent peut être en cours de lecture
+        try
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(file, ImageExporter.Png(Flat()));
+            if (DragDrop.DoDragDrop(DragHandle, new DataObject(DataFormats.FileDrop, new[] { file }), DragDropEffects.Copy) == DragDropEffects.None) Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { Log.Error("Glisser-déposer", x); Say(session.Document, Strings.EditorSaveFailed); }
+        Refresh();
     }
 
     static Vector Direction(Key key) => key switch { Key.Left => new(-1, 0), Key.Right => new(1, 0), Key.Up => new(0, -1), Key.Down => new(0, 1), _ => default };
@@ -265,6 +322,7 @@ sealed partial class EditorWindow : Window
             (ModifierKeys.Control, Key.Y) or (ModifierKeys.Control | ModifierKeys.Shift, Key.Z) => session.Redo,
             (ModifierKeys.Control, Key.D) => session.Duplicate,
             (ModifierKeys.Control, Key.C) => Copy,
+            (ModifierKeys.Control, Key.S) => Save,
             (ModifierKeys.Control, Key.D0 or Key.NumPad0) => Canvas.Fit,
             (ModifierKeys.Control, Key.D1 or Key.NumPad1) => () => Zoom(1),
             (ModifierKeys.Control, Key.OemPlus or Key.Add) => () => Zoom(Canvas.Zoom * 1.25),

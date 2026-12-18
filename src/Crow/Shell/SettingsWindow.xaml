@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:r="clr-namespace:Crow.Resources"
         Title="{x:Static r:Strings.SettingsTitle}" Icon="/Resources/crow.ico"
-        Background="{DynamicResource CrowBackground}" Width="640" Height="500" MinWidth="480" MinHeight="320" WindowStartupLocation="CenterScreen">
+        Background="{DynamicResource CrowBackground}" Width="640" Height="560" MinWidth="480" MinHeight="320" WindowStartupLocation="CenterScreen">
     <DockPanel Margin="24">
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button x:Name="CloseButton" Content="{x:Static r:Strings.SettingsClose}" IsCancel="True" MinWidth="96" Style="{DynamicResource AccentButtonStyle}" Click="OnClose" />
@@ -30,6 +30,10 @@
                     </StackPanel>
                     <CheckBox x:Name="StartupBox" Content="{x:Static r:Strings.SettingsStartup}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnStartup" />
                     <CheckBox x:Name="CopyBox" Content="{x:Static r:Strings.SettingsCopy}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnCopy" />
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                        <Label Content="{x:Static r:Strings.SettingsJpeg}" Target="{Binding ElementName=JpegBox}" VerticalAlignment="Center" Padding="0" Margin="0,0,16,0" />
+                        <ComboBox x:Name="JpegBox" MinWidth="96" ItemStringFormat="{}{0} %" SelectionChanged="OnJpeg" />
+                    </StackPanel>
                     <TextBlock Text="{x:Static r:Strings.SettingsPrivacy}" TextWrapping="Wrap" Margin="0,24,0,16" />
                     <Button Content="{x:Static r:Strings.SettingsOpenLogs}" HorizontalAlignment="Left" Click="OnOpenLogs" />
                 </StackPanel>

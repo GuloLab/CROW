@@ -49,7 +49,15 @@
   <data name="ThemeMonoWhite" xml:space="preserve"><value>Une couleur, blanc sur encre</value></data>
   <data name="CaptureFailedTitle" xml:space="preserve"><value>Capture impossible</value></data>
   <data name="CaptureFailedText" xml:space="preserve"><value>Windows refuse la capture pour l'instant, par exemple pendant une demande d'autorisation. Réessayez dans un instant.</value></data>
-  <data name="ClipboardBusyText" xml:space="preserve"><value>Le presse-papiers est occupé par une autre application. Recommencez la capture.</value></data>
+  <data name="ClipboardBusyText" xml:space="preserve"><value>Le presse-papiers est occupé par une autre application. Réessayez avec « Copier » dans l'éditeur.</value></data>
+  <data name="CopyFailedTitle" xml:space="preserve"><value>Image non copiée</value></data>
+  <data name="SettingsJpeg" xml:space="preserve"><value>_Qualité des images JPG</value></data>
+  <data name="EditorSave" xml:space="preserve"><value>Enregistrer l'image</value></data>
+  <data name="EditorSaved" xml:space="preserve"><value>Image enregistrée : {0}</value></data>
+  <data name="EditorSaveFailed" xml:space="preserve"><value>Image non enregistrée. Le dossier est protégé, le disque est plein ou le fichier est ouvert ailleurs.</value></data>
+  <data name="EditorSaveFilter" xml:space="preserve"><value>Image PNG, sans perte|*.png|Image JPG, plus légère|*.jpg;*.jpeg</value></data>
+  <data name="EditorSaveFormat" xml:space="preserve"><value>Choisissez un nom qui finit par .png ou .jpg.</value></data>
+  <data name="EditorDrag" xml:space="preserve"><value>Glisser l'image vers une autre application</value></data>
   <data name="FirstRunTitle" xml:space="preserve"><value>Bienvenue dans CROW</value></data>
   <data name="FirstRunWelcome" xml:space="preserve"><value>Capturer avec Impr. écran ?</value></data>
   <data name="FirstRunOffer" xml:space="preserve"><value>Cette touche ouvre d'habitude l'Outil Capture de Windows. CROW peut la prendre tant qu'il est ouvert. Elle revient à Windows dès que vous quittez CROW, et aucun réglage de Windows n'est modifié.</value></data>

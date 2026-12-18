@@ -17,6 +17,8 @@ public partial class App : Application
 {
     static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CROW");
     internal static readonly string LogFolder = Path.Combine(Folder, "logs");
+    /// <summary>Fichiers glissés vers une autre application, qui peut les lire bien après le dépôt : vidé au démarrage seulement.</summary>
+    internal static readonly string TempFolder = Path.Combine(Folder, "temp");
     static readonly string SettingsPath = Path.Combine(Folder, "settings.json");
 
     EventWaitHandle? showSettings;
@@ -56,6 +58,9 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (_, x) => Log.Error("Exception imprévue hors du fil d'interface", (Exception)x.ExceptionObject);
         TaskScheduler.UnobservedTaskException += (_, x) => { Log.Error("Tâche en échec", x.Exception); x.SetObserved(); };
         Log.Info($"Démarrage {typeof(App).Assembly.GetName().Version?.ToString(3)}, {RuntimeInformation.OSDescription}, {RuntimeInformation.FrameworkDescription}");
+
+        try { if (Directory.Exists(TempFolder)) Directory.Delete(TempFolder, recursive: true); }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { Log.Error("Dossier temporaire", x); }
 
         (Settings, var state) = Settings.Load(SettingsPath);
         Palette.Apply(Settings.Theme);
@@ -98,15 +103,7 @@ public partial class App : Application
 
     void Edit(System.Windows.Media.Imaging.BitmapSource image, CaptureIssue issue)
     {
-        try
-        {
-            if (Settings.CopyAfterCapture) Clipboard.SetImage(image);
-        }
-        catch (COMException e)
-        {
-            Log.Error("Presse-papiers", e);
-            tray!.Notify(Strings.CaptureFailedTitle, Strings.ClipboardBusyText);
-        }
+        if (Settings.CopyAfterCapture) CopyCapture(image);
         var editor = new EditorWindow(image);
         editor.Closed += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeImages);
         editor.Show();
@@ -115,6 +112,11 @@ public partial class App : Application
         Log.Info($"Capture incomplète : {issue}");
         if (issue == CaptureIssue.ProtectedWindow) tray!.Notify(Strings.ProtectedTitle, Strings.ProtectedWindowText);
         else tray!.Notify(Strings.BlackCenterTitle, Strings.BlackCenterText);
+    }
+
+    async void CopyCapture(System.Windows.Media.Imaging.BitmapSource image)
+    {
+        if (!await ClipboardWriter.Copy(image)) tray!.Notify(Strings.CopyFailedTitle, Strings.ClipboardBusyText);
     }
 
     /// <summary>Les images WPF ne rendent leur mémoire native qu'à leur finalisation, que rien ne presse au repos (NFR-02).</summary>
