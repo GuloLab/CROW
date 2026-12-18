@@ -14,14 +14,17 @@ public sealed class EditorCanvas : FrameworkElement
     Vector origin; // coin du cadre dans la surface, en pixels entiers de l'écran : l'image reste nette
     bool fitted = true;
     Point? grabbed;
+    IReadOnlyList<Point> handles = [];
 
-    public EditorCanvas() => (ClipToBounds, UseLayoutRounding) = (true, true);
+    public EditorCanvas() => (ClipToBounds, UseLayoutRounding, Focusable, FocusVisualStyle) = (true, true, true, null);
 
     public double Zoom { get; private set; } = 1;
+    public event Action? ViewChanged;
 
-    public void Show(CrowDocument document, BitmapSource source)
+    /// <param name="handles">Poignées de l'annotation choisie, en pixels de l'image ; elles ne font pas partie du document.</param>
+    public void Show(CrowDocument document, BitmapSource source, IReadOnlyList<Point>? handles = null)
     {
-        (this.document, this.source) = (document, source);
+        (this.document, this.source, this.handles) = (document, source, handles ?? []);
         Place();
     }
 
@@ -45,6 +48,12 @@ public sealed class EditorCanvas : FrameworkElement
     /// <summary>Point de la surface → pixel de l'image d'origine.</summary>
     public Point ToImage(Point at) => Corner + ((Vector)at * Dpi - origin) / Zoom;
 
+    Point FromImage(Point p) => (Point)(((p - Corner) * Zoom + origin) / Dpi);
+
+    /// <summary>Longueur dans la surface → longueur dans l'image.</summary>
+    public double ImageLength(double length) => length * Dpi / Zoom;
+
+    static readonly Pen HandleEdge = DocumentRenderer.Pen(Brushes.Black, 1.5);
     double Dpi => VisualTreeHelper.GetDpi(this).DpiScaleX;
     Point Corner => document is null ? default : new(document.Crop.X, document.Crop.Y);
 
@@ -58,6 +67,7 @@ public sealed class EditorCanvas : FrameworkElement
         // Pixels visibles à 100 % et dès 200 % ; entre les deux, ils seraient de tailles inégales.
         RenderOptions.SetBitmapScalingMode(this, Zoom is 1 or >= 2 ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
         InvalidateVisual();
+        ViewChanged?.Invoke();
 
         static double Along(double at, double view, double size) => Math.Round(size <= view ? (view - size) / 2 : Math.Clamp(at, view - size, 0));
     }
@@ -69,6 +79,7 @@ public sealed class EditorCanvas : FrameworkElement
         dc.PushTransform(new MatrixTransform(Zoom / Dpi, 0, 0, Zoom / Dpi, origin.X / Dpi, origin.Y / Dpi));
         DocumentRenderer.Draw(dc, document, source);
         dc.Pop();
+        foreach (var h in handles) dc.DrawEllipse(Brushes.White, HandleEdge, FromImage(h), 5, 5); // blanc cerné de noir : visible sur tout fond
     }
 
     protected override void OnRenderSizeChanged(SizeChangedInfo info) { base.OnRenderSizeChanged(info); Place(); }

@@ -1,11 +1,13 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Threading;
 using Crow.Capture;
 using Crow.Resources;
 using Crow.Overlay;
 using Crow.Shell;
 using Crow.Trigger;
+using Crow.Write;
 using Microsoft.Win32;
 using Windows.Win32;
 
@@ -59,7 +61,7 @@ public partial class App : Application
         Palette.Apply(Settings.Theme);
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
         tray = new TrayIcon(() => Run(HotkeyAction.Capture), ShowSettings, Shutdown);
-        selector = new SelectionSession(Copy);
+        selector = new SelectionSession(Edit);
         selector.Prepare();
         ThreadPool.RegisterWaitForSingleObject(showSettings!, (_, _) => Dispatcher.BeginInvoke(() => ShowSettings()), null, Timeout.Infinite, executeOnlyOnce: false);
         hotkeys = new HotkeyService(action => { if (action == HotkeyAction.Capture) firstRun?.Received(); Run(action); });
@@ -94,22 +96,33 @@ public partial class App : Application
         }
     }
 
-    // Provisoire : l'éditeur prendra le relais en T-110.
-    void Copy(System.Windows.Media.Imaging.BitmapSource image, CaptureIssue issue)
+    void Edit(System.Windows.Media.Imaging.BitmapSource image, CaptureIssue issue)
     {
         try
         {
-            Clipboard.SetImage(image);
-            if (issue == CaptureIssue.None) return;
-            Log.Info($"Capture incomplète : {issue}");
-            if (issue == CaptureIssue.ProtectedWindow) tray!.Notify(Strings.ProtectedTitle, Strings.ProtectedWindowText);
-            else tray!.Notify(Strings.BlackCenterTitle, Strings.BlackCenterText);
+            if (Settings.CopyAfterCapture) Clipboard.SetImage(image);
         }
         catch (COMException e)
         {
             Log.Error("Presse-papiers", e);
             tray!.Notify(Strings.CaptureFailedTitle, Strings.ClipboardBusyText);
         }
+        var editor = new EditorWindow(image);
+        editor.Closed += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeImages);
+        editor.Show();
+        Foreground.Take(editor);
+        if (issue == CaptureIssue.None) return;
+        Log.Info($"Capture incomplète : {issue}");
+        if (issue == CaptureIssue.ProtectedWindow) tray!.Notify(Strings.ProtectedTitle, Strings.ProtectedWindowText);
+        else tray!.Notify(Strings.BlackCenterTitle, Strings.BlackCenterText);
+    }
+
+    /// <summary>Les images WPF ne rendent leur mémoire native qu'à leur finalisation, que rien ne presse au repos (NFR-02).</summary>
+    internal static void FreeImages()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
     }
 
     /// <summary>Enregistre les réglages. Faux si le fichier n'a pas pu être écrit.</summary>

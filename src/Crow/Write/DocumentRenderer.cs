@@ -33,24 +33,20 @@ public static class DocumentRenderer
 
     static void Draw(DrawingContext dc, Annotation item)
     {
-        var (color, fill) = (Brush(item.Style.Color), item.Style.Fill is { } f ? Brush(f) : null);
-        switch (item)
-        {
-            case Arrow a:
-                dc.DrawGeometry(color, null, Outline(a));
-                break;
-            case Shape { Kind: ShapeKind.Line } s:
-                dc.DrawLine(Pen(color, item.Style.Thickness), s.From, s.To);
-                break;
-            case Shape { Kind: ShapeKind.Rectangle } s:
-                dc.DrawRectangle(fill, Pen(color, item.Style.Thickness), new(s.From, s.To));
-                break;
-            case Shape { Kind: ShapeKind.Ellipse } s:
-                dc.DrawEllipse(fill, Pen(color, item.Style.Thickness), s.From + (s.To - s.From) / 2, Math.Abs(s.To.X - s.From.X) / 2, Math.Abs(s.To.Y - s.From.Y) / 2);
-                break;
-            default: throw new NotSupportedException($"Rendu de {item.GetType().Name}"); // l'omettre livrerait une image fausse, au pire un secret sans son masque
-        }
+        var color = Brush(item.Style.Color);
+        if (item is Arrow) dc.DrawGeometry(color, null, Outline(item));
+        else dc.DrawGeometry(item.Style.Fill is { } fill ? Brush(fill) : null, Pen(color, item.Style.Thickness), Outline(item));
     }
+
+    /// <summary>Contour exact, pour dessiner comme pour viser à la souris.</summary>
+    public static Geometry Outline(Annotation item) => item switch
+    {
+        Arrow a => Outline(a),
+        Shape { Kind: ShapeKind.Line } s => Frozen(new LineGeometry(s.From, s.To)),
+        Shape { Kind: ShapeKind.Rectangle } s => Frozen(new RectangleGeometry(new(s.From, s.To))),
+        Shape { Kind: ShapeKind.Ellipse } s => Frozen(new EllipseGeometry(new(s.From, s.To))),
+        _ => throw new NotSupportedException($"Rendu de {item.GetType().Name}"), // l'omettre livrerait une image fausse, au pire un secret sans son masque
+    };
 
     /// <summary>Tige et pointe d'un seul tenant : une couleur transparente garde la même teinte partout.</summary>
     static Geometry Outline(Arrow a)
@@ -71,6 +67,6 @@ public static class DocumentRenderer
     }
 
     static SolidColorBrush Brush(Color c) => Frozen(new SolidColorBrush(c));
-    static Pen Pen(Brush brush, double thickness) => Frozen(new Pen(brush, thickness) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
+    internal static Pen Pen(Brush brush, double thickness) => Frozen(new Pen(brush, thickness) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
     static T Frozen<T>(T value) where T : Freezable { value.Freeze(); return value; }
 }

@@ -316,7 +316,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Résultat** : images de référence des flèches et des formes relues à l'œil puis comparées à chaque test ; éditeur à 100 % et export identiques hors écran, sur un affichage à 100 et 150 %. Fenêtre réelle de 3440 × 1400, 100 annotations : p95 de 6,1 à 12,1 ms selon le cas (déplacement de 50 à 300 %, zoom continu, forme modifiée à chaque image). Export de la même image : p95 95,5 ms.
 - **Écart** : comparé à l'écran réel sur trois écrans, dont un HDR, l'image est identique mais le bord des formes diffère : 877 et 934 pixels sur 64 000, 47 niveaux au plus, car la carte graphique lisse autrement. Le rendu par le processeur les rendrait identiques mais prendrait environ 92 ms par image, contre 16 visés. Écart accepté par l'utilisateur, WRT-11 précisé. Molette et bouton du milieu à essayer avec la fenêtre de T-111.
 
-### [ ] T-111 — Éditeur, sélection et formes
+### [x] T-111 — Éditeur, sélection et formes
 - **Objectif** : ouvrir la capture et y poser des formes modifiables.
 - **Exigences** : WRT-01, WRT-02, WRT-09, WRT-10.
 - **Fichiers** : `Write/EditorWindow.xaml`, `Write/Tools/` (sélection, formes), `Write/StylePanel.xaml`, `HitTestTests.cs`.
@@ -329,6 +329,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   5. `Ctrl+Z`, `Ctrl+Y`, une étape par geste.
 - **Vérification** : tests de sélection sur formes fines et superposées ; parcours manuel des outils ; `Ctrl+C` puis collage dans Paint.
 - **Terminé** : premier parcours complet capture, flèche, collage.
+- **Résultat** : application en Release, souris et touches simulées. Capture copiée aussitôt, éditeur au premier plan, image à 100 % identique au pixel près. Flèche tracée, déplacée à la souris et aux flèches du clavier, rectangle carré avec `Maj`, douze annulations rendant l'image d'origine puis douze rétablissements. Style mémorisé, molette, bouton du milieu, copie en pleine définition d'un écran de 3440 × 1440, copie automatique désactivée, thèmes Encre, Plume, Ambre et Encre seule. `Maj+Impr. écran` ouvre aussi l'éditeur. Ouverture du sélecteur : p50 142 ms, p95 152 ms.
+- **Écart** : `EditorSession.cs` et `AnnotationEditing.cs` remplacent `Write/Tools/` ; couleurs, épaisseur et remplissage sont dans la barre, sans `StylePanel.xaml`. Avec un outil de forme, un simple clic choisit l'annotation, et celle qui est choisie se déplace sans changer d'outil. Huit couleurs et des épaisseurs paires, pour des bords nets. Une seule annotation choisie à la fois. Jusqu'à T-117, fermer l'éditeur perd les annotations, sans avertissement. Poser une forme au clavier seul reste à faire en T-118.
 
 ### [ ] T-112 — Texte et étapes ∥
 - **Objectif** : expliquer et numéroter.
@@ -407,6 +409,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   1. Thèmes de la charte (faits en T-102) appliqués à toutes les fenêtres, contraste élevé ; noms d'automatisation sur les boutons à icône.
   2. Ordre de tabulation, focus visible, raccourcis d'outils affichés en infobulle.
   3. Mesurer chaque NFR de M1 ; corriger les dépassements.
+  4. Mémoire au repos : 471 Mo mesurés le 18/12/2026, une minute après dix captures, pour 150 visés. Les versions de T-103 à T-108, recompilées, donnent la même valeur ; T-105 avait relevé 153 à 163 Mo. Cause inconnue ; des mises à jour de Windows ont été installées ce jour-là. Remesurer d'abord après la mise à jour 26H2. Les gros blocs ont la taille des images d'écran.
+  5. Poser et choisir une annotation sans souris.
 - **Vérification** : parcours complet sans souris ; test de contraste ; aucun texte français trouvé dans les fichiers XAML et C# hors ressources ; tableau des mesures.
 - **Terminé** : tous les seuils sont atteints, ou l'écart est accepté par l'utilisateur.
 

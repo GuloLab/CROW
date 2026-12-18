@@ -32,7 +32,7 @@ public class DocumentJsonTests
     public void Every_type_survives_a_round_trip()
     {
         // Un type ajouté au modèle doit l'être aussi dans ce test.
-        Assert.Equal(typeof(Annotation).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(Annotation))).ToHashSet(), All.Select(a => a.GetType()).ToHashSet());
+        Assert.Equal(typeof(Annotation).Assembly.GetTypes().Where(t => !t.IsAbstract && t.IsSubclassOf(typeof(Annotation))).ToHashSet(), All.Select(a => a.GetType()).ToHashSet());
         var back = DocumentJson.Read(DocumentJson.Write(Full));
         Assert.Equal((Full.Source, Full.Crop, Full.FormatVersion), (back.Source, back.Crop, back.FormatVersion));
         Assert.Equal(All.Length, back.Items.Count);

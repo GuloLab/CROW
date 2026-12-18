@@ -23,6 +23,7 @@ public partial class SettingsWindow : Window
         VersionText.Text = string.Format(Strings.SettingsVersion, typeof(App).Assembly.GetName().Version?.ToString(3));
         ThemeBox.ItemsSource = new[] { Strings.ThemeAuto, Strings.ThemePlume, Strings.ThemeInk, Strings.ThemeAmber, Strings.ThemeMonoInk, Strings.ThemeMonoWhite }; // ordre d'AppTheme
         ThemeBox.SelectedIndex = (int)App.Settings.Theme;
+        CopyBox.IsChecked = App.Settings.CopyAfterCapture;
         ShowLogo();
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         foreach (var action in Enum.GetValues<HotkeyAction>()) AddRow(action);
@@ -35,6 +36,8 @@ public partial class SettingsWindow : Window
         Deactivated += (_, _) => StopRecording();
         Closed += (_, _) => StopRecording();
     }
+
+    void OnCopy(object sender, RoutedEventArgs e) => App.Update(App.Settings with { CopyAfterCapture = CopyBox.IsChecked == true });
 
     public static string NameOf(HotkeyAction action) => action == HotkeyAction.Capture ? Strings.ActionCapture : Strings.ActionLastRegion;
 

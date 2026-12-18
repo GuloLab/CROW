@@ -7,11 +7,9 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Crow.Capture;
 using Crow.Resources;
-using Crow.Shell;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
-using Windows.Win32.UI.Input.KeyboardAndMouse;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Crow.Overlay;
@@ -73,19 +71,6 @@ sealed unsafe class SelectionWindow : Window
         // Deux fois : changer d'écran peut changer l'échelle, et WPF redimensionne alors la fenêtre.
         for (int i = 0; i < 2; i++) PInvoke.SetWindowPos(handle, AboveAll, b.X, b.Y, b.Width, b.Height, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
         Show();
-    }
-
-    /// <summary>
-    /// Windows ne laisse passer au premier plan que le programme qui a reçu la dernière saisie. Or la touche de capture est
-    /// interceptée avant d'arriver à CROW : sans ce mouvement de souris nul, les touches iraient à l'application du dessous.
-    /// </summary>
-    public void TakeKeyboard()
-    {
-        Activate();
-        if (PInvoke.GetForegroundWindow() == handle) return;
-        PInvoke.mouse_event(MOUSE_EVENT_FLAGS.MOUSEEVENTF_MOVE, 0, 0, 0, 0);
-        Activate();
-        if (PInvoke.GetForegroundWindow() != handle) Log.Info("Sélecteur : clavier refusé par Windows");
     }
 
     /// <summary>Cachée, et vidée : sans cela, l'application garde environ 140 Mo de plus au repos (P-02).</summary>

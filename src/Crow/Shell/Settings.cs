@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Crow.Capture;
 using Crow.Trigger;
+using Crow.Write;
 
 namespace Crow.Shell;
 
@@ -16,7 +17,7 @@ public sealed record Settings
         WriteIndented = true,
         IgnoreReadOnlyProperties = true,
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // « + » lisible
-        Converters = { new JsonStringEnumConverter() },
+        Converters = { new JsonStringEnumConverter(), new DocumentJson.HexColor() },
     };
 
     public int FormatVersion { get; init; } = 1;
@@ -28,6 +29,12 @@ public sealed record Settings
 
     /// <summary>Dernière zone ou fenêtre capturée, en pixels du bureau.</summary>
     public PixelRect? LastRegion { get; init; }
+
+    /// <summary>Copier l'image dès la capture, avant toute annotation.</summary>
+    public bool CopyAfterCapture { get; init; } = true;
+
+    /// <summary>Dernier style choisi dans l'éditeur.</summary>
+    public Style Style { get; init; } = new(System.Windows.Media.Color.FromRgb(0xE5, 0x39, 0x35), 4);
 
     public Hotkey? HotkeyOf(HotkeyAction action) => action == HotkeyAction.Capture ? CaptureHotkey : LastRegionHotkey;
     public Settings With(HotkeyAction action, Hotkey? hotkey) =>

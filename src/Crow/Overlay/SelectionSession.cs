@@ -50,7 +50,7 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected) : IDi
             cursor = new SelectionCursor([.. desktop.Screens.Select(s => s.Display.Bounds)], (mouse.X, mouse.Y), Under);
             Refresh();
             var under = desktop.Screens.First(s => s.Display.Bounds.Contains(cursor.At.X, cursor.At.Y));
-            windows[under.Display.Name].TakeKeyboard();
+            Foreground.Take(windows[under.Display.Name]);
             Log.Info($"Sélecteur : écrans figés en {frozen} ms, affichés en {watch.ElapsedMilliseconds} ms");
         }
         catch
@@ -141,17 +141,18 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected) : IDi
     {
         Log.Info($"Zone {zone.Width} × {zone.Height}");
         var (image, windows) = (desktop!.Crop(zone), visible);
-        Close();
+        Close(giveBack: false); // l'éditeur prend la suite
         selected(image, CaptureDiagnostics.Check(image, zone, windows));
     }
 
-    internal void Close()
+    /// <param name="giveBack">Rendre le clavier à l'application d'avant.</param>
+    internal void Close(bool giveBack = true)
     {
         cursor = null;
         visible = [];
         keyed.Clear();
         foreach (var w in windows.Values) w.Clear();
-        if (desktop is not null && !previous.IsNull) PInvoke.SetForegroundWindow(previous);
+        if (giveBack && desktop is not null && !previous.IsNull) PInvoke.SetForegroundWindow(previous);
         desktop?.Dispose();
         desktop = null;
         busy = false;
@@ -161,9 +162,7 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected) : IDi
         {
             if (busy) return;
             capturer.Release();
-            GC.Collect();
-            GC.WaitForPendingFinalizers(); // les images WPF ne rendent leur mémoire native qu'à leur finalisation
-            GC.Collect();
+            App.FreeImages();
         });
     }
 

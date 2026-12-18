@@ -50,7 +50,7 @@ public static class DocumentJson
     }
 
     /// <summary>#AARRGGBB. Le convertisseur de WPF accepte aussi l'adresse d'un profil de couleur, qu'il irait lire.</summary>
-    sealed class HexColor : JsonConverter<Color>
+    internal sealed class HexColor : JsonConverter<Color>
     {
         public override Color Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
             reader.TokenType == JsonTokenType.String && reader.GetString() is ['#', .. { Length: 8 } hex] && uint.TryParse(hex, NumberStyles.AllowHexSpecifier, null, out uint c)

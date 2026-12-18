@@ -87,4 +87,34 @@
   <data name="ProtectedWindowText" xml:space="preserve"><value>Une fenêtre de la zone interdit sa capture : elle est noire ou absente de l'image. L'image est tout de même copiée.</value></data>
   <data name="BlackCenterTitle" xml:space="preserve"><value>Image noire</value></data>
   <data name="BlackCenterText" xml:space="preserve"><value>Le centre de l'image est noir : le contenu est probablement protégé, comme une vidéo en ligne. L'image est tout de même copiée.</value></data>
+  <data name="SettingsCopy" xml:space="preserve"><value>_Copier l'image dès la capture</value></data>
+  <data name="EditorTitle" xml:space="preserve"><value>Éditeur de CROW</value></data>
+  <data name="EditorSurface" xml:space="preserve"><value>Image à annoter</value></data>
+  <data name="EditorCopy" xml:space="preserve"><value>Copier</value></data>
+  <data name="EditorCopied" xml:space="preserve"><value>Image copiée.</value></data>
+  <data name="EditorThickness" xml:space="preserve"><value>Épaisseur du trait</value></data>
+  <data name="EditorFill" xml:space="preserve"><value>Remplissage</value></data>
+  <data name="EditorFit" xml:space="preserve"><value>Ajuster</value></data>
+  <data name="EditorActualSize" xml:space="preserve"><value>Taille réelle (Ctrl+1)</value></data>
+  <data name="EditorUndo" xml:space="preserve"><value>Annuler</value></data>
+  <data name="EditorRedo" xml:space="preserve"><value>Rétablir</value></data>
+  <data name="EditorDuplicate" xml:space="preserve"><value>Dupliquer</value></data>
+  <data name="EditorDelete" xml:space="preserve"><value>Supprimer</value></data>
+  <data name="KeyDelete" xml:space="preserve"><value>Suppr</value></data>
+  <data name="ToolSelect" xml:space="preserve"><value>Sélection</value></data>
+  <data name="ToolArrow" xml:space="preserve"><value>Flèche</value></data>
+  <data name="ToolLine" xml:space="preserve"><value>Ligne</value></data>
+  <data name="ToolRectangle" xml:space="preserve"><value>Rectangle</value></data>
+  <data name="ToolEllipse" xml:space="preserve"><value>Ellipse</value></data>
+  <data name="FillNone" xml:space="preserve"><value>Sans fond</value></data>
+  <data name="FillLight" xml:space="preserve"><value>Fond léger</value></data>
+  <data name="FillSolid" xml:space="preserve"><value>Fond plein</value></data>
+  <data name="ColorRed" xml:space="preserve"><value>Rouge</value></data>
+  <data name="ColorAmber" xml:space="preserve"><value>Ambre</value></data>
+  <data name="ColorGreen" xml:space="preserve"><value>Vert</value></data>
+  <data name="ColorBlue" xml:space="preserve"><value>Bleu</value></data>
+  <data name="ColorPurple" xml:space="preserve"><value>Violet</value></data>
+  <data name="ColorInk" xml:space="preserve"><value>Encre</value></data>
+  <data name="ColorGray" xml:space="preserve"><value>Gris</value></data>
+  <data name="ColorWhite" xml:space="preserve"><value>Blanc</value></data>
 </root>

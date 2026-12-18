@@ -29,6 +29,7 @@
                         <ComboBox x:Name="ThemeBox" MinWidth="260" SelectionChanged="OnTheme" />
                     </StackPanel>
                     <CheckBox x:Name="StartupBox" Content="{x:Static r:Strings.SettingsStartup}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnStartup" />
+                    <CheckBox x:Name="CopyBox" Content="{x:Static r:Strings.SettingsCopy}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnCopy" />
                     <TextBlock Text="{x:Static r:Strings.SettingsPrivacy}" TextWrapping="Wrap" Margin="0,24,0,16" />
                     <Button Content="{x:Static r:Strings.SettingsOpenLogs}" HorizontalAlignment="Left" Click="OnOpenLogs" />
                 </StackPanel>
