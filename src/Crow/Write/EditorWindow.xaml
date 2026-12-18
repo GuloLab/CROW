@@ -60,10 +60,15 @@
                     <RadioButton Style="{StaticResource Tool}" Tag="L"><Path Style="{StaticResource Icon}" Data="M2 14 L14 2" /></RadioButton>
                     <RadioButton Style="{StaticResource Tool}" Tag="R"><Path Style="{StaticResource Icon}" Data="M1.5 3.5 H14.5 V12.5 H1.5 Z" /></RadioButton>
                     <RadioButton Style="{StaticResource Tool}" Tag="E"><Path Style="{StaticResource Icon}" Data="M1 8 A7 5 0 1 0 15 8 A7 5 0 1 0 1 8 Z" /></RadioButton>
+                    <RadioButton Style="{StaticResource Tool}" Tag="T"><Path Style="{StaticResource Icon}" Data="M2.5 4.5 V2.5 H13.5 V4.5 M8 2.5 V13.5 M5.5 13.5 H10.5" /></RadioButton>
+                    <RadioButton Style="{StaticResource Tool}" Tag="N"><Path Style="{StaticResource Icon}" Data="M1 8 A7 7 0 1 0 15 8 A7 7 0 1 0 1 8 Z M6.3 6 L8.5 4.5 V11.5" /></RadioButton>
                 </StackPanel>
                 <StackPanel x:Name="Swatches" Orientation="Horizontal" Margin="0,0,12,4" />
-                <StackPanel Orientation="Horizontal" Margin="0,0,12,4">
+                <!-- Largeur fixe : si la barre changeait de hauteur avec l'outil, l'image bougerait sous la souris. -->
+                <StackPanel Orientation="Horizontal" Width="366" Margin="0,0,12,4">
                     <ComboBox x:Name="ThicknessBox" MinWidth="88" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorThickness}" ToolTip="{x:Static r:Strings.EditorThickness}" ItemStringFormat="{}{0} px" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed" />
+                    <ComboBox x:Name="FontBox" Width="150" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorFont}" ToolTip="{x:Static r:Strings.EditorFont}" SelectionChanged="OnLook" DropDownClosed="OnDropDownClosed" />
+                    <ComboBox x:Name="TextSizeBox" MinWidth="88" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorTextSize}" ToolTip="{x:Static r:Strings.EditorTextSize}" ItemStringFormat="{}{0} px" SelectionChanged="OnLook" DropDownClosed="OnDropDownClosed" />
                     <ComboBox x:Name="FillBox" MinWidth="120" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorFill}" ToolTip="{x:Static r:Strings.EditorFill}" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,12,4">
@@ -80,6 +85,19 @@
             <TextBlock x:Name="SizeText" VerticalAlignment="Center" />
             <TextBlock x:Name="Message" VerticalAlignment="Center" Margin="16,0,0,0" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
-        <w:EditorCanvas x:Name="Canvas" AutomationProperties.Name="{x:Static r:Strings.EditorSurface}" />
+        <Grid ClipToBounds="True">
+            <w:EditorCanvas x:Name="Canvas" AutomationProperties.Name="{x:Static r:Strings.EditorSurface}" />
+            <!-- Saisie posée sur l'image, à l'endroit et à la taille du texte final. Cadre dessiné hors du texte. -->
+            <TextBox x:Name="TextEditor" Padding="0" BorderThickness="0" MinWidth="0" MinHeight="0" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" AcceptsReturn="True" AutomationProperties.Name="{x:Static r:Strings.ToolText}" TextChanged="OnTyped">
+                <TextBox.Template>
+                    <ControlTemplate TargetType="TextBox">
+                        <Grid>
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" BorderThickness="1" Margin="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="-2,0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
+                        </Grid>
+                    </ControlTemplate>
+                </TextBox.Template>
+            </TextBox>
+        </Grid>
     </DockPanel>
 </Window>

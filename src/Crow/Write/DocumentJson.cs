@@ -45,7 +45,7 @@ public static class DocumentJson
     {
         if (d is null || d.Source.Width <= 0 || d.Source.Height <= 0 || d.Crop.IsEmpty || d.Crop.Intersect(new(0, 0, d.Source.Width, d.Source.Height)) != d.Crop) throw new JsonException("Image ou cadre invalide.");
         foreach (var item in d.Items)
-            if (item is null || item.Style.Thickness < 0 || item is TextNote { Size: <= 0 } or Step { Size: <= 0 } or Effect { Strength: <= 0 } or Stroke { Points.IsEmpty: true }) throw new JsonException("Annotation invalide.");
+            if (item is null || item.Style.Thickness < 0 || item is TextNote { Size: <= 0 or > 10_000 } or Step { Size: <= 0 } or Effect { Strength: <= 0 } or Stroke { Points.IsEmpty: true }) throw new JsonException("Annotation invalide.");
         return d.Items.DistinctBy(i => i.Id).Count() == d.Items.Count ? d : throw new JsonException("Identifiant en double.");
     }
 

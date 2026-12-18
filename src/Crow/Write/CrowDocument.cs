@@ -13,4 +13,7 @@ public sealed record CrowDocument(ImageRef Source, PixelRect Crop, ImmutableList
 {
     public const int CurrentVersion = 1;
     public int FormatVersion { get; init; } = CurrentVersion;
+
+    /// <summary>Rang parmi les étapes, à partir de 1 : supprimer une étape renumérote les suivantes.</summary>
+    public int NumberOf(Step step) => Items.OfType<Step>().TakeWhile(s => s.Id != step.Id).Count() + 1;
 }

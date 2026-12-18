@@ -332,7 +332,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Résultat** : application en Release, souris et touches simulées. Capture copiée aussitôt, éditeur au premier plan, image à 100 % identique au pixel près. Flèche tracée, déplacée à la souris et aux flèches du clavier, rectangle carré avec `Maj`, douze annulations rendant l'image d'origine puis douze rétablissements. Style mémorisé, molette, bouton du milieu, copie en pleine définition d'un écran de 3440 × 1440, copie automatique désactivée, thèmes Encre, Plume, Ambre et Encre seule. `Maj+Impr. écran` ouvre aussi l'éditeur. Ouverture du sélecteur : p50 142 ms, p95 152 ms.
 - **Écart** : `EditorSession.cs` et `AnnotationEditing.cs` remplacent `Write/Tools/` ; couleurs, épaisseur et remplissage sont dans la barre, sans `StylePanel.xaml`. Avec un outil de forme, un simple clic choisit l'annotation, et celle qui est choisie se déplace sans changer d'outil. Huit couleurs et des épaisseurs paires, pour des bords nets. Une seule annotation choisie à la fois. Jusqu'à T-117, fermer l'éditeur perd les annotations, sans avertissement. Poser une forme au clavier seul reste à faire en T-118.
 
-### [ ] T-112 — Texte et étapes ∥
+### [x] T-112 — Texte et étapes ∥
 - **Objectif** : expliquer et numéroter.
 - **Exigences** : WRT-03, WRT-04.
 - **Fichiers** : `Write/Tools/TextTool.cs`, `Write/Tools/StepTool.cs`, `Write/DocumentRenderer.cs`, `StepNumberingTests.cs`.
@@ -343,6 +343,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   3. Étapes numérotées d'après leur ordre ; contraste du chiffre automatique.
 - **Vérification** : test de renumérotation ; « Éléphant œuvre ça » sur deux lignes identique dans l'éditeur et l'export.
 - **Terminé** : définition commune.
+- **Résultat** : application en Release, frappe simulée. « Éléphant œuvre ça » sur deux lignes : la saisie tombe au même pixel que le texte final ; l'éditeur et la copie ne diffèrent que par le lissage des bords (33 niveaux au plus). Les lettres qui servent de raccourcis s'écrivent normalement. Reprise par double-clic, une seule étape d'annulation par saisie. Trois étapes posées, la deuxième supprimée : la troisième devient 2. Chiffre noir ou blanc, 4,5:1 au moins sur 4 096 couleurs. Image de référence ajoutée.
+- **Écart** : texte et étapes sont dans `EditorSession`, sans `TextTool.cs` ni `StepTool.cs`. Le texte est dessiné par le contour de ses lettres, pour être le même à tous les zooms. Seules les polices installées sont acceptées : un nom de police peut désigner un fichier du réseau, et un projet peut venir d'ailleurs. Sur un fond plein, le texte passe en noir ou en blanc. Barre à largeur réservée : si elle changeait de hauteur avec l'outil, l'image bougerait sous la souris.
 
 ### [ ] T-113 — Surligneur et dessin libre ∥
 - **Objectif** : marquer rapidement.

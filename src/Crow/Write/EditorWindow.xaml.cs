@@ -18,6 +18,7 @@ sealed partial class EditorWindow : Window
     const double HandleReach = 8; // rayon de prise d'une poignée, à l'écran
     const byte LightFill = 0x40;
     static readonly double[] Thicknesses = [2, 4, 6, 8, 12, 16, 24]; // paires : un bord posé sur un pixel entier reste net
+    static readonly double[] TextSizes = [12, 16, 20, 24, 32, 40, 48, 64, 96, 128];
     static readonly (string Name, Color Color)[] Choices =
     [
         (Strings.ColorRed, Color.FromRgb(0xE5, 0x39, 0x35)), (Strings.ColorAmber, Color.FromRgb(0xFF, 0xB0, 0x00)), (Strings.ColorGreen, Color.FromRgb(0x2E, 0x9E, 0x44)), (Strings.ColorBlue, Color.FromRgb(0x1E, 0x73, 0xE8)),
@@ -33,12 +34,12 @@ sealed partial class EditorWindow : Window
         source = image;
         var style = App.Settings.Style;
         // Empreinte de l'image calculée à l'enregistrement du projet (T-117).
-        session = new(new(new("", image.PixelWidth, image.PixelHeight), new(0, 0, image.PixelWidth, image.PixelHeight), []), style with { Thickness = Math.Clamp(style.Thickness, 1, 100) }) { Tool = Tool.Arrow };
+        session = new(new(new("", image.PixelWidth, image.PixelHeight), new(0, 0, image.PixelWidth, image.PixelHeight), []), style with { Thickness = Math.Clamp(style.Thickness, 1, 100) }, App.Settings.TextLook with { Size = Math.Clamp(App.Settings.TextLook.Size, 8, 1000) }) { Tool = Tool.Arrow };
         InitializeComponent();
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         SizeToImage();
 
-        string[] tools = [Strings.ToolSelect, Strings.ToolArrow, Strings.ToolLine, Strings.ToolRectangle, Strings.ToolEllipse]; // ordre de Tool
+        string[] tools = [Strings.ToolSelect, Strings.ToolArrow, Strings.ToolLine, Strings.ToolRectangle, Strings.ToolEllipse, Strings.ToolText, Strings.ToolStep]; // ordre de Tool
         foreach (var (i, button) in Tools.Children.Cast<RadioButton>().Index())
         {
             Describe(button, tools[i], (string)button.Tag);
@@ -59,13 +60,21 @@ sealed partial class EditorWindow : Window
         Describe(DeleteButton, Strings.EditorDelete, Strings.KeyDelete);
         SizeText.Text = string.Format(Strings.SelectorSize, image.PixelWidth, image.PixelHeight);
 
-        Canvas.MouseLeftButtonDown += (_, e) => { Canvas.Focus(); if (Canvas.CaptureMouse()) session.Press(At(e), Reach); Refresh(); };
+        Canvas.MouseLeftButtonDown += (_, e) =>
+        {
+            if (session.Typing is not null) session.Commit(); // cliquer ailleurs termine la saisie, rien de plus
+            else if (e.ClickCount == 2 && session.Document.Hit(At(e), Reach) is TextNote note) session.Type(note);
+            else if (Canvas.CaptureMouse()) session.Press(At(e), Reach);
+            Refresh();
+            if (session.Typing is null) Canvas.Focus();
+            e.Handled = true; // sans quoi la fenêtre reprendrait le clavier à la zone de saisie
+        };
         Canvas.MouseMove += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed) { session.MoveTo(At(e), Shift); Refresh(); } else ShowCursor(At(e)); };
         Canvas.MouseLeftButtonUp += (_, _) => Canvas.ReleaseMouseCapture();
         Canvas.LostMouseCapture += (_, _) => { session.Release(); Refresh(); }; // aussi quand une autre fenêtre prend la souris
-        Canvas.ViewChanged += () => ActualButton.Content = Canvas.Zoom.ToString("P0");
+        Canvas.ViewChanged += () => { ActualButton.Content = Canvas.Zoom.ToString("P0"); ShowTextEditor(); };
         Canvas.KeyDown += OnCanvasKey;
-        Canvas.KeyUp += (_, e) => { if (Step(e.Key) != default) { session.Commit(); Refresh(); } };
+        Canvas.KeyUp += (_, e) => { if (Direction(e.Key) != default) { session.Commit(); Refresh(); } };
         Loaded += (_, _) => Canvas.Focus();
         Refresh();
     }
@@ -87,29 +96,78 @@ sealed partial class EditorWindow : Window
         var displays = Displays.All();
         var display = displays.FirstOrDefault(d => d.Bounds.Contains(mouse.X, mouse.Y)) ?? displays[0];
         double width = display.Bounds.Width / display.Scale * 0.9, height = display.Bounds.Height / display.Scale * 0.85;
-        Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 980), width);
+        Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 1220), width);
         Height = Math.Min(Math.Max(source.PixelHeight / display.Scale + 180, 480), height);
     }
 
     void Refresh()
     {
-        Canvas.Show(session.Document, source, session.Selected?.Handles());
+        Canvas.Show(session.Shown, source, session.Typing is null ? session.Selected?.Handles() : null);
+        ShowTextEditor();
         if (session.Document != copied) Message.Text = "";
         showing = true;
         ((RadioButton)Tools.Children[(int)session.Tool]).IsChecked = true;
         foreach (RadioButton swatch in Swatches.Children) swatch.IsChecked = (Color)swatch.Tag == session.Style.Color;
-        ThicknessBox.SelectedItem = session.Style.Thickness;
+        bool text = session.Selected is TextNote || (session.Selected is null && session.Tool == Tool.Text), step = session.Selected is Step || (session.Selected is null && session.Tool == Tool.Step);
+        FontBox.Visibility = TextSizeBox.Visibility = text ? Visibility.Visible : Visibility.Collapsed;
+        ThicknessBox.Visibility = text || step ? Visibility.Collapsed : Visibility.Visible;
+        FillBox.Visibility = step ? Visibility.Collapsed : Visibility.Visible;
+        Offer(ThicknessBox, Thicknesses, session.Style.Thickness);
+        if (text)
+        {
+            FontBox.ItemsSource ??= DocumentRenderer.InstalledFonts.Keys; // liste longue à établir : seulement si elle sert
+            FontBox.SelectedItem = session.Look.Font;
+            Offer(TextSizeBox, TextSizes, session.Look.Size);
+        }
         FillBox.SelectedIndex = session.Style.Fill switch { null => 0, { A: LightFill } => 1, _ => 2 };
         showing = false;
         (UndoButton.IsEnabled, RedoButton.IsEnabled) = (session.CanUndo, session.CanRedo);
         DuplicateButton.IsEnabled = DeleteButton.IsEnabled = session.Selected is not null;
     }
 
+    /// <summary>Une valeur obtenue par une poignée s'ajoute à la liste, sinon rien n'y serait choisi.</summary>
+    static void Offer(ComboBox box, double[] usual, double value)
+    {
+        if (box.SelectedItem is double now && now == value) return;
+        box.ItemsSource = usual.Contains(value) ? usual : usual.Append(value).Order().ToArray();
+        box.SelectedItem = value;
+    }
+
+    /// <summary>Place la zone de saisie exactement là où le texte sera dessiné.</summary>
+    void ShowTextEditor()
+    {
+        if (session.Typing is not { } note) { TextEditor.Visibility = Visibility.Collapsed; return; }
+        double scale = 1 / Canvas.ImageLength(1), padding = DocumentRenderer.PaddingOf(note) * scale;
+        var at = Canvas.FromImage(note.At);
+        TextEditor.Margin = new(at.X, at.Y, -1e5, -1e5); // peut dépasser de la surface sans être comprimée
+        TextEditor.Tag = new Thickness(-padding);
+        TextEditor.FontFamily = DocumentRenderer.InstalledFonts.GetValueOrDefault(note.Font) ?? new(DocumentRenderer.DefaultFont);
+        TextEditor.FontSize = note.Size * scale;
+        TextEditor.Background = note.Style.Fill is { } fill ? new SolidColorBrush(fill) : Brushes.Transparent;
+        TextEditor.Foreground = TextEditor.CaretBrush = new SolidColorBrush(DocumentRenderer.InkOf(note.Style));
+        if (TextEditor.Visibility == Visibility.Visible) return;
+        TextEditor.Text = note.Text;
+        TextEditor.Visibility = Visibility.Visible;
+        TextEditor.Focus();
+        TextEditor.CaretIndex = note.Text.Length;
+    }
+
+    void OnTyped(object sender, TextChangedEventArgs e) { if (TextEditor.IsVisible) session.SetText(TextEditor.Text); }
+
     void ShowCursor(Point at) =>
-        Canvas.Cursor = session.HandleAt(at, Reach) >= 0 ? Cursors.Hand : session.Selected?.Touches(at, Reach) == true ? Cursors.SizeAll : session.Tool != Tool.Select ? Cursors.Cross : session.Document.Hit(at, Reach) is not null ? Cursors.SizeAll : Cursors.Arrow;
+        Canvas.Cursor = session.HandleAt(at, Reach) >= 0 ? Cursors.Hand : session.Selected?.Touches(at, Reach) == true ? Cursors.SizeAll : session.Tool == Tool.Text ? Cursors.IBeam : session.Tool != Tool.Select ? Cursors.Cross : session.Document.Hit(at, Reach) is not null ? Cursors.SizeAll : Cursors.Arrow;
 
     void OnStyle(object sender, SelectionChangedEventArgs e) { if (!showing) ApplyStyle(); }
-    void OnDropDownClosed(object? sender, EventArgs e) => Canvas.Focus();
+    void OnDropDownClosed(object? sender, EventArgs e) => FocusWork();
+    void FocusWork() { if (session.Typing is null) Canvas.Focus(); else TextEditor.Focus(); }
+
+    void OnLook(object sender, SelectionChangedEventArgs e)
+    {
+        if (showing) return;
+        session.SetLook(new(FontBox.SelectedItem as string ?? session.Look.Font, TextSizeBox.SelectedItem as double? ?? session.Look.Size));
+        if (App.Settings.TextLook != session.Look) App.Update(App.Settings with { TextLook = session.Look });
+        Refresh();
+    }
 
     void ApplyStyle()
     {
@@ -120,29 +178,31 @@ sealed partial class EditorWindow : Window
         Refresh();
     }
 
-    void Do(Action action) { action(); Refresh(); Canvas.Focus(); }
+    void Do(Action action) { action(); Refresh(); FocusWork(); }
     void OnUndo(object sender, RoutedEventArgs e) => Do(session.Undo);
     void OnRedo(object sender, RoutedEventArgs e) => Do(session.Redo);
     void OnDuplicate(object sender, RoutedEventArgs e) => Do(session.Duplicate);
     void OnDelete(object sender, RoutedEventArgs e) => Do(session.Delete);
     void OnFit(object sender, RoutedEventArgs e) => Do(Canvas.Fit);
     void OnActualSize(object sender, RoutedEventArgs e) => Do(() => Zoom(1));
-    void OnCopy(object sender, RoutedEventArgs e) => Copy();
+    void OnCopy(object sender, RoutedEventArgs e) => Do(Copy);
 
     void Zoom(double zoom) => Canvas.SetZoom(zoom, new(Canvas.ActualWidth / 2, Canvas.ActualHeight / 2));
 
     void Copy()
     {
+        session.Commit();
         try { Clipboard.SetImage(DocumentRenderer.Flatten(session.Document, source)); copied = session.Document; Message.Text = Strings.EditorCopied; }
         catch (COMException e) { Log.Error("Presse-papiers", e); Message.Text = Strings.ClipboardBusyText; }
     }
 
-    static Vector Step(Key key) => key switch { Key.Left => new(-1, 0), Key.Right => new(1, 0), Key.Up => new(0, -1), Key.Down => new(0, 1), _ => default };
+    static Vector Direction(Key key) => key switch { Key.Left => new(-1, 0), Key.Right => new(1, 0), Key.Up => new(0, -1), Key.Down => new(0, 1), _ => default };
 
     // Sur l'image seulement : ailleurs, les flèches passent d'un bouton à l'autre.
     void OnCanvasKey(object sender, KeyEventArgs e)
     {
-        if (Step(e.Key) is not { Length: > 0 } step || Keyboard.Modifiers is not (ModifierKeys.None or ModifierKeys.Shift)) return;
+        if (e.Key is Key.Enter or Key.F2 && session.Selected is TextNote note) { session.Type(note); Refresh(); e.Handled = true; return; }
+        if (Direction(e.Key) is not { Length: > 0 } step || Keyboard.Modifiers is not (ModifierKeys.None or ModifierKeys.Shift)) return;
         session.Nudge(step * (Shift ? 10 : 1));
         Refresh();
         e.Handled = true;
@@ -152,6 +212,13 @@ sealed partial class EditorWindow : Window
     {
         base.OnKeyDown(e);
         if (e.Handled || Keyboard.FocusedElement is ComboBox or ComboBoxItem) return;
+        if (TextEditor.IsKeyboardFocused) // les lettres et les raccourcis vont au texte
+        {
+            if (e.Key != Key.Escape && (e.Key, Keyboard.Modifiers) != (Key.Enter, ModifierKeys.Control)) return;
+            Do(session.Commit);
+            e.Handled = true;
+            return;
+        }
         Action? action = (Keyboard.Modifiers, e.Key) switch
         {
             (ModifierKeys.Control, Key.Z) => session.Undo,

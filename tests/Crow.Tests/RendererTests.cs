@@ -48,12 +48,21 @@ public class RendererTests
         new Shape(ShapeKind.Ellipse, new(110, 180), new(20, 110)) { Style = Filled },
         new Shape(ShapeKind.Ellipse, new(140, 110), new(290, 180)) { Style = Thick });
 
-    static CrowDocument Named(string name) => name == "fleches" ? Arrows : Shapes;
+    static readonly CrowDocument Texts = Document(320, 200,
+        new TextNote(new(15, 10), "Éléphant œuvre ça\nsur deux lignes", "Segoe UI", 20) { Style = Thick },
+        new TextNote(new(20, 80), "Fond plein", "Segoe UI", 18) { Style = new(Amber, 4, Amber) },
+        new TextNote(new(20, 125), "Fond léger", "Segoe UI", 18) { Style = new(Colors.Navy, 4, Color.FromArgb(0x40, 0, 0, 0x80)) },
+        new Step(new(220, 110), 40) { Style = Thick },
+        new Step(new(270, 110), 40) { Style = new(Colors.Navy, 4) },
+        new Step(new(245, 160), 24) { Style = new(Colors.White, 4) });
+
+    static CrowDocument Named(string name) => name switch { "fleches" => Arrows, "formes" => Shapes, _ => Texts };
 
     /// <summary>Après un changement voulu : lancer avec CROW_REFERENCES=1, puis regarder les images modifiées.</summary>
     [Theory]
     [InlineData("fleches")]
     [InlineData("formes")]
+    [InlineData("textes")]
     public void Matches_the_reference_image(string name)
     {
         var image = DocumentRenderer.Flatten(Named(name), Source(320, 200));

@@ -48,7 +48,8 @@ public sealed class EditorCanvas : FrameworkElement
     /// <summary>Point de la surface → pixel de l'image d'origine.</summary>
     public Point ToImage(Point at) => Corner + ((Vector)at * Dpi - origin) / Zoom;
 
-    Point FromImage(Point p) => (Point)(((p - Corner) * Zoom + origin) / Dpi);
+    /// <summary>Pixel de l'image d'origine → point de la surface.</summary>
+    public Point FromImage(Point p) => (Point)(((p - Corner) * Zoom + origin) / Dpi);
 
     /// <summary>Longueur dans la surface → longueur dans l'image.</summary>
     public double ImageLength(double length) => length * Dpi / Zoom;
