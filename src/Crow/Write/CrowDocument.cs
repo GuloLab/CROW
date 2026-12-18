@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
+using System.Windows.Media.Imaging;
 using Crow.Capture;
 
 namespace Crow.Write;
@@ -14,6 +15,12 @@ public sealed record CrowDocument(ImageRef Source, PixelRect Crop, ImmutableList
 {
     public const int CurrentVersion = 1;
     public int FormatVersion { get; init; } = CurrentVersion;
+    /// <summary>Date de la capture.</summary>
+    public DateTime Captured { get; init; }
+
+    /// <summary>Document sans annotation pour cette image.</summary>
+    public static CrowDocument Of(BitmapSource image, DateTime captured) =>
+        new(new("", image.PixelWidth, image.PixelHeight), new(0, 0, image.PixelWidth, image.PixelHeight), []) { Captured = captured };
 
     /// <summary>Cadre de l'image entière.</summary>
     [JsonIgnore] public PixelRect Whole => new(0, 0, Source.Width, Source.Height);

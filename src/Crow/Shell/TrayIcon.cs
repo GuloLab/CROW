@@ -1,10 +1,13 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
+using Crow.Library;
 using Crow.Resources;
 using Microsoft.Win32;
 using Windows.Win32;
@@ -22,15 +25,20 @@ sealed class TrayIcon : IDisposable
     readonly uint taskbarCreated = PInvoke.RegisterWindowMessage("TaskbarCreated");
     readonly ContextMenu menu;
     readonly Action capture;
+    readonly MenuItem recent = new() { Header = Strings.TrayRecent };
+    readonly string library;
+    readonly Action<string> open;
     HICON icon;
 
-    public TrayIcon(Action capture, Action openSettings, Action quit)
+    /// <param name="library">Dossier des projets.</param>
+    /// <param name="open">Ouvre un projet.</param>
+    public TrayIcon(Action capture, string library, Action<string> open, Action openSettings, Action quit)
     {
-        this.capture = capture;
+        (this.capture, this.library, this.open) = (capture, library, open);
         menu = new ContextMenu { Placement = PlacementMode.MousePoint };
         // Après la fermeture du menu, pour qu'il ne figure pas dans l'image.
         menu.Items.Add(Item(Strings.TrayCapture, () => menu.Dispatcher.InvokeAsync(async () => { await Task.Delay(250); capture(); })));
-        menu.Items.Add(new MenuItem { Header = Strings.TrayRecent, Items = { Item(Strings.TrayNoRecent, null) } }); // rempli en T-117
+        menu.Items.Add(recent);
         menu.Items.Add(new Separator());
         menu.Items.Add(Item(Strings.TraySettings, openSettings));
         menu.Items.Add(Item(Strings.TrayQuit, quit));
@@ -46,6 +54,24 @@ sealed class TrayIcon : IDisposable
         var item = new MenuItem { Header = text, IsEnabled = click is not null };
         if (click is not null) item.Click += (_, _) => click();
         return item;
+    }
+
+    /// <summary>Relu à chaque ouverture du menu : les fichiers ont pu changer, même hors de CROW.</summary>
+    void FillRecent()
+    {
+        recent.Items.Clear();
+        foreach (string path in RecentCaptures.List(library))
+        {
+            string title = RecentCaptures.Title(path);
+            var image = new Image { Source = CrowFile.Preview(path), Width = 72, Height = 44, Margin = new(0, 2, 12, 2) };
+            var item = new MenuItem { Header = new StackPanel { Orientation = Orientation.Horizontal, Children = { image, new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center } } } };
+            AutomationProperties.SetName(item, title);
+            item.Click += (_, _) => open(path);
+            recent.Items.Add(item);
+        }
+        if (recent.Items.Count == 0) { recent.Items.Add(Item(Strings.TrayNoRecent, null)); return; }
+        recent.Items.Add(new Separator());
+        recent.Items.Add(Item(Strings.TrayOpenFolder, () => Process.Start(new ProcessStartInfo(library) { UseShellExecute = true })?.Dispose()));
     }
 
     public void Notify(string title, string text)
@@ -110,6 +136,7 @@ sealed class TrayIcon : IDisposable
                 case PInvoke.NIN_SELECT or PInvoke.NIN_SELECT | PInvoke.NINF_KEY: capture(); break;
                 case PInvoke.WM_CONTEXTMENU:
                     PInvoke.SetForegroundWindow((HWND)window.Handle); // sans cela, le menu resterait ouvert après un clic ailleurs
+                    FillRecent();
                     menu.IsOpen = true;
                     break;
             }

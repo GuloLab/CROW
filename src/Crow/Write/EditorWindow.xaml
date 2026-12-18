@@ -94,6 +94,7 @@
             </WrapPanel>
         </DockPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="12,4">
+            <Button x:Name="PurgeButton" DockPanel.Dock="Right" Content="{x:Static r:Strings.Purge}" ToolTip="{x:Static r:Strings.PurgeHint}" ToolTipService.ShowOnDisabled="True" Margin="24,0,0,0" Click="OnPurge" />
             <Button x:Name="FitButton" DockPanel.Dock="Right" Content="{x:Static r:Strings.EditorFit}" ToolTip="Ctrl+0" Margin="8,0,0,0" Click="OnFit" />
             <Button x:Name="ActualButton" DockPanel.Dock="Right" MinWidth="64" ToolTip="{x:Static r:Strings.EditorActualSize}" Click="OnActualSize" />
             <TextBlock x:Name="SizeText" VerticalAlignment="Center" />

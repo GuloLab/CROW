@@ -58,6 +58,28 @@
   <data name="EditorSaveFilter" xml:space="preserve"><value>Image PNG, sans perte|*.png|Image JPG, plus légère|*.jpg;*.jpeg</value></data>
   <data name="EditorSaveFormat" xml:space="preserve"><value>Choisissez un nom qui finit par .png ou .jpg.</value></data>
   <data name="EditorDrag" xml:space="preserve"><value>Glisser l'image vers une autre application</value></data>
+  <data name="TrayOpenFolder" xml:space="preserve"><value>Ouvrir le dossier</value></data>
+  <data name="OpenFailedTitle" xml:space="preserve"><value>Capture non ouverte</value></data>
+  <data name="OpenDamaged" xml:space="preserve"><value>Ce fichier est abîmé ou n'est pas un projet CROW. Il n'a pas été modifié.</value></data>
+  <data name="OpenNewer" xml:space="preserve"><value>Ce projet vient d'une version plus récente de CROW. Il n'a pas été modifié.</value></data>
+  <data name="OpenUnreachable" xml:space="preserve"><value>Le fichier est introuvable ou protégé.</value></data>
+  <data name="RecoverOne" xml:space="preserve"><value>CROW s'est arrêté alors qu'une capture était ouverte. La rouvrir ?
+
+Sinon, elle reste dans « Captures récentes ».</value></data>
+  <data name="RecoverMany" xml:space="preserve"><value>CROW s'est arrêté alors que {0} captures étaient ouvertes. Les rouvrir ?
+
+Sinon, elles restent dans « Captures récentes ».</value></data>
+  <data name="AutoSaveFailed" xml:space="preserve"><value>Sauvegarde automatique impossible : disque plein ou dossier protégé. CROW réessaie.</value></data>
+  <data name="CloseUnsaved" xml:space="preserve"><value>Cette capture n'a pas pu être sauvegardée. Fermer quand même et perdre les dernières modifications ?</value></data>
+  <data name="Purge" xml:space="preserve"><value>Purger</value></data>
+  <data name="PurgeHint" xml:space="preserve"><value>Supprimer du projet ce qui est masqué ou hors du cadre</value></data>
+  <data name="PurgeConfirm" xml:space="preserve"><value>Supprimer définitivement ce qui est masqué ou hors du cadre ?
+
+Le projet ne gardera que l'image visible. Les annotations y seront fondues et ne seront plus modifiables. Cette action ne s'annule pas.
+
+Les copies faites ailleurs ne changent pas : presse-papiers, fichiers enregistrés, sauvegardes.</value></data>
+  <data name="PurgeDone" xml:space="preserve"><value>Projet purgé.</value></data>
+  <data name="PurgeFailed" xml:space="preserve"><value>Purge impossible : disque plein ou dossier protégé. Rien n'a changé.</value></data>
   <data name="FirstRunTitle" xml:space="preserve"><value>Bienvenue dans CROW</value></data>
   <data name="FirstRunWelcome" xml:space="preserve"><value>Capturer avec Impr. écran ?</value></data>
   <data name="FirstRunOffer" xml:space="preserve"><value>Cette touche ouvre d'habitude l'Outil Capture de Windows. CROW peut la prendre tant qu'il est ouvert. Elle revient à Windows dès que vous quittez CROW, et aucun réglage de Windows n'est modifié.</value></data>

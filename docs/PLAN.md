@@ -396,7 +396,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Résultat** : deux captures qui ne diffèrent que sous un masque donnent des fichiers PNG et JPG identiques à l'octet près ; seuls des blocs et segments de pixels sont écrits, même si l'image source portait un commentaire. PNG relu identique au rendu. Application en Release : collage dans Edge, Paint et Word (une image insérée) ; dépôt depuis le bouton dans l'Explorateur et dans Edge ; presse-papiers bloqué 0,6 s par un autre programme, copie réussie quand même ; écran 3440 × 1440 dans le presse-papiers 121 à 134 ms après le choix.
 - **Écart** : qualité JPG dans les réglages, 90 % au départ. Les vides entre deux écrans, transparents en PNG, sont blancs là où la transparence n'existe pas. Le fichier glissé reste dans `temp` jusqu'au prochain démarrage de CROW, car l'autre application peut le lire bien après le dépôt ; un glissement abandonné est effacé aussitôt. Windows propose Documents la première fois, parfois synchronisé par OneDrive : le choix du dossier revient à l'utilisateur.
 
-### [ ] T-117 — Projet, sauvegarde, récupération, purge
+### [x] T-117 — Projet, sauvegarde, récupération, purge
 - **Objectif** : ne jamais perdre une capture, ni conserver un secret malgré soi.
 - **Exigences** : WRT-13, WRT-27, LIB-01, LIB-02.
 - **Fichiers** : `Library/CrowFile.cs`, `Library/AutoSave.cs`, `Library/RecentCaptures.cs`, `Library/Purge.cs`, `Shell/TrayIcon.cs`, tests associés.
@@ -409,6 +409,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   5. Purge confirmée : pixels masqués ou hors du cadre supprimés, historique vidé.
 - **Vérification** : aller-retour complet ; archive tronquée, image géante et version 99 refusées sans plantage ; `taskkill /f` 3 s après une annotation, puis reprise ; après purge, l'ancienne image est absente de l'archive.
 - **Terminé** : définition commune.
+- **Résultat** : application en Release. CROW tué moins de 3 s après une annotation : reprise proposée au redémarrage, annotation retrouvée. Sur une capture de 2000 × 1200, l'annotation est sur le disque en 1,7 s, et fermer l'éditeur en sauvegardant prend 55 ms. Éditeur fermé sans enregistrer, puis rouvert depuis « Captures récentes » : image copiée identique. Quitter CROW avec un éditeur ouvert garde la dernière annotation et ne déclenche pas de reprise. Projet abîmé ou en version 99 : message, fichier intact. En test : archive tronquée tous les 997 octets, un bit changé dans l'image, document trop gros une fois décompressé, image de 900 mégapixels annoncée, tous refusés.
+- **Écart** : la purge fond tout ce qui est visible dans une image neuve ; les annotations ne sont plus modifiables ensuite. Garder des annotations laisserait dans le projet un texte placé sous un masque ou hors du cadre. Elle est dans `EditorWindow` et `AutoSave`, sans `Purge.cs`. Les deux secondes courent depuis la première modification : annoter sans pause n'empêche pas d'enregistrer. Le marqueur est un fichier `.open` à côté de chaque projet ouvert. Aucune capture n'est effacée d'office : le menu propose d'ouvrir le dossier. La sauvegarde lors d'une exception imprévue est écrite, mais n'a pas été provoquée.
 
 ### [ ] T-118 — Accessibilité, textes et mesures
 - **Objectif** : atteindre les seuils de qualité de M1.

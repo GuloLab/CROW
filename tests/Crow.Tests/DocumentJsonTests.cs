@@ -24,7 +24,7 @@ public class DocumentJsonTests
         new Effect(EffectKind.Pixelate, new(1, 2), new(3, 4), 12) { Style = Style },
     ];
 
-    static readonly CrowDocument Full = new(new("ab12", 3440, 1440), new(10, 20, 300, 200), [.. All]);
+    static readonly CrowDocument Full = new(new("ab12", 3440, 1440), new(10, 20, 300, 200), [.. All]) { Captured = new(2026, 12, 19, 1, 2, 3) };
     static string Text(CrowDocument d) => Encoding.UTF8.GetString(DocumentJson.Write(d));
     static CrowDocument Read(string json) => DocumentJson.Read(Encoding.UTF8.GetBytes(json));
 
@@ -51,7 +51,7 @@ public class DocumentJsonTests
     /// <summary>Le format est un engagement : les projets de l'utilisateur en dépendent. Le changer impose une nouvelle version.</summary>
     [Fact]
     public void Format_is_stable() => Assert.Equal(
-        """{"source":{"sha256":"ab12","width":3440,"height":1440},"crop":{"x":10,"y":20,"width":300,"height":200},"items":[{"type":"shape","kind":"line","from":{"x":1,"y":2},"to":{"x":3,"y":4},"id":"00000000-0000-0000-0000-000000000000","style":{"color":"#80FFB001","thickness":2.5,"fill":"#FFFFFFFF"}}],"formatVersion":1}""",
+        """{"source":{"sha256":"ab12","width":3440,"height":1440},"crop":{"x":10,"y":20,"width":300,"height":200},"items":[{"type":"shape","kind":"line","from":{"x":1,"y":2},"to":{"x":3,"y":4},"id":"00000000-0000-0000-0000-000000000000","style":{"color":"#80FFB001","thickness":2.5,"fill":"#FFFFFFFF"}}],"formatVersion":1,"captured":"2026-12-19T01:02:03"}""",
         Text(Full with { Items = [All[1] with { Id = Guid.Empty }] }));
 
     [Theory]
@@ -67,7 +67,7 @@ public class DocumentJsonTests
     [InlineData("\"items\":[", "\"items\":[null,")]
     [InlineData("\"formatVersion\":1", "\"formatVersion\":0")]
     [InlineData("\"formatVersion\":1", "\"formatVersion\":\"1\"")]
-    [InlineData("\"formatVersion\":1}", "")] // tronqué
+    [InlineData("\"captured\":\"2026-12-19T01:02:03\"}", "")] // tronqué
     public void Damaged_document_is_refused(string from, string to)
     {
         string good = Text(Full with { Items = [All[0]] });

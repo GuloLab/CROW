@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
 using Crow.Capture;
+using Crow.Library;
 using Crow.Resources;
 using Crow.Overlay;
 using Crow.Shell;
@@ -19,6 +20,7 @@ public partial class App : Application
     internal static readonly string LogFolder = Path.Combine(Folder, "logs");
     /// <summary>Fichiers glissés vers une autre application, qui peut les lire bien après le dépôt : vidé au démarrage seulement.</summary>
     internal static readonly string TempFolder = Path.Combine(Folder, "temp");
+    static readonly string LibraryFolder = Path.Combine(Folder, "Library");
     static readonly string SettingsPath = Path.Combine(Folder, "settings.json");
 
     EventWaitHandle? showSettings;
@@ -51,6 +53,9 @@ public partial class App : Application
         {
             x.Handled = true;
             Log.Error("Exception imprévue", x.Exception);
+            foreach (var editor in Windows.OfType<EditorWindow>()) // proposés au prochain démarrage
+                try { editor.Rescue(); }
+                catch (Exception e) { Log.Error("Sauvegarde avant l'arrêt", e); }
             tray?.Dispose();
             MessageBox.Show(Strings.UnexpectedError, Strings.AppName, MessageBoxButton.OK, MessageBoxImage.Error);
             Environment.Exit(1);
@@ -65,7 +70,7 @@ public partial class App : Application
         (Settings, var state) = Settings.Load(SettingsPath);
         Palette.Apply(Settings.Theme);
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
-        tray = new TrayIcon(() => Run(HotkeyAction.Capture), ShowSettings, Shutdown);
+        tray = new TrayIcon(() => Run(HotkeyAction.Capture), LibraryFolder, OpenProject, ShowSettings, Shutdown);
         selector = new SelectionSession(Edit);
         selector.Prepare();
         ThreadPool.RegisterWaitForSingleObject(showSettings!, (_, _) => Dispatcher.BeginInvoke(() => ShowSettings()), null, Timeout.Infinite, executeOnlyOnce: false);
@@ -77,6 +82,7 @@ public partial class App : Application
                 tray.Notify(Strings.HotkeyStartTitle, string.Format(Strings.HotkeyStartText, hotkey.Display()));
             }
         if (state != SettingsState.Ok) tray.Notify(Strings.SettingsResetTitle, state == SettingsState.Reset ? Strings.SettingsResetText : Strings.SettingsLockedText);
+        if (RecentCaptures.Interrupted(LibraryFolder) is { Count: > 0 } lost) Dispatcher.BeginInvoke(() => Recover(lost));
         if (Settings.FirstRunDone) return;
         firstRun = new FirstRunWindow(hotkeys, () => ShowSettings(hotkeysPage: true));
         firstRun.Closed += (_, _) => firstRun = null;
@@ -104,14 +110,48 @@ public partial class App : Application
     void Edit(System.Windows.Media.Imaging.BitmapSource image, CaptureIssue issue)
     {
         if (Settings.CopyAfterCapture) CopyCapture(image);
-        var editor = new EditorWindow(image);
-        editor.Closed += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeImages);
-        editor.Show();
-        Foreground.Take(editor);
+        var now = DateTime.Now;
+        ShowEditor(new EditorWindow(new(CrowDocument.Of(image, now), image, null), RecentCaptures.NewPath(LibraryFolder, now)));
         if (issue == CaptureIssue.None) return;
         Log.Info($"Capture incomplète : {issue}");
         if (issue == CaptureIssue.ProtectedWindow) tray!.Notify(Strings.ProtectedTitle, Strings.ProtectedWindowText);
         else tray!.Notify(Strings.BlackCenterTitle, Strings.BlackCenterText);
+    }
+
+    static void ShowEditor(EditorWindow editor)
+    {
+        editor.Closed += (_, _) => Current.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeImages);
+        editor.Show();
+        Foreground.Take(editor);
+    }
+
+    async void OpenProject(string path)
+    {
+        EditorWindow? Already() => Windows.OfType<EditorWindow>().FirstOrDefault(w => w.ProjectPath.Equals(path, StringComparison.OrdinalIgnoreCase));
+        string problem;
+        try
+        {
+            var project = Already() is null ? await Task.Run(() => CrowFile.Read(path)) : null;
+            if (Already() is { } open) // aussi s'il a été demandé deux fois
+            {
+                if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+                Foreground.Take(open);
+            }
+            else if (project is not null) ShowEditor(new EditorWindow(project, path));
+            return;
+        }
+        catch (NotSupportedException e) { Log.Error("Projet plus récent", e); problem = Strings.OpenNewer; }
+        catch (InvalidDataException e) { Log.Error("Projet illisible", e); problem = Strings.OpenDamaged; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Projet inaccessible", e); problem = Strings.OpenUnreachable; }
+        MessageBox.Show($"{problem}\n\n{Path.GetFileName(path)}", Strings.OpenFailedTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    void Recover(IReadOnlyList<string> lost)
+    {
+        Log.Info($"Arrêt brutal, captures ouvertes : {lost.Count}");
+        string question = lost.Count == 1 ? Strings.RecoverOne : string.Format(Strings.RecoverMany, lost.Count);
+        if (MessageBox.Show(question, Strings.AppName, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        foreach (string path in lost) OpenProject(path);
     }
 
     async void CopyCapture(System.Windows.Media.Imaging.BitmapSource image)

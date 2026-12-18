@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -6,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Crow.Capture;
+using Crow.Library;
 using Crow.Resources;
 using Crow.Shell;
 using Microsoft.Win32;
@@ -26,21 +28,23 @@ sealed partial class EditorWindow : Window
         (Strings.ColorRed, Color.FromRgb(0xE5, 0x39, 0x35)), (Strings.ColorAmber, Color.FromRgb(0xFF, 0xB0, 0x00)), (Strings.ColorGreen, Color.FromRgb(0x2E, 0x9E, 0x44)), (Strings.ColorBlue, Color.FromRgb(0x1E, 0x73, 0xE8)),
         (Strings.ColorPurple, Color.FromRgb(0x8E, 0x44, 0xC9)), (Strings.ColorInk, Color.FromRgb(0x15, 0x18, 0x1E)), (Strings.ColorGray, Color.FromRgb(0x80, 0x88, 0x94)), (Strings.ColorWhite, Colors.White),
     ];
-    readonly BitmapSource source;
+    BitmapSource source;
     readonly EditorSession session;
-    readonly DateTime captured = DateTime.Now;
+    readonly AutoSave autoSave;
     static int lastFilter = 1; // PNG ou JPG, comme la dernière fois
     CrowDocument? reported; // document dont parle le message en bas
     Point? dragFrom;
     bool showing; // l'interface suit le document : ses propres changements ne sont pas des choix de l'utilisateur
 
-    public EditorWindow(BitmapSource image)
+    public string ProjectPath { get; }
+
+    public EditorWindow(Project project, string path)
     {
-        source = image;
+        (source, ProjectPath) = (project.Image, path);
         static Style Usable(Style s) => s with { Thickness = Math.Clamp(s.Thickness, 1, 100) };
-        // Empreinte de l'image calculée à l'enregistrement du projet (T-117).
-        session = new(new(new("", image.PixelWidth, image.PixelHeight), new(0, 0, image.PixelWidth, image.PixelHeight), []), Usable(App.Settings.Style), App.Settings.TextLook with { Size = Math.Clamp(App.Settings.TextLook.Size, 8, 1000) }, Usable(App.Settings.Highlighter), App.Settings.Mask, App.Settings.EffectLook with { Strength = Math.Clamp(App.Settings.EffectLook.Strength, 2, 200) }) { Tool = Tool.Arrow };
+        session = new(project.Document, Usable(App.Settings.Style), App.Settings.TextLook with { Size = Math.Clamp(App.Settings.TextLook.Size, 8, 1000) }, Usable(App.Settings.Highlighter), App.Settings.Mask, App.Settings.EffectLook with { Strength = Math.Clamp(App.Settings.EffectLook.Strength, 2, 200) }) { Tool = Tool.Arrow };
         InitializeComponent();
+        autoSave = new(path, project, () => session.Latest, ok => { if (!ok) Say(session.Document, Strings.AutoSaveFailed); });
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         SizeToImage();
 
@@ -122,6 +126,8 @@ sealed partial class EditorWindow : Window
         SizeText.Text = string.Format(Strings.SelectorSize, size.Width, size.Height);
         ShowTextEditor();
         if (session.Document != reported || (session.Frame is { } pending && pending != session.Document.Crop)) Message.Text = "";
+        autoSave.Changed();
+        PurgeButton.IsEnabled = session.Document.Crop != session.Document.Whole || session.Document.Items.Exists(a => a is Redaction);
         showing = true;
         ((RadioButton)Tools.Children[(int)session.Tool]).IsChecked = true;
         foreach (RadioButton swatch in Swatches.Children) swatch.IsChecked = (Color)swatch.Tag == session.Style.Color;
@@ -179,7 +185,7 @@ sealed partial class EditorWindow : Window
         TextEditor.CaretIndex = note.Text.Length;
     }
 
-    void OnTyped(object sender, TextChangedEventArgs e) { if (TextEditor.IsVisible) session.SetText(TextEditor.Text); }
+    void OnTyped(object sender, TextChangedEventArgs e) { if (TextEditor.IsVisible) { session.SetText(TextEditor.Text); autoSave.Changed(); } }
 
     void ShowCursor(Point at) =>
         Canvas.Cursor = session.HandleAt(at, Reach) >= 0 ? Cursors.Hand : session.FrameMoves(at) ? Cursors.SizeAll : session.Selected?.Touches(at, Reach) == true ? Cursors.SizeAll : session.Tool == Tool.Text ? Cursors.IBeam : session.Tool != Tool.Select ? Cursors.Cross : session.Document.Hit(at, Reach) is not null ? Cursors.SizeAll : Cursors.Arrow;
@@ -249,12 +255,42 @@ sealed partial class EditorWindow : Window
         Say(document, await ClipboardWriter.Copy(image) ? Strings.EditorCopied : Strings.ClipboardBusyText);
     }
 
+    /// <summary>Fond tout ce qui est visible dans une image neuve : un texte sous un masque, un flou ou une annotation hors du cadre ne laissent rien non plus.</summary>
+    void OnPurge(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(this, Strings.PurgeConfirm, Strings.Purge, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        var image = Flat();
+        var purged = CrowDocument.Of(image, session.Document.Captured);
+        if (!autoSave.Replace(purged, image)) { Say(session.Document, Strings.PurgeFailed); return; }
+        source = image;
+        session.Restart(purged);
+        Canvas.Fit();
+        Say(purged, Strings.PurgeDone);
+        FocusWork();
+    }
+
+    /// <summary>Dernière chance avant un arrêt imprévu.</summary>
+    public void Rescue() => autoSave.SaveNow();
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        session.Commit();
+        if (!autoSave.SaveNow() && MessageBox.Show(this, Strings.CloseUnsaved, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) e.Cancel = true;
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        autoSave.Release();
+        base.OnClosed(e);
+    }
+
     void OnSave(object sender, RoutedEventArgs e) => Do(Save);
     async void Save()
     {
         var image = Flat();
         var document = session.Document;
-        var dialog = new SaveFileDialog { FileName = ImageExporter.FileName(captured), Filter = Strings.EditorSaveFilter, FilterIndex = lastFilter, DefaultExt = ".png" };
+        var dialog = new SaveFileDialog { FileName = ImageExporter.FileName(session.Document.Captured), Filter = Strings.EditorSaveFilter, FilterIndex = lastFilter, DefaultExt = ".png" };
         dialog.FileOk += (_, e) =>
         {
             if (ImageExporter.IsSupported(dialog.FileName)) return;
@@ -281,7 +317,7 @@ sealed partial class EditorWindow : Window
     {
         if (dragFrom is not { } from || (Math.Abs(e.GetPosition(this).X - from.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(e.GetPosition(this).Y - from.Y) < SystemParameters.MinimumVerticalDragDistance)) return;
         DragHandle.ReleaseMouseCapture();
-        string folder = Path.Combine(App.TempFolder, Guid.NewGuid().ToString("N")), file = Path.Combine(folder, ImageExporter.FileName(captured) + ".png"); // un dossier par geste : le fichier précédent peut être en cours de lecture
+        string folder = Path.Combine(App.TempFolder, Guid.NewGuid().ToString("N")), file = Path.Combine(folder, ImageExporter.FileName(session.Document.Captured) + ".png"); // un dossier par geste : le fichier précédent peut être en cours de lecture
         try
         {
             Directory.CreateDirectory(folder);

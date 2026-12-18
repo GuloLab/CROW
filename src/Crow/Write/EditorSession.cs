@@ -52,6 +52,28 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     /// <summary>Texte en cours de saisie. Il n'entre dans le document qu'à <see cref="Commit"/> : la saisie entière est une seule étape.</summary>
     public TextNote? Typing { get; private set; }
     public CrowDocument Document => draft ?? history.Current;
+    /// <summary>Document à sauvegarder : comme si la saisie d'un texte s'arrêtait maintenant.</summary>
+    public CrowDocument Latest
+    {
+        get
+        {
+            if (Typing is not { } note) return Document;
+            var d = Document;
+            int i = d.Items.FindIndex(a => a.Id == note.Id);
+            if (string.IsNullOrWhiteSpace(note.Text)) return i < 0 ? d : d with { Items = d.Items.RemoveAt(i) };
+            return i < 0 ? d with { Items = d.Items.Add(note) } : d.Items[i] == note ? d : With(note);
+        }
+    }
+
+    /// <summary>Repart de ce document, sans retour possible.</summary>
+    public void Restart(CrowDocument document)
+    {
+        Commit();
+        selected = null;
+        history.Add(document);
+        history.Clear();
+    }
+
     /// <summary>Cadre à régler, avec l'outil de recadrage. Il n'entre dans le document qu'à <see cref="Commit"/>.</summary>
     public PixelRect? Frame => Tool == Tool.Crop ? frame ?? Document.Crop : null;
     /// <summary>Document à l'écran : l'image entière pendant le recadrage ; le texte en cours de saisie est montré par la zone de saisie.</summary>
@@ -227,14 +249,11 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
             frame = null;
             if (f != history.Current.Crop) history.Add(history.Current with { Crop = f });
         }
-        if (Typing is { } note)
+        if (Typing is not null)
         {
+            var done = Latest;
             Typing = null;
-            var d = history.Current;
-            int i = d.Items.FindIndex(a => a.Id == note.Id);
-            if (string.IsNullOrWhiteSpace(note.Text)) { if (i >= 0) history.Add(d with { Items = d.Items.RemoveAt(i) }); }
-            else if (i < 0) history.Add(d with { Items = d.Items.Add(note) });
-            else if (d.Items[i] != note) history.Add(With(note));
+            history.Add(done);
         }
         if (draft is null) return;
         history.Add(draft);

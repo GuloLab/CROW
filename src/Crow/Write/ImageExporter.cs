@@ -5,7 +5,7 @@ using System.Windows.Media.Imaging;
 
 namespace Crow.Write;
 
-/// <summary>Image aplatie → fichier. Ne reçoit jamais l'image d'origine (WRT-06), et n'écrit que des pixels : ni vignette, ni texte, ni date.</summary>
+/// <summary>Image → fichier, pixels seuls : ni vignette, ni texte, ni date. Pour sortir de CROW, l'image est toujours aplatie (WRT-06) ; l'original ne va que dans le projet.</summary>
 public static class ImageExporter
 {
     public static string FileName(DateTime captured) => $"CROW_{captured:yyyy-MM-dd_HHmmss}";

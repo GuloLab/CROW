@@ -348,7 +348,7 @@ Les effets sont calculés une fois par zone puis mis en cache. Les masques sont 
 
 Garanties de WRT-06 : l'original n'est jamais transmis à l'encodeur. Le flou et la pixellisation peuvent parfois être inversés ; l'interface le précise et recommande le masque.
 
-**Purge (WRT-27)** : supprime de l'image source les pixels masqués et ceux hors du recadrage, retire les anciennes images du projet et vide l'historique. Action confirmée, irréversible. Elle vise les fichiers de CROW, pas les sauvegardes ni les copies faites ailleurs.
+**Purge (WRT-27)** : remplace l'image source par l'image aplatie et vide l'historique ; il ne reste ni pixel masqué ou hors du cadre, ni texte d'annotation, ni ancienne image. Les annotations ne sont plus modifiables. Action confirmée, irréversible. Elle vise les fichiers de CROW, pas les sauvegardes ni les copies faites ailleurs.
 
 **Presse-papiers** : formats image standard et PNG, avec nouvelles tentatives si le presse-papiers est occupé. `CanUploadToCloudClipboard = 0` évite la synchronisation entre appareils sans retirer l'image de l'historique local ([documentation](https://learn.microsoft.com/en-us/windows/win32/dataxchg/clipboard-formats)).
 
@@ -380,7 +380,7 @@ Archive ZIP lue et écrite avec `System.IO.Compression` et `System.Text.Json` :
 Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser, ce qui contredirait la promesse locale.
 
 - **Sauvegarde automatique** : 2 s après la dernière modification, dans un fichier temporaire, puis `File.Replace`.
-- **Récupération** : un fichier marqueur signale une session active ; présent au démarrage, il déclenche la proposition de reprise.
+- **Récupération** : un fichier `.open` à côté de chaque projet ouvert ; présent au démarrage, il déclenche la proposition de reprise.
 - **Bibliothèque** : les fichiers `.crow` font foi. L'index est en mémoire, avec un cache JSON reconstruisible. Plafond visé : 10 000 éléments ; au-delà, SQLite.
 - **Réglages illisibles** : fichier renommé en `.bak`, valeurs par défaut, message.
 
