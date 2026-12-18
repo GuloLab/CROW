@@ -1,0 +1,16 @@
+using System.Collections.Immutable;
+using Crow.Capture;
+
+namespace Crow.Write;
+
+/// <summary>Image d'origine, jamais modifiée ni contenue ici. L'empreinte la retrouve dans le projet.</summary>
+public sealed record ImageRef(string Sha256, int Width, int Height);
+
+/// <summary>Capture et ses annotations. Immuable : chaque modification donne un nouveau document, qui partage le reste avec l'ancien.</summary>
+/// <param name="Crop">Cadre visible, en pixels de l'image d'origine.</param>
+/// <param name="Items">De la plus basse à la plus haute. Les étapes sont numérotées dans cet ordre.</param>
+public sealed record CrowDocument(ImageRef Source, PixelRect Crop, ImmutableList<Annotation> Items)
+{
+    public const int CurrentVersion = 1;
+    public int FormatVersion { get; init; } = CurrentVersion;
+}

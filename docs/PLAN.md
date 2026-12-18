@@ -288,7 +288,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **À faire**, au plus tard à la recette de M1 (T-120) : 1. capture pendant le verrouillage, puis pendant une demande d'autorisation, message « Capture impossible » attendu au retour ; 2. Netflix dans Edge et dans Brave, en fenêtre et en plein écran, avec avertissement si l'image est noire. La tâche reste ouverte jusque-là.
 - **Écart** : une fenêtre protégée cachée par une autre ne déclenche rien. Le message attend le retour au bureau. Le seuil de noir ignore les vides entre écrans.
 
-### [ ] T-109 — Modèle du document et historique ∥
+### [x] T-109 — Modèle du document et historique ∥
 - **Objectif** : document immuable, sérialisable, annulable.
 - **Exigences** : WRT-01, WRT-09.
 - **Fichiers** : `Write/CrowDocument.cs`, `Write/Annotations.cs`, `Write/History.cs`, `Write/DocumentJson.cs`, tests associés.
@@ -299,6 +299,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   3. JSON polymorphe avec `formatVersion = 1`.
 - **Vérification** : 200 annulations et rétablissements redonnent des états égaux ; aller-retour JSON de chaque type ; type inconnu refusé proprement.
 - **Terminé** : définition commune.
+- **Résultat** : 24 cas de test ajoutés. 200 modifications mêlant ajouts, remplacements et suppressions, annulées puis rétablies : chaque état intermédiaire est retrouvé à l'octet près. Aller-retour des 7 types ; un type ajouté au modèle sans l'être au test le fait échouer. Type inconnu, champ manquant, nombre infini, cadre hors de l'image, identifiant en double ou fichier tronqué : refus par `InvalidDataException`. Version plus récente : `NotSupportedException`, pour un message distinct.
+- **Écart** : un champ inconnu est refusé, car il serait perdu à l'enregistrement ; tout champ ajouté impose donc une nouvelle version du format. Un test fige le texte JSON de la version 1. Date et étiquettes du projet viendront avec T-117.
 
 ### [ ] T-110 — Moteur de rendu
 - **Objectif** : un rendu commun à l'écran et à l'export.

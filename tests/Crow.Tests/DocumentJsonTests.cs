@@ -1,0 +1,91 @@
+using System.IO;
+using System.Text;
+using System.Windows.Media;
+using Crow.Write;
+using Xunit;
+
+namespace Crow.Tests;
+
+public class DocumentJsonTests
+{
+    static readonly Style Style = new(Color.FromArgb(0x80, 0xFF, 0xB0, 0x01), 2.5, Colors.White);
+
+    static readonly Annotation[] All =
+    [
+        new Arrow(new(1.25, -2), new(3, 4)) { Style = Style },
+        new Shape(ShapeKind.Line, new(1, 2), new(3, 4)) { Style = Style },
+        new Shape(ShapeKind.Rectangle, new(1, 2), new(3, 4)) { Style = Style with { Fill = null } },
+        new Shape(ShapeKind.Ellipse, new(1, 2), new(3, 4)) { Style = Style },
+        new TextNote(new(5, 6), "Éléphant œuvre ça\nligne « 2 » </script> 🐦", "Segoe UI", 24) { Style = Style },
+        new Step(new(7, 8), 32) { Style = Style },
+        new Stroke(true, [new(0, 0), new(0.1, 1e-9), new(1 / 3.0, 12345.678)]) { Style = Style },
+        new Redaction(new(9, 10), new(11, 12)) { Style = Style },
+        new Effect(EffectKind.Blur, new(1, 2), new(3, 4), 8) { Style = Style },
+        new Effect(EffectKind.Pixelate, new(1, 2), new(3, 4), 12) { Style = Style },
+    ];
+
+    static readonly CrowDocument Full = new(new("ab12", 3440, 1440), new(10, 20, 300, 200), [.. All]);
+    static string Text(CrowDocument d) => Encoding.UTF8.GetString(DocumentJson.Write(d));
+    static CrowDocument Read(string json) => DocumentJson.Read(Encoding.UTF8.GetBytes(json));
+
+    [Fact]
+    public void Every_type_survives_a_round_trip()
+    {
+        // Un type ajouté au modèle doit l'être aussi dans ce test.
+        Assert.Equal(typeof(Annotation).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(Annotation))).ToHashSet(), All.Select(a => a.GetType()).ToHashSet());
+        var back = DocumentJson.Read(DocumentJson.Write(Full));
+        Assert.Equal((Full.Source, Full.Crop, Full.FormatVersion), (back.Source, back.Crop, back.FormatVersion));
+        Assert.Equal(All.Length, back.Items.Count);
+        for (int i = 0; i < All.Length; i++)
+        {
+            if (All[i] is Stroke a)
+            {
+                var b = Assert.IsType<Stroke>(back.Items[i]);
+                Assert.Equal(a.Points.AsEnumerable(), b.Points.AsEnumerable()); // un tableau se compare par référence dans un record
+                Assert.Equal(a, b with { Points = a.Points });
+            }
+            else Assert.Equal(All[i], back.Items[i]);
+        }
+    }
+
+    /// <summary>Le format est un engagement : les projets de l'utilisateur en dépendent. Le changer impose une nouvelle version.</summary>
+    [Fact]
+    public void Format_is_stable() => Assert.Equal(
+        """{"source":{"sha256":"ab12","width":3440,"height":1440},"crop":{"x":10,"y":20,"width":300,"height":200},"items":[{"type":"shape","kind":"line","from":{"x":1,"y":2},"to":{"x":3,"y":4},"id":"00000000-0000-0000-0000-000000000000","style":{"color":"#80FFB001","thickness":2.5,"fill":"#FFFFFFFF"}}],"formatVersion":1}""",
+        Text(Full with { Items = [All[1] with { Id = Guid.Empty }] }));
+
+    [Theory]
+    [InlineData("\"type\":\"arrow\"", "\"type\":\"hologram\"")] // type inconnu
+    [InlineData("\"type\":\"arrow\",", "")] // sans type
+    [InlineData("\"thickness\":2.5", "\"thickness\":1e999")] // infini
+    [InlineData("\"thickness\":2.5", "\"thickness\":-1")]
+    [InlineData("\"thickness\":2.5", "\"thickness\":2.5,\"glow\":1")] // champ inconnu
+    [InlineData("\"thickness\":2.5,", "")] // champ absent
+    [InlineData("#80FFB001", "sc#1,1,1,1")]
+    [InlineData("\"from\":{\"x\":1.25,\"y\":-2}", "\"from\":null")]
+    [InlineData("\"crop\":{\"x\":10", "\"crop\":{\"x\":4000")] // hors de l'image
+    [InlineData("\"items\":[", "\"items\":[null,")]
+    [InlineData("\"formatVersion\":1", "\"formatVersion\":0")]
+    [InlineData("\"formatVersion\":1", "\"formatVersion\":\"1\"")]
+    [InlineData("\"formatVersion\":1}", "")] // tronqué
+    public void Damaged_document_is_refused(string from, string to)
+    {
+        string good = Text(Full with { Items = [All[0]] });
+        Assert.Contains(from, good);
+        Read(good);
+        Assert.Throws<InvalidDataException>(() => Read(good.Replace(from, to)));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    public void Anything_else_is_refused(string json) => Assert.Throws<InvalidDataException>(() => Read(json));
+
+    [Fact]
+    public void Duplicate_ids_are_refused() => Assert.Throws<InvalidDataException>(() => Read(Text(Full with { Items = [All[0], All[0]] })));
+
+    [Fact]
+    public void Newer_version_is_told_apart_from_damage() => Assert.Throws<NotSupportedException>(() => Read("""{"formatVersion":2,"items":"autre chose"}"""));
+}

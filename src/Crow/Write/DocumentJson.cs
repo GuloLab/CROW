@@ -1,0 +1,70 @@
+using System.Globalization;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Windows.Media;
+
+namespace Crow.Write;
+
+/// <summary>Document ↔ JSON (ARCH § 9.1). Un projet peut venir d'ailleurs : tout ce qui n'est pas prévu est refusé.</summary>
+public static class DocumentJson
+{
+    static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        IgnoreReadOnlyProperties = true,
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, // ignoré, un champ inconnu serait perdu à l'enregistrement
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // accents lisibles
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false), new HexColor(), new FiniteNumber() },
+    };
+
+    public static byte[] Write(CrowDocument document) => JsonSerializer.SerializeToUtf8Bytes(document, Json);
+
+    /// <exception cref="NotSupportedException">Écrit par une version plus récente de CROW.</exception>
+    /// <exception cref="InvalidDataException">Contenu illisible ou incohérent.</exception>
+    public static CrowDocument Read(ReadOnlyMemory<byte> utf8)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(utf8);
+            // Version lue d'abord : un format plus récent n'est pas un fichier abîmé.
+            if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("formatVersion", out var v)
+                || v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out int version) || version < 1) throw new JsonException("Version absente.");
+            if (version <= CrowDocument.CurrentVersion)
+                try { return Checked(json.Deserialize<CrowDocument>(Json)); }
+                catch (NotSupportedException e) { throw new JsonException("Annotation sans type.", e); }
+        }
+        catch (JsonException e) { throw new InvalidDataException("Document illisible.", e); }
+        throw new NotSupportedException("Document d'une version plus récente.");
+    }
+
+    /// <summary>Valeurs que le rendu ou la sélection ne supporteraient pas.</summary>
+    static CrowDocument Checked(CrowDocument? d)
+    {
+        if (d is null || d.Source.Width <= 0 || d.Source.Height <= 0 || d.Crop.IsEmpty || d.Crop.Intersect(new(0, 0, d.Source.Width, d.Source.Height)) != d.Crop) throw new JsonException("Image ou cadre invalide.");
+        foreach (var item in d.Items)
+            if (item is null || item.Style.Thickness < 0 || item is TextNote { Size: <= 0 } or Step { Size: <= 0 } or Effect { Strength: <= 0 } or Stroke { Points.IsEmpty: true }) throw new JsonException("Annotation invalide.");
+        return d.Items.DistinctBy(i => i.Id).Count() == d.Items.Count ? d : throw new JsonException("Identifiant en double.");
+    }
+
+    /// <summary>#AARRGGBB. Le convertisseur de WPF accepte aussi l'adresse d'un profil de couleur, qu'il irait lire.</summary>
+    sealed class HexColor : JsonConverter<Color>
+    {
+        public override Color Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+            reader.TokenType == JsonTokenType.String && reader.GetString() is ['#', .. { Length: 8 } hex] && uint.TryParse(hex, NumberStyles.AllowHexSpecifier, null, out uint c)
+                ? Color.FromArgb((byte)(c >> 24), (byte)(c >> 16), (byte)(c >> 8), (byte)c) : throw new JsonException();
+
+        public override void Write(Utf8JsonWriter writer, Color c, JsonSerializerOptions options) => writer.WriteStringValue($"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}");
+    }
+
+    /// <summary>Un nombre démesuré, comme 1e999, est lu comme infini.</summary>
+    sealed class FiniteNumber : JsonConverter<double>
+    {
+        public override double Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+            reader.TokenType == JsonTokenType.Number && reader.GetDouble() is var n && double.IsFinite(n) ? n : throw new JsonException();
+
+        public override void Write(Utf8JsonWriter writer, double value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
+    }
+}
