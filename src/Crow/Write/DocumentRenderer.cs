@@ -16,10 +16,29 @@ public static class DocumentRenderer
         dc.PushClip(Frozen(new RectangleGeometry(new(0, 0, crop.Width, crop.Height))));
         dc.PushTransform(Frozen(new TranslateTransform(-crop.X, -crop.Y)));
         dc.DrawImage(source, new(0, 0, document.Source.Width, document.Source.Height)); // en pixels, quels que soient les ppp du fichier
-        foreach (var item in document.Items) Draw(dc, document, item);
+        var image = new Rect(0, 0, document.Source.Width, document.Source.Height);
+        foreach (var item in document.Stacked())
+            if (item is Redaction r) dc.DrawRectangle(Brush(Opaque(r.Style.Color)), null, Rect.Intersect(PixelBox(r), image));
+            else if (item is Effect e) PixelEffects.Draw(dc, e, document, source);
+            else Draw(dc, document, item);
         dc.Pop();
         dc.Pop();
     }
+
+    /// <summary>Annotations de bas en haut : les effets ne touchent que l'image, et rien ne passe au-dessus d'un masque.</summary>
+    public static IEnumerable<Annotation> Stacked(this CrowDocument document) => document.Items.OrderBy(a => a switch { Effect => 0, Redaction => 2, _ => 1 });
+
+    /// <summary>Pixels entiers touchés par ce cadre : un masque couvre aussi ceux qu'il n'atteint qu'en partie, sans bord lissé.</summary>
+    internal static Rect PixelBox(Span s)
+    {
+        return new(new Point(Math.Floor(Near(Math.Min(s.From.X, s.To.X))), Math.Floor(Near(Math.Min(s.From.Y, s.To.Y)))),
+            new Point(Math.Ceiling(Near(Math.Max(s.From.X, s.To.X))), Math.Ceiling(Near(Math.Max(s.From.Y, s.To.Y)))));
+
+        static double Near(double v) => Math.Clamp(v, -1e6, 1e6); // démesuré, le cadre perdrait sa hauteur dans les arrondis, et le masque ne couvrirait plus rien
+    }
+
+    /// <summary>Un masque transparent ne masque rien, même demandé par un projet venu d'ailleurs.</summary>
+    internal static Color Opaque(Color c) => Color.FromRgb(c.R, c.G, c.B);
 
     /// <summary>Image finale, indépendante du document et utilisable sur tout fil.</summary>
     public static BitmapSource Flatten(CrowDocument document, BitmapSource source)
@@ -115,6 +134,7 @@ public static class DocumentRenderer
         Step s => Frozen(new EllipseGeometry(s.At, s.Size / 2, s.Size / 2)),
         TextNote t => Frozen(new RectangleGeometry(Around(t), t.Size / 6, t.Size / 6)),
         Stroke s => Outline(s),
+        Redaction or Effect => Frozen(new RectangleGeometry(PixelBox((Span)item))),
         _ => throw new NotSupportedException($"Rendu de {item.GetType().Name}"), // l'omettre livrerait une image fausse, au pire un secret sans son masque
     };
 

@@ -9,12 +9,12 @@ public static class AnnotationEditing
 {
     /// <summary>Annotation la plus haute sous ce point.</summary>
     /// <param name="tolerance">Marge autour du trait, en pixels de l'image : une ligne fine reste facile à saisir.</param>
-    public static Annotation? Hit(this CrowDocument document, Point at, double tolerance) => document.Items.FindLast(a => Touches(a, at, tolerance));
+    public static Annotation? Hit(this CrowDocument document, Point at, double tolerance) => document.Stacked().LastOrDefault(a => Touches(a, at, tolerance));
 
     public static bool Touches(this Annotation a, Point at, double tolerance)
     {
         var outline = DocumentRenderer.Outline(a);
-        bool solid = a is Arrow or Step or TextNote; // déjà un contour plein
+        bool solid = a is Arrow or Step or TextNote or Redaction or Effect; // déjà un contour plein
         double stroke = solid ? 0 : a.Style.Thickness;
         return outline.StrokeContains(DocumentRenderer.Pen(Brushes.Black, stroke + 2 * tolerance, a is Stroke ? PenLineJoin.Round : PenLineJoin.Miter), at) || ((solid || a.Style.Fill is not null) && outline.FillContains(at));
     }

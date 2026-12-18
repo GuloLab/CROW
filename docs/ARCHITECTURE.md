@@ -338,7 +338,7 @@ Les opérations qui créent une nouvelle image (WRT-20) ajoutent un fichier d'im
 
 Ordre : image source, effets (flou, pixellisation), annotations, **masques opaques en dernier**. Un masque ne peut donc pas être recouvert par un contenu situé en dessous de lui, et son rectangle est aligné sur des pixels entiers, sans lissage des bords.
 
-Les effets sont calculés une fois par zone puis mis en cache.
+Les effets sont calculés une fois par zone puis mis en cache. Les masques sont posés avant ce calcul : un flou voisin ne laisse donc rien ressortir de ce qu'ils cachent (T-114).
 
 ### 8.4 Export et masquage
 

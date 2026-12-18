@@ -64,7 +64,14 @@ public class RendererTests
         new Stroke(false, [new(190, 170), new(220, 110), new(225, 175), new(290, 100)]) { Style = Thick }, // angles arrondis
         new Stroke(false, [new(300, 170)]) { Style = new(Colors.Navy, 12) }); // simple clic : un point
 
-    static CrowDocument Named(string name) => name switch { "fleches" => Arrows, "formes" => Shapes, "traits" => Strokes, _ => Texts };
+    static readonly CrowDocument Effects = Document(320, 200,
+        new Redaction(new(230.4, 20.6), new(300, 60)) { Style = new(Color.FromArgb(0x30, 0, 0, 0), 4) }, // opaque malgré sa couleur, et dessus malgré son rang
+        new Arrow(new(20, 30), new(300, 180)) { Style = Thick },
+        new Effect(EffectKind.Blur, new(20, 20), new(120, 90), 12) { Style = Thick },
+        new Effect(EffectKind.Pixelate, new(20, 110), new(125, 185), 12) { Style = Thick },
+        new Effect(EffectKind.Blur, new(200, 40), new(280, 100), 16) { Style = Thick }); // déborde du masque
+
+    static CrowDocument Named(string name) => name switch { "fleches" => Arrows, "formes" => Shapes, "traits" => Strokes, "effets" => Effects, _ => Texts };
 
     /// <summary>Après un changement voulu : lancer avec CROW_REFERENCES=1, puis regarder les images modifiées.</summary>
     [Theory]
@@ -72,6 +79,7 @@ public class RendererTests
     [InlineData("formes")]
     [InlineData("textes")]
     [InlineData("traits")]
+    [InlineData("effets")]
     public void Matches_the_reference_image(string name)
     {
         var image = DocumentRenderer.Flatten(Named(name), Source(320, 200));
@@ -204,6 +212,12 @@ public class RendererTests
             session.Release();
             Report($"  une fois simplifié ({((Stroke)session.Document.Items[0]).Points.Length} points)", Frames(60, () => canvas.Show(session.Shown, source)));
         }
+        foreach (var kind in Enum.GetValues<EffectKind>()) // T-114 : effet redimensionné à chaque image
+            foreach (var size in new[] { new Size(800, 300), new Size(3400, 1400) })
+            {
+                n = 0;
+                Report($"{kind} {size}", Frames(60, () => canvas.Show(Document(3440, 1440, new Effect(kind, new(10, 10), new(10 + size.Width + n++ % 20, 10 + size.Height), 24) { Style = Thick }), source)));
+            }
         window.Close();
 
         static void Report(string what, List<double> ms) { ms.Sort(); TestContext.Current.SendDiagnosticMessage($"{what} : p50 {ms[ms.Count / 2]:F1} ms, p95 {ms[(int)(ms.Count * 0.95) - 1]:F1} ms, max {ms[^1]:F1} ms"); Console.WriteLine($"{what} : p50 {ms[ms.Count / 2]:F1} ms, p95 {ms[(int)(ms.Count * 0.95) - 1]:F1} ms, max {ms[^1]:F1} ms"); }

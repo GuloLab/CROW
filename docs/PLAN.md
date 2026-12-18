@@ -357,7 +357,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Résultat** : teinte identique au croisement, à l'angle et sur un trait repassé. Tracé de 5 000 points, aussi serrés que ceux d'une souris, sur 3440 × 1440 : p95 12,1 ms par image, au stylo comme au surligneur. Cas extrême mesuré aussi : 5 000 points répartis sur toute l'image, avec de très nombreux croisements, p95 30 ms. Application en Release, gestes simulés : un cercle tracé en 0,2 s reste rond ; trait complet avec un stylet simulé. Aucun vrai stylet essayé. Image de référence ajoutée.
 - **Écart** : les outils sont dans `EditorSession`, sans `StrokeTool.cs`. Simplification à un demi-pixel près. Ces deux outils dessinent toujours et ne choisissent rien : en écrivant, les traits se croisent. Le surligneur garde sa couleur et sa largeur à part. `Maj` trace droit. Changer d'outil désélectionne, sauf vers Sélection : la barre montre les réglages du nouvel outil.
 
-### [ ] T-114 — Masquage, flou et pixellisation ∥
+### [x] T-114 — Masquage, flou et pixellisation ∥
 - **Objectif** : cacher réellement, ou atténuer visuellement.
 - **Exigences** : WRT-06, WRT-07.
 - **Fichiers** : `Write/Tools/RedactTool.cs`, `Write/PixelEffects.cs`, `Write/DocumentRenderer.cs`, `RedactionTests.cs`.
@@ -367,6 +367,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   2. Flou et pixellisation avec cache ; mention « effet visuel, ne protège pas un secret ».
 - **Vérification** : test sur motif aléatoire, chaque pixel masqué égal à la couleur du masque, bords compris, à plusieurs positions fractionnaires.
 - **Terminé** : le test échoue si l'ordre de rendu est modifié.
+- **Résultat** : sur un motif aléatoire, chaque pixel masqué a la couleur du masque, bords compris, à six positions dont des fractionnaires, et même si une flèche est ajoutée après. Le test échoue bien quand l'ordre de rendu est modifié (essayé). Deux images qui ne diffèrent que sous le masque donnent le même résultat à travers un flou ou une pixellisation. Essai en Release : masque exact, reste de l'image intact. Effet redimensionné en continu : p95 6,1 ms sur 800 × 300 ; sur 3400 × 1400, 12,2 ms pour la pixellisation et 36,4 ms pour le flou.
+- **Écart** : outils dans `EditorSession`, sans `RedactTool.cs`. Un effet est calculé après la pose des masques : sinon, un flou étalerait autour d'un masque la couleur de ce qu'il cache. Corrigé grâce au test : avec des coordonnées démesurées, possibles dans un projet venu d'ailleurs, le masque disparaissait. Le flou et la pixellisation partagent un outil (`P`) ; le masque (`M`) garde sa couleur à part. L'image calculée n'est gardée que tant qu'elle est affichée, pour ne pas gonfler l'historique.
 
 ### [ ] T-115 — Recadrage ∥
 - **Objectif** : recadrer sans perdre l'original.

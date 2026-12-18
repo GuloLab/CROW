@@ -47,9 +47,9 @@ public sealed record Step(Point At, double Size) : Annotation;
 /// <param name="Highlighter">Surligneur : laisse voir l'image dessous.</param>
 public sealed record Stroke(bool Highlighter, ImmutableArray<Point> Points) : Annotation;
 
-/// <summary>Masque opaque : cache réellement, contrairement à <see cref="Effect"/>.</summary>
+/// <summary>Masque opaque, au-dessus de tout : cache réellement, contrairement à <see cref="Effect"/>.</summary>
 public sealed record Redaction(Point From, Point To) : Span(From, To);
 
-/// <summary>Effet visuel : ne protège pas un secret.</summary>
+/// <summary>Effet visuel, sous les annotations : ne protège pas un secret.</summary>
 /// <param name="Strength">Rayon du flou ou côté d'un carreau, en pixels de l'image.</param>
 public sealed record Effect(EffectKind Kind, Point From, Point To, double Strength) : Span(From, To);

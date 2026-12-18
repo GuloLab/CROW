@@ -121,6 +121,13 @@
   <data name="ToolStep" xml:space="preserve"><value>Étape numérotée</value></data>
   <data name="ToolPen" xml:space="preserve"><value>Dessin libre</value></data>
   <data name="ToolHighlighter" xml:space="preserve"><value>Surligneur</value></data>
+  <data name="ToolRedact" xml:space="preserve"><value>Masque opaque, cache vraiment</value></data>
+  <data name="ToolEffect" xml:space="preserve"><value>Flou ou pixellisation, effet visuel seulement</value></data>
+  <data name="EffectBlur" xml:space="preserve"><value>Flou</value></data>
+  <data name="EffectPixelate" xml:space="preserve"><value>Pixellisation</value></data>
+  <data name="EditorEffect" xml:space="preserve"><value>Effet</value></data>
+  <data name="EditorEffectStrength" xml:space="preserve"><value>Force de l'effet</value></data>
+  <data name="EffectNote" xml:space="preserve"><value>Effet visuel, ne protège pas un secret. Pour cacher vraiment : le masque (M).</value></data>
   <data name="EditorFont" xml:space="preserve"><value>Police</value></data>
   <data name="EditorTextSize" xml:space="preserve"><value>Taille du texte</value></data>
 </root>

@@ -64,6 +64,8 @@
                     <RadioButton Style="{StaticResource Tool}" Tag="N"><Path Style="{StaticResource Icon}" Data="M1 8 A7 7 0 1 0 15 8 A7 7 0 1 0 1 8 Z M6.3 6 L8.5 4.5 V11.5" /></RadioButton>
                     <RadioButton Style="{StaticResource Tool}" Tag="D"><Path Style="{StaticResource Icon}" Data="M1.5 12 C3 4 6 2.5 7 5 S4 12.5 7 12.5 S10 6 12 6.5 S12 11 14.5 10" /></RadioButton>
                     <RadioButton Style="{StaticResource Tool}" Tag="H"><Path Style="{StaticResource Icon}" Data="M5 8.5 L11 2 L14 5 L7.5 11 Z M5 8.5 L3.5 11.5 L4.5 12.5 L7.5 11 M1.5 15 H14.5" /></RadioButton>
+                    <RadioButton Style="{StaticResource Tool}" Tag="M"><Path Style="{StaticResource Icon}" Fill="{Binding Stroke, RelativeSource={RelativeSource Self}}" Data="M1.5 4.5 H14.5 V11.5 H1.5 Z" /></RadioButton>
+                    <RadioButton Style="{StaticResource Tool}" Tag="P"><Path Style="{StaticResource Icon}" Data="M2 2 H14 V14 H2 Z M6 2 V14 M10 2 V14 M2 6 H14 M2 10 H14" /></RadioButton>
                 </StackPanel>
                 <StackPanel x:Name="Swatches" Orientation="Horizontal" Margin="0,0,12,4" />
                 <!-- Largeur fixe : si la barre changeait de hauteur avec l'outil, l'image bougerait sous la souris. -->
@@ -71,6 +73,8 @@
                     <ComboBox x:Name="ThicknessBox" MinWidth="88" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorThickness}" ToolTip="{x:Static r:Strings.EditorThickness}" ItemStringFormat="{}{0} px" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed" />
                     <ComboBox x:Name="FontBox" Width="150" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorFont}" ToolTip="{x:Static r:Strings.EditorFont}" SelectionChanged="OnLook" DropDownClosed="OnDropDownClosed" />
                     <ComboBox x:Name="TextSizeBox" MinWidth="88" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorTextSize}" ToolTip="{x:Static r:Strings.EditorTextSize}" ItemStringFormat="{}{0} px" SelectionChanged="OnLook" DropDownClosed="OnDropDownClosed" />
+                    <ComboBox x:Name="EffectBox" Width="150" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorEffect}" ToolTip="{x:Static r:Strings.EditorEffect}" SelectionChanged="OnEffect" DropDownClosed="OnDropDownClosed" />
+                    <ComboBox x:Name="StrengthBox" MinWidth="88" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorEffectStrength}" ToolTip="{x:Static r:Strings.EditorEffectStrength}" ItemStringFormat="{}{0} px" SelectionChanged="OnEffect" DropDownClosed="OnDropDownClosed" />
                     <ComboBox x:Name="FillBox" MinWidth="120" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorFill}" ToolTip="{x:Static r:Strings.EditorFill}" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,12,4">
@@ -85,6 +89,7 @@
             <Button x:Name="FitButton" DockPanel.Dock="Right" Content="{x:Static r:Strings.EditorFit}" ToolTip="Ctrl+0" Margin="8,0,0,0" Click="OnFit" />
             <Button x:Name="ActualButton" DockPanel.Dock="Right" MinWidth="64" ToolTip="{x:Static r:Strings.EditorActualSize}" Click="OnActualSize" />
             <TextBlock x:Name="SizeText" VerticalAlignment="Center" />
+            <TextBlock x:Name="EffectNote" Text="{x:Static r:Strings.EffectNote}" VerticalAlignment="Center" Margin="16,0,0,0" AutomationProperties.LiveSetting="Polite" />
             <TextBlock x:Name="Message" VerticalAlignment="Center" Margin="16,0,0,0" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
         <Grid ClipToBounds="True">

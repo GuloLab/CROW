@@ -2,12 +2,16 @@ using System.Windows;
 
 namespace Crow.Write;
 
-public enum Tool { Select, Arrow, Line, Rectangle, Ellipse, Text, Step, Pen, Highlighter }
+public enum Tool { Select, Arrow, Line, Rectangle, Ellipse, Text, Step, Pen, Highlighter, Redact, Effect }
+
+/// <summary>Outils au style distinct : un surligneur est large et clair, un masque est sombre.</summary>
+public enum StyleUse { Common, Highlighter, Mask }
 
 public sealed record TextLook(string Font, double Size);
+public sealed record EffectLook(EffectKind Kind, double Strength);
 
 /// <summary>Gestes de l'éditeur, en pixels de l'image. Un geste, de l'appui au relâchement, n'est qu'une étape d'annulation.</summary>
-public sealed class EditorSession(CrowDocument start, Style style, TextLook? look = null, Style? marker = null)
+public sealed class EditorSession(CrowDocument start, Style style, TextLook? look = null, Style? marker = null, Style? mask = null, EffectLook? effect = null)
 {
     readonly History history = new(start);
     CrowDocument? draft; // geste en cours
@@ -30,12 +34,18 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         }
     }
 
-    Style style = style, marker = marker ?? style; // le surligneur garde les siens : large et clair
-    /// <summary>Le style est celui du surligneur.</summary>
-    public bool Marking => Selected is { } item ? item is Stroke { Highlighter: true } : Tool == Tool.Highlighter;
+    readonly Style[] styles = [style, marker ?? style, mask ?? style]; // ordre de StyleUse
+    public StyleUse Use => Selected switch
+    {
+        null => Tool switch { Tool.Highlighter => StyleUse.Highlighter, Tool.Redact => StyleUse.Mask, _ => StyleUse.Common },
+        Stroke { Highlighter: true } => StyleUse.Highlighter,
+        Redaction => StyleUse.Mask,
+        _ => StyleUse.Common,
+    };
     /// <summary>Style de la prochaine annotation ; aussi celui de l'annotation choisie.</summary>
-    public Style Style { get => Marking ? marker : style; private set { if (Marking) marker = value; else style = value; } }
+    public Style Style { get => styles[(int)Use]; private set => styles[(int)Use] = value; }
     public TextLook Look { get; private set; } = look ?? new(DocumentRenderer.DefaultFont, 24);
+    public EffectLook EffectLook { get; private set; } = effect ?? new(EffectKind.Blur, 12);
     double stepSize = 36;
     /// <summary>Texte en cours de saisie. Il n'entre dans le document qu'à <see cref="Commit"/> : la saisie entière est une seule étape.</summary>
     public TextNote? Typing { get; private set; }
@@ -77,11 +87,14 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         }
         if (Tool == Tool.Select) { Select(Document.Hit(at, tolerance)); held = Selected; return; }
         var p = Rounded(at);
+        selected = null; // le style est celui de l'outil
         held = Tool switch
         {
             Tool.Arrow => new Arrow(p, p) { Style = Style },
             Tool.Line => new Shape(ShapeKind.Line, p, p) { Style = Style },
             Tool.Rectangle => new Shape(ShapeKind.Rectangle, p, p) { Style = Style },
+            Tool.Redact => new Redaction(p, p) { Style = Style },
+            Tool.Effect => new Effect(EffectLook.Kind, p, p, EffectLook.Strength) { Style = Style },
             _ => new Shape(ShapeKind.Ellipse, p, p) { Style = Style },
         };
         (creating, handle) = (true, held.Handles().Count - 1);
@@ -139,6 +152,14 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         if (Typing is not null) { Typing = Typing with { Font = look.Font, Size = look.Size }; return; }
         Commit();
         if (Selected is TextNote t && (t.Font, t.Size) != (look.Font, look.Size)) history.Add(With(t with { Font = look.Font, Size = look.Size }));
+    }
+
+    public void SetEffect(EffectLook look)
+    {
+        if (pressed) return;
+        EffectLook = look;
+        Commit();
+        if (Selected is Effect e && (e.Kind, e.Strength) != (look.Kind, look.Strength)) history.Add(With(e with { Kind = look.Kind, Strength = look.Strength }));
     }
 
     /// <summary>Déplacement au clavier. Une touche maintenue reste un seul geste, jusqu'à <see cref="Commit"/>.</summary>
@@ -206,6 +227,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     void TakeStyle()
     {
         if (Selected is not { } item) return;
+        if (item is Effect e) { EffectLook = new(e.Kind, e.Strength); return; } // sa couleur ne sert à rien
         Style = item.Style;
         if (item is TextNote t) Look = new(t.Font, t.Size);
         if (item is Step s) stepSize = s.Size;

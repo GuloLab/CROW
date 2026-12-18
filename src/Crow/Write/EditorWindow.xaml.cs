@@ -18,6 +18,7 @@ sealed partial class EditorWindow : Window
     const double HandleReach = 8; // rayon de prise d'une poignée, à l'écran
     const byte LightFill = 0x40;
     static readonly double[] Thicknesses = [2, 4, 6, 8, 12, 16, 24]; // paires : un bord posé sur un pixel entier reste net
+    static readonly double[] Strengths = [4, 8, 12, 16, 24, 32, 48];
     static readonly double[] TextSizes = [12, 16, 20, 24, 32, 40, 48, 64, 96, 128];
     static readonly (string Name, Color Color)[] Choices =
     [
@@ -34,12 +35,12 @@ sealed partial class EditorWindow : Window
         source = image;
         static Style Usable(Style s) => s with { Thickness = Math.Clamp(s.Thickness, 1, 100) };
         // Empreinte de l'image calculée à l'enregistrement du projet (T-117).
-        session = new(new(new("", image.PixelWidth, image.PixelHeight), new(0, 0, image.PixelWidth, image.PixelHeight), []), Usable(App.Settings.Style), App.Settings.TextLook with { Size = Math.Clamp(App.Settings.TextLook.Size, 8, 1000) }, Usable(App.Settings.Highlighter)) { Tool = Tool.Arrow };
+        session = new(new(new("", image.PixelWidth, image.PixelHeight), new(0, 0, image.PixelWidth, image.PixelHeight), []), Usable(App.Settings.Style), App.Settings.TextLook with { Size = Math.Clamp(App.Settings.TextLook.Size, 8, 1000) }, Usable(App.Settings.Highlighter), App.Settings.Mask, App.Settings.EffectLook with { Strength = Math.Clamp(App.Settings.EffectLook.Strength, 2, 200) }) { Tool = Tool.Arrow };
         InitializeComponent();
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         SizeToImage();
 
-        string[] tools = [Strings.ToolSelect, Strings.ToolArrow, Strings.ToolLine, Strings.ToolRectangle, Strings.ToolEllipse, Strings.ToolText, Strings.ToolStep, Strings.ToolPen, Strings.ToolHighlighter]; // ordre de Tool
+        string[] tools = [Strings.ToolSelect, Strings.ToolArrow, Strings.ToolLine, Strings.ToolRectangle, Strings.ToolEllipse, Strings.ToolText, Strings.ToolStep, Strings.ToolPen, Strings.ToolHighlighter, Strings.ToolRedact, Strings.ToolEffect]; // ordre de Tool
         foreach (var (i, button) in Tools.Children.Cast<RadioButton>().Index())
         {
             Describe(button, tools[i], (string)button.Tag);
@@ -53,6 +54,7 @@ sealed partial class EditorWindow : Window
             Swatches.Children.Add(swatch);
         }
         ThicknessBox.ItemsSource = Thicknesses;
+        EffectBox.ItemsSource = new[] { Strings.EffectBlur, Strings.EffectPixelate }; // ordre d'EffectKind
         FillBox.ItemsSource = new[] { Strings.FillNone, Strings.FillLight, Strings.FillSolid };
         Describe(UndoButton, Strings.EditorUndo, "Ctrl+Z");
         Describe(RedoButton, Strings.EditorRedo, "Ctrl+Y");
@@ -105,7 +107,7 @@ sealed partial class EditorWindow : Window
         var displays = Displays.All();
         var display = displays.FirstOrDefault(d => d.Bounds.Contains(mouse.X, mouse.Y)) ?? displays[0];
         double width = display.Bounds.Width / display.Scale * 0.9, height = display.Bounds.Height / display.Scale * 0.85;
-        Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 1296), width);
+        Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 1372), width);
         Height = Math.Min(Math.Max(source.PixelHeight / display.Scale + 180, 480), height);
     }
 
@@ -117,11 +119,14 @@ sealed partial class EditorWindow : Window
         showing = true;
         ((RadioButton)Tools.Children[(int)session.Tool]).IsChecked = true;
         foreach (RadioButton swatch in Swatches.Children) swatch.IsChecked = (Color)swatch.Tag == session.Style.Color;
-        bool text = session.Selected is TextNote || (session.Selected is null && session.Tool == Tool.Text), step = session.Selected is Step || (session.Selected is null && session.Tool == Tool.Step);
-        bool free = session.Selected is Stroke || session.Tool is Tool.Pen or Tool.Highlighter;
-        FontBox.Visibility = TextSizeBox.Visibility = text ? Visibility.Visible : Visibility.Collapsed;
-        ThicknessBox.Visibility = text || step ? Visibility.Collapsed : Visibility.Visible;
-        FillBox.Visibility = step || free ? Visibility.Collapsed : Visibility.Visible;
+        // Réglages de l'annotation choisie, sinon de l'outil.
+        var kind = session.Selected switch { null => session.Tool, TextNote => Tool.Text, Step => Tool.Step, Stroke => Tool.Pen, Redaction => Tool.Redact, Crow.Write.Effect => Tool.Effect, _ => Tool.Rectangle };
+        bool text = kind == Tool.Text, effect = kind == Tool.Effect;
+        FontBox.Visibility = TextSizeBox.Visibility = Shown(text);
+        EffectBox.Visibility = StrengthBox.Visibility = EffectNote.Visibility = Shown(effect);
+        ThicknessBox.Visibility = Shown(kind is not (Tool.Text or Tool.Step or Tool.Redact or Tool.Effect));
+        FillBox.Visibility = Shown(kind is not (Tool.Step or Tool.Pen or Tool.Highlighter or Tool.Redact or Tool.Effect));
+        Swatches.Visibility = effect ? Visibility.Hidden : Visibility.Visible; // garde sa place
         Offer(ThicknessBox, Thicknesses, session.Style.Thickness);
         if (text)
         {
@@ -129,10 +134,14 @@ sealed partial class EditorWindow : Window
             FontBox.SelectedItem = session.Look.Font;
             Offer(TextSizeBox, TextSizes, session.Look.Size);
         }
+        EffectBox.SelectedIndex = (int)session.EffectLook.Kind;
+        Offer(StrengthBox, Strengths, session.EffectLook.Strength);
         FillBox.SelectedIndex = session.Style.Fill switch { null => 0, { A: LightFill } => 1, _ => 2 };
         showing = false;
         (UndoButton.IsEnabled, RedoButton.IsEnabled) = (session.CanUndo, session.CanRedo);
         DuplicateButton.IsEnabled = DeleteButton.IsEnabled = session.Selected is not null;
+
+        static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Une valeur obtenue par une poignée s'ajoute à la liste, sinon rien n'y serait choisi.</summary>
@@ -179,12 +188,25 @@ sealed partial class EditorWindow : Window
         Refresh();
     }
 
+    void OnEffect(object sender, SelectionChangedEventArgs e)
+    {
+        if (showing) return;
+        session.SetEffect(new((EffectKind)EffectBox.SelectedIndex, StrengthBox.SelectedItem as double? ?? session.EffectLook.Strength));
+        if (App.Settings.EffectLook != session.EffectLook) App.Update(App.Settings with { EffectLook = session.EffectLook });
+        Refresh();
+    }
+
     void ApplyStyle()
     {
         var color = Swatches.Children.Cast<RadioButton>().FirstOrDefault(s => s.IsChecked == true)?.Tag as Color? ?? session.Style.Color;
         Color? fill = FillBox.SelectedIndex switch { 1 => Color.FromArgb(LightFill, color.R, color.G, color.B), 2 => color, _ => null };
         session.SetStyle(new(color, ThicknessBox.SelectedItem as double? ?? session.Style.Thickness, fill));
-        var settings = session.Marking ? App.Settings with { Highlighter = session.Style } : App.Settings with { Style = session.Style };
+        var settings = session.Use switch
+        {
+            StyleUse.Highlighter => App.Settings with { Highlighter = session.Style },
+            StyleUse.Mask => App.Settings with { Mask = session.Style },
+            _ => App.Settings with { Style = session.Style },
+        };
         if (App.Settings != settings) App.Update(settings);
         Refresh();
     }
