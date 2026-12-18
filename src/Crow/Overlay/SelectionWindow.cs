@@ -7,9 +7,11 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Crow.Capture;
 using Crow.Resources;
+using Crow.Shell;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
+using Windows.Win32.UI.Input.KeyboardAndMouse;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Crow.Overlay;
@@ -25,6 +27,7 @@ sealed unsafe class SelectionWindow : Window
     readonly RectangleGeometry hole = new();
     readonly Rectangle frame = new() { Stroke = Amber, StrokeThickness = 1, Visibility = Visibility.Collapsed };
     readonly Magnifier magnifier = new(Amber);
+    readonly SelectionToolbar toolbar;
     static readonly HWND AboveAll = (HWND)(-1);
     Display? display;
 
@@ -33,6 +36,7 @@ sealed unsafe class SelectionWindow : Window
         this.session = session;
         (WindowStyle, ResizeMode, ShowInTaskbar, ShowActivated) = (WindowStyle.None, ResizeMode.NoResize, false, false);
         base.Topmost = true;
+        toolbar = new(session);
         Title = Strings.SelectorTitle; // lu par les lecteurs d'écran
         Background = Brushes.Black;
         Cursor = Cursors.Cross;
@@ -40,7 +44,7 @@ sealed unsafe class SelectionWindow : Window
         var veil = new Path { Fill = Veil, Data = new GeometryGroup { FillRule = FillRule.EvenOdd, Children = { new RectangleGeometry(new(0, 0, 1e5, 1e5)), hole } } };
         RenderOptions.SetEdgeMode(veil, EdgeMode.Aliased);
         RenderOptions.SetEdgeMode(frame, EdgeMode.Aliased);
-        Content = new Canvas { Children = { image, veil, frame, magnifier }, ClipToBounds = true };
+        Content = new Canvas { Children = { image, veil, frame, toolbar, magnifier }, ClipToBounds = true };
         handle = (HWND)new WindowInteropHelper(this).EnsureHandle();
 
         // Premier affichage, invisible : le suivant en est bien plus rapide (P-02).
@@ -71,20 +75,36 @@ sealed unsafe class SelectionWindow : Window
         Show();
     }
 
+    /// <summary>
+    /// Windows ne laisse passer au premier plan que le programme qui a reçu la dernière saisie. Or la touche de capture est
+    /// interceptée avant d'arriver à CROW : sans ce mouvement de souris nul, les touches iraient à l'application du dessous.
+    /// </summary>
+    public void TakeKeyboard()
+    {
+        Activate();
+        if (PInvoke.GetForegroundWindow() == handle) return;
+        PInvoke.mouse_event(MOUSE_EVENT_FLAGS.MOUSEEVENTF_MOVE, 0, 0, 0, 0);
+        Activate();
+        if (PInvoke.GetForegroundWindow() != handle) Log.Info("Sélecteur : clavier refusé par Windows");
+    }
+
     /// <summary>Cachée, et vidée : sans cela, l'application garde environ 140 Mo de plus au repos (P-02).</summary>
     public void Clear()
     {
         if (IsMouseCaptured) ReleaseMouseCapture();
         Hide();
         image.Source = null;
-        (hole.Rect, frame.Visibility, magnifier.Visibility) = (Rect.Empty, Visibility.Collapsed, Visibility.Collapsed); // rien de l'ancienne zone à l'ouverture suivante
+        (hole.Rect, frame.Visibility, magnifier.Visibility, toolbar.Visibility) = (Rect.Empty, Visibility.Collapsed, Visibility.Collapsed, Visibility.Collapsed); // rien de l'ancienne zone à l'ouverture suivante
         if (display is { Bounds: var b }) PInvoke.SetWindowPos(handle, AboveAll, b.X, b.Y, 1, 1, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
     }
 
-    public void ShowSelection(FrozenDesktop desktop, (int X, int Y) at, PixelRect selection)
+    /// <param name="hint">Texte de la barre de modes ; null pour la cacher.</param>
+    public void ShowSelection(FrozenDesktop desktop, (int X, int Y) at, PixelRect selection, string? hint, bool hasLast)
     {
         if (display is null) return;
-        if (display.Bounds.Contains(at.X, at.Y)) magnifier.Show(desktop, display, at, selection); else magnifier.Visibility = Visibility.Collapsed;
+        bool here = display.Bounds.Contains(at.X, at.Y);
+        if (here) magnifier.Show(desktop, display, at, selection); else magnifier.Visibility = Visibility.Collapsed;
+        if (here && hint is not null) toolbar.Show(hint, hasLast, display.Bounds.Width / display.Scale); else toolbar.Visibility = Visibility.Collapsed;
         var part = selection.Intersect(display.Bounds);
         double s = display.Scale;
         var r = new Rect((part.X - display.Bounds.X) / s, (part.Y - display.Bounds.Y) / s, part.Width / s, part.Height / s);

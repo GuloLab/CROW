@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Crow.Capture;
 using Crow.Trigger;
 
 namespace Crow.Shell;
@@ -13,6 +14,7 @@ public sealed record Settings
     static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = true,
+        IgnoreReadOnlyProperties = true,
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // « + » lisible
         Converters = { new JsonStringEnumConverter() },
     };
@@ -23,6 +25,9 @@ public sealed record Settings
     public bool FirstRunDone { get; init; }
     public Hotkey? CaptureHotkey { get; init; }
     public Hotkey? LastRegionHotkey { get; init; }
+
+    /// <summary>Dernière zone ou fenêtre capturée, en pixels du bureau.</summary>
+    public PixelRect? LastRegion { get; init; }
 
     public Hotkey? HotkeyOf(HotkeyAction action) => action == HotkeyAction.Capture ? CaptureHotkey : LastRegionHotkey;
     public Settings With(HotkeyAction action, Hotkey? hotkey) =>

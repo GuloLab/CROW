@@ -8,7 +8,8 @@ public class SelectionTests
 {
     // Écran de gauche plus bas que le principal : le bureau n'est pas un rectangle.
     static readonly PixelRect Left = new(-2560, 200, 2560, 1000), Main = new(0, 0, 3440, 1440);
-    static SelectionCursor At(int x, int y) => new([Left, Main], (x, y));
+    static readonly PixelRect Window = new(50, 60, 800, 600);
+    static SelectionCursor At(int x, int y) => new([Left, Main], (x, y), p => Window.Contains(p.X, p.Y) ? Window : Main);
 
     [Theory]
     [InlineData(-200, 300, 199, 499, -200, 300, 400, 200)] // à cheval sur l'écran de gauche
@@ -23,7 +24,6 @@ public class SelectionTests
         var c = At(10, 10);
         c.Move(1, 0);
         Assert.False(c.Confirm()); // premier coin
-        Assert.False(c.Confirm()); // un seul pixel : rien à valider
         c.Move(10, 0); c.Move(0, 10); c.Move(-1, 0);
         Assert.Equal(new PixelRect(11, 10, 10, 11), c.Selection);
         Assert.True(c.Confirm());
@@ -42,12 +42,41 @@ public class SelectionTests
     }
 
     [Fact]
-    public void Drag_validates_and_click_does_not()
+    public void Click_takes_the_window_even_with_a_shaky_hand()
     {
         var c = At(0, 0);
+        Assert.Equal(Main, c.Selection); // survol du bureau : l'écran
+        c.To((100, 100));
+        Assert.Equal(Window, c.Selection);
+        c.Press((100, 100)); c.To((102, 101));
+        Assert.True(c.Release((103, 102), adjust: false));
+        Assert.Equal(Window, c.Selection);
+    }
+
+    [Fact]
+    public void Enter_twice_takes_the_window()
+    {
+        var c = At(100, 100);
+        Assert.False(c.Confirm());
+        Assert.True(c.Confirm());
+        Assert.Equal(Window, c.Selection);
+    }
+
+    [Fact]
+    public void Window_can_be_adjusted()
+    {
+        var c = At(100, 100);
         c.Press((100, 100));
-        Assert.False(c.Release((100, 100), adjust: false));
-        Assert.True(c.Selection.IsEmpty);
+        Assert.False(c.Release((100, 100), adjust: true));
+        c.Move(-10, 0);
+        Assert.Equal(new PixelRect(50, 60, 790, 600), c.Selection);
+        Assert.True(c.Confirm());
+    }
+
+    [Fact]
+    public void Drag_validates()
+    {
+        var c = At(0, 0);
         c.Press((100, 100)); c.To((150, 140));
         Assert.True(c.Release((199, 149), adjust: false));
         Assert.Equal(new PixelRect(100, 100, 100, 50), c.Selection);

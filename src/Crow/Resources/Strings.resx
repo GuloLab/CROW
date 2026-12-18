@@ -40,7 +40,6 @@
   <data name="HotkeyStartTitle" xml:space="preserve"><value>Raccourci indisponible</value></data>
   <data name="HotkeyStartText" xml:space="preserve"><value>{0} est déjà pris par une autre application. Choisissez-en un autre dans les réglages de CROW.</value></data>
   <data name="SettingsSaveError" xml:space="preserve"><value>Les réglages n'ont pas pu être enregistrés. Le changement reste actif jusqu'à la fermeture de CROW.</value></data>
-  <data name="NotReadyText" xml:space="preserve"><value>Cette action n'est pas encore disponible.</value></data>
   <data name="SettingsTheme" xml:space="preserve"><value>_Thème</value></data>
   <data name="ThemeAuto" xml:space="preserve"><value>Automatique, selon Windows</value></data>
   <data name="ThemePlume" xml:space="preserve"><value>Plume, clair</value></data>
@@ -78,4 +77,10 @@
   <data name="SelectorTitle" xml:space="preserve"><value>Sélecteur de CROW</value></data>
   <data name="SelectorPosition" xml:space="preserve"><value>X {0}   Y {1}</value></data>
   <data name="SelectorSize" xml:space="preserve"><value>{0} × {1} px</value></data>
+  <data name="ModeScreen" xml:space="preserve"><value>Écran</value></data>
+  <data name="ModeAll" xml:space="preserve"><value>Tous les écrans</value></data>
+  <data name="ModeLast" xml:space="preserve"><value>Dernière zone</value></data>
+  <data name="SelectorHint" xml:space="preserve"><value>Tracez une zone, ou cliquez sur une fenêtre. Échap annule.</value></data>
+  <data name="NoLastRegion" xml:space="preserve"><value>Aucune zone n'a encore été capturée. Tracez-en une, ou cliquez sur une fenêtre.</value></data>
+  <data name="LastRegionHidden" xml:space="preserve"><value>La dernière zone n'est plus visible sur les écrans actuels. Tracez-en une autre.</value></data>
 </root>

@@ -258,7 +258,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Résultat** : touches et souris simulées dans l'application en Release, image copiée comparée à la zone affichée : aucun pixel d'écart. Capture au clavier seul 3 fois sur 3, zone à cheval sur l'écran de gauche 20 fois sur 20, `Alt` au relâchement puis ajustement des deux coins, glisser à la souris. Loupe vérifiée aux bords des écrans. Ouverture : p50 173 ms, p95 179 ms ; la version précédente, mesurée le même jour, donne 173 à 177 ms et 177 à 182 ms. La loupe ne ralentit donc rien ; l'écart avec les 141 ms de T-105 vient du poste, cause non cherchée.
 - **Écart** : `SelectionCursor.cs` porte l'état commun à la souris et au clavier. `Tab` passe à l'autre coin. Pendant l'ajustement, la souris saisit le coin le plus proche. Le pointeur suit les flèches ; ses événements en retard sont ignorés, car ils annulaient des pas. `Alt+F4` ferme le sélecteur au lieu de détruire une de ses fenêtres.
 
-### [ ] T-107 — Fenêtre, écran, tous, dernière zone ∥
+### [x] T-107 — Fenêtre, écran, tous, dernière zone ∥
 - **Objectif** : couvrir les modes courants dans le même sélecteur.
 - **Exigences** : CAP-02, CAP-03, CAP-04, CAP-05.
 - **Fichiers** : `Capture/WindowSnapshot.cs`, `Overlay/SelectionToolbar.xaml`, `Overlay/SelectionSession.cs`, `WindowHitTests.cs`.
@@ -270,6 +270,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   4. Dernière zone mémorisée ; si elle n'est plus visible, message et ouverture du sélecteur.
 - **Vérification** : tests de sélection sur liste de fenêtres fictive ; essai sur fenêtre maximisée, partiellement hors écran et de l'application Paramètres.
 - **Terminé** : `Maj+Impr. écran` refait la dernière zone sans afficher le sélecteur.
+- **Résultat** : souris et touches simulées dans l'application en Release. Dimensions exactes pour une fenêtre (clic, `Entrée` deux fois), une fenêtre agrandie, une fenêtre en partie hors écran à 150 %, Paramètres, `E`, `T`, `D`, les boutons Écran et Tous les écrans de la barre et `Maj+Impr. écran`. Aucun pixel d'écart sur les fenêtres agrandie et hors écran ; sur l'écran principal, la comparaison est faussée par la photo témoin, qui éclaircit Discord, et par ce qui bouge à l'écran. Zone jamais prise ou hors des écrans : message et sélecteur ouvert. Ouverture : p50 147 ms, p95 188 ms.
+- **Écart** : défaut antérieur corrigé : après le lancement de CROW, Windows refusait le clavier au sélecteur et les touches allaient à l'application du dessous (5 fois sur 5, puis 0 sur 5). `TakeKeyboard` envoie un mouvement de souris nul puis redemande le premier plan. Reste à essayer au-dessus d'une fenêtre administrateur ; un refus est noté au journal. Sur le bureau, le clic prend l'écran. Les surcouches qui laissent passer les clics sont ignorées. `E` et `T` ne remplacent pas la dernière zone.
 
 ### [ ] T-108 — Contenus refusés
 - **Objectif** : ne jamais livrer une image noire sans explication.

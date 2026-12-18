@@ -3,17 +3,26 @@ using Crow.Capture;
 namespace Crow.Overlay;
 
 /// <summary>Point visé et zone choisie, à la souris comme au clavier. Sans appel à Windows, donc testable.</summary>
-public sealed class SelectionCursor(IReadOnlyList<PixelRect> screens, (int X, int Y) start)
+/// <param name="under">Fenêtre ou écran proposé sous un point.</param>
+public sealed class SelectionCursor(IReadOnlyList<PixelRect> screens, (int X, int Y) start, Func<(int X, int Y), PixelRect> under)
 {
+    const int ClickSize = 5; // une main tremble de quelques pixels en cliquant
     (int X, int Y)? anchor; // coin fixe de la zone ; l'autre est le point visé
-    bool dragging, adjusting;
+    bool dragging, adjusting, fresh; // fresh : aucun coin n'était posé à l'appui, un simple clic choisit donc la fenêtre
 
     /// <summary>Point visé, toujours sur un écran. C'est aussi le coin que déplacent les flèches.</summary>
     public (int X, int Y) At { get; private set; } = Nearest(screens, start);
 
-    public PixelRect Selection => anchor is { } a ? Between(a, At) : default;
+    /// <summary>Faux tant que rien n'est tracé : la sélection est alors la fenêtre survolée.</summary>
+    public bool Drawing => anchor is not null && !Clicking;
 
-    bool TooSmall => Selection is { Width: < 2, Height: < 2 };
+    public bool Dragging => dragging;
+
+    public PixelRect Selection => Drawing ? Zone : under(At);
+
+    PixelRect Zone => anchor is { } a ? Between(a, At) : default;
+    bool Clicking => dragging && fresh && Zone is { Width: < ClickSize, Height: < ClickSize };
+    bool SinglePixel => Zone is { Width: < 2, Height: < 2 };
 
     /// <summary>Rectangle entre deux pixels, tous deux compris.</summary>
     public static PixelRect Between((int X, int Y) a, (int X, int Y) b) =>
@@ -27,9 +36,9 @@ public sealed class SelectionCursor(IReadOnlyList<PixelRect> screens, (int X, in
 
     public void Press((int X, int Y) point)
     {
-        dragging = true;
+        (dragging, fresh) = (true, anchor is null);
         // Ajustement : la souris saisit le coin le plus proche, le coin opposé devient fixe.
-        if (adjusting && Selection is var s) anchor = (point.X * 2 < s.X + s.Right ? s.Right - 1 : s.X, point.Y * 2 < s.Y + s.Bottom ? s.Bottom - 1 : s.Y);
+        if (adjusting && Zone is var z) anchor = (point.X * 2 < z.X + z.Right ? z.Right - 1 : z.X, point.Y * 2 < z.Y + z.Bottom ? z.Bottom - 1 : z.Y);
         To(point);
         anchor ??= At; // déjà posé si un coin a été fixé avec Entrée
     }
@@ -40,20 +49,27 @@ public sealed class SelectionCursor(IReadOnlyList<PixelRect> screens, (int X, in
     {
         if (!dragging) return false;
         To(point);
+        if (Clicking) TakeUnder();
         dragging = false;
-        adjusting = adjust && !TooSmall;
-        if (TooSmall) anchor = null; // simple clic : sélection de fenêtre en T-107
-        return anchor is not null && !adjusting;
+        if (SinglePixel) return false;
+        adjusting = adjust;
+        return !adjust;
     }
 
-    /// <summary>Touche Entrée : fixe un coin, puis valide.</summary>
+    /// <summary>Touche Entrée : fixe un coin, puis valide. Deux fois sur place : comme un clic.</summary>
     /// <returns>Vrai si la zone est validée.</returns>
     public bool Confirm()
     {
         if (dragging) return false;
-        if (anchor is not null) return !TooSmall;
-        anchor = At;
-        return false;
+        if (anchor is null) { anchor = At; return false; }
+        if (SinglePixel && !adjusting) TakeUnder();
+        return true;
+    }
+
+    void TakeUnder()
+    {
+        var r = under(At);
+        (anchor, At) = ((r.X, r.Y), (r.Right - 1, r.Bottom - 1));
     }
 
     /// <summary>Touche Tab : les flèches déplacent l'autre coin.</summary>

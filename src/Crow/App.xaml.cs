@@ -84,8 +84,7 @@ public partial class App : Application
 
     async void Run(HotkeyAction action)
     {
-        if (action != HotkeyAction.Capture) { tray!.Notify(SettingsWindow.NameOf(action), Strings.NotReadyText); return; } // T-107
-        try { await selector!.Open(); }
+        try { await selector!.Open(last: action == HotkeyAction.LastRegion); }
         catch (Exception e)
         {
             Log.Error("Capture", e);

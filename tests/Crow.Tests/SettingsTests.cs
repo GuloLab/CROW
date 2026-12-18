@@ -16,7 +16,7 @@ public sealed class SettingsTests : IDisposable
     [Fact]
     public void Saved_settings_are_read_back()
     {
-        var s = new Settings { FormatVersion = 7 };
+        var s = new Settings { FormatVersion = 7, LastRegion = new(-200, 10, 300, 40) };
         s.Save(Path1); s.Save(Path1);
         Assert.Equal((s, SettingsState.Ok), Settings.Load(Path1));
         Assert.Single(Directory.GetFiles(folder)); // aucun fichier temporaire oublié

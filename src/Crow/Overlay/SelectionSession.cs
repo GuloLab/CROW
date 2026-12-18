@@ -3,6 +3,7 @@ using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Crow.Capture;
+using Crow.Resources;
 using Crow.Shell;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -18,6 +19,8 @@ sealed class SelectionSession(Action<BitmapSource> selected) : IDisposable
     bool busy;
     HWND previous; // rend le clavier à l'application d'avant, à la fermeture
     SelectionCursor? cursor;
+    IReadOnlyList<WindowInfo> visible = []; // fenêtres au moment du gel
+    string hint = "";
     readonly HashSet<(int X, int Y)> keyed = []; // positions données au pointeur par le clavier, depuis le dernier vrai mouvement
 
     /// <summary>Fenêtres créées et périphérique préparé, sans aucune capture.</summary>
@@ -28,8 +31,9 @@ sealed class SelectionSession(Action<BitmapSource> selected) : IDisposable
     }
 
     /// <summary>Sans effet si le sélecteur est déjà ouvert.</summary>
+    /// <param name="last">Refaire la dernière zone sans rien afficher ; le sélecteur ne s'ouvre que si elle n'est plus visible.</param>
     /// <exception cref="System.ComponentModel.Win32Exception">Windows refuse toute capture.</exception>
-    public async Task Open()
+    public async Task Open(bool last = false)
     {
         if (busy) return;
         busy = true;
@@ -37,14 +41,16 @@ sealed class SelectionSession(Action<BitmapSource> selected) : IDisposable
         {
             var watch = Stopwatch.StartNew();
             previous = PInvoke.GetForegroundWindow();
-            desktop = await Task.Run(capturer.Freeze);
+            (visible, desktop) = await Task.Run(() => (WindowSnapshot.Take(), capturer.Freeze()));
             long frozen = watch.ElapsedMilliseconds;
+            if (last && LastZone is { } zone) { Finish(zone); return; }
+            hint = last ? NoLastZone : Strings.SelectorHint;
             foreach (var screen in desktop.Screens) WindowFor(screen.Display.Name).Open(screen);
             PInvoke.GetCursorPos(out var mouse);
-            cursor = new SelectionCursor([.. desktop.Screens.Select(s => s.Display.Bounds)], (mouse.X, mouse.Y));
+            cursor = new SelectionCursor([.. desktop.Screens.Select(s => s.Display.Bounds)], (mouse.X, mouse.Y), Under);
             Refresh();
             var under = desktop.Screens.First(s => s.Display.Bounds.Contains(cursor.At.X, cursor.At.Y));
-            windows[under.Display.Name].Activate(); // pour le clavier
+            windows[under.Display.Name].TakeKeyboard();
             Log.Info($"Sélecteur : écrans figés en {frozen} ms, affichés en {watch.ElapsedMilliseconds} ms");
         }
         catch
@@ -73,7 +79,7 @@ sealed class SelectionSession(Action<BitmapSource> selected) : IDisposable
 
     internal void Release((int X, int Y) at, bool adjust)
     {
-        if (cursor?.Release(at, adjust) == true) Finish(); else Refresh();
+        if (cursor?.Release(at, adjust) == true) FinishSelection(); else Refresh();
     }
 
     /// <summary>Touches du sélecteur, quel que soit l'écran qui a le clavier.</summary>
@@ -85,7 +91,15 @@ sealed class SelectionSession(Action<BitmapSource> selected) : IDisposable
         switch (key)
         {
             case Key.Escape: Close(); return true;
-            case Key.Enter: if (cursor.Confirm()) Finish(); else Refresh(); return true;
+            case Key.Enter: if (cursor.Confirm()) FinishSelection(); else Refresh(); return true;
+            case Key.E or Key.T or Key.D when cursor.Dragging: return true;
+            case Key.E: Finish(ScreenAt(cursor.At)); return true;
+            case Key.T: Finish(desktop!.Bounds); return true;
+            case Key.D:
+                if (LastZone is { } zone) { Finish(zone); return true; }
+                hint = NoLastZone;
+                Refresh();
+                return true;
             case Key.Left: cursor.Move(-step, 0); break;
             case Key.Right: cursor.Move(step, 0); break;
             case Key.Up: cursor.Move(0, -step); break;
@@ -102,12 +116,29 @@ sealed class SelectionSession(Action<BitmapSource> selected) : IDisposable
     void Refresh()
     {
         if (cursor is null || desktop is null) return;
-        foreach (var w in windows.Values) w.ShowSelection(desktop, cursor.At, cursor.Selection);
+        foreach (var w in windows.Values) w.ShowSelection(desktop, cursor.At, cursor.Selection, cursor.Drawing ? null : hint, LastZone is not null);
     }
 
-    void Finish()
+    static string NoLastZone => App.Settings.LastRegion is null ? Strings.NoLastRegion : Strings.LastRegionHidden;
+
+    /// <summary>null si aucune zone n'a été prise, ou si elle dépasse des écrans actuels.</summary>
+    PixelRect? LastZone => App.Settings.LastRegion is { IsEmpty: false } zone && desktop is not null && desktop.Bounds.Intersect(zone) == zone
+        && desktop.Screens.Any(s => !s.Display.Bounds.Intersect(zone).IsEmpty) ? zone : null;
+
+    PixelRect ScreenAt((int X, int Y) at) => desktop!.Screens.First(s => s.Display.Bounds.Contains(at.X, at.Y)).Display.Bounds;
+
+    /// <summary>Fenêtre sous ce point, réduite à sa partie à l'écran ; sur le bureau, l'écran entier.</summary>
+    PixelRect Under((int X, int Y) at) => WindowSnapshot.At(visible, at) is { } w ? w.Bounds.Intersect(desktop!.Bounds) : ScreenAt(at);
+
+    void FinishSelection()
     {
         var zone = cursor!.Selection;
+        Finish(zone);
+        if (zone != App.Settings.LastRegion) App.Update(App.Settings with { LastRegion = zone });
+    }
+
+    void Finish(PixelRect zone)
+    {
         Log.Info($"Zone {zone.Width} × {zone.Height}");
         var image = desktop!.Crop(zone);
         Close();
@@ -117,6 +148,7 @@ sealed class SelectionSession(Action<BitmapSource> selected) : IDisposable
     internal void Close()
     {
         cursor = null;
+        visible = [];
         keyed.Clear();
         foreach (var w in windows.Values) w.Clear();
         if (desktop is not null && !previous.IsNull) PInvoke.SetForegroundWindow(previous);
