@@ -306,6 +306,7 @@ classDiagram
     class Redaction
     class Effect
     class Patch
+    class Picture
     class Connector {
         Guid? From
         Guid? To
@@ -319,12 +320,15 @@ classDiagram
     Annotation <|-- Redaction
     Annotation <|-- Effect
     Annotation <|-- Patch
+    Annotation <|-- Picture
     Annotation <|-- Connector
 ```
 
 - Enregistrements (`record`) **immuables**. Coordonnées en pixels de l'image source, en `double`.
 - L'ordre de la liste est l'ordre d'affichage. Le numéro d'une étape est calculé depuis cet ordre, jamais stocké.
-- Les types de M4 (`Connector`, bulle, tampon, image, groupe) sont ajoutés en M4, pas avant.
+- Les types de M4 (`Connector`, tampon) sont ajoutés en M4, pas avant.
+- **Image pivotée** : `ImageRef` garde le sens (quarts de tour, retournement) ; le fichier d'origine ne change pas et les coordonnées du document sont celles de l'image tournée.
+- **Image ajoutée** : `Picture` ne garde que l'empreinte ; ses pixels, réencodés sans métadonnées, sont une entrée `images/` du projet.
 
 ### 8.2 Annulation
 
@@ -363,12 +367,12 @@ Archive ZIP lue et écrite avec `System.IO.Compression` et `System.Text.Json` :
 | Entrée | Contenu |
 |---|---|
 | `document.json` | `formatVersion`, date, annotations, recadrage, étiquettes |
-| `images/<sha256>.png` | Images sources |
+| `images/<sha256>.png` | Image source et images ajoutées, une fois chacune |
 | `preview.png` | Vignette **aplatie**, masques compris |
 
-- **Version** : entier, 1 au départ ; 2 pour un projet qui contient un pointeur, 3 s'il contient des tirets ou des pointillés, 4 avec une ombre, une bulle, un texte mis en forme ou une forme ajoutée depuis, 5 avec une zone remplie. Le fichier porte la plus ancienne version qui sait le lire. Une version plus récente que celle de l'application est refusée avec un message, sans écriture.
+- **Version** : entier, 1 au départ ; 2 pour un projet qui contient un pointeur, 3 s'il contient des tirets ou des pointillés, 4 avec une ombre, une bulle, un texte mis en forme ou une forme ajoutée depuis, 5 avec une zone remplie, 6 avec une image ajoutée ou pivotée, une annotation tournée ou un groupe. Le fichier porte la plus ancienne version qui sait le lire. Une version plus récente que celle de l'application est refusée avec un message, sans écriture.
 - **Migration** : une fonction `JsonNode → JsonNode` par version, appliquées en chaîne à l'ouverture. L'ancien fichier n'est remplacé qu'à l'enregistrement.
-- **Contrôles à la lecture** : seules les entrées attendues sont lues, sans extraction sur disque ; document limité à 50 Mo, image à 32 768 pixels par côté et 200 mégapixels ; une zone remplie ne dépasse pas l'image qu'elle recouvre.
+- **Contrôles à la lecture** : seules les entrées attendues sont lues, sans extraction sur disque ; document limité à 50 Mo, image à 32 768 pixels par côté et 200 mégapixels ; une zone remplie ne dépasse pas l'image qu'elle recouvre ; images ajoutées limitées à 200 mégapixels en tout.
 
 ### 9.2 Emplacements
 

@@ -16,6 +16,8 @@ public sealed record Project(CrowDocument Document, BitmapSource Image, byte[]? 
 public static class CrowFile
 {
     const int MaxDocument = 50 << 20, MaxImage = 1 << 30, MaxPreview = 4 << 20, PreviewSide = 320;
+    /// <summary>De l'image d'origine, et de toutes les images ajoutées réunies.</summary>
+    internal const int MaxPixels = 200_000_000;
 
     /// <param name="png">Image d'origine : elle contient ce que les masques cachent.</param>
     public static void Write(string path, CrowDocument document, BitmapSource image, byte[] png)
@@ -26,6 +28,7 @@ public static class CrowFile
         {
             Add(zip, "document.json", DocumentJson.Write(document with { Source = document.Source with { Sha256 = hash } }), CompressionLevel.Fastest);
             Add(zip, $"images/{hash}.png", png, CompressionLevel.NoCompression);
+            foreach (var picture in document.Items.OfType<Picture>().DistinctBy(p => p.Sha256).Where(p => p.Sha256 != hash)) Add(zip, $"images/{picture.Sha256}.png", picture.Png, CompressionLevel.NoCompression);
             // Aplatie en taille réelle avant d'être réduite : rien ne filtre au bord d'un masque.
             Add(zip, "preview.png", ImageExporter.Png(Reduced(DocumentRenderer.Flatten(document, image))), CompressionLevel.NoCompression);
         }
@@ -54,13 +57,31 @@ public static class CrowFile
         using var file = File.OpenRead(path);
         using var zip = new ZipArchive(file, ZipArchiveMode.Read);
         var document = DocumentJson.Read(Entry(zip, "document.json", MaxDocument));
-        string hash = document.Source.Sha256;
+        byte[] png = ImageEntry(zip, document.Source.Sha256);
+        var image = Decode(png, 32768, MaxPixels);
+        bool lying = document.Source.Turns % 2 == 1;
+        if ((image.PixelWidth, image.PixelHeight) != (lying ? document.Source.Height : document.Source.Width, lying ? document.Source.Width : document.Source.Height)) throw new InvalidDataException("Dimensions incohérentes.");
+
+        var pictures = new Dictionary<string, byte[]> { [document.Source.Sha256] = png }; // une même image ajoutée dix fois n'est lue qu'une
+        long pixels = 0;
+        var items = document.Items;
+        foreach (var (i, picture) in document.Items.Index().Where(a => a.Item is Picture).Select(a => (a.Index, (Picture)a.Item)))
+        {
+            bool known = pictures.TryGetValue(picture.Sha256, out var content);
+            var full = picture with { Png = content ?? (pictures[picture.Sha256] = ImageEntry(zip, picture.Sha256)) };
+            if (!known && (pixels += PixelsOf(full)) > MaxPixels) throw new InvalidDataException("Trop d'images.");
+            items = items.SetItem(i, full);
+        }
+        return new(document with { Items = items }, image, png);
+    }
+
+    internal static long PixelsOf(Picture p) => DocumentRenderer.ImageOf(p) is var image ? (long)image.PixelWidth * image.PixelHeight : 0;
+
+    static byte[] ImageEntry(ZipArchive zip, string hash)
+    {
         if (hash.Length != 64 || !hash.All(char.IsAsciiHexDigitLower)) throw new InvalidDataException("Empreinte invalide.");
         byte[] png = Entry(zip, $"images/{hash}.png", MaxImage);
-        if (Convert.ToHexStringLower(SHA256.HashData(png)) != hash) throw new InvalidDataException("Image modifiée.");
-        var image = Decode(png, 32768, 200_000_000);
-        if ((image.PixelWidth, image.PixelHeight) != (document.Source.Width, document.Source.Height)) throw new InvalidDataException("Dimensions incohérentes.");
-        return new(document, image, png);
+        return Convert.ToHexStringLower(SHA256.HashData(png)) == hash ? png : throw new InvalidDataException("Image modifiée.");
     }
 
     /// <summary>Vignette, ou null si elle est illisible.</summary>

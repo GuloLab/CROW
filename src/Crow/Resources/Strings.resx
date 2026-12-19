@@ -154,7 +154,9 @@ Les copies faites ailleurs ne changent pas : presse-papiers, fichiers enregistr�
   <data name="EditorKeys" xml:space="preserve"><value>Sur l'image, sans souris :
 Entrée : poser avec l'outil choisi, modifier un texte
 Page suivante, Page précédente : choisir une annotation
-Flèches : déplacer ; Ctrl+flèches : redimensionner ; Maj : par dix pixels</value></data>
+Ctrl+A : tout choisir
+Flèches : déplacer ; Ctrl+flèches : redimensionner ; Maj : par dix pixels
+Alt+flèches gauche et droite : tourner</value></data>
   <data name="EditorCopied" xml:space="preserve"><value>Image copiée.</value></data>
   <data name="EditorThickness" xml:space="preserve"><value>Épaisseur du trait</value></data>
   <data name="EditorFill" xml:space="preserve"><value>Fond</value></data>
@@ -197,6 +199,39 @@ L'image n'est jamais effacée</value></data>
   <data name="PickHint" xml:space="preserve"><value>Prend une couleur dans l'image, pour le contour ou le fond choisi</value></data>
   <data name="PickNow" xml:space="preserve"><value>Cliquez sur la couleur à prendre. Échap : annuler.</value></data>
   <data name="PickDone" xml:space="preserve"><value>Couleur {0}</value></data>
+  <data name="ToolPiece" xml:space="preserve"><value>Prendre un morceau de l'image</value></data>
+  <data name="PieceHint" xml:space="preserve"><value>Glissez sur l'image : le morceau devient un objet à déplacer.
+L'image d'origine reste intacte.</value></data>
+  <data name="Picture" xml:space="preserve"><value>Image ajoutée</value></data>
+  <data name="PictureAdd" xml:space="preserve"><value>Ajouter une image</value></data>
+  <data name="PictureAddHint" xml:space="preserve"><value>Ou glissez un fichier d'image sur la fenêtre</value></data>
+  <data name="PictureFilter" xml:space="preserve"><value>Images</value></data>
+  <data name="PicturePaste" xml:space="preserve"><value>Coller une image</value></data>
+  <data name="PictureNone" xml:space="preserve"><value>Aucune image dans le presse-papiers.</value></data>
+  <data name="PictureFailed" xml:space="preserve"><value>Image non ajoutée : fichier illisible, trop grand ou ouvert ailleurs.</value></data>
+  <data name="PictureTooMany" xml:space="preserve"><value>Image non ajoutée : ce projet en contient déjà trop.</value></data>
+  <data name="ImageTurn" xml:space="preserve"><value>Pivoter l'image vers la droite</value></data>
+  <data name="ImageFlip" xml:space="preserve"><value>Retourner l'image, gauche et droite échangées</value></data>
+  <data name="ArrangeFront" xml:space="preserve"><value>Mettre au premier plan</value></data>
+  <data name="ArrangeBack" xml:space="preserve"><value>Mettre à l'arrière-plan</value></data>
+  <data name="ArrangeStepHint" xml:space="preserve"><value>Une étape change alors de numéro</value></data>
+  <data name="KeyPageUp" xml:space="preserve"><value>Ctrl+Page préc.</value></data>
+  <data name="KeyPageDown" xml:space="preserve"><value>Ctrl+Page suiv.</value></data>
+  <data name="ArrangeAlign" xml:space="preserve"><value>Aligner et répartir</value></data>
+  <data name="ArrangeAlignHint" xml:space="preserve"><value>Plusieurs annotations : entre elles. Une seule : sur l'image.</value></data>
+  <data name="EdgeLeft" xml:space="preserve"><value>Aligner les bords gauches</value></data>
+  <data name="EdgeCenter" xml:space="preserve"><value>Centrer en largeur</value></data>
+  <data name="EdgeRight" xml:space="preserve"><value>Aligner les bords droits</value></data>
+  <data name="EdgeTop" xml:space="preserve"><value>Aligner les bords hauts</value></data>
+  <data name="EdgeMiddle" xml:space="preserve"><value>Centrer en hauteur</value></data>
+  <data name="EdgeBottom" xml:space="preserve"><value>Aligner les bords bas</value></data>
+  <data name="SpreadAcross" xml:space="preserve"><value>Répartir en largeur</value></data>
+  <data name="SpreadDown" xml:space="preserve"><value>Répartir en hauteur</value></data>
+  <data name="SpreadHint" xml:space="preserve"><value>À partir de trois annotations</value></data>
+  <data name="ArrangeGroup" xml:space="preserve"><value>Grouper</value></data>
+  <data name="ArrangeUngroup" xml:space="preserve"><value>Dissocier</value></data>
+  <data name="ArrangeGroupHint" xml:space="preserve"><value>Choisissez d'abord plusieurs annotations : Maj+clic, ou un cadre tracé avec Sélection</value></data>
+  <data name="SelectionCount" xml:space="preserve"><value>{0} choisies</value></data>
   <data name="EditorShadow" xml:space="preserve"><value>Ombre</value></data>
   <data name="TextBold" xml:space="preserve"><value>Gras</value></data>
   <data name="TextItalic" xml:space="preserve"><value>Italique</value></data>

@@ -145,11 +145,11 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 | WRT-14 | Bulles | Should | M1 |
 | WRT-15 | Tampons, loupe, projecteur | Should | M4 |
 | WRT-16 | Connecteurs qui suivent les formes reliées | Must | M4 |
-| WRT-17 | Alignement, aimantation, groupes | Must | M4 |
-| WRT-18 | Calques : ordre, visibilité, verrouillage | Should | M4 |
-| WRT-19 | Redimensionnement, rotation, bordure, ombre | Should | M4 |
+| WRT-17 | Aimantation ; l'alignement et les groupes sont déjà dans l'éditeur (M1) | Must | M4 |
+| WRT-18 | Calques : visibilité, verrouillage ; l'ordre est déjà dans l'éditeur (M1) | Should | M4 |
+| WRT-19 | Redimensionnement de l'image, bordure et ombre autour d'elle ; la rotation est déjà dans l'éditeur (M1) | Should | M4 |
 | WRT-20 | Suppression d'une bande horizontale ou verticale | Should | M4 |
-| WRT-21 | Incrustation d'autres images, ouverture depuis le presse-papiers | Should | M4 |
+| WRT-21 | Nouvelle capture depuis le presse-papiers ; l'ajout d'images est déjà dans l'éditeur (M1) | Should | M4 |
 | WRT-22 | Styles et thèmes réutilisables | Should | M4 |
 | WRT-23 | Export WebP et PDF | Should | M4 |
 | WRT-24 | Données sensibles détectées localement et proposées au masquage | Could | M5 |

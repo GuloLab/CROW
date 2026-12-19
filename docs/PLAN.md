@@ -547,7 +547,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 
 ### [ ] T-129 — Outils de l'éditeur, par lots
 - **Objectif** : couvrir les outils retenus dans [AUDIT-UI](AUDIT-UI.md) § 5.
-- **Exigences** : WRT-01, WRT-13, WRT-14. Celles de M3 et M4 avancées ici (pipette, alignement, rotation, images) changent de jalon au lancement de leur lot.
+- **Exigences** : WRT-01, WRT-13, WRT-14. Avancés de M3 et M4 : pipette (CAP-18), alignement et groupes (WRT-17), ordre (WRT-18), rotation (WRT-19), ajout d'images (WRT-21).
 - **Fichiers** : `Write/`.
 - **Dépendances** : T-128.
 - **Étapes** : 1. couleurs, opacité, traits, contour et fond ; 2. formes et bulles, ombre, gras, italique et alignement du texte ; 3. gomme, remplissage, pipette ; 4. ordre, alignement, rotation, images ajoutées.
@@ -562,6 +562,9 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Lot 3, résultat** : gomme, remplissage et pipette ([image](maquettes/12-editeur-gomme-remplissage-realise.png)). La gomme efface les dessins par morceaux et retire d'un clic toute autre annotation ; l'image n'est jamais effacée. Le remplissage colore une annotation, ou une zone unie de l'image sous forme d'objet à déplacer, recolorer ou supprimer. La pipette prend la couleur affichée, jamais celle qu'un masque cache. Rendus hors écran relus dans les cinq thèmes. Sur une image de 3440 × 1440 : remplir une grande zone, 56 ms ; pipette, 3 ms ; gomme sur 60 dessins, 1,9 ms au 95ᵉ centile.
 - **Lot 3, écarts** : la pipette passe de M3 à M1 ; la règle reste en M3 (CAP-18). L'écart de couleur admis dans une zone unie est fixe. Un projet qui contient une zone remplie porte la version 5 du format. Tous les groupes sont ouverts dès 1 260 pixels ; la fenêtre en fait 1 280 au départ.
 - **Lot 3, reste à faire** : essai à l'écran des trois outils à la souris.
+- **Lot 4, résultat** : sélection de plusieurs annotations, premier et arrière-plan, alignement, répartition, groupes ; rotation libre d'une forme, d'un texte, d'un dessin ou d'une image ajoutée ; image entière pivotée ou retournée sans perte ; images ajoutées par fichier, collage ou glisser-déposer ; morceau de l'image changé en objet ([image](maquettes/13-editeur-organiser-realise.png)). Rendus hors écran relus dans les cinq thèmes et à quatre largeurs. Sur une image de 3440 × 1440 : glisser 100 annotations, 12 ms au 95ᵉ centile ; pivoter l'image, 0,1 s ; lire une photo de 48 mégapixels, 0,25 s.
+- **Lot 4, écarts** : quand l'image pivote, les textes, les étapes et le pointeur restent droits. Passer une étape au premier plan change son numéro. Le flou et la pixellisation n'agissent que sur la capture, pas sur une image ajoutée ; le masque couvre tout. Une image ajoutée est réduite à 4 096 pixels de côté. Ni groupe dans un groupe, ni changement de la taille de la capture (WRT-19, M4). Tous les groupes de la barre sont ouverts dès 1 380 pixels ; la fenêtre en fait 1 420 au départ.
+- **Lot 4, reste à faire** : essai à l'écran à la souris, et collage depuis un navigateur.
 
 ### [ ] T-120 — Recette de M1
 - **Objectif** : démontrer le critère de sortie.
@@ -610,10 +613,10 @@ Ordre : E-201 → E-202 → E-203 → E-204 ; E-205 et E-206 ensuite, paralléli
 
 | Épopée | Contenu | Exigences |
 |---|---|---|
-| E-401 | Connecteurs, aimantation, alignement, groupes, canevas vierge | WRT-16, WRT-17, WRT-25 |
+| E-401 | Connecteurs, aimantation, canevas vierge | WRT-16, WRT-17, WRT-25 |
 | E-402 | Calques | WRT-18 |
 | E-403 | Tampons, loupe, projecteur | WRT-15 |
-| E-404 | Taille, rotation, bordure, ombre, suppression d'une bande, images incrustées | WRT-19, WRT-20, WRT-21 |
+| E-404 | Taille, bordure, ombre, suppression d'une bande, ouverture depuis le presse-papiers | WRT-19, WRT-20, WRT-21 |
 | E-405 | Styles et thèmes | WRT-22 |
 | E-406 | Export WebP et PDF ; migration du format de projet | WRT-23 |
 

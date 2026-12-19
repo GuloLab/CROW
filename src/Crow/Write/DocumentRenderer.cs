@@ -13,6 +13,7 @@ public static class DocumentRenderer
     public static void Draw(DrawingContext dc, CrowDocument document, BitmapSource source)
     {
         var crop = document.Crop;
+        source = Oriented(source, document.Source);
         dc.PushClip(Frozen(new RectangleGeometry(new(0, 0, crop.Width, crop.Height))));
         dc.PushTransform(Frozen(new TranslateTransform(-crop.X, -crop.Y)));
         dc.DrawImage(source, new(0, 0, document.Source.Width, document.Source.Height)); // en pixels, quels que soient les ppp du fichier
@@ -65,15 +66,19 @@ public static class DocumentRenderer
 
     static void Draw(DrawingContext dc, CrowDocument document, Annotation item)
     {
-        if (item.Style.Shadow && item is not (Pointer or Stroke { Highlighter: true }))
+        var turn = TurnOf(item);
+        if (item.Style.Shadow && item is not (Pointer or Picture or Stroke { Highlighter: true }))
             foreach (double spread in (double[])[0, 2, 4, 6]) // de plus en plus large et toujours aussi pâle : un bord doux, sans calcul de flou
             {
                 dc.PushOpacity(0.09); // pour l'ensemble : pas plus foncé où le trait recouvre le fond
-                dc.PushTransform(ShadowOffset);
+                dc.PushTransform(ShadowOffset); // dehors : l'ombre tombe du même côté quel que soit l'angle
+                dc.PushTransform(turn);
                 Silhouette(dc, item, spread);
                 dc.Pop();
                 dc.Pop();
+                dc.Pop();
             }
+        dc.PushTransform(turn);
         var color = Brush(item.Style.Color);
         var fill = item.Style.Fill is { } f ? Brush(f) : null;
         switch (item)
@@ -92,8 +97,20 @@ public static class DocumentRenderer
             case Pointer p:
                 dc.DrawImage(ImageOf(p), new(p.From, p.To));
                 break;
+            case Picture p:
+                var (image, box) = (ImageOf(p), new Rect(p.From, p.To));
+                if (p.Mirrored) dc.PushTransform(Frozen(new ScaleTransform(-1, 1, box.X + box.Width / 2, 0)));
+                if (p.Angle == 0 && (box.Width, box.Height) == (image.PixelWidth, image.PixelHeight)) dc.DrawImage(image, box); // pixels intacts
+                else
+                {
+                    var smooth = new DrawingGroup { Children = { new ImageDrawing(image, box) } };
+                    RenderOptions.SetBitmapScalingMode(smooth, BitmapScalingMode.HighQuality); // celui de l'image d'origine ne garderait qu'un pixel sur plusieurs
+                    dc.DrawDrawing(Frozen(smooth));
+                }
+                if (p.Mirrored) dc.Pop();
+                break;
             case TextNote t:
-                if (fill is not null || t.Balloon is not null) dc.DrawGeometry(fill, t.Balloon is null ? null : Pen(color, BorderOf(t)), Outline(t));
+                if (fill is not null || t.Balloon is not null) dc.DrawGeometry(fill, t.Balloon is null ? null : Pen(color, BorderOf(t)), Upright(t));
                 dc.DrawGeometry(Brush(InkOf(t.Style)), null, Layout(t).Ink);
                 break;
             case Stroke { Highlighter: true } s:
@@ -103,10 +120,29 @@ public static class DocumentRenderer
                 dc.DrawGeometry(null, Pen(color, s.Style.Thickness, PenLineJoin.Round, s.Style.Dash), Outline(s));
                 break;
             default:
-                dc.DrawGeometry(fill, Pen(color, item.Style.Thickness, dash: item.Style.Dash), Outline(item));
+                dc.DrawGeometry(fill, Pen(color, item.Style.Thickness, dash: item.Style.Dash), Upright(item));
                 break;
         }
+        dc.Pop();
     }
+
+    static Transform TurnOf(Annotation item) => item.Angle == 0 ? Transform.Identity : Frozen(new RotateTransform(item.Angle, item.Center().X, item.Center().Y));
+
+    static readonly ConditionalWeakTable<BitmapSource, Tuple<int, bool, BitmapSource>> oriented = new(); // la dernière orientation montrée
+
+    /// <summary>Image d'origine dans le sens du document.</summary>
+    internal static BitmapSource Oriented(BitmapSource source, ImageRef of)
+    {
+        if (of is { Turns: 0, Mirrored: false }) return source;
+        if (oriented.TryGetValue(source, out var known) && (known.Item1, known.Item2) == (of.Turns, of.Mirrored)) return known.Item3;
+        var image = Turned(source, of.Turns, of.Mirrored);
+        oriented.AddOrUpdate(source, new(of.Turns, of.Mirrored, image));
+        return image;
+    }
+
+    /// <summary>Retourne, puis tourne vers la droite, sans perte.</summary>
+    internal static BitmapSource Turned(BitmapSource source, int turns, bool mirrored) => Frozen(new CachedBitmap(
+        new TransformedBitmap(source, new TransformGroup { Children = { new ScaleTransform(mirrored ? -1 : 1, 1), new RotateTransform(90 * turns) } }), BitmapCreateOptions.None, BitmapCacheOption.OnLoad));
 
     static readonly TranslateTransform ShadowOffset = Frozen(new TranslateTransform(3, 3));
 
@@ -120,10 +156,10 @@ public static class DocumentRenderer
             case Arrow a: DrawArrow(dc, a, black, spread); break;
             case Step s: dc.DrawGeometry(black, Pen(black, spread), Outline(s)); break;
             case TextNote t:
-                if (solid || t.Balloon is not null) dc.DrawGeometry(solid ? black : null, Pen(black, (t.Balloon is null ? 0 : BorderOf(t)) + spread), Outline(t));
+                if (solid || t.Balloon is not null) dc.DrawGeometry(solid ? black : null, Pen(black, (t.Balloon is null ? 0 : BorderOf(t)) + spread), Upright(t));
                 if (!solid) dc.DrawGeometry(black, Pen(black, spread / 2), Layout(t).Ink); // lettres fines : un bord plus serré
                 break;
-            default: dc.DrawGeometry(solid ? black : null, Pen(black, item.Style.Thickness + spread, item is Stroke ? PenLineJoin.Round : PenLineJoin.Miter, item.Style.Dash), Outline(item)); break;
+            default: dc.DrawGeometry(solid ? black : null, Pen(black, item.Style.Thickness + spread, item is Stroke ? PenLineJoin.Round : PenLineJoin.Miter, item.Style.Dash), Upright(item)); break;
         }
     }
 
@@ -143,6 +179,8 @@ public static class DocumentRenderer
 
     /// <exception cref="InvalidDataException">Illisible, ou plus grande que tout pointeur de Windows.</exception>
     internal static BitmapSource ImageOf(Pointer p) => images.GetValue(p.Png, static png => Library.CrowFile.Decode(png, 512, 512 * 512));
+    /// <exception cref="InvalidDataException">Illisible ou démesurée.</exception>
+    internal static BitmapSource ImageOf(Picture p) => images.GetValue(p.Png, static png => Library.CrowFile.Decode(png, 32768, Library.CrowFile.MaxPixels));
 
     /// <summary>Couleur du texte : celle du style, sauf sur un fond plein de cette même couleur.</summary>
     public static Color InkOf(Style style) => style.Fill == style.Color ? Readable(style.Color) : style.Color;
@@ -234,8 +272,18 @@ public static class DocumentRenderer
         return Polygon([.. points.Select(p => new Point(box.X + p.X * box.Width, box.Y + p.Y * box.Height))]);
     }
 
-    /// <summary>Contour exact, pour dessiner comme pour viser à la souris.</summary>
-    public static Geometry Outline(Annotation item) => item switch
+    /// <summary>Contour exact, tel qu'il est vu : pour viser, aligner, encadrer.</summary>
+    public static Geometry Outline(Annotation item)
+    {
+        var outline = Upright(item);
+        if (item.Angle == 0) return outline;
+        outline = outline.Clone();
+        outline.Transform = TurnOf(item);
+        return Frozen(outline);
+    }
+
+    /// <summary>Contour avant rotation : le dessin la fait lui-même.</summary>
+    static Geometry Upright(Annotation item) => item switch
     {
         Arrow a => Outline(a),
         Shape { Kind: ShapeKind.Line } s => Frozen(new LineGeometry(s.From, s.To)),
@@ -249,7 +297,7 @@ public static class DocumentRenderer
         Step s => Frozen(new EllipseGeometry(s.At, s.Size / 2, s.Size / 2)),
         TextNote t => Layout(t).Outline,
         Stroke s => Outline(s),
-        Pointer or Patch => Frozen(new RectangleGeometry(new(((Span)item).From, ((Span)item).To))),
+        Pointer or Patch or Picture => Frozen(new RectangleGeometry(new(((Span)item).From, ((Span)item).To))),
         Redaction or Effect => Frozen(new RectangleGeometry(PixelBox((Span)item))),
         _ => throw new NotSupportedException($"Rendu de {item.GetType().Name}"), // l'omettre livrerait une image fausse, au pire un secret sans son masque
     };

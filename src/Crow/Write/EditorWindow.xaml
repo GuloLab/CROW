@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:r="clr-namespace:Crow.Resources" xmlns:w="clr-namespace:Crow.Write" xmlns:l="clr-namespace:Crow.Library"
         Title="{x:Static r:Strings.EditorTitle}" Icon="/Resources/crow.ico"
-        Background="{DynamicResource CrowBackground}" MinWidth="640" MinHeight="480" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
+        Background="{DynamicResource CrowBackground}" MinWidth="640" MinHeight="480" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
     <Window.Resources>
         <Style x:Key="SurfaceFocus" TargetType="Control">
             <Setter Property="Template">
@@ -160,8 +160,13 @@
         <Border DockPanel.Dock="Top" Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2">
             <w:ToolGroups Margin="4,0">
                 <w:ToolGroup x:Name="ImageGroup" Header="{x:Static r:Strings.GroupImage}" Icon="M4 1 V12 H15 M1 4 H12 V15" Order="1">
-                    <UniformGrid Columns="1" VerticalAlignment="Top" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
+                    <UniformGrid Columns="3" VerticalAlignment="Top" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
                         <RadioButton x:Name="CropTool" Style="{StaticResource Tool}" Tag="C"><Path Style="{StaticResource Icon}" Data="M4 1 V12 H15 M1 4 H12 V15" /></RadioButton>
+                        <RadioButton x:Name="PieceTool" Style="{StaticResource Tool}" Tag="O"><Path Style="{StaticResource Icon}" Data="M2 5 V2 H5 M7 2 H9 M11 2 H14 V5 M14 7 V9 M14 11 V14 H11 M9 14 H7 M5 14 H2 V11 M2 9 V7" /></RadioButton>
+                        <Button Style="{StaticResource Flat}" x:Name="PictureButton" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnAddPicture"><Path Style="{StaticResource Icon}" Data="M10 3 H1.5 V13 H14.5 V7.5 M1.5 11 L5.5 7 L11 13 M13 1 V6 M10.5 3.5 H15.5" /></Button>
+                        <Button Style="{StaticResource Flat}" x:Name="TurnButton" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnTurnImage"><Path Style="{StaticResource Icon}" Data="M13.5 8 A5.5 5.5 0 1 1 11.5 3.8 M12 1 V4.2 H8.8" /></Button>
+                        <Button Style="{StaticResource Flat}" x:Name="FlipButton" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnFlipImage"><Path Style="{StaticResource Icon}" Data="M8 1.5 V14.5 M6 4 V12 H1 Z M10 4 V12 H15 Z" /></Button>
+                        <Button Style="{StaticResource Flat}" x:Name="PasteButton" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnPaste"><Path Style="{StaticResource Icon}" Data="M5 3 H3 V14.5 H13 V3 H11 M5.5 1.5 H10.5 V4.5 H5.5 Z M5.5 8 H10.5 M5.5 11 H10.5" /></Button>
                     </UniformGrid>
                 </w:ToolGroup>
                 <w:ToolGroup x:Name="ToolsGroup" Header="{x:Static r:Strings.GroupTools}" Icon="M3 1 L3 13 L6.2 10 L8.5 15 L10.5 14 L8.3 9.3 L12.5 9 Z" Order="6">
@@ -257,10 +262,30 @@
                     </StackPanel>
                 </w:ToolGroup>
                 <w:ToolGroup x:Name="ArrangeGroup" Header="{x:Static r:Strings.GroupArrange}" Icon="M2 2 H10 V10 H2 Z M6 10 V14 H14 V6 H10" Order="2">
-                    <UniformGrid Columns="1" VerticalAlignment="Top">
+                    <Grid>
+                    <Popup x:Name="AlignMenu" PlacementTarget="{Binding ElementName=AlignButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" Closed="OnAlignClosed" KeyDown="OnAlignKey">
+                        <Border Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="1" CornerRadius="6" Padding="10">
+                            <UniformGrid x:Name="AlignPanel" Columns="4" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
+                                <Button Style="{StaticResource Flat}" Padding="8" ToolTipService.ShowOnDisabled="True"><Path Style="{StaticResource Icon}" Data="M2 1.5 V14.5 M5 3.5 H14 V6.5 H5 Z M5 9.5 H10.5 V12.5 H5 Z" /></Button>
+                                <Button Style="{StaticResource Flat}" Padding="8" ToolTipService.ShowOnDisabled="True"><Path Style="{StaticResource Icon}" Data="M8 1.5 V3.5 M8 6.5 V9.5 M8 12.5 V14.5 M3.5 3.5 H12.5 V6.5 H3.5 Z M5.5 9.5 H10.5 V12.5 H5.5 Z" /></Button>
+                                <Button Style="{StaticResource Flat}" Padding="8" ToolTipService.ShowOnDisabled="True"><Path Style="{StaticResource Icon}" Data="M14 1.5 V14.5 M2 3.5 H11 V6.5 H2 Z M5.5 9.5 H11 V12.5 H5.5 Z" /></Button>
+                                <Button Style="{StaticResource Flat}" Padding="8" ToolTipService.ShowOnDisabled="True"><Path Style="{StaticResource Icon}" Data="M1.5 2 V14 M14.5 2 V14 M6 4.5 H10 V11.5 H6 Z" /></Button>
+                                <Button Style="{StaticResource Flat}" Padding="8" ToolTipService.ShowOnDisabled="True"><Path Style="{StaticResource Icon}" Data="M1.5 2 H14.5 M3.5 5 V14 H6.5 V5 Z M9.5 5 V10.5 H12.5 V5 Z" /></Button>
+                                <Button Style="{StaticResource Flat}" Padding="8" ToolTipService.ShowOnDisabled="True"><Path Style="{StaticResource Icon}" Data="M1.5 8 H3.5 M6.5 8 H9.5 M12.5 8 H14.5 M3.5 3.5 V12.5 H6.5 V3.5 Z M9.5 5.5 V10.5 H12.5 V5.5 Z" /></Button>
+                                <Button Style="{StaticResource Flat}" Padding="8" ToolTipService.ShowOnDisabled="True"><Path Style="{StaticResource Icon}" Data="M1.5 14 H14.5 M3.5 2 V11 H6.5 V2 Z M9.5 5.5 V11 H12.5 V5.5 Z" /></Button>
+                                <Button Style="{StaticResource Flat}" Padding="8" ToolTipService.ShowOnDisabled="True"><Path Style="{StaticResource Icon}" Data="M2 1.5 H14 M2 14.5 H14 M4.5 6 V10 H11.5 V6 Z" /></Button>
+                            </UniformGrid>
+                        </Border>
+                    </Popup>
+                    <UniformGrid Columns="3" VerticalAlignment="Top">
+                        <Button Style="{StaticResource Flat}" x:Name="FrontButton" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnFront"><Path Style="{StaticResource Icon}" Data="M8 14 V5.5 M4.5 9 L8 5.5 L11.5 9 M2.5 2 H13.5" /></Button>
+                        <Button Style="{StaticResource Flat}" x:Name="BackButton" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnBack"><Path Style="{StaticResource Icon}" Data="M8 2 V10.5 M4.5 7 L8 10.5 L11.5 7 M2.5 14 H13.5" /></Button>
+                        <Button Style="{StaticResource Flat}" x:Name="AlignButton" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnAlign"><Path Style="{StaticResource Icon}" Data="M2 1.5 V14.5 M5 3.5 H14 V6.5 H5 Z M5 9.5 H10.5 V12.5 H5 Z" /></Button>
+                        <Button Style="{StaticResource Flat}" x:Name="GroupButton" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnGroup"><Path Style="{StaticResource Icon}" Data="M4 1.5 H1.5 V4 M12 1.5 H14.5 V4 M14.5 12 V14.5 H12 M4 14.5 H1.5 V12 M4.5 4.5 H9 V9 H4.5 Z M7 9 V11.5 H11.5 V7 H9" /></Button>
                         <Button Style="{StaticResource Flat}" x:Name="DuplicateButton" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnDuplicate"><Path Style="{StaticResource Icon}" Data="M2 2 H10 V10 H2 Z M6 10 V14 H14 V6 H10" /></Button>
                         <Button Style="{StaticResource Flat}" x:Name="DeleteButton" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnDelete"><Path Style="{StaticResource Icon}" Data="M2 4 H14 M6 4 V2 H10 V4 M3.5 4 L4.5 14.5 H11.5 L12.5 4 M6.5 7 V12 M9.5 7 V12" /></Button>
                     </UniformGrid>
+                    </Grid>
                 </w:ToolGroup>
             </w:ToolGroups>
         </Border>

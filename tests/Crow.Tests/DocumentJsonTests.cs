@@ -28,11 +28,14 @@ public class DocumentJsonTests
         new Redaction(new(9, 10), new(11, 12)) { Style = Style },
         new Effect(EffectKind.Blur, new(1, 2), new(3, 4), 8) { Style = Style },
         new Effect(EffectKind.Pixelate, new(1, 2), new(3, 4), 12) { Style = Style },
+        new Shape(ShapeKind.Diamond, new(1, 2), new(3, 4)) { Style = Style, Angle = -33.5, Group = Guid.NewGuid() },
+        new Picture(new(1, 2), new(3, 4), "cd34", Mirrored: true) { Style = Style, Angle = 90 },
         new Patch(new(1, 2), new(3, 4), PointerTests.Png(2, 2)) { Style = Style },
         new Pointer(new(1, 2), new(3, 4), PointerTests.Png(2, 2)) { Style = Style },
     ];
 
-    static readonly CrowDocument Full = new(new("ab12", 3440, 1440), new(10, 20, 300, 200), [.. All]) { Captured = new(2026, 12, 19, 1, 2, 3) };
+    static readonly CrowDocument Full = new(new("ab12", 3440, 1440, 3, true), new(10, 20, 300, 200), [.. All]) { Captured = new(2026, 12, 19, 1, 2, 3) };
+    static readonly ImageRef Plain = new("ab12", 3440, 1440);
     static string Text(CrowDocument d) => Encoding.UTF8.GetString(DocumentJson.Write(d));
     static CrowDocument Read(string json) => DocumentJson.Read(Encoding.UTF8.GetBytes(json));
 
@@ -72,11 +75,22 @@ public class DocumentJsonTests
     [Fact]
     public void Format_is_stable() => Assert.Equal(
         """{"source":{"sha256":"ab12","width":3440,"height":1440},"crop":{"x":10,"y":20,"width":300,"height":200},"items":[{"type":"shape","kind":"line","from":{"x":1,"y":2},"to":{"x":3,"y":4},"id":"00000000-0000-0000-0000-000000000000","style":{"color":"#80FFB001","thickness":2.5,"fill":"#FFFFFFFF"}}],"formatVersion":1,"captured":"2026-12-19T01:02:03"}""",
-        Text(Full with { Items = [All[1] with { Id = Guid.Empty }] }));
+        Text(Full with { Source = Plain, Items = [All[1] with { Id = Guid.Empty }] }));
 
     /// <summary>Sans ce qui est nouveau, un projet reste lisible par un CROW plus ancien.</summary>
     [Fact]
-    public void Version_is_the_oldest_that_can_read_it() => Assert.Equal([1, 2, 3, 5, 4, 4, 4, 4, 4, 4, 4], new Annotation[][] { [All[1]], [All[1], All[^1]], [All[0], All[^1]], [All[1], All[^2]] }.Concat(All[5..12].Select(a => new[] { All[1], a })).Select(items => DocumentJson.Read(DocumentJson.Write(Full with { Items = [.. items] })).FormatVersion));
+    public void Version_is_the_oldest_that_can_read_it() => Assert.Equal([1, 2, 3, 5, 6, 6, 6, 4, 4, 4, 4, 4, 4, 4], new Annotation[][] { [All[1]], [All[1], All[^1]], [All[0], All[^1]], [All[1], All[^2]], [All[^3]], [All[^4] with { Group = null }], [All[^4] with { Angle = 0 }] }.Concat(All[5..12].Select(a => new[] { All[1], a })).Select(items => DocumentJson.Read(DocumentJson.Write(Full with { Source = Plain, Items = [.. items] })).FormatVersion));
+
+    [Fact]
+    public void A_turned_image_needs_the_new_version() => Assert.Equal((6, 6), ((Full with { Items = [], Source = Plain with { Turns = 1 } }).FormatVersion, (Full with { Items = [], Source = Plain with { Mirrored = true } }).FormatVersion));
+
+    [Fact]
+    public void Nonsense_turns_are_refused()
+    {
+        CrowDocument With(Annotation a) => new(new("", 10, 10), new(0, 0, 10, 10), [a]);
+        foreach (var bad in new[] { With(new Redaction(new(0, 0), new(5, 5)) { Style = Style, Angle = 45 }), With(new Stroke(false, [new(0, 0), new(1, 1), new(2, 0)]) { Style = Style, Angle = 45 }), With(All[^4] with { Angle = 1e9 }), With(All[1]) with { Source = new("", 10, 10, 4) } })
+            Assert.Throws<InvalidDataException>(() => Read(Text(bad)));
+    }
 
     [Fact]
     public void A_patch_larger_than_the_image_is_refused() => Assert.Throws<InvalidDataException>(() => Read(Text(new(new("", 10, 10), new(0, 0, 10, 10), [new Patch(new(0, 0), new(10, 10), PointerTests.Png(40, 40)) { Style = Style }]))));
@@ -100,7 +114,7 @@ public class DocumentJsonTests
     [InlineData("\"captured\":\"2026-12-19T01:02:03\"}", "")] // tronqué
     public void Damaged_document_is_refused(string from, string to)
     {
-        string good = Text(Full with { Items = [All[0] with { Style = Style }] });
+        string good = Text(Full with { Source = Plain, Items = [All[0] with { Style = Style }] });
         Assert.Contains(from, good);
         Read(good);
         Assert.Throws<InvalidDataException>(() => Read(good.Replace(from, to)));
@@ -117,5 +131,5 @@ public class DocumentJsonTests
     public void Duplicate_ids_are_refused() => Assert.Throws<InvalidDataException>(() => Read(Text(Full with { Items = [All[0], All[0]] })));
 
     [Fact]
-    public void Newer_version_is_told_apart_from_damage() => Assert.Throws<NotSupportedException>(() => Read("""{"formatVersion":6,"items":"autre chose"}"""));
+    public void Newer_version_is_told_apart_from_damage() => Assert.Throws<NotSupportedException>(() => Read("""{"formatVersion":7,"items":"autre chose"}"""));
 }

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Windows;
 using System.Windows.Media;
+using Crow.Capture;
 
 namespace Crow.Write;
 
@@ -15,7 +16,7 @@ public static class AnnotationEditing
     {
         if (a is Patch patch) return PatchMask.Covers(patch, at); // ses trous laissent passer
         var outline = DocumentRenderer.Outline(a);
-        bool solid = a is Arrow or Step or TextNote or Redaction or Effect or Pointer; // déjà un contour plein
+        bool solid = a is Arrow or Step or TextNote or Redaction or Effect or Pointer or Picture; // déjà un contour plein
         double stroke = solid ? 0 : a.Style.Thickness;
         return outline.StrokeContains(DocumentRenderer.Pen(Brushes.Black, stroke + 2 * tolerance, a is Stroke ? PenLineJoin.Round : PenLineJoin.Miter), at) || ((solid || a.Style.Fill is not null) && outline.FillContains(at));
     }
@@ -31,8 +32,88 @@ public static class AnnotationEditing
         _ => throw new NotSupportedException(),
     };
 
+    /// <summary>Le reste a un sens, comme une flèche, ou n'en a qu'un, comme un masque.</summary>
+    public static bool CanTurn(this Annotation a) => a is Shape { Kind: not ShapeKind.Line } or TextNote { Balloon: null } or Picture or Stroke { Points.Length: > 2 };
+
+    /// <summary>Point autour duquel elle tourne.</summary>
+    public static Point Center(this Annotation a) => a switch
+    {
+        Span s => Middle(s.From, s.To),
+        TextNote t => DocumentRenderer.BoxOf(t) is var b ? Middle(b.TopLeft, b.BottomRight) : default,
+        Step s => s.At,
+        Stroke s => Bounds(s) is var b ? Middle(b.From, b.To) : default,
+        _ => throw new NotSupportedException(),
+    };
+    static Point Middle(Point a, Point b) => a + (b - a) / 2;
+
+    static Point Turned(Point p, Point about, double degrees)
+    {
+        var m = Matrix.Identity;
+        m.RotateAt(degrees, about.X, about.Y);
+        return m.Transform(p);
+    }
+
+    /// <param name="degrees">Depuis la position droite ; un dessin n'en garde pas trace, il repart toujours de 0.</param>
+    public static Annotation TurnTo(this Annotation item, double degrees)
+    {
+        degrees = Math.IEEERemainder(degrees, 360);
+        var center = item.Center();
+        return item is Stroke s ? s with { Points = [.. s.Points.Select(p => Turned(p, center, degrees))] } : item with { Angle = degrees };
+    }
+
+    /// <summary>Poignée de rotation : au-dessus de l'annotation, ou dessous si le cadre la cacherait.</summary>
+    public static Point? Knob(this Annotation item, double distance, PixelRect crop)
+    {
+        if (!item.CanTurn()) return null;
+        var center = item.Center();
+        var up = new Vector(0, distance + (item is TextNote t ? DocumentRenderer.BoxOf(t).Height / 2 : Math.Abs(Upright(item)[1].Y - center.Y)));
+        Point above = Turned(center - up, center, item.Angle), below = Turned(center + up, center, item.Angle);
+        return !Inside(above) && Inside(below) ? below : above;
+
+        bool Inside(Point p) => p.X >= crop.X && p.X <= crop.Right && p.Y >= crop.Y && p.Y <= crop.Bottom;
+    }
+
+    /// <summary>L'image entière et ce qu'elle porte, retournées ou tournées d'un quart de tour vers la droite. Les textes, les étapes et le pointeur suivent en restant droits, donc lisibles.</summary>
+    public static CrowDocument Turned(this CrowDocument d, bool flip)
+    {
+        int width = d.Source.Width, height = d.Source.Height;
+        var c = d.Crop;
+        return d with
+        {
+            Source = flip ? d.Source with { Turns = (4 - d.Source.Turns) % 4, Mirrored = !d.Source.Mirrored } : d.Source with { Width = height, Height = width, Turns = (d.Source.Turns + 1) % 4 },
+            Crop = flip ? c with { X = width - c.Right } : new(height - c.Bottom, c.X, c.Height, c.Width),
+            Items = [.. d.Items.Select(Turn)],
+        };
+
+        Point Map(Point p) => flip ? new(width - p.X, p.Y) : new(height - p.Y, p.X);
+        double Angle(Annotation a) => Math.IEEERemainder(flip ? -a.Angle : a.Angle + 90, 360);
+        Annotation Follow(Annotation a) => a.Move(Map(a.Center()) - a.Center());
+        // Resté droit, un texte large près d'un bord en sortirait.
+        Annotation Kept(Annotation a)
+        {
+            var (box, w, h) = (DocumentRenderer.Outline(a).Bounds, flip ? width : height, flip ? height : width);
+            return a.Move(new(Math.Max(0, Math.Min(box.X, w - box.Width)) - box.X, Math.Max(0, Math.Min(box.Y, h - box.Height)) - box.Y));
+        }
+        Annotation Turn(Annotation a) => a switch
+        {
+            Picture p => Follow(p) is Picture now ? now with { Angle = Angle(p), Mirrored = p.Mirrored ^ flip } : p,
+            Patch p => p with { From = Map(p.From), To = Map(p.To), Png = PatchMask.Turned(p, flip) },
+            TextNote { Balloon: { } b } t => ((TextNote)Kept(Follow(t with { Balloon = b with { Tail = t.Center() } }))) with { Balloon = b with { Tail = Map(b.Tail) } },
+            TextNote t => Kept(Follow(t with { Angle = flip ? -t.Angle : t.Angle })),
+            Pointer or Step => Follow(a),
+            // Toutes les formes sont les mêmes vues de droite à gauche ; celles-ci le sont aussi couchées.
+            Shape { Angle: 0 } s when !flip && s.Kind is ShapeKind.Triangle or ShapeKind.Hexagon or ShapeKind.Star => Follow(s) with { Angle = 90 },
+            Shape { Angle: not 0 } s => Follow(s) with { Angle = Angle(s) },
+            Span s => s with { From = Map(s.From), To = Map(s.To) },
+            Stroke s => s with { Points = [.. s.Points.Select(Map)] },
+            _ => throw new NotSupportedException(),
+        };
+    }
+
     /// <summary>Poignées : les deux extrémités d'un trait, ou les coins et milieux d'un cadre. Pour les deux, la dernière est <see cref="Span.To"/>.</summary>
-    public static IReadOnlyList<Point> Handles(this Annotation item) => item switch
+    public static IReadOnlyList<Point> Handles(this Annotation item) => item.Angle == 0 ? Upright(item) : [.. Upright(item).Select(h => Turned(h, item.Center(), item.Angle))];
+
+    static IReadOnlyList<Point> Upright(Annotation item) => item switch
     {
         Pointer p => [p.To], // si petit que huit poignées le cacheraient
         Span s when IsLine(s) => [s.From, s.To],
@@ -56,9 +137,16 @@ public static class AnnotationEditing
     static readonly (int X, int Y)[] Box = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)];
     static double At(int side, double from, double to) => side < 0 ? from : side > 0 ? to : (from + to) / 2;
 
-    /// <param name="constrain">Trait tous les 45° ; carré ou cercle pour un cadre tenu par un coin ; proportions gardées pour un dessin.</param>
+    /// <param name="constrain">Trait tous les 45° ; carré ou cercle pour un cadre tenu par un coin ; proportions gardées pour un dessin. Une image les garde toujours par un coin.</param>
     public static Annotation Resize(this Annotation item, int handle, Point to, bool constrain)
     {
+        if (item.Angle != 0)
+        {
+            // Redressée, agrandie, puis remise : le côté opposé ne bouge pas à l'écran, alors que le centre change.
+            var about = item.Center();
+            var upright = (item with { Angle = 0 }).Resize(handle, Turned(to, about, -item.Angle), constrain);
+            return upright.Move(Turned(upright.Center(), about, item.Angle) - upright.Center()) with { Angle = item.Angle };
+        }
         if (item is Step step) return step with { Size = Math.Max(SmallestStep, Math.Round((to - step.At).Length * 2)) };
         if (item is TextNote { Balloon: { } b } bubble && handle == 1) return bubble with { Balloon = b with { Tail = to } };
         if (item is TextNote t)
@@ -80,7 +168,14 @@ public static class AnnotationEditing
             return handle == 0 ? s with { From = to } : s with { To = to };
         }
         var (x, y) = Box[handle];
-        if (constrain && x != 0 && y != 0)
+        if (s is Picture && x != 0 && y != 0)
+        {
+            var other = new Point(At(-x, s.From.X, s.To.X), At(-y, s.From.Y, s.To.Y));
+            var d = new Point(At(x, s.From.X, s.To.X), At(y, s.From.Y, s.To.Y)) - other;
+            if (d.Length > 0) to = other + d * Math.Max(SmallestText / d.Length, (to - other) * d / d.LengthSquared);
+            to = new(Math.Round(to.X), Math.Round(to.Y));
+        }
+        else if (constrain && x != 0 && y != 0)
         {
             var other = new Point(At(-x, s.From.X, s.To.X), At(-y, s.From.Y, s.To.Y));
             double side = Math.Max(Math.Abs(to.X - other.X), Math.Abs(to.Y - other.Y));

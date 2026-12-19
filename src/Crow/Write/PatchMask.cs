@@ -25,6 +25,23 @@ sealed record PatchMask(int Width, int Height, byte[] Bits)
         return mask;
     });
 
+    byte[] Png() => ImageExporter.Png(BitmapSource.Create(Width, Height, 96, 96, PixelFormats.BlackWhite, null, Bits, Stride));
+
+    /// <summary>Les mêmes pixels, retournés ou tournés d'un quart de tour vers la droite.</summary>
+    public static byte[] Turned(Patch patch, bool flip)
+    {
+        var old = Of(patch);
+        var now = flip ? old with { Bits = new byte[old.Bits.Length] } : new PatchMask(old.Height, old.Width, new byte[Math.Max(1, (old.Height + 7) / 8) * old.Width]);
+        for (int y = 0; y < old.Height; y++)
+            for (int x = 0; x < old.Width; x++)
+            {
+                if (!old[x, y]) continue;
+                var (i, j) = flip ? (old.Width - 1 - x, y) : (old.Height - 1 - y, x);
+                now.Bits[j * now.Stride + i / 8] |= (byte)(0x80 >> i % 8);
+            }
+        return now.Png();
+    }
+
     /// <summary>Un bit par pixel jusqu'au dessin : une grande zone pèse moins d'un mégaoctet.</summary>
     public static BitmapSource ImageOf(Patch patch) => images.GetValue(patch, static p =>
     {
@@ -75,7 +92,7 @@ sealed record PatchMask(int Width, int Height, byte[] Bits)
         for (int j = 0; j < mask.Height; j++)
             for (int i = 0; i < mask.Width; i++)
                 if (done[(top + j) * width + left + i]) bits[j * mask.Stride + i / 8] |= (byte)(0x80 >> i % 8);
-        return new(new(left, top), new(right + 1, bottom + 1), ImageExporter.Png(BitmapSource.Create(mask.Width, mask.Height, 96, 96, PixelFormats.BlackWhite, null, bits, mask.Stride))) { Style = style };
+        return new(new(left, top), new(right + 1, bottom + 1), (mask with { Bits = bits }).Png()) { Style = style };
 
         bool Free(int i)
         {

@@ -116,7 +116,23 @@ public class RendererTests
         PatchMask.Around(Source(320, 200), new(10, 10), Filled)! with { From = new(120, 130), To = new(200, 180), Style = new(Colors.Navy, 4) }, // réduite
         new Redaction(new(250, 20), new(300, 60)) { Style = Thick });
 
-    static CrowDocument Named(string name) => name switch { "zones" => Zones, "formes-suite" => MoreShapes, "bulles" => Bubbles, "ombres" => Shadows, "tirets" => Dashed, "fleches" => Arrows, "formes" => Shapes, "traits" => Strokes, "effets" => Effects, _ => Texts };
+    static readonly CrowDocument Turned = Document(320, 200, [.. new Annotation[]
+    {
+        new Shape(ShapeKind.Rectangle, new(20, 20), new(80, 50)) { Style = White with { Shadow = true }, Angle = 30 },
+        new Shape(ShapeKind.Triangle, new(100, 20), new(150, 60)) { Style = Thick, Angle = 90 },
+        new Shape(ShapeKind.Ellipse, new(170, 20), new(230, 50)) { Style = Filled, Angle = -45 },
+        new TextNote(new(20, 90), "De travers", "Segoe UI", 20) { Style = White, Angle = 20 },
+        Corner(new(150, 80), new(190, 110)), Corner(new(210, 80), new(290, 140)) with { Mirrored = true }, Corner(new(220, 150), new(260, 180)) with { Angle = 90 }, Corner(new(160, 130), new(180, 145)) with { Angle = 15 },
+    }]);
+
+    /// <summary>Quatre coins de couleurs différentes : chaque sens se reconnaît.</summary>
+    internal static Picture Corner(Point from, Point to)
+    {
+        var pixels = Enumerable.Range(0, 40 * 30).Select(i => (i % 40 < 20, i / 40 < 15) switch { (true, true) => 0xFFE53935, (false, true) => 0xFF1E73E8, (true, false) => 0xFF2E9E44, _ => 0xFFFFB000u }).ToArray();
+        return Picture.Of(ImageExporter.Png(BitmapSource.Create(40, 30, 96, 96, PixelFormats.Bgra32, null, pixels, 160)), from, to);
+    }
+
+    static CrowDocument Named(string name) => name switch { "rotations" => Turned, "zones" => Zones, "formes-suite" => MoreShapes, "bulles" => Bubbles, "ombres" => Shadows, "tirets" => Dashed, "fleches" => Arrows, "formes" => Shapes, "traits" => Strokes, "effets" => Effects, _ => Texts };
 
     /// <summary>Après un changement voulu : lancer avec CROW_REFERENCES=1, puis regarder les images modifiées.</summary>
     [Theory]
@@ -130,6 +146,7 @@ public class RendererTests
     [InlineData("bulles")]
     [InlineData("ombres")]
     [InlineData("zones")]
+    [InlineData("rotations")]
     public void Matches_the_reference_image(string name)
     {
         var image = DocumentRenderer.Flatten(Named(name), Source(320, 200));

@@ -23,10 +23,15 @@ public sealed record Style(Color Color, double Thickness, Color? Fill = null, [p
 [JsonDerivedType(typeof(Effect), "effect")]
 [JsonDerivedType(typeof(Pointer), "pointer")]
 [JsonDerivedType(typeof(Patch), "patch")]
+[JsonDerivedType(typeof(Picture), "picture")]
 public abstract record Annotation
 {
     public Guid Id { get; init; } = Guid.NewGuid();
     public required Style Style { get; init; }
+    /// <summary>Degrés, dans le sens des aiguilles d'une montre, autour du centre. Toujours 0 si <see cref="AnnotationEditing.CanTurn"/> est faux ou pour un dessin, dont les points tournent.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double Angle { get; init; }
+    /// <summary>Commun aux annotations qui se choisissent et se déplacent ensemble.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid? Group { get; init; }
 }
 
 /// <summary>Annotation définie par deux points : extrémités d'un trait, ou coins opposés d'un cadre, dans n'importe quel ordre.</summary>
@@ -73,6 +78,14 @@ public sealed record Pointer(Point From, Point To, byte[] Png) : Span(From, To);
 /// <summary>Zone de l'image recouverte d'une couleur, sous les annotations. L'image elle-même n'est pas modifiée.</summary>
 /// <param name="Png">Noir et blanc : les pixels blancs sont recouverts.</param>
 public sealed record Patch(Point From, Point To, byte[] Png) : Span(From, To);
+
+/// <summary>Image ajoutée. Ses pixels sont un fichier à part dans le projet, désigné par son empreinte.</summary>
+/// <param name="Mirrored">Gauche et droite échangées, avant la rotation.</param>
+public sealed record Picture(Point From, Point To, string Sha256, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Mirrored = false) : Span(From, To)
+{
+    [JsonIgnore] public byte[] Png { get; init; } = [];
+    public static Picture Of(byte[] png, Point from, Point to) => new(from, to, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(png))) { Png = png, Style = new(default, 0) };
+}
 
 /// <summary>Effet visuel, sous les annotations : ne protège pas un secret.</summary>
 /// <param name="Strength">Rayon du flou ou côté d'un carreau, en pixels de l'image.</param>

@@ -18,6 +18,9 @@ public sealed class EditorCanvas : FrameworkElement
     Point? grabbed;
     IReadOnlyList<Point> handles = [];
     PixelRect? frame;
+    Annotation? chosen;
+    IReadOnlyList<Rect> marks = [];
+    Rect? marquee;
 
     public EditorCanvas() => (ClipToBounds, UseLayoutRounding, Focusable) = (true, true, true);
 
@@ -29,10 +32,14 @@ public sealed class EditorCanvas : FrameworkElement
 
     /// <param name="handles">Poignées de l'annotation choisie, en pixels de l'image ; elles ne font pas partie du document.</param>
     /// <param name="frame">Cadre en cours de réglage : le reste de l'image est assombri.</param>
-    public void Show(CrowDocument document, BitmapSource source, IReadOnlyList<Point>? handles = null, PixelRect? frame = null)
+    /// <param name="chosen">Annotation seule choisie : elle montre sa poignée de rotation.</param>
+    /// <param name="marks">Cadres des annotations choisies ensemble.</param>
+    /// <param name="marquee">Cadre en cours de tracé.</param>
+    public void Show(CrowDocument document, BitmapSource source, IReadOnlyList<Point>? handles = null, PixelRect? frame = null, Annotation? chosen = null, IReadOnlyList<Rect>? marks = null, Rect? marquee = null)
     {
         if (this.document is { } old) origin += new Vector(document.Crop.X - old.Crop.X, document.Crop.Y - old.Crop.Y) * Zoom; // l'image ne bouge pas quand le cadre change
         (this.document, this.source, this.handles, this.frame) = (document, source, handles ?? [], frame);
+        (this.chosen, this.marks, this.marquee) = (chosen, marks ?? [], marquee);
         Place();
     }
 
@@ -64,6 +71,7 @@ public sealed class EditorCanvas : FrameworkElement
 
     static readonly Brush Shade = (Brush)new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)).GetAsFrozen();
     static readonly Pen FrameEdge = DocumentRenderer.Pen(Brushes.Black, 1), FrameDash = (Pen)new Pen(Brushes.White, 1) { DashStyle = new([4, 4], 0) }.GetAsFrozen(); // visible sur tout fond
+    const double KnobDistance = EditorSession.KnobReach * EditorWindow.HandleReach;
     static readonly Pen HandleEdge = DocumentRenderer.Pen(Brushes.Black, 1.5);
     double Dpi => VisualTreeHelper.GetDpi(this).DpiScaleX;
     Point Corner => document is null ? default : new(document.Crop.X, document.Crop.Y);
@@ -96,6 +104,21 @@ public sealed class EditorCanvas : FrameworkElement
             dc.DrawGeometry(Shade, null, new GeometryGroup { Children = { new RectangleGeometry(all), new RectangleGeometry(kept) } }); // pair-impair : seulement autour du cadre
             dc.DrawRectangle(null, FrameEdge, kept);
             dc.DrawRectangle(null, FrameDash, kept);
+        }
+        foreach (var mark in marquee is { } m ? marks.Append(m) : marks)
+        {
+            var box = new Rect(FromImage(mark.TopLeft), FromImage(mark.BottomRight));
+            dc.DrawRectangle(null, FrameEdge, box);
+            dc.DrawRectangle(null, FrameDash, box);
+        }
+        if (chosen?.Knob(ImageLength(KnobDistance), document.Crop) is { } knob)
+        {
+            var (at, center) = (FromImage(knob), FromImage(chosen.Center()));
+            var stem = center - at;
+            stem.Normalize();
+            dc.DrawLine(HandleEdge, at, at + stem * KnobDistance);
+            dc.DrawEllipse(Brushes.White, HandleEdge, at, 6, 6);
+            dc.DrawEllipse(Brushes.Black, null, at, 2, 2); // se distingue des autres poignées
         }
         foreach (var h in handles) dc.DrawEllipse(Brushes.White, HandleEdge, FromImage(h), 5, 5); // blanc cerné de noir : visible sur tout fond
     }
