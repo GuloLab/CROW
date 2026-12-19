@@ -559,6 +559,9 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Lot 2, résultat** : huit formes de plus, soit douze (flèche double, rectangle arrondi, triangle, losange, hexagone, étoile, bulle, bulle ovale) ; ombre ; gras, italique et alignement ([image](maquettes/11-editeur-formes-realise.png)). Une bulle se trace de ce qu'elle désigne vers son texte et suit sa taille ; geste et texte sont une seule étape d'annulation. Rendus hors écran relus. Calcul d'un glisser : 2,4 ms au 95ᵉ centile pour une bulle ombrée.
 - **Lot 2, écarts** : le contour d'une bulle suit la taille de son texte et prend sa couleur. L'ombre est un empilement de formes pâles, pas un flou calculé ; un fond transparent n'en fait pas. L'export avec 100 ombres prend 0,65 s. Tous les groupes sont ouverts dès 1 220 pixels ; la fenêtre en fait 1 240 au départ.
 - **Lot 2, reste à faire** : essai à l'écran d'une bulle à la souris, du tracé à la frappe.
+- **Lot 3, résultat** : gomme, remplissage et pipette ([image](maquettes/12-editeur-gomme-remplissage-realise.png)). La gomme efface les dessins par morceaux et retire d'un clic toute autre annotation ; l'image n'est jamais effacée. Le remplissage colore une annotation, ou une zone unie de l'image sous forme d'objet à déplacer, recolorer ou supprimer. La pipette prend la couleur affichée, jamais celle qu'un masque cache. Rendus hors écran relus dans les cinq thèmes. Sur une image de 3440 × 1440 : remplir une grande zone, 56 ms ; pipette, 3 ms ; gomme sur 60 dessins, 1,9 ms au 95ᵉ centile.
+- **Lot 3, écarts** : la pipette passe de M3 à M1 ; la règle reste en M3 (CAP-18). L'écart de couleur admis dans une zone unie est fixe. Un projet qui contient une zone remplie porte la version 5 du format. Tous les groupes sont ouverts dès 1 260 pixels ; la fenêtre en fait 1 280 au départ.
+- **Lot 3, reste à faire** : essai à l'écran des trois outils à la souris.
 
 ### [ ] T-120 — Recette de M1
 - **Objectif** : démontrer le critère de sortie.
@@ -601,7 +604,7 @@ Ordre : E-201 → E-202 → E-203 → E-204 ; E-205 et E-206 ensuite, paralléli
 | E-303 | Défilement automatique et manuel | CAP-12 |
 | E-304 | Élément d'interface, fenêtre complète | CAP-11, CAP-17 |
 | E-305 | Taille fixe, préréglages | CAP-15, CAP-16 |
-| E-306 | OCR de zone, pipette, règle | CAP-18, CAP-19 |
+| E-306 | OCR de zone, règle | CAP-18, CAP-19 |
 
 ## M4 — Write complet
 

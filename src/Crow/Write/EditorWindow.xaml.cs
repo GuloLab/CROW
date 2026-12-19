@@ -62,8 +62,8 @@ sealed partial class EditorWindow : Window
         SizeToImage();
 
         toolNames = [Strings.ToolSelect, Strings.ToolArrow, Strings.ToolLine, Strings.ToolRectangle, Strings.ToolEllipse, Strings.ToolText, Strings.ToolStep, Strings.ToolPen, Strings.ToolHighlighter, Strings.ToolRedact, Strings.ToolEffect, Strings.ToolCrop,
-            Strings.ToolDoubleArrow, Strings.ToolRoundedRectangle, Strings.ToolTriangle, Strings.ToolDiamond, Strings.ToolHexagon, Strings.ToolStar, Strings.ToolBubble, Strings.ToolOvalBubble]; // ordre de Tool
-        tools = [SelectTool, ArrowTool, LineTool, RectangleTool, EllipseTool, TextTool, StepTool, PenTool, HighlighterTool, RedactTool, EffectTool, CropTool, DoubleArrowTool, RoundedRectangleTool, TriangleTool, DiamondTool, HexagonTool, StarTool, BubbleTool, OvalBubbleTool];
+            Strings.ToolDoubleArrow, Strings.ToolRoundedRectangle, Strings.ToolTriangle, Strings.ToolDiamond, Strings.ToolHexagon, Strings.ToolStar, Strings.ToolBubble, Strings.ToolOvalBubble, Strings.ToolEraser, Strings.ToolFill]; // ordre de Tool
+        tools = [SelectTool, ArrowTool, LineTool, RectangleTool, EllipseTool, TextTool, StepTool, PenTool, HighlighterTool, RedactTool, EffectTool, CropTool, DoubleArrowTool, RoundedRectangleTool, TriangleTool, DiamondTool, HexagonTool, StarTool, BubbleTool, OvalBubbleTool, EraserTool, FillTool];
         groups = [ImageGroup, ToolsGroup, ShapesGroup, StyleGroup, ColorsGroup, ArrangeGroup];
         foreach (var (i, button) in tools.Index())
         {
@@ -71,6 +71,10 @@ sealed partial class EditorWindow : Window
             button.Click += (_, _) => Do(() => session.Tool = (Tool)i);
         }
         SelectTool.ToolTip += "\n" + Strings.EditorKeys;
+        Describe(PickButton, Strings.ToolPick, "I");
+        PickButton.ToolTip += "\n" + Strings.PickHint;
+        EraserTool.ToolTip += "\n" + Strings.EraserHint;
+        FillTool.ToolTip += "\n" + Strings.FillHint;
         BubbleTool.ToolTip += "\n" + Strings.BubbleHint;
         OvalBubbleTool.ToolTip += "\n" + Strings.BubbleHint;
         AutomationProperties.SetHelpText(Canvas, Strings.EditorKeys);
@@ -96,15 +100,17 @@ sealed partial class EditorWindow : Window
 
         Canvas.MouseLeftButtonDown += (_, e) =>
         {
+            if (picking) { Pick(At(e)); e.Handled = true; return; }
             if (session.Typing is not null) session.Commit(); // cliquer ailleurs termine la saisie, rien de plus
             else if (e.ClickCount == 2 && session.Tool != Tool.Crop && session.Document.Hit(At(e), Reach) is TextNote note) session.Type(note);
+            else if (session.Tool == Tool.Fill) session.FillAt(At(e), Reach, style => PatchMask.Around(source, At(e), style));
             else if (Canvas.CaptureMouse()) session.Press(At(e), Reach);
             Refresh();
             if (session.Typing is null) Canvas.Focus();
             e.Handled = true; // sans quoi la fenêtre reprendrait le clavier à la zone de saisie
         };
-        Canvas.MouseMove += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed) { session.MoveTo(At(e), Shift, Passed(e)); Refresh(); } else ShowCursor(At(e)); ShowPointer(At(e)); };
-        Canvas.MouseLeave += (_, _) => PointerPanel.Opacity = 0;
+        Canvas.MouseMove += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed) { session.MoveTo(At(e), Shift, Passed(e)); Refresh(); } else ShowCursor(At(e)); ShowPointer(At(e)); if (picking) Preview(At(e)); };
+        Canvas.MouseLeave += (_, _) => { PointerPanel.Opacity = 0; if (picking) Refresh(); }; // la couleur montrée n'est pas encore prise
         Canvas.MouseLeftButtonUp += (_, _) => Canvas.ReleaseMouseCapture();
         Canvas.LostMouseCapture += (_, _) => { session.Release(); Refresh(); }; // aussi quand une autre fenêtre prend la souris
         Canvas.ViewChanged += () => { ActualButton.Content = Canvas.Zoom.ToString("P0"); sliding = true; ZoomSlider.Value = Math.Log2(Canvas.Zoom); sliding = false; ShowTextEditor(); };
@@ -132,7 +138,7 @@ sealed partial class EditorWindow : Window
     {
         (source, ProjectPath, IsGone) = (project.Image, path, false);
         static Style Usable(Style s) => s with { Thickness = Math.Clamp(s.Thickness, 1, 100) };
-        session = new(project.Document, Usable(App.Settings.Style), App.Settings.TextLook with { Size = Math.Clamp(App.Settings.TextLook.Size, 8, 1000) }, Usable(App.Settings.Highlighter), App.Settings.Mask, App.Settings.EffectLook with { Strength = Math.Clamp(App.Settings.EffectLook.Strength, 2, 200) }, App.Settings.Bubble) { Tool = tool };
+        session = new(project.Document, Usable(App.Settings.Style), App.Settings.TextLook with { Size = Math.Clamp(App.Settings.TextLook.Size, 8, 1000) }, Usable(App.Settings.Highlighter), App.Settings.Mask, App.Settings.EffectLook with { Strength = Math.Clamp(App.Settings.EffectLook.Strength, 2, 200) }, App.Settings.Bubble, App.Settings.Fill) { Tool = tool };
         autoSave = new(path, project, () => session.Latest, ok => { if (!ok) Say(session.Document, Strings.AutoSaveFailed); });
         Captures.Current = path;
     }
@@ -209,7 +215,7 @@ sealed partial class EditorWindow : Window
     {
         var display = Displays.UnderPointer();
         double width = display.Bounds.Width / display.Scale * 0.9, height = display.Bounds.Height / display.Scale * 0.85;
-        Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 1240), width);
+        Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 1280), width);
         Height = Math.Min(Math.Max(source.PixelHeight / display.Scale + (App.Settings.ShowHistory ? 460 : 280), 560), height);
     }
 
@@ -230,7 +236,7 @@ sealed partial class EditorWindow : Window
         // Réglages de l'annotation choisie, sinon de l'outil.
         var kind = session.Selected is { } selected ? KindOf(selected) : session.Tool;
         bool bubble = kind is Tool.Bubble or Tool.OvalBubble, text = bubble || kind == Tool.Text, effect = kind == Tool.Effect, crop = kind == Tool.Crop, pointer = session.Selected is Pointer;
-        bool line = !(pointer || text || kind is Tool.Step or Tool.Highlighter or Tool.Redact or Tool.Effect or Tool.Crop), fill = text || (line && kind is not (Tool.Arrow or Tool.DoubleArrow or Tool.Line or Tool.Pen));
+        bool line = !(pointer || text || kind is Tool.Step or Tool.Highlighter or Tool.Redact or Tool.Effect or Tool.Crop or Tool.Eraser or Tool.Fill), fill = text || (line && kind is not (Tool.Arrow or Tool.DoubleArrow or Tool.Line or Tool.Pen));
         StyleGroup.Header = text ? Strings.ToolText : effect ? Strings.EditorEffect : crop ? Strings.GroupCrop : Strings.GroupStyle;
         CropApplyButton.Visibility = CropResetButton.Visibility = Shown(crop);
         CropResetButton.IsEnabled = session.Frame != session.Document.Whole;
@@ -238,11 +244,12 @@ sealed partial class EditorWindow : Window
         EffectBox.Visibility = StrengthBox.Visibility = EffectNote.Visibility = Shown(effect);
         ThicknessBox.Visibility = Shown(line || kind == Tool.Highlighter);
         DashBox.Visibility = Shown(line);
-        OpacityBox.Visibility = ShadowButton.Visibility = Shown(line || text || kind == Tool.Step); // un masque est toujours opaque, un surligneur toujours transparent
+        ShadowButton.Visibility = Shown(line || text || kind == Tool.Step);
+        OpacityBox.Visibility = Shown(line || text || kind is Tool.Step or Tool.Fill); // un masque est toujours opaque, un surligneur toujours transparent
         Offer(ThicknessBox, Thicknesses, session.Style.Thickness);
         DashBox.SelectedIndex = (int)session.Style.Dash;
         ShadowButton.IsChecked = session.Style.Shadow;
-        ShowColors(enabled: !(effect || crop || pointer), fill, kind == Tool.Text ? Strings.ToolText : fill && !bubble ? Strings.EditorOutline : Strings.EditorColor); // celle d'une bulle est aussi celle de son texte
+        ShowColors(enabled: !(effect || crop || pointer || kind == Tool.Eraser), fill, kind == Tool.Text ? Strings.ToolText : fill && !bubble ? Strings.EditorOutline : Strings.EditorColor); // celle d'une bulle est aussi celle de son texte
         if (text)
         {
             FontBox.ItemsSource ??= DocumentRenderer.InstalledFonts.Keys; // liste longue à établir : seulement si elle sert
@@ -267,7 +274,7 @@ sealed partial class EditorWindow : Window
     void ShowColors(bool enabled, bool fill, string name)
     {
         if (!fill) ColorTarget.IsChecked = true;
-        (ColorsPanel.IsEnabled, FillTarget.IsEnabled, noneSwatch.IsEnabled) = (enabled, fill, Filling);
+        (ColorsPanel.IsEnabled, PickButton.IsEnabled, FillTarget.IsEnabled, noneSwatch.IsEnabled) = (enabled, enabled, fill, Filling);
         ColorTarget.Content = name;
         ColorTarget.Background = new SolidColorBrush(session.Style.Color);
         FillTarget.Background = session.Style.Fill is { } back ? new SolidColorBrush(back) : (Brush)Resources["NoColor"];
@@ -326,7 +333,7 @@ sealed partial class EditorWindow : Window
     }
 
     void ShowCursor(Point at) =>
-        Canvas.Cursor = session.HandleAt(at, Reach) >= 0 ? Cursors.Hand : session.FrameMoves(at) ? Cursors.SizeAll : session.Selected?.Touches(at, Reach) == true ? Cursors.SizeAll : session.Tool == Tool.Text ? Cursors.IBeam : session.Tool != Tool.Select ? Cursors.Cross : session.Document.Hit(at, Reach) is not null ? Cursors.SizeAll : Cursors.Arrow;
+        Canvas.Cursor = picking || session.Tool is Tool.Eraser or Tool.Fill ? Cursors.Cross : session.HandleAt(at, Reach) >= 0 ? Cursors.Hand : session.FrameMoves(at) ? Cursors.SizeAll : session.Selected?.Touches(at, Reach) == true ? Cursors.SizeAll : session.Tool == Tool.Text ? Cursors.IBeam : session.Tool != Tool.Select ? Cursors.Cross : session.Document.Hit(at, Reach) is not null ? Cursors.SizeAll : Cursors.Arrow;
 
     void OnStyle(object sender, SelectionChangedEventArgs e) { if (!showing) ApplyStyle(); }
     void OnDropDownClosed(object? sender, EventArgs e) { if (!StyleGroup.IsOpen) FocusWork(); } // d'autres réglages suivent peut-être
@@ -381,6 +388,7 @@ sealed partial class EditorWindow : Window
             StyleUse.Highlighter => App.Settings with { Highlighter = session.Style },
             StyleUse.Mask => App.Settings with { Mask = session.Style },
             StyleUse.Bubble => App.Settings with { Bubble = session.Style },
+            StyleUse.Fill => App.Settings with { Fill = session.Style },
             _ => App.Settings with { Style = session.Style },
         };
         if (App.Settings != settings) App.Update(settings);
@@ -388,6 +396,37 @@ sealed partial class EditorWindow : Window
     }
 
     void OnTarget(object sender, RoutedEventArgs e) { Refresh(); if (!ColorsGroup.IsOpen) FocusWork(); }
+
+    bool picking; // le prochain clic prend une couleur ; l'outil et l'annotation choisis ne changent pas
+
+    void OnPick(object sender, RoutedEventArgs e)
+    {
+        SetPicking(PickButton.IsChecked == true);
+        ToolsGroup.IsOpen = false;
+        FocusWork();
+    }
+
+    void SetPicking(bool on)
+    {
+        PickButton.IsChecked = picking = on;
+        Say(session.Document, on ? Strings.PickNow : "");
+    }
+
+    void Preview(Point at)
+    {
+        if (DocumentRenderer.ColorAt(session.Document, source, at) is not { } color) return;
+        Message.Text = string.Format(Strings.PickDone, ColorCode.Of(color));
+        (Filling ? FillTarget : ColorTarget).Background = new SolidColorBrush(color);
+    }
+
+    void Pick(Point at)
+    {
+        if (DocumentRenderer.ColorAt(session.Document, source, at) is not { } color) return; // à côté de l'image
+        SetPicking(false);
+        Paint(color);
+        Say(session.Document, string.Format(Strings.PickDone, ColorCode.Of(color)));
+        FocusWork();
+    }
 
     void OpenFreeColor()
     {
@@ -426,6 +465,7 @@ sealed partial class EditorWindow : Window
     void Do(Action action)
     {
         foreach (var group in groups) group.IsOpen = false;
+        if (picking) SetPicking(false);
         action();
         Refresh();
         FocusWork();
@@ -578,7 +618,7 @@ sealed partial class EditorWindow : Window
         Arrow a => a.Both ? Tool.DoubleArrow : Tool.Arrow,
         TextNote { Balloon: { } b } => b.Oval ? Tool.OvalBubble : Tool.Bubble,
         Shape s => Enum.GetValues<Tool>().First(t => EditorSession.ShapeOf(t) == s.Kind),
-        TextNote => Tool.Text, Step => Tool.Step, Redaction => Tool.Redact, Crow.Write.Effect => Tool.Effect,
+        Patch => Tool.Fill, TextNote => Tool.Text, Step => Tool.Step, Redaction => Tool.Redact, Crow.Write.Effect => Tool.Effect,
         Stroke s => s.Highlighter ? Tool.Highlighter : Tool.Pen,
         _ => Tool.Select,
     };
@@ -587,6 +627,7 @@ sealed partial class EditorWindow : Window
     {
         base.OnKeyDown(e);
         if (e.Handled || Keyboard.FocusedElement is ComboBox or ComboBoxItem || FreeCode.IsKeyboardFocused) return;
+        if (picking && e.Key == Key.Escape) { SetPicking(false); e.Handled = true; return; } // avant la saisie d'un texte, qu'Échap terminerait
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.B or Key.I && LookPanel.Visibility == Visibility.Visible)
         {
             var button = e.Key == Key.B ? BoldButton : ItalicButton;
@@ -604,6 +645,7 @@ sealed partial class EditorWindow : Window
         }
         Action? action = (Keyboard.Modifiers, e.Key) switch
         {
+            (ModifierKeys.None, Key.I) when PickButton.IsEnabled => () => SetPicking(!picking),
             (ModifierKeys.Control, Key.Z) => session.Undo,
             (ModifierKeys.Control, Key.Y) or (ModifierKeys.Control | ModifierKeys.Shift, Key.Z) => session.Redo,
             (ModifierKeys.Control, Key.D) => session.Duplicate,
@@ -628,6 +670,6 @@ sealed partial class EditorWindow : Window
     Action? ToolFor(Key key)
     {
         int i = Array.FindIndex(tools, t => (string)t.Tag == key.ToString());
-        return i < 0 ? null : () => session.Tool = (Tool)i;
+        return i < 0 ? null : () => { if (picking) SetPicking(false); session.Tool = (Tool)i; };
     }
 }

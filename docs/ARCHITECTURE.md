@@ -305,6 +305,7 @@ classDiagram
     class Stroke
     class Redaction
     class Effect
+    class Patch
     class Connector {
         Guid? From
         Guid? To
@@ -317,6 +318,7 @@ classDiagram
     Annotation <|-- Stroke
     Annotation <|-- Redaction
     Annotation <|-- Effect
+    Annotation <|-- Patch
     Annotation <|-- Connector
 ```
 
@@ -336,7 +338,7 @@ Les opérations qui créent une nouvelle image (WRT-20) ajoutent un fichier d'im
 
 À l'écran, la carte graphique lisse les bords des formes un peu autrement que le processeur à l'export : environ 1,5 % des pixels du test, 47 niveaux d'écart au plus, aucun sur l'image elle-même (T-110). Un type d'annotation sans rendu lève une exception au lieu d'être omis : un masque oublié livrerait le secret.
 
-Ordre : image source, effets (flou, pixellisation), annotations, **masques opaques en dernier**. Un masque ne peut donc pas être recouvert par un contenu situé en dessous de lui, et son rectangle est aligné sur des pixels entiers, sans lissage des bords.
+Ordre : image source, effets (flou, pixellisation) et zones remplies, annotations, **masques opaques en dernier**. Un masque ne peut donc pas être recouvert par un contenu situé en dessous de lui, et son rectangle est aligné sur des pixels entiers, sans lissage des bords.
 
 Les effets sont calculés une fois par zone puis mis en cache. Les masques sont posés avant ce calcul : un flou voisin ne laisse donc rien ressortir de ce qu'ils cachent (T-114).
 
@@ -364,9 +366,9 @@ Archive ZIP lue et écrite avec `System.IO.Compression` et `System.Text.Json` :
 | `images/<sha256>.png` | Images sources |
 | `preview.png` | Vignette **aplatie**, masques compris |
 
-- **Version** : entier, 1 au départ ; 2 pour un projet qui contient un pointeur, 3 s'il contient des tirets ou des pointillés, 4 avec une ombre, une bulle, un texte mis en forme ou une forme ajoutée depuis. Le fichier porte la plus ancienne version qui sait le lire. Une version plus récente que celle de l'application est refusée avec un message, sans écriture.
+- **Version** : entier, 1 au départ ; 2 pour un projet qui contient un pointeur, 3 s'il contient des tirets ou des pointillés, 4 avec une ombre, une bulle, un texte mis en forme ou une forme ajoutée depuis, 5 avec une zone remplie. Le fichier porte la plus ancienne version qui sait le lire. Une version plus récente que celle de l'application est refusée avec un message, sans écriture.
 - **Migration** : une fonction `JsonNode → JsonNode` par version, appliquées en chaîne à l'ouverture. L'ancien fichier n'est remplacé qu'à l'enregistrement.
-- **Contrôles à la lecture** : seules les entrées attendues sont lues, sans extraction sur disque ; document limité à 50 Mo, image à 32 768 pixels par côté et 200 mégapixels.
+- **Contrôles à la lecture** : seules les entrées attendues sont lues, sans extraction sur disque ; document limité à 50 Mo, image à 32 768 pixels par côté et 200 mégapixels ; une zone remplie ne dépasse pas l'image qu'elle recouvre.
 
 ### 9.2 Emplacements
 

@@ -13,6 +13,7 @@ public static class AnnotationEditing
 
     public static bool Touches(this Annotation a, Point at, double tolerance)
     {
+        if (a is Patch patch) return PatchMask.Covers(patch, at); // ses trous laissent passer
         var outline = DocumentRenderer.Outline(a);
         bool solid = a is Arrow or Step or TextNote or Redaction or Effect or Pointer; // déjà un contour plein
         double stroke = solid ? 0 : a.Style.Thickness;
@@ -113,6 +114,48 @@ public static class AnnotationEditing
         static double Factor(int side, double length, double size) => side == 0 || size == 0 ? 1 : side * length / size;
     }
 
+    /// <summary>Ce qu'il reste d'un dessin après le passage d'une gomme ronde : des morceaux, ou rien. Null s'il n'est pas touché.</summary>
+    /// <param name="radius">De la gomme ; l'épaisseur du trait s'y ajoute, pour que ses bouts ronds s'arrêtent au bord.</param>
+    public static List<Stroke>? Erase(this Stroke s, Point at, double radius)
+    {
+        double r = radius + s.Style.Thickness / 2;
+        if (s.Points.Length == 1) return (s.Points[0] - at).Length < r ? [] : null;
+        // Frôler un trait large n'y laisserait pas de trou : ses deux bouts ronds se recouvriraient.
+        double reach = radius * (radius + s.Style.Thickness);
+        if (!s.Points.Zip(s.Points.Skip(1)).Any(p => SquaredDistance(at, p.First, p.Second) < reach)) return null;
+        var parts = new List<List<Point>>();
+        List<Point>? part = null;
+        for (int i = 1; i < s.Points.Length; i++)
+        {
+            var (a, b) = (s.Points[i - 1], s.Points[i]);
+            var (d, f) = (b - a, a - at);
+            // Entrée et sortie du cercle, en fraction du segment.
+            double qa = d.LengthSquared, qb = f * d, disc = qb * qb - qa * (f.LengthSquared - r * r);
+            double enter = 2, leave = 2;
+            if (qa == 0) { if (f.Length < r) (enter, leave) = (0, 1); }
+            else if (disc > 0) (enter, leave) = ((-qb - Math.Sqrt(disc)) / qa, (-qb + Math.Sqrt(disc)) / qa);
+            if (enter >= 1 || leave <= 0) { Add(a, b); continue; } // hors du cercle
+            if (enter > 0) Add(a, a + d * enter);
+            part = null;
+            if (leave < 1) Add(a + d * leave, b);
+        }
+        return [.. parts.Where(p => p.Zip(p.Skip(1), (a, b) => (b - a).Length).Sum() >= 1).Select((p, i) => s with { Id = i == 0 ? s.Id : Guid.NewGuid(), Points = [.. p] })]; // sans miettes
+
+        void Add(Point a, Point b)
+        {
+            if (part is null) parts.Add(part = [a]);
+            part.Add(b);
+        }
+    }
+
+    /// <summary>Au segment, pas à la droite : un aller-retour garde sa pointe.</summary>
+    static double SquaredDistance(Point p, Point a, Point b)
+    {
+        var ab = b - a;
+        double along = ab.LengthSquared == 0 ? 0 : Math.Clamp((p - a) * ab / ab.LengthSquared, 0, 1);
+        return (p - (a + ab * along)).LengthSquared;
+    }
+
     /// <summary>Retire les points qui n'apportent rien : le tracé ne s'écarte jamais de plus de <paramref name="gap"/> (Ramer, Douglas et Peucker).</summary>
     public static ImmutableArray<Point> Simplify(ImmutableArray<Point> points, double gap)
     {
@@ -123,13 +166,11 @@ public static class AnnotationEditing
         while (parts.TryPop(out var part))
         {
             var (a, b) = (points[part.First], points[part.Last]);
-            var ab = b - a;
             double worst = gap * gap;
             int at = -1;
             for (int i = part.First + 1; i < part.Last; i++)
             {
-                double along = ab.LengthSquared == 0 ? 0 : Math.Clamp((points[i] - a) * ab / ab.LengthSquared, 0, 1); // distance au segment : un aller-retour garde sa pointe
-                double d = (points[i] - (a + ab * along)).LengthSquared;
+                double d = SquaredDistance(points[i], a, b);
                 if (d > worst) (worst, at) = (d, i);
             }
             if (at < 0) continue;

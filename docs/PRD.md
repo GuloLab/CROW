@@ -106,7 +106,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 | CAP-15 | Ratio ou taille fixe | Should | M3 |
 | CAP-16 | Préréglages : mode, options, destination, raccourci | Should | M3 |
 | CAP-17 | Fenêtre complète même partiellement recouverte, coins propres | Should | M3 |
-| CAP-18 | Pipette de couleur et règle en pixels | Could | M3 |
+| CAP-18 | Règle en pixels ; la pipette de couleur est déjà dans l'éditeur (M1) | Could | M3 |
 | CAP-19 | Copier le texte d'une zone (OCR local) | Should | M3 |
 | CAP-20 | Capture d'étapes, exportée en guide Markdown ou HTML | Could | M5 |
 | CAP-21 | Recapturer : remplacer l'image d'un projet en gardant ses annotations | Could | M5 |
@@ -270,7 +270,7 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 | Recherche dans le texte | M5 (LIB-05) | Utile seulement avec la bibliothèque |
 | Détection des données sensibles | M5 (WRT-24) | Dépend de l'OCR ; aide au masquage, jamais une garantie |
 | Capture d'étapes | M5 (CAP-20) | Vrai gain pour la documentation, mais assemble des briques à stabiliser d'abord |
-| Pipette et règle | M3 (CAP-18) | Peu coûteux, la loupe existe déjà |
+| Pipette et règle | Pipette en M1, dans l'éditeur ; règle en M3 (CAP-18) | Peu coûteux, la loupe existe déjà |
 | Comparaison avant/après | Rejet | Deux images côte à côte (WRT-21) couvrent le besoin |
 | Réédition du texte reconnu | Rejet | Retrouver la police et le fond est coûteux et peu fiable ; masque et texte suffisent |
 | Modèles de mise en page | M5 (WRT-26) | Confort, après l'incrustation d'images |

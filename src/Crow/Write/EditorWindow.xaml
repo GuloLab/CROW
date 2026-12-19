@@ -165,14 +165,17 @@
                     </UniformGrid>
                 </w:ToolGroup>
                 <w:ToolGroup x:Name="ToolsGroup" Header="{x:Static r:Strings.GroupTools}" Icon="M3 1 L3 13 L6.2 10 L8.5 15 L10.5 14 L8.3 9.3 L12.5 9 Z" Order="6">
-                    <UniformGrid Columns="4" VerticalAlignment="Top" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
+                    <UniformGrid Columns="5" VerticalAlignment="Top" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
                         <RadioButton x:Name="SelectTool" Style="{StaticResource Tool}" Tag="S"><Path Style="{StaticResource Icon}" Data="M3 1 L3 13 L6.2 10 L8.5 15 L10.5 14 L8.3 9.3 L12.5 9 Z" /></RadioButton>
                         <RadioButton x:Name="PenTool" Style="{StaticResource Tool}" Tag="D"><Path Style="{StaticResource Icon}" Data="M1.5 12 C3 4 6 2.5 7 5 S4 12.5 7 12.5 S10 6 12 6.5 S12 11 14.5 10" /></RadioButton>
                         <RadioButton x:Name="HighlighterTool" Style="{StaticResource Tool}" Tag="H"><Path Style="{StaticResource Icon}" Data="M5 8.5 L11 2 L14 5 L7.5 11 Z M5 8.5 L3.5 11.5 L4.5 12.5 L7.5 11 M1.5 15 H14.5" /></RadioButton>
+                        <RadioButton x:Name="EraserTool" Style="{StaticResource Tool}" Tag="G"><Path Style="{StaticResource Icon}" Data="M6 13.5 L2 9.5 L9.5 2 L14 6.5 L7 13.5 Z M5.2 6.3 L9.8 10.8 M6 13.5 H14" /></RadioButton>
+                        <RadioButton x:Name="FillTool" Style="{StaticResource Tool}" Tag="V"><Path Style="{StaticResource Icon}" Data="M7 2 L13 8 L7.5 13.5 L1.5 7.5 Z M7 2 L4.8 -0.2 M1.8 7.8 H12.7 M14.2 10.5 C13.2 12 13 12.6 13 13.3 A1.2 1.2 0 0 0 15.4 13.3 C15.4 12.6 15.2 12 14.2 10.5 Z" /></RadioButton>
                         <RadioButton x:Name="TextTool" Style="{StaticResource Tool}" Tag="T"><Path Style="{StaticResource Icon}" Data="M2.5 4.5 V2.5 H13.5 V4.5 M8 2.5 V13.5 M5.5 13.5 H10.5" /></RadioButton>
                         <RadioButton x:Name="StepTool" Style="{StaticResource Tool}" Tag="N"><Path Style="{StaticResource Icon}" Data="M1 8 A7 7 0 1 0 15 8 A7 7 0 1 0 1 8 Z M6.3 6 L8.5 4.5 V11.5" /></RadioButton>
                         <RadioButton x:Name="RedactTool" Style="{StaticResource Tool}" Tag="M"><Path Style="{StaticResource Icon}" Fill="{Binding Stroke, RelativeSource={RelativeSource Self}}" Data="M1.5 4.5 H14.5 V11.5 H1.5 Z" /></RadioButton>
                         <RadioButton x:Name="EffectTool" Style="{StaticResource Tool}" Tag="P"><Path Style="{StaticResource Icon}" Data="M2 2 H14 V14 H2 Z M6 2 V14 M10 2 V14 M2 6 H14 M2 10 H14" /></RadioButton>
+                        <ToggleButton x:Name="PickButton" Style="{StaticResource Tool}" Click="OnPick"><Path Style="{StaticResource Icon}" Data="M8 5 L11 8 M9.5 6.5 L3.5 12.5 L2 14 M7 4 L12 9 M9.5 4.5 L11.8 2.2 A1.6 1.6 0 0 1 13.9 4.4 L11.6 6.6" /></ToggleButton>
                     </UniformGrid>
                 </w:ToolGroup>
                 <w:ToolGroup x:Name="ShapesGroup" Header="{x:Static r:Strings.GroupShapes}" Icon="M1.5 3.5 H14.5 V12.5 H1.5 Z" Order="3">

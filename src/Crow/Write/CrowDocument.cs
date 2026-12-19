@@ -13,11 +13,11 @@ public sealed record ImageRef(string Sha256, int Width, int Height);
 /// <param name="Items">De la plus basse à la plus haute. Les étapes sont numérotées dans cet ordre.</param>
 public sealed record CrowDocument(ImageRef Source, PixelRect Crop, ImmutableList<Annotation> Items)
 {
-    public const int CurrentVersion = 4;
-    /// <summary>La plus ancienne qui sache lire ce document : 2 pour un <see cref="Pointer"/>, 3 pour des tirets, 4 pour une ombre, une forme récente, une bulle ou un texte mis en forme. Un CROW plus ancien dit alors « trop récent » et non « abîmé ».</summary>
+    public const int CurrentVersion = 5;
+    /// <summary>La plus ancienne qui sache lire ce document : 2 pour un <see cref="Pointer"/>, 3 pour des tirets, 4 pour une ombre, une forme récente, une bulle ou un texte mis en forme, 5 pour un <see cref="Patch"/>. Un CROW plus ancien dit alors « trop récent » et non « abîmé ».</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] // en lecture seule, elle ne serait pas écrite
     public int FormatVersion => Items.Select(VersionOf).Append(1).Max();
-    static int VersionOf(Annotation a) => a is { Style.Shadow: true } or Arrow { Both: true } or Shape { Kind: > ShapeKind.Ellipse } or TextNote { Bold: true } or TextNote { Italic: true } or TextNote { Align: not TextAlign.Left } or TextNote { Balloon: not null } ? 4
+    static int VersionOf(Annotation a) => a is Patch ? 5 : a is { Style.Shadow: true } or Arrow { Both: true } or Shape { Kind: > ShapeKind.Ellipse } or TextNote { Bold: true } or TextNote { Italic: true } or TextNote { Align: not TextAlign.Left } or TextNote { Balloon: not null } ? 4
         : a.Style.Dash != Dash.Solid ? 3 : a is Pointer ? 2 : 1;
     /// <summary>Date de la capture.</summary>
     public DateTime Captured { get; init; }

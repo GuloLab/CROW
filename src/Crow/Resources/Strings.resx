@@ -187,6 +187,16 @@ Flèches : déplacer ; Ctrl+flèches : redimensionner ; Maj : par dix pixels</va
   <data name="ToolBubble" xml:space="preserve"><value>Bulle</value></data>
   <data name="BubbleHint" xml:space="preserve"><value>Glissez de ce qu'elle désigne vers son texte</value></data>
   <data name="ToolOvalBubble" xml:space="preserve"><value>Bulle ovale</value></data>
+  <data name="ToolEraser" xml:space="preserve"><value>Gomme</value></data>
+  <data name="EraserHint" xml:space="preserve"><value>Glisser : efface un dessin par morceaux
+Cliquer : retire une autre annotation
+L'image n'est jamais effacée</value></data>
+  <data name="ToolFill" xml:space="preserve"><value>Remplissage</value></data>
+  <data name="FillHint" xml:space="preserve"><value>Colore une annotation, ou une zone unie de l'image</value></data>
+  <data name="ToolPick" xml:space="preserve"><value>Pipette</value></data>
+  <data name="PickHint" xml:space="preserve"><value>Prend une couleur dans l'image, pour le contour ou le fond choisi</value></data>
+  <data name="PickNow" xml:space="preserve"><value>Cliquez sur la couleur à prendre. Échap : annuler.</value></data>
+  <data name="PickDone" xml:space="preserve"><value>Couleur {0}</value></data>
   <data name="EditorShadow" xml:space="preserve"><value>Ombre</value></data>
   <data name="TextBold" xml:space="preserve"><value>Gras</value></data>
   <data name="TextItalic" xml:space="preserve"><value>Italique</value></data>

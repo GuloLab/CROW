@@ -22,6 +22,7 @@ public sealed record Style(Color Color, double Thickness, Color? Fill = null, [p
 [JsonDerivedType(typeof(Redaction), "redaction")]
 [JsonDerivedType(typeof(Effect), "effect")]
 [JsonDerivedType(typeof(Pointer), "pointer")]
+[JsonDerivedType(typeof(Patch), "patch")]
 public abstract record Annotation
 {
     public Guid Id { get; init; } = Guid.NewGuid();
@@ -68,6 +69,10 @@ public sealed record Redaction(Point From, Point To) : Span(From, To);
 
 /// <summary>Pointeur de la souris relevé à la capture, posé par-dessus l'image : il se déplace et se supprime.</summary>
 public sealed record Pointer(Point From, Point To, byte[] Png) : Span(From, To);
+
+/// <summary>Zone de l'image recouverte d'une couleur, sous les annotations. L'image elle-même n'est pas modifiée.</summary>
+/// <param name="Png">Noir et blanc : les pixels blancs sont recouverts.</param>
+public sealed record Patch(Point From, Point To, byte[] Png) : Span(From, To);
 
 /// <summary>Effet visuel, sous les annotations : ne protège pas un secret.</summary>
 /// <param name="Strength">Rayon du flou ou côté d'un carreau, en pixels de l'image.</param>

@@ -20,13 +20,14 @@ public static class DocumentRenderer
         foreach (var item in document.Stacked())
             if (item is Redaction r) dc.DrawRectangle(Brush(Opaque(r.Style.Color)), null, Rect.Intersect(PixelBox(r), image));
             else if (item is Effect e) PixelEffects.Draw(dc, e, document, source);
+            else if (item is Patch p) dc.DrawImage(PatchMask.ImageOf(p), new(p.From, p.To));
             else Draw(dc, document, item);
         dc.Pop();
         dc.Pop();
     }
 
-    /// <summary>Annotations de bas en haut : les effets ne touchent que l'image, et rien ne passe au-dessus d'un masque.</summary>
-    public static IEnumerable<Annotation> Stacked(this CrowDocument document) => document.Items.OrderBy(a => a switch { Effect => 0, Redaction => 2, _ => 1 });
+    /// <summary>Annotations de bas en haut : les effets et les zones recouvertes ne touchent que l'image, et rien ne passe au-dessus d'un masque.</summary>
+    public static IEnumerable<Annotation> Stacked(this CrowDocument document) => document.Items.OrderBy(a => a switch { Effect or Patch => 0, Redaction => 2, _ => 1 });
 
     /// <summary>Pixels entiers touchés par ce cadre : un masque couvre aussi ceux qu'il n'atteint qu'en partie, sans bord lissé.</summary>
     internal static Rect PixelBox(Span s)
@@ -50,6 +51,16 @@ public static class DocumentRenderer
         image.Render(visual);
         image.Freeze();
         return image;
+    }
+
+    /// <summary>Couleur montrée à cet endroit, annotations et masques compris : jamais celle qu'un masque cache. Null hors du cadre.</summary>
+    public static Color? ColorAt(CrowDocument document, BitmapSource source, Point at)
+    {
+        int x = (int)Math.Floor(Math.Clamp(at.X, -1, 1e6)), y = (int)Math.Floor(Math.Clamp(at.Y, -1, 1e6));
+        if (!document.Crop.Contains(x, y)) return null;
+        var pixel = new byte[4];
+        Flatten(document with { Crop = new(x, y, 1, 1) }, source).CopyPixels(pixel, 4, 0);
+        return pixel[3] == 0 ? null : Color.FromRgb(pixel[2], pixel[1], pixel[0]);
     }
 
     static void Draw(DrawingContext dc, CrowDocument document, Annotation item)
@@ -238,7 +249,7 @@ public static class DocumentRenderer
         Step s => Frozen(new EllipseGeometry(s.At, s.Size / 2, s.Size / 2)),
         TextNote t => Layout(t).Outline,
         Stroke s => Outline(s),
-        Pointer p => Frozen(new RectangleGeometry(new(p.From, p.To))),
+        Pointer or Patch => Frozen(new RectangleGeometry(new(((Span)item).From, ((Span)item).To))),
         Redaction or Effect => Frozen(new RectangleGeometry(PixelBox((Span)item))),
         _ => throw new NotSupportedException($"Rendu de {item.GetType().Name}"), // l'omettre livrerait une image fausse, au pire un secret sans son masque
     };

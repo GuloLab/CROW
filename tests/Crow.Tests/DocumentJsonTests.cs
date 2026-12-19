@@ -28,6 +28,7 @@ public class DocumentJsonTests
         new Redaction(new(9, 10), new(11, 12)) { Style = Style },
         new Effect(EffectKind.Blur, new(1, 2), new(3, 4), 8) { Style = Style },
         new Effect(EffectKind.Pixelate, new(1, 2), new(3, 4), 12) { Style = Style },
+        new Patch(new(1, 2), new(3, 4), PointerTests.Png(2, 2)) { Style = Style },
         new Pointer(new(1, 2), new(3, 4), PointerTests.Png(2, 2)) { Style = Style },
     ];
 
@@ -51,6 +52,12 @@ public class DocumentJsonTests
                 Assert.Equal(a.Points.AsEnumerable(), b.Points.AsEnumerable()); // un tableau se compare par référence dans un record
                 Assert.Equal(a, b with { Points = a.Points });
             }
+            else if (All[i] is Patch c)
+            {
+                var b = Assert.IsType<Patch>(back.Items[i]);
+                Assert.Equal(c.Png, b.Png);
+                Assert.Equal(c, b with { Png = c.Png });
+            }
             else if (All[i] is Pointer p)
             {
                 var b = Assert.IsType<Pointer>(back.Items[i]);
@@ -69,7 +76,10 @@ public class DocumentJsonTests
 
     /// <summary>Sans ce qui est nouveau, un projet reste lisible par un CROW plus ancien.</summary>
     [Fact]
-    public void Version_is_the_oldest_that_can_read_it() => Assert.Equal([1, 2, 3, 4, 4, 4, 4, 4, 4, 4], new Annotation[][] { [All[1]], [All[1], All[^1]], [All[0], All[^1]] }.Concat(All[5..12].Select(a => new[] { All[1], a })).Select(items => DocumentJson.Read(DocumentJson.Write(Full with { Items = [.. items] })).FormatVersion));
+    public void Version_is_the_oldest_that_can_read_it() => Assert.Equal([1, 2, 3, 5, 4, 4, 4, 4, 4, 4, 4], new Annotation[][] { [All[1]], [All[1], All[^1]], [All[0], All[^1]], [All[1], All[^2]] }.Concat(All[5..12].Select(a => new[] { All[1], a })).Select(items => DocumentJson.Read(DocumentJson.Write(Full with { Items = [.. items] })).FormatVersion));
+
+    [Fact]
+    public void A_patch_larger_than_the_image_is_refused() => Assert.Throws<InvalidDataException>(() => Read(Text(new(new("", 10, 10), new(0, 0, 10, 10), [new Patch(new(0, 0), new(10, 10), PointerTests.Png(40, 40)) { Style = Style }]))));
 
     [Fact]
     public void A_bubble_out_of_reach_is_refused() => Assert.Throws<InvalidDataException>(() => Read(Text(Full with { Items = [new TextNote(new(5, 6), "", "Segoe UI", 24, Balloon: new(new(1e300, 0), false)) { Style = Style }] })));
@@ -107,5 +117,5 @@ public class DocumentJsonTests
     public void Duplicate_ids_are_refused() => Assert.Throws<InvalidDataException>(() => Read(Text(Full with { Items = [All[0], All[0]] })));
 
     [Fact]
-    public void Newer_version_is_told_apart_from_damage() => Assert.Throws<NotSupportedException>(() => Read("""{"formatVersion":5,"items":"autre chose"}"""));
+    public void Newer_version_is_told_apart_from_damage() => Assert.Throws<NotSupportedException>(() => Read("""{"formatVersion":6,"items":"autre chose"}"""));
 }

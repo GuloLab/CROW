@@ -109,7 +109,14 @@ public class RendererTests
         new Step(new(40, 170), 32) { Style = Thick }, new Stroke(false, [new(80, 170), new(120, 185), new(180, 165)]) { Style = Thick },
     }.Select(a => a with { Style = a.Style with { Shadow = true } })]);
 
-    static CrowDocument Named(string name) => name switch { "formes-suite" => MoreShapes, "bulles" => Bubbles, "ombres" => Shadows, "tirets" => Dashed, "fleches" => Arrows, "formes" => Shapes, "traits" => Strokes, "effets" => Effects, _ => Texts };
+    static readonly CrowDocument Zones = Document(320, 200,
+        new Arrow(new(20, 30), new(300, 180)) { Style = Thick }, // au-dessus des zones malgré son rang
+        PatchMask.Around(Source(320, 200), new(10, 10), Filled)!,
+        PatchMask.Around(Source(320, 200), new(310, 190), Filled)! with { Style = new(Color.FromArgb(0x80, 0, 0, 0xFF), 4) },
+        PatchMask.Around(Source(320, 200), new(10, 10), Filled)! with { From = new(120, 130), To = new(200, 180), Style = new(Colors.Navy, 4) }, // réduite
+        new Redaction(new(250, 20), new(300, 60)) { Style = Thick });
+
+    static CrowDocument Named(string name) => name switch { "zones" => Zones, "formes-suite" => MoreShapes, "bulles" => Bubbles, "ombres" => Shadows, "tirets" => Dashed, "fleches" => Arrows, "formes" => Shapes, "traits" => Strokes, "effets" => Effects, _ => Texts };
 
     /// <summary>Après un changement voulu : lancer avec CROW_REFERENCES=1, puis regarder les images modifiées.</summary>
     [Theory]
@@ -122,6 +129,7 @@ public class RendererTests
     [InlineData("formes-suite")]
     [InlineData("bulles")]
     [InlineData("ombres")]
+    [InlineData("zones")]
     public void Matches_the_reference_image(string name)
     {
         var image = DocumentRenderer.Flatten(Named(name), Source(320, 200));

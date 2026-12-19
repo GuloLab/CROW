@@ -49,6 +49,12 @@ public static class DocumentJson
                 || item is TextNote { Balloon: { } b } t && new[] { t.At.X, t.At.Y, b.Tail.X, b.Tail.Y }.Any(v => Math.Abs(v) > 1e6)) throw new JsonException("Annotation invalide.");
         if (d.Items.OfType<Pointer>().Count() > 1000) throw new JsonException("Trop de pointeurs."); // chacun peut occuper 1 Mo une fois décodé
         foreach (var pointer in d.Items.OfType<Pointer>()) DocumentRenderer.ImageOf(pointer);
+        long covered = 0;
+        foreach (var patch in d.Items.OfType<Patch>())
+        {
+            var mask = PatchMask.Of(patch, d.Source.Width, d.Source.Height);
+            if ((covered += (long)mask.Width * mask.Height) > 4_000_000_000) throw new JsonException("Trop de zones."); // un bit par pixel : 500 Mo
+        }
         return d.Items.DistinctBy(i => i.Id).Count() == d.Items.Count ? d : throw new JsonException("Identifiant en double.");
     }
 
