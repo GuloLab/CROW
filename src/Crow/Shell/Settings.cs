@@ -36,6 +36,9 @@ public sealed record Settings
     /// <summary>Copier l'image dès la capture, avant toute annotation.</summary>
     public bool CopyAfterCapture { get; init; } = true;
 
+    /// <summary>Historique affiché dans l'éditeur ; Ctrl+H change ce choix.</summary>
+    public bool ShowHistory { get; init; } = true;
+
     /// <summary>De 1 à 100.</summary>
     public int JpegQuality { get; init; } = 90;
 

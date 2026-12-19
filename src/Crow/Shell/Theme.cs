@@ -12,7 +12,7 @@ public enum AppTheme { Auto, Plume, Ink, Amber, MonoInk, MonoWhite }
 /// <summary>Couleurs de la charte (branding/charte.html) posées sur les styles Windows 11 de WPF, dont les autres teintes sont translucides.</summary>
 public sealed record Palette(bool Dark, Color Background, Color Surface, Color Text, Color Accent, Color OnAccent)
 {
-    static readonly Color Ink = Color.FromRgb(0x15, 0x18, 0x1E), Amber = Color.FromRgb(0xFF, 0xB0, 0x00), Plume = Color.FromRgb(0xF6, 0xF7, 0xF9);
+    static readonly Color Ink = Color.FromRgb(0x15, 0x18, 0x1E), Amber = Color.FromRgb(0xFF, 0xB0, 0x00), DeepAmber = Color.FromRgb(0xC7, 0x6B, 0x00), Plume = Color.FromRgb(0xF6, 0xF7, 0xF9);
 
     /// <summary>null : suivre Windows, en Plume ou en Encre selon son mode clair ou sombre.</summary>
     public static Palette? Of(AppTheme theme) => theme switch
@@ -25,7 +25,7 @@ public sealed record Palette(bool Dark, Color Background, Color Surface, Color T
         _ => null,
     };
 
-    public const string BackgroundKey = "CrowBackground";
+    public const string BackgroundKey = "CrowBackground", MarkKey = "CrowMark";
     static ResourceDictionary? current;
     static Palette? shown;
 
@@ -75,6 +75,7 @@ public sealed record Palette(bool Dark, Color Background, Color Surface, Color T
 
         Set(Background, "ApplicationBackgroundBrush", "WindowBackground", "SolidBackgroundFillColorBaseBrush");
         Set(Surface, "ContextMenuBackground", "SolidBackgroundFillColorQuarternaryBrush", "ComboBoxDropDownBackground", "TabViewItemHeaderBackgroundSelected");
+        Set(Accent == Amber && !Dark ? DeepAmber : Accent, MarkKey); // l'ambre ne se voit pas sur du blanc
         Set(Text, "TextFillColorPrimaryBrush", "WindowForeground", "ContextMenuForeground", "ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed",
             "LabelForeground", "ComboBoxForeground", "ComboBoxForegroundFocused", "ComboBoxForegroundPointerOver", "ComboBoxForegroundPressed", "ComboBoxForegroundFocusedPressed", "ComboBoxItemForegroundSelected", "TabViewForeground", "TabViewItemForegroundSelected");
         Set(Accent, "AccentFillColorDefaultBrush", "AccentButtonBackground", "AccentFillColorSelectedTextBackgroundBrush", "ComboBoxItemPillFillBrush",
@@ -90,6 +91,7 @@ public sealed record Palette(bool Dark, Color Background, Color Surface, Color T
     internal static ResourceDictionary HighContrast() => new()
     {
         ["AccentFillColorDefaultBrush"] = SystemColors.HighlightBrush,
+        [MarkKey] = SystemColors.HighlightBrush,
         ["TextOnAccentFillColorPrimaryBrush"] = SystemColors.HighlightTextBrush,
         ["TextFillColorPrimaryBrush"] = SystemColors.WindowTextBrush,
         ["LabelForeground"] = SystemColors.WindowTextBrush,

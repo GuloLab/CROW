@@ -22,6 +22,7 @@ public class ContrastTests
         {
             foreach (string text in new[] { "TextFillColorPrimaryBrush", "WindowForeground", "ContextMenuForeground", "ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed", "ComboBoxForeground", "TabViewForeground" })
                 Assert.True(Contrast(Of(text), back) >= 4.5, $"{text} : {Contrast(Of(text), back):0.0}");
+            Assert.True(Contrast(Of(Palette.MarkKey), back) >= 3, $"Capture ouverte dans l'historique : {Contrast(Of(Palette.MarkKey), back):0.0}");
             // Bouton principal et outil choisi, translucides au survol et à l'appui.
             foreach (var (fill, text) in new[] { ("AccentFillColorDefaultBrush", "TextOnAccentFillColorPrimaryBrush"), ("AccentButtonBackground", "AccentButtonForeground"), ("CheckBoxCheckBackgroundFillChecked", "CheckBoxCheckGlyphForeground"), ("AccentButtonBackgroundPointerOver", "AccentButtonForegroundPointerOver"), ("AccentButtonBackgroundPressed", "AccentButtonForegroundPressed") })
                 Assert.True(Contrast(Of(text), Over(Of(fill), back)) >= 4.5, $"{text} sur {fill} : {Contrast(Of(text), Over(Of(fill), back)):0.0}");

@@ -37,7 +37,7 @@ sealed class AutoSave
     }
 
     /// <summary>Le délai court depuis la première modification, pas la dernière : annoter sans pause n'empêche pas d'enregistrer.</summary>
-    public void Changed() { if (!timer.IsEnabled && latest() != written) timer.Start(); }
+    public void Changed() { if (!released && !timer.IsEnabled && latest() != written) timer.Start(); }
 
     async void Save()
     {
@@ -79,11 +79,13 @@ sealed class AutoSave
     {
         lock (gate)
         {
-            if (turn < done || document == written) return true; // un état plus récent est déjà écrit
+            if (turn < done || released) return true; // un état plus récent est déjà passé, ou le projet est fermé
+            done = turn;
+            if (document == written) return true;
             try
             {
                 CrowFile.Write(path, document, image, png ??= ImageExporter.Png(image));
-                (written, done) = (document, turn);
+                written = document;
                 return true;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Sauvegarde automatique", e); return false; }

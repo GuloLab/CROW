@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -7,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Crow.Capture;
 using Crow.Library;
 using Crow.Resources;
@@ -30,23 +32,24 @@ sealed partial class EditorWindow : Window
         (Strings.ColorPurple, Color.FromRgb(0x8E, 0x44, 0xC9)), (Strings.ColorInk, Color.FromRgb(0x15, 0x18, 0x1E)), (Strings.ColorGray, Color.FromRgb(0x80, 0x88, 0x94)), (Strings.ColorWhite, Colors.White),
     ];
     BitmapSource source;
-    readonly EditorSession session;
-    readonly AutoSave autoSave;
+    EditorSession session;
+    AutoSave autoSave;
     readonly string[] toolNames;
     static int lastFilter = 1; // PNG ou JPG, comme la dernière fois
     CrowDocument? reported; // document dont parle le message en bas
     Point? dragFrom;
     bool showing; // l'interface suit le document : ses propres changements ne sont pas des choix de l'utilisateur
 
-    public string ProjectPath { get; }
+    string? wanted; // dernière capture demandée dans l'historique
+
+    public string ProjectPath { get; private set; }
+    /// <summary>Sa capture vient d'être supprimée : plus rien à sauvegarder.</summary>
+    public bool IsGone { get; private set; }
 
     public EditorWindow(Project project, string path)
     {
-        (source, ProjectPath) = (project.Image, path);
-        static Style Usable(Style s) => s with { Thickness = Math.Clamp(s.Thickness, 1, 100) };
-        session = new(project.Document, Usable(App.Settings.Style), App.Settings.TextLook with { Size = Math.Clamp(App.Settings.TextLook.Size, 8, 1000) }, Usable(App.Settings.Highlighter), App.Settings.Mask, App.Settings.EffectLook with { Strength = Math.Clamp(App.Settings.EffectLook.Strength, 2, 200) }) { Tool = Tool.Arrow };
         InitializeComponent();
-        autoSave = new(path, project, () => session.Latest, ok => { if (!ok) Say(session.Document, Strings.AutoSaveFailed); });
+        Begin(project, path, Tool.Arrow);
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         SizeToImage();
 
@@ -87,10 +90,63 @@ sealed partial class EditorWindow : Window
         Canvas.MouseLeftButtonUp += (_, _) => Canvas.ReleaseMouseCapture();
         Canvas.LostMouseCapture += (_, _) => { session.Release(); Refresh(); }; // aussi quand une autre fenêtre prend la souris
         Canvas.ViewChanged += () => { ActualButton.Content = Canvas.Zoom.ToString("P0"); ShowTextEditor(); };
+        Captures.Opened += Open;
+        Captures.Reported += text => Say(session.Document, text);
+        ShowHistory(App.Settings.ShowHistory);
         Canvas.KeyDown += OnCanvasKey;
         Canvas.KeyUp += (_, e) => { if (Direction(e.Key) != default && session.Tool != Tool.Crop) { session.Commit(); Refresh(); } };
         Loaded += (_, _) => Canvas.Focus();
         Refresh();
+    }
+
+    [MemberNotNull(nameof(source), nameof(session), nameof(autoSave), nameof(ProjectPath))]
+    void Begin(Project project, string path, Tool tool)
+    {
+        (source, ProjectPath, IsGone) = (project.Image, path, false);
+        static Style Usable(Style s) => s with { Thickness = Math.Clamp(s.Thickness, 1, 100) };
+        session = new(project.Document, Usable(App.Settings.Style), App.Settings.TextLook with { Size = Math.Clamp(App.Settings.TextLook.Size, 8, 1000) }, Usable(App.Settings.Highlighter), App.Settings.Mask, App.Settings.EffectLook with { Strength = Math.Clamp(App.Settings.EffectLook.Strength, 2, 200) }) { Tool = tool };
+        autoSave = new(path, project, () => session.Latest, ok => { if (!ok) Say(session.Document, Strings.AutoSaveFailed); });
+        Captures.Current = path;
+    }
+
+    void Open(string path)
+    {
+        wanted = path;
+        if (path == ProjectPath && !IsGone) FocusWork();
+        else ((App)Application.Current).OpenProject(path, this);
+    }
+
+    /// <summary>Montre une autre capture dans cette fenêtre. Sans effet si l'utilisateur a changé d'avis pendant la lecture.</summary>
+    public void Replace(Project project, string path)
+    {
+        if (wanted != path || !Leave()) return;
+        autoSave.Release();
+        Begin(project, path, session.Tool is Tool.Crop ? Tool.Arrow : session.Tool);
+        Canvas.Fit();
+        Refresh();
+        Canvas.Focus();
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, App.FreeImages); // l'image précédente peut peser 50 Mo
+    }
+
+    /// <summary>La capture n'existe plus : passe à sa voisine de l'historique, ou se ferme.</summary>
+    public void Vanish()
+    {
+        IsGone = true;
+        autoSave.Release();
+        if (Captures.Neighbour(ProjectPath) is { } next) Open(next); else Close();
+    }
+
+    void OnHistory(object sender, RoutedEventArgs e) => Do(ToggleHistory);
+    void ToggleHistory()
+    {
+        App.Update(App.Settings with { ShowHistory = !App.Settings.ShowHistory });
+        ShowHistory(App.Settings.ShowHistory);
+    }
+
+    void ShowHistory(bool shown)
+    {
+        HistoryPanel.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        HistoryButton.Visibility = shown ? Visibility.Collapsed : Visibility.Visible;
     }
 
     static bool Shift => Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
@@ -120,7 +176,7 @@ sealed partial class EditorWindow : Window
         var display = displays.FirstOrDefault(d => d.Bounds.Contains(mouse.X, mouse.Y)) ?? displays[0];
         double width = display.Bounds.Width / display.Scale * 0.9, height = display.Bounds.Height / display.Scale * 0.85;
         Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 1494), width);
-        Height = Math.Min(Math.Max(source.PixelHeight / display.Scale + 180, 480), height);
+        Height = Math.Min(Math.Max(source.PixelHeight / display.Scale + (App.Settings.ShowHistory ? 360 : 180), 480), height);
     }
 
     void Refresh()
@@ -280,12 +336,20 @@ sealed partial class EditorWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        if (!Leave()) e.Cancel = true;
+    }
+
+    /// <summary>Enregistre avant de quitter la capture. Faux si l'utilisateur préfère rester.</summary>
+    bool Leave()
+    {
+        if (IsGone) return true;
         session.Commit();
-        if (!autoSave.SaveNow() && MessageBox.Show(this, Strings.CloseUnsaved, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) e.Cancel = true;
+        return autoSave.SaveNow() || MessageBox.Show(this, Strings.CloseUnsaved, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
     }
 
     protected override void OnClosed(EventArgs e)
     {
+        wanted = null;
         autoSave.Release();
         base.OnClosed(e);
     }
@@ -322,13 +386,7 @@ sealed partial class EditorWindow : Window
     {
         if (dragFrom is not { } from || (Math.Abs(e.GetPosition(this).X - from.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(e.GetPosition(this).Y - from.Y) < SystemParameters.MinimumVerticalDragDistance)) return;
         DragHandle.ReleaseMouseCapture();
-        string folder = Path.Combine(App.TempFolder, Guid.NewGuid().ToString("N")), file = Path.Combine(folder, ImageExporter.FileName(session.Document.Captured) + ".png"); // un dossier par geste : le fichier précédent peut être en cours de lecture
-        try
-        {
-            Directory.CreateDirectory(folder);
-            File.WriteAllBytes(file, ImageExporter.Png(Flat()));
-            if (DragDrop.DoDragDrop(DragHandle, new DataObject(DataFormats.FileDrop, new[] { file }), DragDropEffects.Copy) == DragDropEffects.None) Directory.Delete(folder, recursive: true);
-        }
+        try { ImageExporter.Drag(DragHandle, Flat(), session.Document.Captured); }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { Log.Error("Glisser-déposer", x); Say(session.Document, Strings.EditorSaveFailed); }
         Refresh();
     }
@@ -391,6 +449,7 @@ sealed partial class EditorWindow : Window
             (ModifierKeys.Control, Key.D) => session.Duplicate,
             (ModifierKeys.Control, Key.C) => Copy,
             (ModifierKeys.Control, Key.S) => Save,
+            (ModifierKeys.Control, Key.H) => ToggleHistory,
             (ModifierKeys.Control, Key.D0 or Key.NumPad0) => Canvas.Fit,
             (ModifierKeys.Control, Key.D1 or Key.NumPad1) => () => Zoom(1),
             (ModifierKeys.Control, Key.OemPlus or Key.Add) => () => Zoom(Canvas.Zoom * 1.25),

@@ -11,6 +11,7 @@ using Crow.Overlay;
 using Crow.Shell;
 using Crow.Trigger;
 using Crow.Write;
+using Microsoft.VisualBasic.FileIO;
 using Microsoft.Win32;
 using Windows.Win32;
 
@@ -22,7 +23,7 @@ public partial class App : Application
     internal static readonly string LogFolder = Path.Combine(Folder, "logs");
     /// <summary>Fichiers glissés vers une autre application, qui peut les lire bien après le dépôt : vidé au démarrage seulement.</summary>
     internal static readonly string TempFolder = Path.Combine(Folder, "temp");
-    static readonly string LibraryFolder = Path.Combine(Folder, "Library");
+    internal static readonly string LibraryFolder = Path.Combine(Folder, "Library");
     static readonly string SettingsPath = Path.Combine(Folder, "settings.json");
 
     EventWaitHandle? showSettings, quit;
@@ -147,25 +148,51 @@ public partial class App : Application
         Foreground.Take(editor);
     }
 
-    async void OpenProject(string path)
+    internal static EditorWindow? EditorOf(string path) => Current.Windows.OfType<EditorWindow>().FirstOrDefault(w => !w.IsGone && w.ProjectPath.Equals(path, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Raison à donner à l'utilisateur quand <see cref="CrowFile.Read"/> échoue.</summary>
+    internal static string? WhyUnreadable(Exception e) => e switch
     {
-        EditorWindow? Already() => Windows.OfType<EditorWindow>().FirstOrDefault(w => w.ProjectPath.Equals(path, StringComparison.OrdinalIgnoreCase));
-        string problem;
+        NotSupportedException => Strings.OpenNewer,
+        InvalidDataException => Strings.OpenDamaged,
+        IOException or UnauthorizedAccessException => Strings.OpenUnreachable,
+        _ => null,
+    };
+
+    /// <summary>Met un projet à la Corbeille. Ouvert, il laisse sa place au suivant. Faux s'il est toujours là.</summary>
+    internal static bool Recycle(string path)
+    {
+        var open = EditorOf(path);
+        open?.Rescue(); // attend une écriture en cours, qui recréerait le fichier
+        try { FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.DoNothing); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Suppression d'une capture", e); }
+        if (File.Exists(path)) return false;
+        open?.Vanish();
+        return true;
+    }
+
+    void OpenProject(string path) => OpenProject(path, null);
+
+    /// <param name="into">Éditeur où la montrer, à la place de la sienne. Sinon, une nouvelle fenêtre.</param>
+    internal async void OpenProject(string path, EditorWindow? into)
+    {
         try
         {
-            var project = Already() is null ? await Task.Run(() => CrowFile.Read(path)) : null;
-            if (Already() is { } open) // aussi s'il a été demandé deux fois
+            var project = EditorOf(path) is null ? await Task.Run(() => CrowFile.Read(path)) : null;
+            if (EditorOf(path) is { } open) // aussi s'il a été demandé deux fois
             {
                 if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
                 Foreground.Take(open);
             }
+            else if (project is not null && into is not null) into.Replace(project, path);
             else if (project is not null) ShowEditor(new EditorWindow(project, path));
-            return;
         }
-        catch (NotSupportedException e) { Log.Error("Projet plus récent", e); problem = Strings.OpenNewer; }
-        catch (InvalidDataException e) { Log.Error("Projet illisible", e); problem = Strings.OpenDamaged; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Projet inaccessible", e); problem = Strings.OpenUnreachable; }
-        MessageBox.Show($"{problem}\n\n{Path.GetFileName(path)}", Strings.OpenFailedTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+        catch (Exception e) when (WhyUnreadable(e) is { } problem)
+        {
+            Log.Error("Projet non ouvert", e);
+            MessageBox.Show($"{problem}\n\n{Path.GetFileName(path)}", Strings.OpenFailedTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        if (into is { IsGone: true }) into.Close(); // rien n'a remplacé la capture supprimée
     }
 
     void Recover(IReadOnlyList<string> lost)

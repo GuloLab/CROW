@@ -170,4 +170,17 @@ Flèches : déplacer ; Ctrl+flèches : redimensionner ; Maj : par dix pixels</va
   <data name="EffectNote" xml:space="preserve"><value>Effet visuel, ne protège pas un secret. Pour cacher vraiment : le masque (M).</value></data>
   <data name="EditorFont" xml:space="preserve"><value>Police</value></data>
   <data name="EditorTextSize" xml:space="preserve"><value>Taille du texte</value></data>
+  <data name="History" xml:space="preserve"><value>Historique</value></data>
+  <data name="Hide" xml:space="preserve"><value>Masquer</value></data>
+  <data name="HistoryShow" xml:space="preserve"><value>Afficher l'historique</value></data>
+  <data name="HistoryHide" xml:space="preserve"><value>Masquer l'historique</value></data>
+  <data name="HistoryOpen" xml:space="preserve"><value>Ouvrir</value></data>
+  <data name="HistoryCurrent" xml:space="preserve"><value>{0}, ouverte</value></data>
+  <data name="HistoryDeleteConfirm" xml:space="preserve"><value>Mettre cette capture à la Corbeille ?
+
+{0}
+
+Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
+  <data name="HistoryDeleted" xml:space="preserve"><value>Capture mise à la Corbeille.</value></data>
+  <data name="HistoryDeleteFailed" xml:space="preserve"><value>Capture non supprimée : le fichier est protégé ou ouvert ailleurs.</value></data>
 </root>

@@ -460,7 +460,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Écart** : le pointeur est un fichier `Resources/selector.cur`, à quatre tailles : dessiné par CROW, il aurait suivi la souris avec retard. Les lignes ne traversent que l'écran du pointeur.
 - **Reste à faire**, au plus tard en T-120 : voir le sélecteur sur un écran à 150 % ou 200 %, vérifié ici par les tests seulement.
 
-### [ ] T-123 — Historique en vignettes
+### [x] T-123 — Historique en vignettes
 - **Objectif** : retrouver une capture d'un coup d'œil.
 - **Exigences** : LIB-03, NFR-02, NFR-05.
 - **Fichiers** : `Library/HistoryView.xaml`, `Library/RecentCaptures.cs`, `Write/EditorWindow.xaml`.
@@ -471,6 +471,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   3. Ouvrir, copier, glisser, ouvrir le dossier, supprimer avec confirmation.
 - **Vérification** : 500 captures défilées sans à-coup ; mémoire rendue à la fermeture ; parcours au clavier.
 - **Terminé** : définition commune.
+- **Résultat** : application en Release, rendu relu en clair et en sombre ([image](maquettes/3-editeur-realise.png)). 500 captures de 800 × 500 défilées d'un bout à l'autre : fenêtre bloquée 11 ms au plus, aucune vignette vide sur les images prises en route. Mémoire : 209 Mo au plus haut, 132 à 136 Mo après chacun de cinq cycles ouvrir, défiler, fermer ; 100 Mo après dix captures ordinaires. Ouvrir, copier, glisser vers l'Explorateur, supprimer et parcours au clavier vérifiés.
+- **Écart** : un clic remplace la capture dans la même fenêtre, après l'avoir enregistrée, au lieu d'ouvrir une fenêtre de plus. Son historique d'annulation est alors perdu, comme à la fermeture. Supprimer met à la Corbeille. Les captures sont rangées par date de prise : en annoter une ne la déplace pas. « Tout voir », présent sur la maquette, attend la fenêtre de T-124.
 
 ### [ ] T-124 — Fenêtre de CROW
 - **Objectif** : donner accès à toutes les fonctions au même endroit.

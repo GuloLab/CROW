@@ -170,7 +170,60 @@ public sealed class LibraryTests : IDisposable
         Assert.Equal(Pixels(flat), Pixels(purged.Image));
         Assert.Empty(purged.Document.Items); // « mot de passe » compris
         Assert.Equal([path], Directory.GetFiles(folder)); // ni marqueur, ni reste
+
+        File.Delete(path); // capture supprimée pendant qu'elle était ouverte
+        now = Full;
+        save.Changed();
+        Assert.True(save.SaveNow());
+        Assert.Empty(Directory.GetFiles(folder));
     });
+
+    /// <summary>L'historique relit les vignettes pendant que l'éditeur enregistre.</summary>
+    [Fact]
+    public async Task Reading_a_preview_never_blocks_a_save()
+    {
+        string path = Saved();
+        var png = ImageExporter.Png(Noise(1));
+        using var stop = new CancellationTokenSource();
+        var reader = Task.Run(() => { int n = 0; while (!stop.IsCancellationRequested) { if (CrowFile.Preview(path) is not null) n++; Thread.Sleep(10); } return n; }, TestContext.Current.CancellationToken);
+        for (int i = 0; i < 60; i++) CrowFile.Write(path, Full, Noise(1), png);
+        await stop.CancelAsync();
+        Assert.True(await reader > 5);
+    }
+
+    [Fact]
+    public void History_follows_the_folder_without_rebuilding()
+    {
+        Assert.Empty(RecentCaptures.All(At("absent")));
+        string[] names = ["CROW_2026-12-18_090000", "CROW_2026-12-19_080000", "CROW_2026-12-19_080000_2", "CROW_2026-12-19_070000"];
+        foreach (string name in names) File.WriteAllBytes(At(name + ".crow"), []);
+        File.WriteAllBytes(At("Facture.crow"), []);
+        File.SetLastWriteTime(At("Facture.crow"), new DateTime(2026, 12, 18, 12, 0, 0));
+        string[] Found() => [.. RecentCaptures.All(folder).Select(c => Path.GetFileNameWithoutExtension(c.Path))];
+        Assert.Equal([names[2], names[1], names[3], "Facture", names[0]], Found()); // par date de capture ; renommée, par date du fichier
+
+        var items = new System.Collections.ObjectModel.ObservableCollection<HistoryItem>();
+        HistoryView.Merge(items, RecentCaptures.All(folder));
+        var before = items.ToArray();
+        File.Delete(At(names[1] + ".crow"));
+        File.WriteAllBytes(At("CROW_2026-12-19_090000.crow"), []);
+        File.SetLastWriteTimeUtc(At(names[3] + ".crow"), DateTime.UtcNow.AddMinutes(1)); // annotée
+        int changes = 0;
+        items.CollectionChanged += (_, _) => changes++;
+        HistoryView.Merge(items, RecentCaptures.All(folder));
+        Assert.Equal(Found(), items.Select(i => Path.GetFileNameWithoutExtension(i.Path)));
+        Assert.Equal(3, changes); // une retirée, une ajoutée, une relue
+        Assert.Same(before[0], items[1]);
+        Assert.NotSame(before[2], items[2]);
+
+        var random = new Random(1); // n'importe quel ordre vers n'importe quel autre
+        for (int i = 0; i < 200; i++)
+        {
+            SavedCapture[] next = [.. Enumerable.Range(0, 8).Where(_ => random.Next(2) == 0).OrderBy(_ => random.Next()).Select(n => new SavedCapture($"{n}", default, false, new(random.Next(2))))];
+            HistoryView.Merge(items, next);
+            Assert.Equal(next, items.Select(x => x.File));
+        }
+    }
 
     [Fact]
     public void Recent_lists_the_last_ten()

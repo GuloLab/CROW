@@ -379,9 +379,11 @@ Archive ZIP lue et écrite avec `System.IO.Compression` et `System.Text.Json` :
 
 Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser, ce qui contredirait la promesse locale.
 
-- **Sauvegarde automatique** : 2 s après la dernière modification, dans un fichier temporaire, puis `File.Replace`.
+- **Sauvegarde automatique** : 2 s après la dernière modification, dans un fichier temporaire, qui remplace ensuite le projet. Nouvel essai pendant 0,2 s si un autre programme, ou l'historique, lit le fichier à cet instant.
 - **Récupération** : un fichier `.open` à côté de chaque projet ouvert ; présent au démarrage, il déclenche la proposition de reprise.
 - **Bibliothèque** : les fichiers `.crow` font foi. L'index est en mémoire, avec un cache JSON reconstruisible. Plafond visé : 10 000 éléments ; au-delà, SQLite.
+- **Historique** : `Library/HistoryView` lit le dossier et le suit (`FileSystemWatcher`) tant qu'il est visible. Seules les vignettes à l'écran existent ; chacune vient de `preview.png`, lue hors du fil d'interface. Masqué ou fermé, il ne garde rien.
+- **Suppression** : vers la Corbeille de Windows, après confirmation. Un projet ouvert laisse sa place à son voisin et n'est plus enregistré.
 - **Réglages illisibles** : fichier renommé en `.bak`, valeurs par défaut, message.
 
 ## 10. Fils d'exécution et ressources

@@ -5,10 +5,16 @@ using Crow.Write;
 
 namespace Crow.Library;
 
+/// <param name="Taken">Date de la capture ; à défaut, celle du fichier.</param>
+/// <param name="Named">La date vient du nom du fichier.</param>
+/// <param name="Written">Change à chaque enregistrement.</param>
+sealed record SavedCapture(string Path, DateTime Taken, bool Named, DateTime Written);
+
 /// <summary>Projets du dossier de CROW. Les fichiers font foi : aucune liste n'est tenue à part.</summary>
 static class RecentCaptures
 {
-    const string Extension = ".crow", Marker = ".open";
+    public const string Extension = ".crow";
+    const string Marker = ".open";
     public static string MarkerOf(string path) => path + Marker;
 
     /// <summary>Nom libre pour une nouvelle capture.</summary>
@@ -23,18 +29,27 @@ static class RecentCaptures
     }
 
     /// <summary>Les dix derniers projets modifiés, du plus récent au plus ancien.</summary>
-    public static IReadOnlyList<string> List(string folder)
+    public static IReadOnlyList<string> List(string folder) => Read(folder, files => files.OrderByDescending(f => f.LastWriteTimeUtc).Take(10).Select(f => f.FullName));
+
+    /// <summary>Tous les projets, de la capture la plus récente à la plus ancienne : en annoter une ne la déplace pas.</summary>
+    public static IReadOnlyList<SavedCapture> All(string folder) => Read(folder, files => files
+        .Select(f => { var date = DateOf(f.FullName); return new SavedCapture(f.FullName, date ?? f.LastWriteTime, date is not null, f.LastWriteTimeUtc); })
+        .OrderByDescending(c => c.Taken).ThenByDescending(c => c.Path, StringComparer.OrdinalIgnoreCase));
+
+    static IReadOnlyList<T> Read<T>(string folder, Func<IEnumerable<FileInfo>, IEnumerable<T>> pick)
     {
-        try { return [.. new DirectoryInfo(folder).EnumerateFiles("*" + Extension).OrderByDescending(f => f.LastWriteTimeUtc).Take(10).Select(f => f.FullName)]; }
+        try { return [.. pick(new DirectoryInfo(folder).EnumerateFiles("*" + Extension))]; }
         catch (DirectoryNotFoundException) { return []; } // aucune capture encore
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Captures récentes", e); return []; }
     }
 
     /// <summary>Date de la capture, lue dans le nom du fichier ; le nom lui-même si l'utilisateur l'a changé.</summary>
-    public static string Title(string path)
+    public static string Title(string path) => DateOf(path)?.ToString("g", CultureInfo.CurrentCulture) ?? Path.GetFileNameWithoutExtension(path);
+
+    static DateTime? DateOf(string path)
     {
         string name = Path.GetFileNameWithoutExtension(path);
-        return name.Length >= 22 && DateTime.TryParseExact(name[..22], "'CROW_'yyyy-MM-dd'_'HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date.ToString("g", CultureInfo.CurrentCulture) : name;
+        return name.Length >= 22 && DateTime.TryParseExact(name[..22], "'CROW_'yyyy-MM-dd'_'HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
     }
 
     /// <summary>Projets ouverts lors d'un arrêt brutal. À n'appeler qu'au démarrage : efface les marqueurs et les écritures inachevées.</summary>

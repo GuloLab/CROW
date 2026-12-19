@@ -40,6 +40,15 @@ public static class ImageExporter
         return opaque;
     }
 
+    /// <summary>Glisse l'image vers une autre application, dans un fichier PNG provisoire.</summary>
+    public static void Drag(DependencyObject from, BitmapSource image, DateTime captured)
+    {
+        string folder = Path.Combine(App.TempFolder, Guid.NewGuid().ToString("N")), file = Path.Combine(folder, FileName(captured) + ".png"); // un dossier par geste : le fichier précédent peut être en cours de lecture
+        Directory.CreateDirectory(folder);
+        File.WriteAllBytes(file, Png(image));
+        if (DragDrop.DoDragDrop(from, new DataObject(DataFormats.FileDrop, new[] { file }), DragDropEffects.Copy) == DragDropEffects.None) Directory.Delete(folder, recursive: true);
+    }
+
     /// <summary>Écrit à côté puis remplace : une coupure laisse l'ancien fichier ou le nouveau, jamais un fichier tronqué.</summary>
     public static void Write(string path, byte[] content)
     {
@@ -51,7 +60,9 @@ public static class ImageExporter
                 f.Write(content);
                 f.Flush(flushToDisk: true);
             }
-            File.Move(temp, path, overwrite: true);
+            for (int tries = 0; ; tries++)
+                try { File.Move(temp, path, overwrite: true); return; }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException && tries < 10) { Thread.Sleep(20); } // lu un instant par l'historique ou un antivirus
         }
         catch
         {
