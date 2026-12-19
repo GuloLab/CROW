@@ -510,6 +510,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Étapes** : dérouler chaque critère d'acceptation Must du PRD, noter le résultat, corriger les échecs, puis cinq jours d'usage réel. Y ajouter le contraste élevé de Windows en vrai (Alt gauche+Maj gauche+Impr. écran).
 - **Vérification** : chaque critère est marqué réussi avec sa date ; aucun échec ouvert.
 - **Terminé** : validation de l'utilisateur, version 0.1.
+- **Résultat** : en cours, détail dans [RECETTE-M1](RECETTE-M1.md). 37 critères : 31 réussis et 4 acquis d'une tâche précédente, aucun échec.
+- **Reste à faire** : six essais devant l'écran (verrouillage, autorisation, Netflix, contraste élevé, écrans à 150 et 200 %, compte Windows neuf), puis cinq jours d'usage réel.
 
 ---
 
