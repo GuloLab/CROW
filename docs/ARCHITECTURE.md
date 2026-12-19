@@ -462,6 +462,7 @@ CROW/
 - **Installeur** : Inno Setup, dans `Program Files`, avec accord administrateur : le relais l'exige. CROW lui-même tourne sans droits particuliers.
 - **Signature** : aucune pour l'usage personnel ; SmartScreen peut avertir à l'installation. Certificat nécessaire avant toute diffusion.
 - **Compilation** : `installer/build.ps1`, avec Inno Setup 6. Résultat : `installer/out/CROW-<version>.exe`, 54 Mo.
+- **Habillage** : thème sombre d'Inno Setup, fond encre, `cote.png` et `coin.png` tirés de `branding/svg`. Deux bandes remplacent la barre de progression de Windows, qui n'accepte pas de couleur. En contraste élevé, la barre de Windows reste.
 - **Mise à jour** : nouvelle installation par-dessus. Aucune vérification en ligne. L'installeur signale `Local\CROW.Quit` : CROW s'arrête comme par « Quitter », éditeurs enregistrés.
 - **Fichiers `.crow`** : associés à CROW. Si CROW tourne déjà, la seconde instance lui donne le chemin par un canal nommé réservé au même utilisateur (`OpenRequests`), puis s'arrête.
 - **Désinstallation** : retire le relais, sa tâche planifiée et le lancement au démarrage, demande s'il faut conserver la bibliothèque (oui par défaut).

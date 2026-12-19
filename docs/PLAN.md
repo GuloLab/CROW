@@ -443,7 +443,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Terminé** : définition commune.
 - **Résultat** : sur ce poste, en 26H2. Installation en 5 s, 276 fichiers ; relais lancé avec ses droits administrateur, CROW avec des droits ordinaires. Projet ouvert par double-clic. Mise à jour par-dessus avec un éditeur ouvert : CROW fermé, annotation gardée. Désinstallation avec CROW ouvert : fichiers, relais, tâche, association et lancement au démarrage retirés, capture et réglages gardés, `Impr. écran` ouvre l'Outil Capture. Version installée réinstallée pour l'usage courant.
 - **Écart** : CROW accepte maintenant un projet au lancement, ce que l'association demandait. Le lancement au démarrage ne se choisit que dans CROW ; l'installeur corrige seulement son chemin. Le relais n'est installé que pour l'utilisateur qui installe. `installer/relay.ps1` est supprimé. L'essai a montré un délai d'ouverture du sélecteur de 202 à 215 ms, pour 200 permis : ramené à 151 ms (ARCH § 10, SPIKES).
-- **Reste à faire** : réinstaller la version corrigée, essai sur un compte Windows neuf, réponse « Oui » à l'effacement des captures, disparition du dossier vide à la désinstallation (corrigé après l'essai). Au plus tard à la recette (T-120).
+- **Reste à faire** : essai sur un compte Windows neuf, au plus tard à la recette (T-120). Réponse « Oui » et dossier vide vérifiés avec T-125.
 
 ### [x] T-122 — Sélecteur : repères, crochets et loupe
 - **Objectif** : viser et tracer sans hésiter, sur tout fond.
@@ -496,6 +496,10 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Étapes** : accueil et fin avec panneau ambre, fond encre, barre ambre à l'installation et à la désinstallation.
 - **Vérification** : cycle complet de T-119 refait, images nettes de 100 à 200 %.
 - **Terminé** : définition commune.
+- **Résultat** : les six écrans photographiés avec une variante sans droits administrateur, tirée du vrai script ([image](maquettes/4-installeur-realise.png)). Installation et désinstallation silencieuses réussies avec la même variante, données conservées. Images de 430 × 824 et 248 × 248 : plus grandes que leur place à 200 %.
+- **Écart** : la fin n'invite plus à appuyer tout de suite sur `Impr. écran`, que CROW ne prend qu'avec l'accord donné au premier lancement. Boutons, case et icônes de question restent ceux de Windows, bleutés.
+- **Cycle réel** : mise à jour avec un éditeur ouvert (6 s), annotation gardée, lancement au démarrage corrigé avec `--startup` ; désinstallation avec CROW ouvert et réponse « Oui » : programme, relais, tâche, association, démarrage et données retirés, aucun dossier vide ; réinstallation, CROW ouvert avec des droits ordinaires.
+- **Reste à faire** : contraste élevé et écrans à 150 et 200 %, au plus tard à la recette (T-120).
 
 ### [ ] T-120 — Recette de M1
 - **Objectif** : démontrer le critère de sortie.

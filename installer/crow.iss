@@ -16,6 +16,9 @@ DefaultDirName={autopf}\CROW
 DisableDirPage=yes
 UsePreviousAppDir=no
 DisableProgramGroupPage=yes
+; Un seul clic : l'accueil porte le bouton « Installer ».
+DisableWelcomePage=no
+DisableReadyPage=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -26,7 +29,12 @@ UsedUserAreasWarning=no
 SetupIconFile=..\branding\crow.ico
 UninstallDisplayIcon={app}\Crow.exe
 UninstallDisplayName=CROW
-WizardStyle=modern
+; Couleurs de branding/charte.html. En contraste élevé, Windows garde les siennes.
+WizardStyle=modern dark includetitlebar hidebevels
+WizardBackColor=#15181E
+WizardImageFile=cote.png
+WizardSmallImageFile=coin.png
+WizardSmallImageBackColor=#15181E
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir=out
@@ -35,7 +43,17 @@ OutputBaseFilename=CROW-{#Version}
 [Languages]
 Name: fr; MessagesFile: compiler:Languages\French.isl
 
+[Messages]
+fr.WelcomeLabel1=CROW {#Version}
+fr.WelcomeLabel2=Capturez une zone, une fenêtre ou un écran, annotez l'image et collez-la où vous voulez.%n%nSi CROW est ouvert, il sera fermé et vos captures en cours seront enregistrées.
+fr.ClickNext=
+fr.FinishedHeadingLabel=CROW est installé
+fr.FinishedLabel=CROW se place près de l'horloge, dans la barre des tâches.%n%nAu premier lancement, il vous propose de capturer avec la touche Impr. écran.
+fr.FinishedLabelNoIcons=CROW se place près de l'horloge, dans la barre des tâches.%n%nAu premier lancement, il vous propose de capturer avec la touche Impr. écran.
+fr.ClickFinish=
+
 [CustomMessages]
+fr.Open=Ouvrir CROW
 fr.StillRunning=CROW est encore ouvert. Fermez-le depuis son icône, près de l'horloge, puis réessayez.
 fr.DeleteData=Supprimer aussi vos captures enregistrées et vos réglages ?%n%nNon : ils restent dans votre profil et seront repris si vous réinstallez CROW.
 fr.Project=Projet CROW
@@ -64,7 +82,7 @@ Type: dirifempty; Name: {app}
 
 [Run]
 ; Par l'Explorateur : runasoriginaluser laisserait à CROW les droits administrateur d'un installeur lancé « en tant qu'administrateur ».
-Filename: {win}\explorer.exe; Parameters: """{app}\Crow.exe"""; Description: {cm:LaunchProgram,CROW}; Flags: postinstall nowait skipifsilent
+Filename: {win}\explorer.exe; Parameters: """{app}\Crow.exe"""; Description: {cm:Open}; Flags: postinstall nowait skipifsilent
 
 [Code]
 const
@@ -145,6 +163,61 @@ begin
   Tasks.RegisterTask('{#Task}', Xml, 6, '', '', 3).Run('');
 end;
 
+var
+  Bar, Back: TBitmapImage;
+
+function Band(Gauge: TNewProgressBar; Width: Integer; Color: TColor): TBitmapImage;
+var
+  Pixel: TRect;
+begin
+  Result := TBitmapImage.Create(Gauge.Owner);
+  Result.Parent := Gauge.Parent;
+  Result.SetBounds(Gauge.Left, Gauge.Top, Width, ScaleY(8));
+  Result.Stretch := True;
+  Pixel.Right := 1;
+  Pixel.Bottom := 1;
+  Result.Bitmap.Width := 1;
+  Result.Bitmap.Height := 1;
+  Result.Bitmap.Canvas.Brush.Color := Color;
+  Result.Bitmap.Canvas.FillRect(Pixel);
+end;
+
+// La barre de Windows n'accepte pas de couleur : deux bandes la remplacent.
+procedure Amber(Gauge: TNewProgressBar);
+begin
+  if HighContrastActive then exit;
+  Back := Band(Gauge, Gauge.Width, $3C322E);
+  Bar := Band(Gauge, 0, $00B0FF); // bleu, vert, rouge
+  Gauge.Visible := False;
+end;
+
+procedure Fill(Done, Total: Integer);
+begin
+  if (Bar <> nil) and (Total > 0) then Bar.Width := Round(1.0 * Back.Width * Done / Total);
+end;
+
+procedure InitializeWizard;
+begin
+  Amber(WizardForm.ProgressGauge);
+  WizardForm.FilenameLabel.Visible := False;
+end;
+
+procedure InitializeUninstallProgressForm;
+begin
+  Amber(UninstallProgressForm.ProgressBar);
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = wpWelcome then WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
+end;
+
+procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
+begin
+  if Bar <> nil then Back.Width := WizardForm.ProgressGauge.Width;
+  Fill(CurProgress, MaxProgress);
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   if CloseCrow then StopRelay(False) else Result := CustomMessage('StillRunning');
@@ -161,9 +234,13 @@ var
 begin
   Data := ExpandConstant('{localappdata}\CROW');
   if CurUninstallStep = usUninstall then begin
+    Fill(1, 3);
+    UninstallProgressForm.Update;
     while not CloseCrow do
       if SuppressibleMsgBox(CustomMessage('StillRunning'), mbError, MB_RETRYCANCEL, IDCANCEL) = IDCANCEL then Abort;
     StopRelay(True);
+    Fill(2, 3);
+    UninstallProgressForm.Update;
   end
   else if (CurUninstallStep = usPostUninstall) and DirExists(Data) then begin
     if SuppressibleMsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
