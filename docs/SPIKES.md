@@ -289,5 +289,5 @@ Application en Release, 19/12/2026, Windows 11 24H2 (26100.9711), trois écrans 
 
 **Réserves**
 - Contraste élevé essayé avec les styles correspondants de WPF, sans changer le réglage de Windows : à voir une fois en vrai à la recette (T-120).
-- NFR-01 a 11 ms de marge. Trois écrans plus grands la dépasseraient peut-être.
-- Mesures à refaire après la mise à jour 26H2.
+- Refait après la mise à jour 26H2 (26300.10251) : délai p95 176 ms, puis 202 à 215 ms une heure plus tard, au-dessus du seuil, sans cause trouvée.
+- Corrigé en T-119 (ARCH § 10) : p95 151 ms sur 20 essais, contre 205 pour l'ancienne version mesurée juste après. Mémoire 97 Mo, aucune connexion. Le premier appui après le lancement de la version de développement prend encore environ 200 ms.

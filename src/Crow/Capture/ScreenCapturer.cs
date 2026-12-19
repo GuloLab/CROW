@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Crow.Shell;
@@ -13,13 +14,14 @@ using WinRT;
 
 namespace Crow.Capture;
 
-/// <summary>Fige les écrans par Windows.Graphics.Capture, avec BitBlt en repli. Garde le périphérique graphique entre deux captures.</summary>
+/// <summary>Fige les écrans par Windows.Graphics.Capture, avec BitBlt en repli. Garde le périphérique graphique et les écrans ouverts entre deux captures.</summary>
 public sealed unsafe class ScreenCapturer : IDisposable
 {
     static readonly TimeSpan FirstFrame = TimeSpan.FromSeconds(1);
     readonly Lock gate = new();
     ID3D11Device? device;
     IDirect3DDevice? winrtDevice;
+    readonly ConcurrentDictionary<(nint, PixelRect), GraphicsCaptureItem> items = []; // les obtenir prend environ 35 ms (NFR-01)
 
     /// <summary>Crée le périphérique et prépare une session par écran, sans prendre d'image : le premier appui en est raccourci (P-02).</summary>
     public void Prepare()
@@ -29,7 +31,7 @@ public sealed unsafe class ScreenCapturer : IDisposable
             EnsureDevice();
             Parallel.ForEach(Displays.All(), d =>
             {
-                var item = ItemFor(d.Handle);
+                var item = items.GetOrAdd(KeyOf(d), _ => ItemFor(d.Handle));
                 using var pool = Direct3D11CaptureFramePool.CreateFreeThreaded(winrtDevice!, d.IsHdr ? DirectXPixelFormat.R16G16B16A16Float : DirectXPixelFormat.B8G8R8A8UIntNormalized, 1, item.Size);
                 using var session = pool.CreateCaptureSession(item);
             });
@@ -38,10 +40,11 @@ public sealed unsafe class ScreenCapturer : IDisposable
 
     /// <summary>Fige tous les écrans. Peut être appelé de tout fil ; bloque jusqu'à la dernière image.</summary>
     /// <exception cref="Win32Exception">Windows refuse toute capture, par exemple session verrouillée.</exception>
-    public FrozenDesktop Freeze() => Freeze(Displays.All());
+    /// <param name="forDisplay">Prépare aussi les images du sélecteur, chaque écran sans attendre les autres.</param>
+    public FrozenDesktop Freeze(bool forDisplay = false) => Freeze(Displays.All(), forDisplay);
 
     /// <summary>Un écran débranché depuis sa lecture est absent du résultat.</summary>
-    public FrozenDesktop Freeze(IReadOnlyList<Display> displays)
+    public FrozenDesktop Freeze(IReadOnlyList<Display> displays, bool forDisplay = false)
     {
         lock (gate)
         {
@@ -49,11 +52,12 @@ public sealed unsafe class ScreenCapturer : IDisposable
             try { EnsureDevice(); }
             catch (Exception e) { graphics = e; Log.Error("Périphérique graphique", e); }
 
+            foreach (var gone in items.Keys.Except(displays.Select(KeyOf))) items.TryRemove(gone, out _);
             var frozen = new FrozenScreen?[displays.Count];
             var errors = new Exception?[displays.Count];
             Parallel.For(0, frozen.Length, i =>
             {
-                try { frozen[i] = Freeze(displays[i], useWgc: graphics is null); }
+                try { frozen[i] = Freeze(displays[i], useWgc: graphics is null); if (forDisplay) frozen[i]?.PrepareImages(); }
                 catch (Exception e) { errors[i] = e; Log.Error($"Capture de l'écran {i + 1} sur {frozen.Length}", e); }
             });
             device?.ImmediateContext.Flush(); // sans quoi les textures libérées restent en mémoire jusqu'à la capture suivante
@@ -93,18 +97,36 @@ public sealed unsafe class ScreenCapturer : IDisposable
     void DropDevice()
     {
         winrtDevice?.Dispose(); winrtDevice = null;
+        Trim();
+        device?.Dispose(); device = null;
+    }
+
+    // Sans cela, le pilote garde environ 80 Mo de tampons, même après l'abandon du périphérique (NFR-02).
+    void Trim()
+    {
         if (device is null) return;
-        // Sans cela, le pilote garde environ 80 Mo de tampons même après l'abandon du périphérique (NFR-02).
         device.ImmediateContext.ClearState();
         device.ImmediateContext.Flush();
-        using (var dxgi = device.QueryInterface<IDXGIDevice3>()) dxgi.Trim();
-        device.Dispose(); device = null;
+        using var dxgi = device.QueryInterface<IDXGIDevice3>();
+        dxgi.Trim();
     }
+
+    static (nint, PixelRect) KeyOf(Display d) => (d.Handle, d.Bounds);
 
     void Wgc(FrozenScreen screen)
     {
-        var (bounds, hdr) = (screen.Display.Bounds, screen.Display.IsHdr);
+        var key = KeyOf(screen.Display);
+        if (items.TryGetValue(key, out var known))
+            try { Wgc(screen, known); return; }
+            catch (Exception e) { items.TryRemove(key, out _); Log.Error("Écran gardé devenu inutilisable, redemandé", e); }
         var item = ItemFor(screen.Display.Handle);
+        Wgc(screen, item);
+        items[key] = item;
+    }
+
+    void Wgc(FrozenScreen screen, GraphicsCaptureItem item)
+    {
+        var (bounds, hdr) = (screen.Display.Bounds, screen.Display.IsHdr);
         using var pool = Direct3D11CaptureFramePool.CreateFreeThreaded(winrtDevice!, hdr ? DirectXPixelFormat.R16G16B16A16Float : DirectXPixelFormat.B8G8R8A8UIntNormalized, 1, item.Size);
         using var session = pool.CreateCaptureSession(item);
         session.IsCursorCaptureEnabled = false;
@@ -169,13 +191,16 @@ public sealed unsafe class ScreenCapturer : IDisposable
 
     static ID3D11Texture2D TextureOf(IDirect3DSurface surface) => new(surface.As<IDirect3DDxgiInterfaceAccess>().GetInterface(typeof(ID3D11Texture2D).GUID));
 
-    /// <summary>Rend le périphérique graphique ; la capture suivante le recrée.</summary>
+    /// <summary>Rend la mémoire graphique et garde le périphérique : le recréer ralentirait la capture suivante d'environ 18 ms.</summary>
     public void Release()
     {
-        lock (gate) DropDevice();
+        lock (gate) Trim();
     }
 
-    public void Dispose() => Release();
+    public void Dispose()
+    {
+        lock (gate) { items.Clear(); DropDevice(); }
+    }
 
     [ComImport, Guid("3628E81B-3CAC-4C60-B7F4-23CE0E0C3356"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IGraphicsCaptureItemInterop

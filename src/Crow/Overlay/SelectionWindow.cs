@@ -18,11 +18,10 @@ namespace Crow.Overlay;
 sealed unsafe class SelectionWindow : Window
 {
     static readonly Brush Amber = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0xB0, 0x00))); // charte : Ambre
-    static readonly Brush Veil = Frozen(new SolidColorBrush(Color.FromArgb(0x80, 0x15, 0x18, 0x1E))); // charte : Encre, à moitié
     readonly SelectionSession session;
     readonly HWND handle;
-    readonly Image image = new() { Stretch = Stretch.Fill };
-    readonly RectangleGeometry hole = new();
+    readonly RectangleGeometry hole = new(Rect.Empty);
+    readonly Image image = new() { Stretch = Stretch.Fill }, veiled = new() { Stretch = Stretch.Fill }; // l'image claire ne se voit que dans la zone
     readonly Rectangle frame = new() { Stroke = Amber, StrokeThickness = 1, Visibility = Visibility.Collapsed };
     readonly Magnifier magnifier = new(Amber);
     readonly SelectionToolbar toolbar;
@@ -38,11 +37,14 @@ sealed unsafe class SelectionWindow : Window
         Title = Strings.SelectorTitle; // lu par les lecteurs d'écran
         Background = Brushes.Black;
         Cursor = Cursors.Cross;
-        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor); // aucun lissage : pixels exacts à 150 %
-        var veil = new Path { Fill = Veil, Data = new GeometryGroup { FillRule = FillRule.EvenOdd, Children = { new RectangleGeometry(new(0, 0, 1e5, 1e5)), hole } } };
-        RenderOptions.SetEdgeMode(veil, EdgeMode.Aliased);
+        foreach (var i in new[] { veiled, image })
+        {
+            RenderOptions.SetBitmapScalingMode(i, BitmapScalingMode.NearestNeighbor); // aucun lissage : pixels exacts à 150 %
+            RenderOptions.SetEdgeMode(i, EdgeMode.Aliased);
+        }
+        image.Clip = hole;
         RenderOptions.SetEdgeMode(frame, EdgeMode.Aliased);
-        Content = new Canvas { Children = { image, veil, frame, toolbar, magnifier }, ClipToBounds = true };
+        Content = new Canvas { Children = { veiled, image, frame, toolbar, magnifier }, ClipToBounds = true };
         handle = (HWND)new WindowInteropHelper(this).EnsureHandle();
         HwndSource.FromHwnd(handle)!.CompositionTarget.RenderMode = RenderMode.SoftwareOnly; // aussi quand un éditeur est ouvert : une fenêtre cachée garderait ses tampons graphiques
 
@@ -65,8 +67,8 @@ sealed unsafe class SelectionWindow : Window
     {
         display = screen.Display;
         var b = display.Bounds;
-        image.Source = screen.Image;
-        (image.Width, image.Height) = (b.Width / display.Scale, b.Height / display.Scale);
+        (veiled.Source, image.Source) = (screen.Veiled, screen.Image);
+        (veiled.Width, veiled.Height) = (image.Width, image.Height) = (b.Width / display.Scale, b.Height / display.Scale);
         // Deux fois : changer d'écran peut changer l'échelle, et WPF redimensionne alors la fenêtre.
         for (int i = 0; i < 2; i++) PInvoke.SetWindowPos(handle, AboveAll, b.X, b.Y, b.Width, b.Height, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
         Show();
@@ -77,7 +79,7 @@ sealed unsafe class SelectionWindow : Window
     {
         if (IsMouseCaptured) ReleaseMouseCapture();
         Hide();
-        image.Source = null;
+        veiled.Source = image.Source = null;
         (hole.Rect, frame.Visibility, magnifier.Visibility, toolbar.Visibility) = (Rect.Empty, Visibility.Collapsed, Visibility.Collapsed, Visibility.Collapsed); // rien de l'ancienne zone à l'ouverture suivante
         if (display is { Bounds: var b }) PInvoke.SetWindowPos(handle, AboveAll, b.X, b.Y, 1, 1, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
     }

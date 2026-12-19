@@ -25,7 +25,7 @@ public partial class App : Application
     static readonly string LibraryFolder = Path.Combine(Folder, "Library");
     static readonly string SettingsPath = Path.Combine(Folder, "settings.json");
 
-    EventWaitHandle? showSettings;
+    EventWaitHandle? showSettings, quit;
     TrayIcon? tray;
     HotkeyService? hotkeys;
     SettingsWindow? settingsWindow;
@@ -45,10 +45,12 @@ public partial class App : Application
         if (!first)
         {
             PInvoke.AllowSetForegroundWindow(PInvoke.ASFW_ANY);
-            showSettings?.Set();
+            if (e.Args is [{ Length: > 0 } file]) OpenRequests.Send(Path.GetFullPath(file)); // double-clic sur un projet
+            else showSettings?.Set();
             Shutdown();
             return;
         }
+        quit = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\CROW.Quit"); // signalé par l'installeur, qui remplace ou retire les fichiers
 
         Log.Start(LogFolder);
         DispatcherUnhandledException += (_, x) =>
@@ -77,6 +79,8 @@ public partial class App : Application
         selector = new SelectionSession(Edit);
         selector.Prepare();
         ThreadPool.RegisterWaitForSingleObject(showSettings!, (_, _) => Dispatcher.BeginInvoke(() => ShowSettings()), null, Timeout.Infinite, executeOnlyOnce: false);
+        ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => Dispatcher.BeginInvoke(() => Shutdown()), null, Timeout.Infinite, executeOnlyOnce: true);
+        OpenRequests.Listen(path => Dispatcher.BeginInvoke(() => OpenProject(path)));
         hotkeys = new HotkeyService(action => { if (action == HotkeyAction.Capture) firstRun?.Received(); Run(action); });
         foreach (var action in Enum.GetValues<HotkeyAction>())
             if (Settings.HotkeyOf(action) is { } hotkey && hotkeys.Set(action, hotkey) is var result and not HotkeyResult.Ok)
@@ -86,6 +90,7 @@ public partial class App : Application
             }
         if (state != SettingsState.Ok) tray.Notify(Strings.SettingsResetTitle, state == SettingsState.Reset ? Strings.SettingsResetText : Strings.SettingsLockedText);
         if (RecentCaptures.Interrupted(LibraryFolder) is { Count: > 0 } lost) Dispatcher.BeginInvoke(() => Recover(lost));
+        if (e.Args is [{ Length: > 0 } project]) OpenProject(Path.GetFullPath(project));
         if (Settings.FirstRunDone) return;
         firstRun = new FirstRunWindow(hotkeys, () => ShowSettings(hotkeysPage: true));
         firstRun.Closed += (_, _) => firstRun = null;

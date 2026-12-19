@@ -41,15 +41,13 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected) : IDi
         {
             var watch = Stopwatch.StartNew();
             previous = PInvoke.GetForegroundWindow();
-            (visible, desktop) = await Task.Run(() =>
-            {
-                var (windows, frozen) = (WindowSnapshot.Take(), capturer.Freeze());
-                if (!last) Parallel.ForEach(frozen.Screens, s => _ = s.Image); // ici plutôt que sur le fil d'interface, un écran après l'autre
-                return (windows, frozen);
-            });
+            var windowsNow = Task.Run(WindowSnapshot.Take);
+            desktop = await Task.Run(() => capturer.Freeze(forDisplay: !last));
+            visible = await windowsNow;
             long frozen = watch.ElapsedMilliseconds;
             if (last && LastZone is { } zone) { Finish(zone); return; }
             hint = last ? NoLastZone : Strings.SelectorHint;
+            if (last) foreach (var screen in desktop.Screens) screen.PrepareImages();
             foreach (var screen in desktop.Screens) WindowFor(screen.Display.Name).Open(screen);
             PInvoke.GetCursorPos(out var mouse);
             cursor = new SelectionCursor([.. desktop.Screens.Select(s => s.Display.Bounds)], (mouse.X, mouse.Y), Under);
@@ -161,8 +159,7 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected) : IDi
         desktop?.Dispose();
         desktop = null;
         busy = false;
-        // Au repos, le périphérique graphique et les images d'affichage pèseraient environ 170 Mo de plus (NFR-02) ;
-        // recréer le périphérique ne coûte qu'une dizaine de millisecondes à l'appui suivant.
+        // Au repos, la mémoire graphique et les images d'affichage pèseraient environ 170 Mo de plus (NFR-02).
         Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
         {
             if (busy) return;

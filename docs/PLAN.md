@@ -439,6 +439,9 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   3. Désinstallation : fermeture de l'instance, retrait du relais, de sa tâche et du démarrage automatique, question sur la bibliothèque.
 - **Vérification** : sur un compte Windows neuf, installer, capturer, désinstaller ; `Impr. écran` ouvre de nouveau l'Outil Capture ; bibliothèque conservée par défaut.
 - **Terminé** : définition commune.
+- **Résultat** : sur ce poste, en 26H2. Installation en 5 s, 276 fichiers ; relais lancé avec ses droits administrateur, CROW avec des droits ordinaires. Projet ouvert par double-clic. Mise à jour par-dessus avec un éditeur ouvert : CROW fermé, annotation gardée. Désinstallation avec CROW ouvert : fichiers, relais, tâche, association et lancement au démarrage retirés, capture et réglages gardés, `Impr. écran` ouvre l'Outil Capture. Version installée réinstallée pour l'usage courant.
+- **Écart** : CROW accepte maintenant un projet au lancement, ce que l'association demandait. Le lancement au démarrage ne se choisit que dans CROW ; l'installeur corrige seulement son chemin. Le relais n'est installé que pour l'utilisateur qui installe. `installer/relay.ps1` est supprimé. L'essai a montré un délai d'ouverture du sélecteur de 202 à 215 ms, pour 200 permis : ramené à 151 ms (ARCH § 10, SPIKES).
+- **Reste à faire** : réinstaller la version corrigée, essai sur un compte Windows neuf, réponse « Oui » à l'effacement des captures, disparition du dossier vide à la désinstallation (corrigé après l'essai). Au plus tard à la recette (T-120).
 
 ### [ ] T-120 — Recette de M1
 - **Objectif** : démontrer le critère de sortie.

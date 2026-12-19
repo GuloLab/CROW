@@ -488,3 +488,6 @@ $RECYCLE.BIN/
 
 # Sorties des prototypes
 spikes/*/out/
+
+# Installeur compilé
+installer/out/

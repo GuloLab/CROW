@@ -399,11 +399,16 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
 - L'image figée de trois écrans (2560 × 1440, 3440 × 1440, 2560 × 1440) pèse environ 49 Mo en 32 bits. Elle est libérée à la fermeture du sélecteur.
 - À la fermeture aussi, chaque fenêtre de sélection perd son image et passe à 1 × 1 pixel.
 - Les pixels figés sont en mémoire native (`FrozenScreen`), rendue dès la fermeture du sélecteur sans attendre le ramasse-miettes. Une image WPF n'est créée que pour l'affichage et pour la zone découpée.
-- Quand le sélecteur est fermé et l'application inactive, le périphérique graphique est rendu et le ramasse-miettes forcé : les images WPF ne rendent leur mémoire native qu'à leur finalisation. L'appui suivant recrée le périphérique pour environ 10 ms.
+- Quand le sélecteur est fermé et l'application inactive, la mémoire graphique est rendue (`IDXGIDevice3::Trim`) et le ramasse-miettes forcé : les images WPF ne rendent leur mémoire native qu'à leur finalisation. Le périphérique, lui, est gardé.
+- Délai d'ouverture (NFR-01), 205 ms au 95ᵉ centile avant ces choix, 151 après, sur le même poste et au même moment :
+  - les `GraphicsCaptureItem` des écrans sont gardés d'une capture à l'autre, environ 35 ms gagnées. Un écran déplacé ou redimensionné est redemandé, un échec aussi ;
+  - le périphérique est gardé, environ 18 ms ;
+  - le voile est une seconde image, assombrie en parallèle dès la capture, et non un calque dessiné par WPF ;
+  - la liste des fenêtres est lue pendant la capture.
 - Mémoire au repos (NFR-02), 471 Mo avant T-118, 97 après. Quatre causes, chacune mesurée :
   - les tampons du rendu accéléré de WPF, environ 250 Mo. Le sélecteur est dessiné par le processeur, ce qui ajoute environ 25 ms à son ouverture ; le cadre suit la souris aussi vite. Le rendu accéléré n'est actif que tant qu'un éditeur est ouvert ;
   - ceux que WPF garde après le dernier éditeur, environ 30 Mo : une fenêtre hors de l'écran provoque l'affichage qui les rend ;
-  - ceux que le pilote garde après l'abandon du périphérique de capture, environ 80 Mo : `IDXGIDevice3::Trim` les rend ;
+  - ceux que le pilote garde après une capture, même périphérique abandonné, environ 80 Mo : `IDXGIDevice3::Trim` les rend ;
   - une image par copie dans le presse-papiers, jamais libérée par `DataObject.SetImage` : CROW dépose lui-même un DIB.
 - Perte du périphérique pendant un enregistrement : finalisation du fichier, message, pas de reprise automatique.
 
@@ -423,7 +428,7 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
 | Hook clavier perçu comme un espion, ou détourné | Seule `Impr. écran` est examinée ; aucune touche conservée ; code isolé dans un seul fichier |
 | Relais administrateur détourné pour obtenir des droits | Aucune entrée hors des combinaisons autorisées, code natif, dossier protégé en écriture ; s'il est compromis par un bogue, le § 5 borne ce qu'il sait faire |
 | Programme ordinaire se faisant passer pour CROW auprès du relais (fenêtre du même nom, mutex pris d'avance) | Il ne reçoit qu'un numéro de combinaison et le droit de passer au premier plan ; au pire `Impr. écran` cesse de marcher. Accepté (revue T-121) |
-| Relais remplacé avant son installation | Le script de développement `installer/relay.ps1` copie le relais depuis le dépôt, modifiable sans droits : à n'utiliser que sur le poste de développement. L'installeur, qui embarque le relais compilé, le remplace (T-119) |
+| Relais remplacé par un autre programme | Posé par l'installeur dans `Program Files`, modifiable en administrateur seulement ; dossier d'installation imposé |
 | Enregistrement à l'insu de l'utilisateur | Indicateur permanent, pas de démarrage sans action |
 | Fichier `.crow` piégé | Contrôles du § 9.1, aucun code ni chemin dans le format |
 | Fuite réseau | Aucun code réseau (NFR-08) |
@@ -451,7 +456,9 @@ CROW/
 - **Publication** : `win-x64`, autonome, ReadyToRun (premier appui plus court, P-02), sans élagage (non pris en charge par WPF, à vérifier pour .NET 10).
 - **Installeur** : Inno Setup, dans `Program Files`, avec accord administrateur : le relais l'exige. CROW lui-même tourne sans droits particuliers.
 - **Signature** : aucune pour l'usage personnel ; SmartScreen peut avertir à l'installation. Certificat nécessaire avant toute diffusion.
-- **Mise à jour** : nouvelle installation par-dessus. Aucune vérification en ligne.
+- **Compilation** : `installer/build.ps1`, avec Inno Setup 6. Résultat : `installer/out/CROW-<version>.exe`, 54 Mo.
+- **Mise à jour** : nouvelle installation par-dessus. Aucune vérification en ligne. L'installeur signale `Local\CROW.Quit` : CROW s'arrête comme par « Quitter », éditeurs enregistrés.
+- **Fichiers `.crow`** : associés à CROW. Si CROW tourne déjà, la seconde instance lui donne le chemin par un canal nommé réservé au même utilisateur (`OpenRequests`), puis s'arrête.
 - **Désinstallation** : retire le relais, sa tâche planifiée et le lancement au démarrage, demande s'il faut conserver la bibliothèque (oui par défaut).
 
 ## 14. Décisions

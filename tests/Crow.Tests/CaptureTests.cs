@@ -108,4 +108,13 @@ public class CaptureTests
         Assert.Equal((255, 255, 255), Sdr(1, float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity));
         Assert.Equal((0, 255, 0), Sdr(1, float.NaN, 2, float.NegativeInfinity));
     }
+
+    [Fact]
+    public void Veil_is_half_ink_on_every_pixel()
+    {
+        uint[] from = [.. Enumerable.Range(0, 37).Select(i => (uint)(i * 0x070503 + i * 0x01000000))], to = new uint[37]; // plus long qu'un vecteur, et pas un multiple
+        FrozenScreen.Veil(from, to);
+        for (int i = 0; i < 37; i++)
+            for (int s = 0; s < 24; s += 8) Assert.InRange((int)(to[i] >> s & 255) - ((from[i] >> s & 255) + (0x15181Eu >> s & 255)) / 2.0, -1, 0);
+    }
 }
