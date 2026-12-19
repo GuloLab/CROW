@@ -95,7 +95,7 @@ sealed class TrayIcon : IDisposable
         told = clicked;
         var data = Data(NOTIFY_ICON_DATA_FLAGS.NIF_INFO);
         data.szInfoTitle = title;
-        data.szInfo = text;
+        data.szInfo = text.Length < 256 ? text : text[..254] + "…"; // limite de Windows
         PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, data);
     }
 

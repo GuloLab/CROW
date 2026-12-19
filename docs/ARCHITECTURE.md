@@ -280,11 +280,13 @@ L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documen
 | Découpe | Source Reader vers Sink Writer avec réencodage, précis à l'image |
 | GIF | Encodeur WIC avec délais et boucle ; cadence réduite à 10 ou 15 images/s |
 
-**Arrêt brutal (REC-06).** Écriture en MP4 fragmenté (`MFTranscodeContainerType_FMPEG4`) : après un processus tué à 5 minutes, les 18 000 images sont relues, alors qu'un MP4 classique est illisible (P-05). La durée annoncée par un fichier fragmenté est fausse ; à l'arrêt comme à la récupération, les flux sont recopiés sans réencodage dans un MP4 classique. L'original n'est supprimé qu'après relecture de la copie ; si la place manque, il est gardé tel quel.
+**Arrêt brutal (REC-06).** Écriture en MP4 fragmenté (`MFTranscodeContainerType_FMPEG4`) : après un processus tué à 5 minutes, les 18 000 images sont relues, alors qu'un MP4 classique est illisible (P-05). La durée annoncée par un fichier fragmenté est fausse ; à l'arrêt comme à la récupération, les flux sont recopiés sans réencodage dans un MP4 classique. La copie ne prend le nom final qu'une fois relue, et l'original n'est supprimé qu'ensuite. Si la place manque, l'original bien fermé prend le nom final, avec une durée annoncée environ 1 s trop courte ; mal fermé, il reste en `.part.mp4`.
+
+**Reprise au démarrage.** Les `.part.mp4` de `Vidéos\CROW` sont remis en état en arrière-plan, sans question, puis un message le dit. Une coupure de courant peut laisser des zéros à la fin du fichier, que Windows refuse alors de lire : le fichier est coupé avant le dernier fragment entamé. Une vidéo sans image est effacée, une vidéo illisible est gardée sous le nom `_abîmée` et n'est plus essayée, et une vidéo inaccessible ou sans place pour sa copie attend le démarrage suivant.
 
 **Images.** Un `IMFMediaBuffer` neuf par image, seules les textures sont réutilisées : sinon l'encodeur logiciel reçoit l'image précédente. Aucune image B (`CODECAPI_AVEncMPVDefaultBPictureCount = 0`) : elles retardent la vidéo de 33 ms. `MinUpdateInterval` à 60 % de la durée d'une image, soit 10 ms pour 60 images/s. L'heure de chaque image vient d'une minuterie de haute précision (`CREATE_WAITABLE_TIMER_HIGH_RESOLUTION`) : les autres se relâchent quand aucune fenêtre de CROW n'est visible.
 
-**Disque plein.** Espace libre contrôlé toutes les 5 s ; arrêt propre sous 500 Mo.
+**Disque plein.** Espace libre contrôlé chaque seconde, hors du fil de la vidéo ; départ refusé et arrêt propre sous 500 Mo. La copie finale ne passe pas sous cette réserve.
 
 **File d'attente.** Douze textures au plus en cours d'encodage, nombre utilisé sans perte par P-05. Si aucune n'est libre, l'image est abandonnée et comptée (NFR-03) ; le son n'est jamais abandonné.
 

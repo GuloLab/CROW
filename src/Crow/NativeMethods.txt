@@ -28,6 +28,7 @@ GetCurrentThreadId
 GetCursorInfo
 GetCursorPos
 GetDC
+GetDiskFreeSpaceEx
 GetDisplayConfigBufferSizes
 GetDpiForMonitor
 GetDpiForWindow

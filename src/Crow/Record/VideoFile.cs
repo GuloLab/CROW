@@ -164,7 +164,7 @@ sealed unsafe class VideoFile : IDisposable
     }
 
     /// <summary>Recopie sans réencoder dans un MP4 ordinaire : la durée annoncée devient juste. La copie est comparée à l'original.</summary>
-    /// <exception cref="IOException">Copie incomplète.</exception>
+    /// <exception cref="InvalidDataException">Copie incomplète.</exception>
     public static void Remux(string from, string to)
     {
         using (var reader = Mf.Reader(from))
@@ -180,7 +180,15 @@ sealed unsafe class VideoFile : IDisposable
             foreach (var (stream, sample) in Samples(reader, count)) writer.WriteSample(stream, sample);
             writer.Finalize();
         }
-        if (!Measure(from).Zip(Measure(to)).All(p => p.First.Count == p.Second.Count && Math.Abs(p.First.End - p.Second.End) <= 100_000)) throw new IOException("Copie incomplète."); // 10 ms : les durées sont arrondies
+        if (!Same(from, to)) throw new InvalidDataException("Copie incomplète.");
+    }
+
+    /// <summary>Mêmes pistes, avec autant d'échantillons et la même fin. Une piste encore vide au moment d'un arrêt brutal n'est pas recopiée.</summary>
+    internal static bool Same(string one, string other)
+    {
+        static (int Count, long End)[] Filled(string path) => [.. Measure(path).Where(t => t.Count > 0)];
+        var (a, b) = (Filled(one), Filled(other));
+        return a.Length == b.Length && a.Zip(b).All(p => p.First.Count == p.Second.Count && Math.Abs(p.First.End - p.Second.End) <= 100_000); // 10 ms : les durées sont arrondies
     }
 
     /// <summary>Nombre d'images et fin de la dernière, en unités de 100 ns, sans décoder.</summary>

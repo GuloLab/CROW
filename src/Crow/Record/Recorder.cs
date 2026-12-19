@@ -18,10 +18,14 @@ namespace Crow.Record;
 /// <param name="Window">Fenêtre à suivre, même déplacée ou recouverte ; 0 pour une zone.</param>
 public readonly record struct RecordTarget(PixelRect Zone, nint Window = 0);
 
+/// <summary>Ce qui a mis fin à la vidéo. Dans tous les cas, ce qui précède est gardé.</summary>
+public enum RecordingEnd { Normal, DiskFull, Failed }
+
+/// <param name="Path">Le fichier .part.mp4 si sa remise en état attend le prochain démarrage.</param>
 /// <param name="Dropped">Images perdues, l'encodeur étant en retard ; la précédente est alors prolongée.</param>
 /// <param name="Ordinary">Faux si la copie finale a échoué : la vidéo est lisible, mais sa durée est mal annoncée.</param>
 /// <param name="SoundLost">Un son demandé manquait à la fin : jamais trouvé, ou débranché sans être remplacé.</param>
-public sealed record Recording(string Path, TimeSpan Length, long Frames, long Dropped, bool Hardware, bool Ordinary, bool SoundLost);
+public sealed record Recording(string Path, TimeSpan Length, long Frames, long Dropped, bool Hardware, bool Ordinary, bool SoundLost, RecordingEnd End);
 
 /// <summary>Filme une zone, un écran ou une fenêtre dans un MP4, à cadence constante (ARCH § 7).</summary>
 sealed class Recorder
@@ -42,6 +46,7 @@ sealed class Recorder
     SoundSource[] sounds = [];
     List<Display> displays = []; // ceux que touche la zone
     long heard; // échantillons de son écrits
+    RecordingEnd end;
 
     /// <param name="path">Fichier .mp4 final. Pendant l'enregistrement, la vidéo est à côté, en .part.mp4.</param>
     /// <param name="hardware">Chercher d'abord l'encodeur de la carte graphique.</param>
@@ -82,12 +87,18 @@ sealed class Recorder
 
     void Run()
     {
-        string part = System.IO.Path.ChangeExtension(path, ".part.mp4");
+        string part = LostVideos.PartOf(path), folder = System.IO.Path.GetDirectoryName(path)!;
         try
         {
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-            var (frames, dropped, hard) = Film(part);
-            done.SetResult(new(path, TimeSpan.FromSeconds((double)(frames + dropped) / fps), frames, dropped, hard, Settle(part), sounds.Any(s => s.Missing)));
+            Directory.CreateDirectory(folder);
+            if (LostVideos.Free(folder) < LostVideos.Reserve) throw LostVideos.Full();
+            // À part : un disque lent à répondre ne doit pas faire perdre d'images.
+            using var room = new Timer(_ => { if (!stop.IsSet && LostVideos.Free(folder) < LostVideos.Reserve) { end = RecordingEnd.DiskFull; stop.Set(); } }, null, 1000, 1000);
+            var (frames, dropped, hard, finished) = Film(part);
+            var (kept, ordinary) = Settle(part, finished);
+            var length = TimeSpan.FromSeconds((double)(frames + dropped) / fps);
+            if (end == RecordingEnd.Failed && ordinary) length = TimeSpan.FromTicks(VideoFile.Length(kept).End); // les dernières images n'ont pas toutes été écrites
+            done.SetResult(new(kept, length, frames, dropped, hard, ordinary, sounds.Any(s => s.Missing), end));
         }
         catch (Exception e)
         {
@@ -97,21 +108,17 @@ sealed class Recorder
         }
     }
 
-    /// <summary>MP4 ordinaire à la place du fragmenté. Si la copie échoue, l'original prend son nom : rien n'est perdu.</summary>
-    bool Settle(string part)
+    /// <summary>MP4 ordinaire à la place du fragmenté. Si la copie échoue, l'original prend son nom ; mal fermé, sa durée serait absurde, et il attend d'être repris au prochain démarrage.</summary>
+    (string Path, bool Ordinary) Settle(string part, bool finished)
     {
-        try { VideoFile.Remux(part, path); }
-        catch (Exception e)
-        {
-            Log.Error("Copie finale de la vidéo", e);
-            File.Move(part, path, overwrite: true);
-            return false;
-        }
-        File.Delete(part);
-        return true;
+        try { LostVideos.Settle(part, path); return (path, true); }
+        catch (Exception e) { Log.Error("Copie finale de la vidéo", e); }
+        if (!finished) return (part, false);
+        File.Move(part, path);
+        return (path, false);
     }
 
-    (long Frames, long Dropped, bool Hardware) Film(string part)
+    (long Frames, long Dropped, bool Hardware, bool Finished) Film(string part)
     {
         var (device, winrt) = ScreenCapturer.NewDevice(DeviceCreationFlags.VideoSupport);
         using var d = device;
@@ -162,11 +169,12 @@ sealed class Recorder
                 if (sounds.Length > 0) Thread.Sleep(SoundDelay);
                 WriteSound(file, end);
             }
-            catch (Exception e) when (frames > 0) { Log.Error("Vidéo interrompue, gardée jusque-là", e); } // carte graphique réinitialisée, disque plein
+            catch (Exception e) when (frames > 0) { Log.Error("Vidéo interrompue, gardée jusque-là", e); Cut(e); } // carte graphique réinitialisée, disque plein
             foreach (var s in sources) s.Dispose();
-            try { file.Finish(); }
-            catch (Exception e) when (frames > 0) { Log.Error("Fin de la vidéo", e); } // un MP4 fragmenté reste lisible (P-05)
-            return (frames, dropped, file.Hardware);
+            bool finished = false;
+            try { file.Finish(); finished = true; }
+            catch (Exception e) when (frames > 0) { Log.Error("Fin de la vidéo", e); Cut(e); } // un MP4 fragmenté reste lisible (P-05)
+            return (frames, dropped, file.Hardware, finished);
         }
         finally
         {
@@ -176,6 +184,8 @@ sealed class Recorder
             device.ImmediateContext.Flush();
         }
     }
+
+    void Cut(Exception e) { if (end == RecordingEnd.Normal) end = LostVideos.IsFull(e) ? RecordingEnd.DiskFull : RecordingEnd.Failed; }
 
     void WriteSound(VideoFile file, long until)
     {

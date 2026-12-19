@@ -607,7 +607,7 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Vérification** : numéro et couleurs de chaque image relus dans le fichier, avec les deux encodeurs ; vidéo comparée à une image fixe du même instant ; durée et images perdues sur les vrais écrans.
 - **Résultat** : 30,02 s filmées, 30,03 s dans le fichier, 1 802 images, aucune perdue en 3440 × 1440 à 60 images/s ; processeur 0,2 % avec NVIDIA, 2,1 % en logiciel. Sur deux essais, une image de la vidéo a entre 97,8 et 100 % de ses pixels à moins de 5 niveaux sur 255 de l'image fixe, écran HDR, zone à cheval et fenêtre compris ; l'écran n'était pas figé entre les deux prises. Fin de la vidéo en 0,1 à 0,4 s, copie comprise.
 - **Écarts** : CROW convertit lui-même les couleurs en BT.709 : laissée à Windows, la conversion change de norme avec la taille de l'image, et les petites zones sortaient fausses. Windows ne signale pas la fermeture d'une fenêtre filmée : CROW le vérifie à chaque image.
-- **Reste à faire** : mémoire au repos après une vidéo : elle ne fuit pas, mais se stabilise vers 370 Mo après cinq vidéos dans le programme d'essai, au-dessus de la cible de 150 Mo ; coupure en cours de vidéo (carte graphique réinitialisée, disque plein, écran débranché), codée mais pas essayée ; encodeurs Intel et AMD.
+- **Reste à faire** : mémoire au repos après une vidéo : elle ne fuit pas, mais se stabilise vers 370 Mo après cinq vidéos dans le programme d'essai, au-dessus de la cible de 150 Mo ; coupure en cours de vidéo (carte graphique réinitialisée, disque plein, écran débranché), codée, essayée en T-205 pour le disque seulement ; encodeurs Intel et AMD.
 
 ### [ ] T-202 — E-201 : filmer depuis le sélecteur
 - **Objectif** : choisir, démarrer et arrêter une vidéo.
@@ -637,6 +637,16 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Résultat** : après 2,6 s de pause, les bips joués pendant la pause manquent et les suivants sont à 0,1 ms de leur place ; la durée ne compte pas la pause. Les quatre bandes du cadre sont exclues de la capture, au-dessus des fenêtres et traversées par les clics ([image](maquettes/17-pause-cadre-realise.png)).
 - **Écarts** : une fenêtre filmée est encadrée par Windows, en jaune, sans changement de couleur en pause ; ce cadre est absent de la vidéo.
 - **Reste à faire** : essai à l'écran ; verrouillage de la session, non essayé ; raccourci clavier pour la pause, à décider ; vidéo depuis la fenêtre de CROW.
+
+### [ ] T-205 — E-204 : protection des vidéos
+- **Objectif** : ne pas perdre une vidéo quand CROW, l'ordinateur ou le disque s'arrête.
+- **Exigences** : REC-06.
+- **Fichiers** : `src/Crow/Record/LostVideos.cs`, `Recorder.cs`, `VideoFile.cs`, `src/Crow/App.xaml.cs`, `LostVideoTests.cs`, `LiveLostVideoTests.cs`.
+- **Étapes** : place libre contrôlée avant et pendant la vidéo, réserve de 500 Mo ; copie finale sous un nom provisoire ; reprise des `.part.mp4` au démarrage ; messages qui disent pourquoi la vidéo s'est arrêtée et ce qui reste à faire.
+- **Vérification** : vidéos coupées à six endroits, fin tronquée ou remplie de zéros, avec et sans son ; processus tué pendant une vraie vidéo ; place libre simulée ; écriture refusée par un verrou sur le fichier, avec et sans place pour la copie ; parcours sur un bureau caché.
+- **Résultat** : processus tué après 8,0 s en 3440 × 1440 à 60 images/s : 7,5 s récupérées en moins de 0,2 s. Écriture refusée : la vidéo est gardée, avec environ 0,6 s de moins que ce qui était filmé. Disque presque plein : arrêt en moins d'une seconde, vidéo complète.
+- **Écarts** : Windows refuse de lire une vidéo dont la fin n'est que des zéros, cas typique d'une coupure de courant ; CROW coupe cette fin. Les vidéos sont reprises sans poser de question, contrairement aux captures.
+- **Reste à faire** : vrai disque plein avec cette version, sur un petit volume virtuel (il faut l'accord de Windows) ; vraie coupure de courant, non essayée ; message vu à l'écran.
 
 ## M3 — Overlay et capture complète
 

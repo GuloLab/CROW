@@ -110,6 +110,7 @@ public partial class App : Application
             }
         if (state != SettingsState.Ok) tray.Notify(Strings.SettingsResetTitle, state == SettingsState.Reset ? Strings.SettingsResetText : Strings.SettingsLockedText);
         if (RecentCaptures.Interrupted(LibraryFolder) is { Count: > 0 } lost) Dispatcher.BeginInvoke(() => Recover(lost));
+        RecoverVideos();
         if (file is not null) OpenProject(file);
         else if (!atStartup && Settings.FirstRunDone) ShowMain();
         if (Settings.FirstRunDone) return;
@@ -183,13 +184,10 @@ public partial class App : Application
         try
         {
             var video = await recorder.Done;
-            double lost = 100.0 * video.Dropped / Math.Max(1, video.Frames + video.Dropped);
             Log.Info($"Vidéo de {video.Length.TotalSeconds:F1} s, {video.Frames} images, {video.Dropped} perdues, {(video.Hardware ? "carte graphique" : "processeur")}");
-            string text = string.Format(Strings.VideoSavedText, Path.GetFileName(video.Path), RecordingBar.Clock(video.Length));
-            if (lost > 1) text += " " + string.Format(Strings.VideoLostText, Math.Ceiling(lost));
-            if (video.SoundLost) text += " " + Strings.VideoSoundLostText;
-            tray.Notify(Strings.VideoSavedTitle, text, () => Reveal(video.Path));
+            tray.Notify(Strings.VideoSavedTitle, About(video), () => Reveal(video.Path));
         }
+        catch (Exception e) when (LostVideos.IsFull(e)) { tray.Notify(Strings.VideoFullTitle, Strings.VideoFullText); }
         catch (Exception) { tray.Notify(Strings.VideoFailedTitle, Strings.VideoFailedText); } // déjà dans le journal
         recorder = null;
         tray.Recording = false;
@@ -197,6 +195,41 @@ public partial class App : Application
         recordingBar = null;
         ShowHidden(activate: true);
         _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeImages);
+    }
+
+    /// <summary>Message de fin, le plus important d'abord : Windows n'en montre que 255 caractères.</summary>
+    internal static string About(Recording video)
+    {
+        double lost = 100.0 * video.Dropped / Math.Max(1, video.Frames + video.Dropped);
+        string text = string.Format(Strings.VideoSavedText, Path.GetFileName(video.Path), RecordingBar.Clock(video.Length));
+        if (video.End != RecordingEnd.Normal) text = $"{(video.End == RecordingEnd.DiskFull ? Strings.VideoFullStopText : Strings.VideoCutText)} {text}";
+        if (video.Path.EndsWith(LostVideos.Part)) text += " " + Strings.VideoUnsettledText;
+        if (lost > 1) text += " " + string.Format(Strings.VideoLostText, Math.Ceiling(lost));
+        if (video.SoundLost) text += " " + Strings.VideoSoundLostText;
+        return text;
+    }
+
+    /// <summary>Remet en état, sans rien demander, les vidéos qu'un arrêt brutal a coupées (REC-06).</summary>
+    async void RecoverVideos()
+    {
+        var all = await Task.Run(() => LostVideos.Find(VideoFolder).Select(p => LostVideos.Recover(p)).Where(v => v.Outcome != LostVideos.Outcome.Empty).ToList());
+        if (all.Count == 0) return;
+        Log.Info($"Vidéos interrompues : {string.Join(", ", all.Select(v => v.Outcome))}");
+        var (title, text, shown) = About(all);
+        tray!.Notify(title, text, () => Reveal(shown));
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeImages);
+    }
+
+    internal static (string Title, string Text, string Shown) About(List<(LostVideos.Outcome Outcome, string Path, TimeSpan Length)> all)
+    {
+        var saved = all.FindAll(v => v.Outcome == LostVideos.Outcome.Recovered);
+        var (title, text) = (Strings.VideoRecoveredTitle, "");
+        if (saved.Count == 1) text = string.Format(Strings.VideoSavedText, Path.GetFileName(saved[0].Path), RecordingBar.Clock(saved[0].Length));
+        else if (saved.Count > 1) text = string.Format(Strings.VideoRecoveredMany, saved.Count);
+        else title = Strings.VideoLostTitle;
+        if (all.Find(v => v.Outcome != LostVideos.Outcome.Recovered) is { Path: not null } lost)
+            text += (text == "" ? "" : "\n") + string.Format(lost.Outcome == LostVideos.Outcome.Damaged ? Strings.VideoDamagedText : Strings.VideoWaitingText, Path.GetFileName(lost.Path));
+        return (title, text, (saved.Count > 0 ? saved : all)[^1].Path);
     }
 
     static void Reveal(string path) => System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose();

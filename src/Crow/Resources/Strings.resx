@@ -321,6 +321,16 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="VideoLostText" xml:space="preserve"><value>{0} % des images ont été perdues : l'ordinateur n'a pas suivi. Essayez 30 images par seconde.</value></data>
   <data name="VideoFailedTitle" xml:space="preserve"><value>La vidéo n'a pas pu être enregistrée</value></data>
   <data name="VideoFailedText" xml:space="preserve"><value>Vérifiez la place libre et l'accès au dossier Vidéos, puis recommencez.</value></data>
+  <data name="VideoFullTitle" xml:space="preserve"><value>Disque presque plein</value></data>
+  <data name="VideoFullText" xml:space="preserve"><value>Il faut au moins 500 Mo libres pour filmer. Faites de la place, puis recommencez.</value></data>
+  <data name="VideoFullStopText" xml:space="preserve"><value>Arrêtée avant que le disque soit plein.</value></data>
+  <data name="VideoCutText" xml:space="preserve"><value>Interrompue par une erreur : ce qui précède est gardé.</value></data>
+  <data name="VideoUnsettledText" xml:space="preserve"><value>CROW la remettra en état à son prochain démarrage.</value></data>
+  <data name="VideoRecoveredTitle" xml:space="preserve"><value>Vidéo récupérée après un arrêt brutal</value></data>
+  <data name="VideoRecoveredMany" xml:space="preserve"><value>{0} vidéos sont de nouveau lisibles. Cliquez ici pour les voir.</value></data>
+  <data name="VideoLostTitle" xml:space="preserve"><value>Vidéo interrompue non récupérée</value></data>
+  <data name="VideoDamagedText" xml:space="preserve"><value>{0} est abîmée. Le fichier est gardé.</value></data>
+  <data name="VideoWaitingText" xml:space="preserve"><value>{0} : place libre insuffisante ou fichier inaccessible. CROW réessaiera à son prochain démarrage.</value></data>
   <data name="ActionRecord" xml:space="preserve"><value>Filmer, ou arrêter la vidéo</value></data>
   <data name="SettingsVideo" xml:space="preserve"><value>Vidéo</value></data>
   <data name="SettingsVideoFps" xml:space="preserve"><value>Images par seconde</value></data>
