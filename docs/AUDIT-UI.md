@@ -75,12 +75,53 @@ Aujourd'hui, seule l'icône du titre est celle de CROW. Inno Setup 6.7.3 permet 
 - **Garder** tout le fonctionnement, testé en T-119.
 - **Limites** : les boutons et la case cochée restent bleutés, sauf à fabriquer un style complet. En contraste élevé, Windows reprend ses propres couleurs [I1], ce qui est voulu.
 
+## 5. Éditeur complet, barre du sélecteur et pointeur
+
+Deuxième lot, demandé le 19/12/2026. Paint et la barre de l'Outil Capture ont été ouverts sur ce poste ; leurs menus n'ont pas été parcourus en entier.
+
+| Fonction | Paint | Outil Capture | CROW | Décision |
+|---|---|---|---|---|
+| Recadrer | Oui | — | Oui | Garder |
+| Redimensionner, pivoter, retourner | Oui | — | Non | **Ajouter** (WRT-19) |
+| Ajouter ou coller une image | Oui | — | Non | **Ajouter** (WRT-21) |
+| Sélectionner un morceau d'image | Oui | — | Non | **Ajouter** : il devient un objet, l'original reste intact |
+| Crayon | Oui, et pinceaux à texture | — | Oui | Garder. **Écarter** les textures : sans usage sur une capture |
+| Surligneur, étapes, masque, flou | Non vus dans le ruban | Non vérifié | Oui | Garder |
+| Gomme | Oui | Non vérifié | Non | **Ajouter** : objets et morceaux de trait, jamais l'image |
+| Remplissage | Oui | — | Fond des formes seulement | **Ajouter** : une forme, ou une zone de couleur unie sous forme d'objet |
+| Pipette | Oui | Oui | Non | **Ajouter** (CAP-18, sans la règle) |
+| Texte | Oui | — | Police et taille | **Ajouter** gras, italique, alignement |
+| Formes | Plus de vingt | Non vérifié | Quatre | **Ajouter** huit formes, dont les bulles (WRT-14) |
+| Épaisseur, opacité | Deux curseurs | — | Épaisseur | **Ajouter** opacité, tirets, pointillés, ombre |
+| Contour et fond | Deux couleurs | — | Une couleur, fond léger | **Ajouter** deux couleurs |
+| Couleurs | 20, plus dix libres et une roue | — | 8 | **Ajouter** 16 couleurs et une couleur libre avec code |
+| Ordre, alignement, groupes | Par calques | — | Non | **Ajouter** (WRT-17) |
+| Calques | Panneau | — | Non | **Attendre M4** (WRT-18) : chaque annotation est déjà un objet séparé |
+| Zoom | Curseur et loupe | — | Molette, 100 %, ajuster | **Ajouter** curseur et loupe |
+| Positions et tailles en bas | Pointeur, sélection, image | — | Image | **Ajouter** pointeur et sélection |
+| Copilot | Oui | — | Non | **Écarter** : rien ne quitte la machine |
+| Photo ou vidéo | — | Oui | Photo | **Ajouter** la vidéo avec M2 ; pas de bouton avant |
+| Type de capture | — | Menu | Touches et trois boutons | **Ajouter** cinq boutons visibles |
+| Délai dans la barre | — | Pas dans la barre | Fenêtre de CROW | **Ajouter** |
+| Pointeur dans l'image | — | Non, d'après un guide [W3] | Non | **Ajouter** (CAP-14), désactivé au départ |
+| Lire le texte | — | Oui | Non | **Attendre M3** (CAP-19) |
+
+**Décisions**
+- **Changer** la barre de l'éditeur en six groupes nommés. Les actions permanentes (capturer, annuler, enregistrer, copier) passent au-dessus, toujours à la même place.
+- **Garder** la largeur du groupe Style quand il devient Texte : aucun outil ne bouge.
+- **Replier** les groupes en menus quand la fenêtre rétrécit, au lieu de passer à la ligne.
+- **Garder** Zone choisie à l'ouverture du sélecteur : une capture simple ne demande aucun geste de plus.
+- **Changer** les quatre tuiles de la fenêtre de CROW pour la même largeur.
+
 ## Maquettes
 
 1. Sélecteur : [variantes](maquettes/1-selecteur-variantes.png) et [recommandation](maquettes/1-selecteur-recommande.png)
 2. [Fenêtre de CROW](maquettes/2-fenetre.png)
 3. [Éditeur avec historique](maquettes/3-editeur.png), barre d'outils simplifiée : les outils actuels restent tous
 4. [Installeur](maquettes/4-installeur.png) : vraies captures d'un installeur d'essai, qui n'a rien installé dans Windows
+5. [Éditeur complet](maquettes/5-editeur.png), à trois largeurs et dans deux thèmes
+6. [Barre du sélecteur](maquettes/6-barre-selecteur.png), sans et avec la vidéo
+7. [Fenêtre de CROW](maquettes/7-fenetre.png), tuiles égales et pointeur
 
 ## Risques à mesurer
 
@@ -102,5 +143,6 @@ Consultées le 19/12/2026. La date de la page est donnée quand elle est affich�
 - X3 : [Code de ShareX 22.5.0](https://github.com/ShareX/ShareX/tree/v22.5.0) : `RegionCaptureOptions.cs`, `RegionSelectionOverlay.cs`, `ImageHistorySettings.cs`, `ImageHistoryWindow.axaml`
 - W1 : [Utiliser l'Outil Capture](https://support.microsoft.com/en-us/windows/apps/use-snipping-tool-to-capture-screenshots)
 - W2 : [Guide de l'Outil Capture](https://www.microsoft.com/en-us/windows/learning-center/how-to-use-snipping-tool-on-windows-screenshots-shortcuts-and-screen-recordings), 26/02/2026
+- W3 : [Captures d'écran et enregistrements](https://www.thurrott.com/books/windows-11-field-guide/productivity-apps/338768/screenshots-and-screen-recordings-2), guide Windows 11 de Paul Thurrott, lu par un résumé de recherche
 - I1 : [WizardStyle](https://jrsoftware.org/ishelp/topic_setup_wizardstyle.htm)
 - I2 : [WizardBackColor](https://jrsoftware.org/ishelp/topic_setup_wizardbackcolor.htm)
