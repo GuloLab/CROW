@@ -40,6 +40,7 @@ public sealed record Palette(bool Dark, Color Background, Color Surface, Color T
             shown = null;
             app.ThemeMode = ThemeMode.System;
             app.Resources[BackgroundKey] = SystemColors.WindowBrush;
+            app.Resources.MergedDictionaries.Add(current = HighContrast());
             foreach (Window w in app.Windows) PaintTitleBar(w);
             return;
         }
@@ -66,7 +67,7 @@ public sealed record Palette(bool Dark, Color Background, Color Surface, Color T
     public static bool WindowsIsDark() =>
         Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
 
-    ResourceDictionary Overrides()
+    internal ResourceDictionary Overrides()
     {
         var d = new ResourceDictionary();
         void Set(Color color, params string[] keys) { foreach (string key in keys) d[key] = Brush(color); }
@@ -75,13 +76,25 @@ public sealed record Palette(bool Dark, Color Background, Color Surface, Color T
         Set(Background, "ApplicationBackgroundBrush", "WindowBackground", "SolidBackgroundFillColorBaseBrush");
         Set(Surface, "ContextMenuBackground", "SolidBackgroundFillColorQuarternaryBrush", "ComboBoxDropDownBackground", "TabViewItemHeaderBackgroundSelected");
         Set(Text, "TextFillColorPrimaryBrush", "WindowForeground", "ContextMenuForeground", "ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed",
-            "ComboBoxForeground", "TabViewForeground", "TabViewItemForegroundSelected");
-        Set(Accent, "AccentFillColorDefaultBrush", "AccentButtonBackground", "AccentFillColorSelectedTextBackgroundBrush");
-        Set(Fade(Accent, 0.9), "AccentFillColorSecondaryBrush", "AccentButtonBackgroundPointerOver");
-        Set(Fade(Accent, 0.8), "AccentFillColorTertiaryBrush", "AccentButtonBackgroundPressed");
-        Set(OnAccent, "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed", "TextOnAccentFillColorPrimaryBrush", "TextOnAccentFillColorSecondaryBrush");
+            "LabelForeground", "ComboBoxForeground", "ComboBoxForegroundFocused", "ComboBoxForegroundPointerOver", "ComboBoxForegroundPressed", "ComboBoxForegroundFocusedPressed", "ComboBoxItemForegroundSelected", "TabViewForeground", "TabViewItemForegroundSelected");
+        Set(Accent, "AccentFillColorDefaultBrush", "AccentButtonBackground", "AccentFillColorSelectedTextBackgroundBrush", "ComboBoxItemPillFillBrush",
+            "CheckBoxCheckBackgroundFillChecked", "CheckBoxCheckBackgroundStrokeChecked");
+        Set(Fade(Accent, 0.9), "AccentFillColorSecondaryBrush", "AccentButtonBackgroundPointerOver", "CheckBoxCheckBackgroundFillCheckedPointerOver", "CheckBoxCheckBackgroundStrokeCheckedPointerOver");
+        Set(Fade(Accent, 0.8), "AccentFillColorTertiaryBrush", "AccentButtonBackgroundPressed", "CheckBoxCheckBackgroundFillCheckedPressed", "CheckBoxCheckBackgroundStrokeCheckedPressed");
+        Set(OnAccent, "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed", "TextOnAccentFillColorPrimaryBrush", "TextOnAccentFillColorSecondaryBrush",
+            "CheckBoxCheckGlyphForeground", "CheckBoxCheckGlyphForegroundPressed");
         return d;
     }
+
+    /// <summary>Couleurs que les styles de WPF laissent à celle d'accentuation, ou au gris, malgré le contraste élevé.</summary>
+    internal static ResourceDictionary HighContrast() => new()
+    {
+        ["AccentFillColorDefaultBrush"] = SystemColors.HighlightBrush,
+        ["TextOnAccentFillColorPrimaryBrush"] = SystemColors.HighlightTextBrush,
+        ["TextFillColorPrimaryBrush"] = SystemColors.WindowTextBrush,
+        ["LabelForeground"] = SystemColors.WindowTextBrush,
+        ["TabViewItemForegroundSelected"] = SystemColors.WindowTextBrush,
+    };
 
     static SolidColorBrush Brush(Color color) { var b = new SolidColorBrush(color); b.Freeze(); return b; }
 }

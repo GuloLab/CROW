@@ -16,7 +16,7 @@ public static class ImageExporter
     public static byte[] Png(BitmapSource image) => Encode(new PngBitmapEncoder(), image);
     public static byte[] Jpeg(BitmapSource image, int quality) => Encode(new JpegBitmapEncoder { QualityLevel = Math.Clamp(quality, 1, 100) }, OnWhite(image));
 
-    static byte[] Encode(BitmapEncoder encoder, BitmapSource image)
+    internal static byte[] Encode(BitmapEncoder encoder, BitmapSource image)
     {
         encoder.Frames.Add(BitmapFrame.Create(image, null, null, null)); // sans vignette, métadonnée ni profil
         using var stream = new MemoryStream();

@@ -41,7 +41,12 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected) : IDi
         {
             var watch = Stopwatch.StartNew();
             previous = PInvoke.GetForegroundWindow();
-            (visible, desktop) = await Task.Run(() => (WindowSnapshot.Take(), capturer.Freeze()));
+            (visible, desktop) = await Task.Run(() =>
+            {
+                var (windows, frozen) = (WindowSnapshot.Take(), capturer.Freeze());
+                if (!last) Parallel.ForEach(frozen.Screens, s => _ = s.Image); // ici plutôt que sur le fil d'interface, un écran après l'autre
+                return (windows, frozen);
+            });
             long frozen = watch.ElapsedMilliseconds;
             if (last && LastZone is { } zone) { Finish(zone); return; }
             hint = last ? NoLastZone : Strings.SelectorHint;

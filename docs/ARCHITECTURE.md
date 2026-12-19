@@ -397,9 +397,14 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
 - Un `ID3D11Device` par processus, créé à la première utilisation et recréé après `DEVICE_REMOVED`.
 - Chaque image WGC est libérée dès sa copie ; toute ressource native est en `using`.
 - L'image figée de trois écrans (2560 × 1440, 3440 × 1440, 2560 × 1440) pèse environ 49 Mo en 32 bits. Elle est libérée à la fermeture du sélecteur.
-- À la fermeture aussi, chaque fenêtre de sélection perd son image et passe à 1 × 1 pixel. Sans cela, l'application garde environ 280 Mo au repos au lieu de 137 (P-02, cible NFR-02 : 150).
+- À la fermeture aussi, chaque fenêtre de sélection perd son image et passe à 1 × 1 pixel.
 - Les pixels figés sont en mémoire native (`FrozenScreen`), rendue dès la fermeture du sélecteur sans attendre le ramasse-miettes. Une image WPF n'est créée que pour l'affichage et pour la zone découpée.
-- Quand le sélecteur est fermé et l'application inactive, le périphérique graphique est rendu et le ramasse-miettes forcé : les images WPF ne rendent leur mémoire native qu'à leur finalisation. L'appui suivant recrée le périphérique pour environ 10 ms (T-105 : p95 141 ms ; mémoire au repos 153 à 163 Mo, à reprendre en T-118).
+- Quand le sélecteur est fermé et l'application inactive, le périphérique graphique est rendu et le ramasse-miettes forcé : les images WPF ne rendent leur mémoire native qu'à leur finalisation. L'appui suivant recrée le périphérique pour environ 10 ms.
+- Mémoire au repos (NFR-02), 471 Mo avant T-118, 97 après. Quatre causes, chacune mesurée :
+  - les tampons du rendu accéléré de WPF, environ 250 Mo. Le sélecteur est dessiné par le processeur, ce qui ajoute environ 25 ms à son ouverture ; le cadre suit la souris aussi vite. Le rendu accéléré n'est actif que tant qu'un éditeur est ouvert ;
+  - ceux que WPF garde après le dernier éditeur, environ 30 Mo : une fenêtre hors de l'écran provoque l'affichage qui les rend ;
+  - ceux que le pilote garde après l'abandon du périphérique de capture, environ 80 Mo : `IDXGIDevice3::Trim` les rend ;
+  - une image par copie dans le presse-papiers, jamais libérée par `DataObject.SetImage` : CROW dépose lui-même un DIB.
 - Perte du périphérique pendant un enregistrement : finalisation du fichier, message, pas de reprise automatique.
 
 ## 11. Erreurs, journal et sécurité

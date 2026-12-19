@@ -1,6 +1,8 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Crow.Capture;
 using Crow.Library;
@@ -68,6 +70,7 @@ public partial class App : Application
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { Log.Error("Dossier temporaire", x); }
 
         (Settings, var state) = Settings.Load(SettingsPath);
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         Palette.Apply(Settings.Theme);
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
         tray = new TrayIcon(() => Run(HotkeyAction.Capture), LibraryFolder, OpenProject, ShowSettings, Shutdown);
@@ -118,9 +121,23 @@ public partial class App : Application
         else tray!.Notify(Strings.BlackCenterTitle, Strings.BlackCenterText);
     }
 
+    // Rendu accéléré tant qu'un éditeur est ouvert, et seulement alors : au repos, ses tampons graphiques pèseraient environ 250 Mo (NFR-02).
     static void ShowEditor(EditorWindow editor)
     {
-        editor.Closed += (_, _) => Current.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeImages);
+        RenderOptions.ProcessRenderMode = RenderMode.Default;
+        editor.Closed += (_, _) => Current.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+        {
+            if (!Current.Windows.OfType<EditorWindow>().Any())
+            {
+                RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+                // WPF ne rend ses tampons qu'à l'affichage suivant : une fenêtre hors de l'écran le provoque.
+                var last = new Window { Width = 40, Height = 40, Left = -32000, Top = -32000, WindowStyle = WindowStyle.None, ShowActivated = false, ShowInTaskbar = false };
+                last.Show();
+                last.Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+                last.Close();
+            }
+            FreeImages();
+        });
         editor.Show();
         Foreground.Take(editor);
     }
@@ -164,7 +181,7 @@ public partial class App : Application
     {
         GC.Collect();
         GC.WaitForPendingFinalizers();
-        GC.Collect();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true); // rend aussi à Windows la mémoire gardée en réserve
     }
 
     /// <summary>Enregistre les réglages. Faux si le fichier n'a pas pu être écrit.</summary>

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -31,6 +32,7 @@ sealed partial class EditorWindow : Window
     BitmapSource source;
     readonly EditorSession session;
     readonly AutoSave autoSave;
+    readonly string[] toolNames;
     static int lastFilter = 1; // PNG ou JPG, comme la dernière fois
     CrowDocument? reported; // document dont parle le message en bas
     Point? dragFrom;
@@ -48,12 +50,14 @@ sealed partial class EditorWindow : Window
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         SizeToImage();
 
-        string[] tools = [Strings.ToolSelect, Strings.ToolArrow, Strings.ToolLine, Strings.ToolRectangle, Strings.ToolEllipse, Strings.ToolText, Strings.ToolStep, Strings.ToolPen, Strings.ToolHighlighter, Strings.ToolRedact, Strings.ToolEffect, Strings.ToolCrop]; // ordre de Tool
+        toolNames = [Strings.ToolSelect, Strings.ToolArrow, Strings.ToolLine, Strings.ToolRectangle, Strings.ToolEllipse, Strings.ToolText, Strings.ToolStep, Strings.ToolPen, Strings.ToolHighlighter, Strings.ToolRedact, Strings.ToolEffect, Strings.ToolCrop]; // ordre de Tool
         foreach (var (i, button) in Tools.Children.Cast<RadioButton>().Index())
         {
-            Describe(button, tools[i], (string)button.Tag);
+            Describe(button, toolNames[i], (string)button.Tag);
             button.Click += (_, _) => Do(() => session.Tool = (Tool)i);
         }
+        Tools.Children.Cast<RadioButton>().First().ToolTip += "\n" + Strings.EditorKeys;
+        AutomationProperties.SetHelpText(Canvas, Strings.EditorKeys);
         foreach (var (name, color) in Choices)
         {
             var swatch = new RadioButton { Style = (System.Windows.Style)Resources["Swatch"], Background = new SolidColorBrush(color), Tag = color, ToolTip = name };
@@ -244,6 +248,7 @@ sealed partial class EditorWindow : Window
         reported = about;
         Message.Text = text;
         Refresh(); // l'efface si le document a changé entre-temps
+        UIElementAutomationPeer.CreatePeerForElement(Message).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged); // lecteur d'écran
     }
 
     BitmapSource Flat() { session.Commit(); return DocumentRenderer.Flatten(session.Document, source); }
@@ -335,10 +340,37 @@ sealed partial class EditorWindow : Window
     {
         if (e.Key == Key.Enter && session.Tool == Tool.Crop) { ApplyCrop(); Refresh(); e.Handled = true; return; }
         if (e.Key is Key.Enter or Key.F2 && session.Selected is TextNote note) { session.Type(note); Refresh(); e.Handled = true; return; }
-        if (Direction(e.Key) is not { Length: > 0 } step || Keyboard.Modifiers is not (ModifierKeys.None or ModifierKeys.Shift)) return;
-        session.Nudge(step * (Shift ? 10 : 1));
+        if (e.Key == Key.Enter && !e.IsRepeat) session.Place(Canvas.ToImage(Middle), Canvas.ImageLength(160));
+        else if (e.Key is Key.PageDown or Key.PageUp) { session.SelectNext(e.Key == Key.PageDown ? 1 : -1); Reveal(); }
+        else if (Direction(e.Key) is { Length: > 0 } step && (Keyboard.Modifiers & ~(ModifierKeys.Shift | ModifierKeys.Control)) == 0)
+        {
+            bool grow = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+            if (session.Selected is null && session.Frame is null) { if (!grow) Canvas.Pan(step * -48); } // rien à déplacer : l'image elle-même
+            else if (grow) session.Grow(step * (Shift ? 10 : 1));
+            else session.Nudge(step * (Shift ? 10 : 1));
+        }
+        else return;
         Refresh();
         e.Handled = true;
+    }
+
+    Point Middle => new(Canvas.ActualWidth / 2, Canvas.ActualHeight / 2);
+
+    /// <summary>Annonce l'annotation choisie au clavier, et l'amène à l'écran si le zoom la laisse dehors.</summary>
+    void Reveal()
+    {
+        if (session.Selected is not { } item) return;
+        var kind = item switch
+        {
+            Arrow => Tool.Arrow, TextNote => Tool.Text, Step => Tool.Step, Redaction => Tool.Redact, Crow.Write.Effect => Tool.Effect,
+            Stroke s => s.Highlighter ? Tool.Highlighter : Tool.Pen,
+            Shape { Kind: ShapeKind.Line } => Tool.Line, Shape { Kind: ShapeKind.Ellipse } => Tool.Ellipse,
+            _ => Tool.Rectangle,
+        };
+        Say(session.Document, string.Format(Strings.EditorSelected, toolNames[(int)kind], session.Document.Items.IndexOf(item) + 1, session.Document.Items.Count));
+        var bounds = DocumentRenderer.Outline(item).Bounds;
+        var at = Canvas.FromImage(bounds.TopLeft + (bounds.BottomRight - bounds.TopLeft) / 2);
+        if (!new Rect(Canvas.RenderSize).Contains(at)) Canvas.Pan(Middle - at);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

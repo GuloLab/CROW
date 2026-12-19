@@ -121,6 +121,11 @@ Les copies faites ailleurs ne changent pas : presse-papiers, fichiers enregistr�
   <data name="EditorTitle" xml:space="preserve"><value>Éditeur de CROW</value></data>
   <data name="EditorSurface" xml:space="preserve"><value>Image à annoter</value></data>
   <data name="EditorCopy" xml:space="preserve"><value>Copier</value></data>
+  <data name="EditorSelected" xml:space="preserve"><value>{0}, {1} sur {2}</value></data>
+  <data name="EditorKeys" xml:space="preserve"><value>Sur l'image, sans souris :
+Entrée : poser avec l'outil choisi, modifier un texte
+Page suivante, Page précédente : choisir une annotation
+Flèches : déplacer ; Ctrl+flèches : redimensionner ; Maj : par dix pixels</value></data>
   <data name="EditorCopied" xml:space="preserve"><value>Image copiée.</value></data>
   <data name="EditorThickness" xml:space="preserve"><value>Épaisseur du trait</value></data>
   <data name="EditorFill" xml:space="preserve"><value>Remplissage</value></data>

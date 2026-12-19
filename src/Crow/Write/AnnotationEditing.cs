@@ -84,6 +84,14 @@ public static class AnnotationEditing
         };
     }
 
+    /// <summary>Redimensionnement au clavier : la dernière poignée se déplace ; un texte ou une étape grandit vers la droite et le bas.</summary>
+    public static Annotation Grow(this Annotation item, Vector by) => item switch
+    {
+        TextNote t => t with { Size = Math.Clamp(t.Size + by.X + by.Y, SmallestText, 1000) },
+        Step s => s with { Size = Math.Clamp(s.Size + by.X + by.Y, SmallestStep, 1000) },
+        _ => item.Resize(item.Handles().Count - 1, item.Handles()[^1] + by, constrain: false),
+    };
+
     static Stroke Stretch(Stroke s, int handle, Point to, bool constrain)
     {
         if (s.Points.Length <= 2) return s with { Points = s.Points.SetItem(handle, constrain && s.Points.Length == 2 ? Snap(s.Points[1 - handle], to) : to) };

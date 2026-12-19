@@ -44,6 +44,7 @@ sealed unsafe class SelectionWindow : Window
         RenderOptions.SetEdgeMode(frame, EdgeMode.Aliased);
         Content = new Canvas { Children = { image, veil, frame, toolbar, magnifier }, ClipToBounds = true };
         handle = (HWND)new WindowInteropHelper(this).EnsureHandle();
+        HwndSource.FromHwnd(handle)!.CompositionTarget.RenderMode = RenderMode.SoftwareOnly; // aussi quand un éditeur est ouvert : une fenêtre cachée garderait ses tampons graphiques
 
         // Premier affichage, invisible : le suivant en est bien plus rapide (P-02).
         Cloak(true);
@@ -64,9 +65,7 @@ sealed unsafe class SelectionWindow : Window
     {
         display = screen.Display;
         var b = display.Bounds;
-        var bitmap = new WriteableBitmap(b.Width, b.Height, 96, 96, PixelFormats.Bgr32, null);
-        bitmap.WritePixels(new(0, 0, b.Width, b.Height), screen.Pixels, b.Width * b.Height * 4, b.Width * 4);
-        image.Source = bitmap;
+        image.Source = screen.Image;
         (image.Width, image.Height) = (b.Width / display.Scale, b.Height / display.Scale);
         // Deux fois : changer d'écran peut changer l'échelle, et WPF redimensionne alors la fenêtre.
         for (int i = 0; i < 2; i++) PInvoke.SetWindowPos(handle, AboveAll, b.X, b.Y, b.Width, b.Height, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);

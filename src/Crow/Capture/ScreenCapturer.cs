@@ -93,7 +93,12 @@ public sealed unsafe class ScreenCapturer : IDisposable
     void DropDevice()
     {
         winrtDevice?.Dispose(); winrtDevice = null;
-        device?.Dispose(); device = null;
+        if (device is null) return;
+        // Sans cela, le pilote garde environ 80 Mo de tampons même après l'abandon du périphérique (NFR-02).
+        device.ImmediateContext.ClearState();
+        device.ImmediateContext.Flush();
+        using (var dxgi = device.QueryInterface<IDXGIDevice3>()) dxgi.Trim();
+        device.Dispose(); device = null;
     }
 
     void Wgc(FrozenScreen screen)

@@ -264,10 +264,30 @@ Les six prototypes ont une mesure et une décision. Aucun seuil du PRD n'est à 
 
 | Risque | Effet possible | Vérifié en |
 |---|---|---|
-| Mémoire au repos : 153 à 163 Mo mesurés en T-105, sans l'éditeur | NFR-02 dépassée | T-118 |
+| Mémoire au repos : 153 à 163 Mo mesurés en T-105, sans l'éditeur | NFR-02 dépassée | Réglé en T-118 |
 | Autre logiciel lisant aussi `Impr. écran`, comme Steam en jeu | Deux captures pour un appui | Constaté ; changer la touche dans cet autre logiciel |
 | Vidéo protégée dans Brave | Image noire sans avertissement | T-108 |
 | Recopie du MP4 fragmenté vers un MP4 classique | Durée fausse dans les lecteurs | E-204, en premier |
 | Son du micro relu dans la vidéo, changement de périphérique par défaut | Décalage ou coupure | E-202 |
 | Encodeurs Intel et AMD ; AMD absent de ce poste | Repli logiciel, 1 Go de mémoire | E-201 |
 | Mesures faites sur un seul poste | Comportement différent ailleurs | Avant toute diffusion |
+
+## Mesures de M1 (T-118)
+
+Application en Release, 19/12/2026, Windows 11 24H2 (26100.9711), trois écrans dont un HDR, RTX 4070 Ti SUPER. Tous les seuils sont tenus.
+
+| Exigence | Seuil | Mesure |
+|---|---|---|
+| NFR-01, touche → sélecteur | p95 ≤ 200 ms | 183 à 189 ms, de l'envoi de la touche aux pixels affichés sur les trois écrans, deux séries de 50 essais et plus |
+| NFR-02, mémoire privée une minute après dix captures | ≤ 150 Mo | 97 Mo ; 114 à 116 Mo lors d'un autre relevé, contre 471 avant |
+| NFR-05, clavier | Parcours complet sans souris | Capture, pose, choix, déplacement, redimensionnement, recadrage, menu de l'icône et réglages |
+| NFR-06, contraste | 4,5:1 texte, 3:1 icônes | Au moins 4,5:1 partout, cinq thèmes et barre du sélecteur (`ContrastTests`) |
+| NFR-07, processeur au repos | ≤ 0,5 % sur 5 min | 0,001 % ; 109 ms de calcul en 301 s |
+| NFR-08, réseau | Aucune connexion | 0, pendant dix captures et cinq minutes de repos |
+| NFR-09, éditeur, 100 annotations en 3440 × 1440 | p95 ≤ 16 ms | 12,1 ms au plus, en déplacement, zoom et modification |
+| NFR-10, textes | Aucun hors ressources | 0, recherche répétée à chaque test |
+
+**Réserves**
+- Contraste élevé essayé avec les styles correspondants de WPF, sans changer le réglage de Windows : à voir une fois en vrai à la recette (T-120).
+- NFR-01 a 11 ms de marge. Trois écrans plus grands la dépasseraient peut-être.
+- Mesures à refaire après la mise à jour 26H2.

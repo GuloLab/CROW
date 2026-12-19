@@ -15,18 +15,25 @@ public static class ClipboardWriter
     public static async Task<bool> Copy(BitmapSource image)
     {
         int turn = ++last;
-        var (png, opaque) = await Task.Run(() => (ImageExporter.Png(image), ImageExporter.OnWhite(image)));
+        var (png, dib) = await Task.Run(() => (ImageExporter.Png(image), Dib(image)));
         if (turn != last) return true; // une copie plus récente suit
-        try { Clipboard.SetDataObject(Data(png, opaque), copy: true); return true; } // WPF réessaie pendant une seconde
+        try { Clipboard.SetDataObject(Data(png, dib), copy: true); return true; } // WPF réessaie pendant une seconde
         catch (COMException e) { Log.Error("Presse-papiers", e); return false; }
     }
 
+    /// <summary>Un fichier BMP sans ses 14 premiers octets, sur fond blanc.</summary>
+    internal static byte[] Dib(BitmapSource image)
+    {
+        byte[] file = ImageExporter.Encode(new BmpBitmapEncoder(), ImageExporter.OnWhite(image));
+        return file[14..];
+    }
+
     /// <summary>PNG exact pour les navigateurs et Office, image standard pour le reste ; Windows en tire les autres formats.</summary>
-    internal static DataObject Data(byte[] png, BitmapSource opaque)
+    internal static DataObject Data(byte[] png, byte[] dib)
     {
         var data = new DataObject();
         data.SetData("PNG", new MemoryStream(png));
-        data.SetImage(opaque);
+        data.SetData(DataFormats.Dib, new MemoryStream(dib)); // SetImage garderait en mémoire une image par copie
         data.SetData("CanUploadToCloudClipboard", new MemoryStream(new byte[4])); // 0 : reste sur ce PC, même si Windows synchronise le presse-papiers
         return data;
     }

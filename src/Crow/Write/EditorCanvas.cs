@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -18,7 +19,10 @@ public sealed class EditorCanvas : FrameworkElement
     IReadOnlyList<Point> handles = [];
     PixelRect? frame;
 
-    public EditorCanvas() => (ClipToBounds, UseLayoutRounding, Focusable, FocusVisualStyle) = (true, true, true, null);
+    public EditorCanvas() => (ClipToBounds, UseLayoutRounding, Focusable) = (true, true, true);
+
+    /// <summary>Sans lui, un lecteur d'écran n'annoncerait que la fenêtre.</summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new FrameworkElementAutomationPeer(this);
 
     public double Zoom { get; private set; } = 1;
     public event Action? ViewChanged;

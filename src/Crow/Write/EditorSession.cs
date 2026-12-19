@@ -115,17 +115,19 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         if (Tool == Tool.Select) { Select(Document.Hit(at, tolerance)); held = Selected; return; }
         var p = Rounded(at);
         selected = null; // le style est celui de l'outil
-        held = Tool switch
-        {
-            Tool.Arrow => new Arrow(p, p) { Style = Style },
-            Tool.Line => new Shape(ShapeKind.Line, p, p) { Style = Style },
-            Tool.Rectangle => new Shape(ShapeKind.Rectangle, p, p) { Style = Style },
-            Tool.Redact => new Redaction(p, p) { Style = Style },
-            Tool.Effect => new Effect(EffectLook.Kind, p, p, EffectLook.Strength) { Style = Style },
-            _ => new Shape(ShapeKind.Ellipse, p, p) { Style = Style },
-        };
+        held = Drawn(p, p);
         (creating, handle) = (true, held.Handles().Count - 1);
     }
+
+    Annotation Drawn(Point p, Point to) => Tool switch
+    {
+        Tool.Arrow => new Arrow(p, to) { Style = Style },
+        Tool.Line => new Shape(ShapeKind.Line, p, to) { Style = Style },
+        Tool.Rectangle => new Shape(ShapeKind.Rectangle, p, to) { Style = Style },
+        Tool.Redact => new Redaction(p, to) { Style = Style },
+        Tool.Effect => new Effect(EffectLook.Kind, p, to, EffectLook.Strength) { Style = Style },
+        _ => new Shape(ShapeKind.Ellipse, p, to) { Style = Style },
+    };
 
     /// <param name="constrain">Touche Maj.</param>
     /// <param name="passed">Points parcourus depuis le dernier appel, <paramref name="at"/> compris : un geste rapide reste rond.</param>
@@ -231,6 +233,49 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         EffectLook = look;
         Commit();
         if (Selected is Effect e && (e.Kind, e.Strength) != (look.Kind, look.Strength)) history.Add(With(e with { Kind = look.Kind, Strength = look.Strength }));
+    }
+
+    /// <summary>Pose une annotation sans souris, au centre de ce qui est visible et prête à être déplacée.</summary>
+    /// <param name="length">Sa longueur, en pixels de l'image.</param>
+    public void Place(Point center, double length)
+    {
+        if (pressed || Tool is Tool.Select or Tool.Crop) return;
+        Commit();
+        selected = null; // le style est celui de l'outil
+        var crop = Document.Crop;
+        var at = Rounded(new(Math.Clamp(center.X, crop.X, crop.Right), Math.Clamp(center.Y, crop.Y, crop.Bottom)));
+        Vector half = new(Math.Ceiling(Math.Min(length, crop.Width / 2.0) / 2), Math.Ceiling(Math.Min(length * 0.6, crop.Height / 2.0) / 2)), across = new(half.X, 0);
+        if (Tool == Tool.Text) { Type(new(at, "", Look.Font, Look.Size) { Style = Style }); return; }
+        Annotation item = Tool switch
+        {
+            Tool.Step => new Step(at, stepSize) { Style = Style },
+            Tool.Pen or Tool.Highlighter => new Stroke(Tool == Tool.Highlighter, [at - across, at + across]) { Style = Style },
+            _ => Drawn(at - half, at + half),
+        };
+        history.Add(Document with { Items = Document.Items.Add(item) });
+        selected = item.Id;
+    }
+
+    /// <summary>Choisit l'annotation suivante, ou la précédente, dans l'ordre où elles ont été posées.</summary>
+    public void SelectNext(int by)
+    {
+        if (pressed || Tool == Tool.Crop) return;
+        Tool = Tool.Select;
+        Commit();
+        int count = Document.Items.Count, i = Document.Items.FindIndex(a => a.Id == selected);
+        if (count > 0) Select(Document.Items[i < 0 ? (by > 0 ? 0 : count - 1) : (i + by + count) % count]);
+    }
+
+    /// <summary>Redimensionnement au clavier, comme <see cref="Nudge"/>.</summary>
+    public void Grow(Vector by)
+    {
+        if (pressed) return;
+        if (Frame is { } f)
+        {
+            var corner = Within(new Point(f.Right, f.Bottom) + by);
+            frame = f with { Width = Math.Max(1, (int)corner.X - f.X), Height = Math.Max(1, (int)corner.Y - f.Y) };
+        }
+        else if (Typing is null && Selected is { } item) draft = With(item.Grow(by));
     }
 
     /// <summary>Déplacement au clavier. Une touche maintenue reste un seul geste, jusqu'à <see cref="Commit"/>.</summary>

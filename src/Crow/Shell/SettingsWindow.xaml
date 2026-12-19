@@ -25,14 +25,14 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,24,0,0">
-                        <Label Content="{x:Static r:Strings.SettingsTheme}" Target="{Binding ElementName=ThemeBox}" VerticalAlignment="Center" Padding="0" Margin="0,0,16,0" />
-                        <ComboBox x:Name="ThemeBox" MinWidth="260" SelectionChanged="OnTheme" />
+                        <Label x:Name="ThemeLabel" Content="{x:Static r:Strings.SettingsTheme}" Target="{Binding ElementName=ThemeBox}" VerticalAlignment="Center" Padding="0" Margin="0,0,16,0" />
+                        <ComboBox x:Name="ThemeBox" AutomationProperties.LabeledBy="{Binding ElementName=ThemeLabel}" MinWidth="260" SelectionChanged="OnTheme" />
                     </StackPanel>
                     <CheckBox x:Name="StartupBox" Content="{x:Static r:Strings.SettingsStartup}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnStartup" />
                     <CheckBox x:Name="CopyBox" Content="{x:Static r:Strings.SettingsCopy}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnCopy" />
                     <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                        <Label Content="{x:Static r:Strings.SettingsJpeg}" Target="{Binding ElementName=JpegBox}" VerticalAlignment="Center" Padding="0" Margin="0,0,16,0" />
-                        <ComboBox x:Name="JpegBox" MinWidth="96" ItemStringFormat="{}{0} %" SelectionChanged="OnJpeg" />
+                        <Label x:Name="JpegLabel" Content="{x:Static r:Strings.SettingsJpeg}" Target="{Binding ElementName=JpegBox}" VerticalAlignment="Center" Padding="0" Margin="0,0,16,0" />
+                        <ComboBox x:Name="JpegBox" AutomationProperties.LabeledBy="{Binding ElementName=JpegLabel}" MinWidth="96" ItemStringFormat="{}{0} %" SelectionChanged="OnJpeg" />
                     </StackPanel>
                     <TextBlock Text="{x:Static r:Strings.SettingsPrivacy}" TextWrapping="Wrap" Margin="0,24,0,16" />
                     <Button Content="{x:Static r:Strings.SettingsOpenLogs}" HorizontalAlignment="Left" Click="OnOpenLogs" />

@@ -412,7 +412,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Résultat** : application en Release. CROW tué moins de 3 s après une annotation : reprise proposée au redémarrage, annotation retrouvée. Sur une capture de 2000 × 1200, l'annotation est sur le disque en 1,7 s, et fermer l'éditeur en sauvegardant prend 55 ms. Éditeur fermé sans enregistrer, puis rouvert depuis « Captures récentes » : image copiée identique. Quitter CROW avec un éditeur ouvert garde la dernière annotation et ne déclenche pas de reprise. Projet abîmé ou en version 99 : message, fichier intact. En test : archive tronquée tous les 997 octets, un bit changé dans l'image, document trop gros une fois décompressé, image de 900 mégapixels annoncée, tous refusés.
 - **Écart** : la purge fond tout ce qui est visible dans une image neuve ; les annotations ne sont plus modifiables ensuite. Garder des annotations laisserait dans le projet un texte placé sous un masque ou hors du cadre. Elle est dans `EditorWindow` et `AutoSave`, sans `Purge.cs`. Les deux secondes courent depuis la première modification : annoter sans pause n'empêche pas d'enregistrer. Le marqueur est un fichier `.open` à côté de chaque projet ouvert. Aucune capture n'est effacée d'office : le menu propose d'ouvrir le dossier. La sauvegarde lors d'une exception imprévue est écrite, mais n'a pas été provoquée.
 
-### [ ] T-118 — Accessibilité, textes et mesures
+### [x] T-118 — Accessibilité, textes et mesures
 - **Objectif** : atteindre les seuils de qualité de M1.
 - **Exigences** : NFR-01, NFR-02, NFR-05, NFR-06, NFR-07, NFR-08, NFR-09, NFR-10.
 - **Fichiers** : `Resources/`, fenêtres existantes, `ContrastTests.cs`, `docs/SPIKES.md`.
@@ -425,6 +425,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   5. Poser et choisir une annotation sans souris, redimensionner le cadre de recadrage.
 - **Vérification** : parcours complet sans souris ; test de contraste ; aucun texte français trouvé dans les fichiers XAML et C# hors ressources ; tableau des mesures.
 - **Terminé** : tous les seuils sont atteints, ou l'écart est accepté par l'utilisateur.
+- **Résultat** : tous les seuils de M1 sont tenus, tableau dans [SPIKES.md](SPIKES.md#mesures-de-m1-t-118). Mémoire au repos 97 Mo au lieu de 471, causes dans ARCH § 10. Application en Release, sans souris : capture d'une zone, rectangle, étape et texte posés, choisis, déplacés et redimensionnés, recadrage, copie, réglages depuis le menu de l'icône. Relu à l'image : focus visible, cinq thèmes et styles de contraste élevé. Cases cochées à la couleur du thème et non plus de Windows.
+- **Écart** : touches ajoutées sur l'image : Entrée pose l'annotation au centre, Page suivante et Page précédente les parcourent, Ctrl+flèches redimensionnent ; elles sont rappelées dans l'infobulle de l'outil Sélection. Glisser vers une autre application reste un geste de souris ; au clavier, copier ou enregistrer. `PaletteTests.cs` devient `ContrastTests.cs`. Contraste élevé de Windows à voir en vrai en T-120.
 
 ### [ ] T-119 — Installeur
 - **Objectif** : installer et désinstaller sans trace indésirable.
@@ -443,7 +445,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Exigences** : toutes les exigences Must de M1.
 - **Fichiers** : `docs/RECETTE-M1.md`.
 - **Dépendances** : T-119.
-- **Étapes** : dérouler chaque critère d'acceptation Must du PRD, noter le résultat, corriger les échecs, puis cinq jours d'usage réel.
+- **Étapes** : dérouler chaque critère d'acceptation Must du PRD, noter le résultat, corriger les échecs, puis cinq jours d'usage réel. Y ajouter le contraste élevé de Windows en vrai (Alt gauche+Maj gauche+Impr. écran).
 - **Vérification** : chaque critère est marqué réussi avec sa date ; aucun échec ouvert.
 - **Terminé** : validation de l'utilisateur, version 0.1.
 

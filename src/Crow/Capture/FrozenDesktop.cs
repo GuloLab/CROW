@@ -22,6 +22,19 @@ public sealed unsafe class FrozenScreen(Display display) : IDisposable
         }
     }
 
+    /// <summary>Copie affichable sur tout fil, faite au premier appel.</summary>
+    public BitmapSource Image
+    {
+        get
+        {
+            if (field is not null) return field;
+            var (width, height) = (display.Bounds.Width, display.Bounds.Height);
+            var image = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr32, null, Pixels, width * height * 4, width * 4);
+            image.Freeze();
+            return field = image;
+        }
+    }
+
     public Span<uint> Row(int y)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)y, (uint)display.Bounds.Height);

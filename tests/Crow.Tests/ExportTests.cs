@@ -118,10 +118,14 @@ public class ExportTests
     public void Clipboard_offers_png_and_image_but_no_cloud()
     {
         var flat = Flat(Source(1), Mask);
-        var data = ClipboardWriter.Data(ImageExporter.Png(flat), ImageExporter.OnWhite(flat));
+        var data = ClipboardWriter.Data(ImageExporter.Png(flat), ClipboardWriter.Dib(flat));
         Assert.Equal(Pixels(flat), Pixels(Read(((MemoryStream)data.GetData("PNG")!).ToArray())));
         Assert.Equal(new byte[4], ((MemoryStream)data.GetData("CanUploadToCloudClipboard")!).ToArray());
-        Assert.True(data.GetDataPresent(DataFormats.Bitmap));
+        // L'image standard : en-tête de 40 octets, 32 bits par pixel, lignes de bas en haut. Windows en tire les autres formats.
+        byte[] dib = ((MemoryStream)data.GetData(DataFormats.Dib, autoConvert: false)!).ToArray();
+        Assert.Equal((40, W, H, 32, 0), (BitConverter.ToInt32(dib, 0), BitConverter.ToInt32(dib, 4), BitConverter.ToInt32(dib, 8), BitConverter.ToInt16(dib, 14), BitConverter.ToInt32(dib, 16)));
+        var expected = Pixels(ImageExporter.OnWhite(flat));
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) Assert.Equal(expected[y * W + x] & 0xFFFFFF, BitConverter.ToUInt32(dib, 40 + ((H - 1 - y) * W + x) * 4) & 0xFFFFFF);
     }
 
     [Fact]
