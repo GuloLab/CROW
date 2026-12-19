@@ -405,6 +405,7 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
   - le périphérique est gardé, environ 18 ms ;
   - le voile est une seconde image, assombrie en parallèle dès la capture, et non un calque dessiné par WPF ;
   - la liste des fenêtres est lue pendant la capture.
+- Traits du sélecteur (`SelectionMarks.cs`) : cœur clair et bord d'encre, pour se voir sur tout fond, et tous à l'extérieur de la zone. Les lignes de repère sont dessinées une fois puis déplacées : redessinées à chaque mouvement, elles coûteraient à un rendu par le processeur.
 - Mémoire au repos (NFR-02), 471 Mo avant T-118, 97 après. Quatre causes, chacune mesurée :
   - les tampons du rendu accéléré de WPF, environ 250 Mo. Le sélecteur est dessiné par le processeur, ce qui ajoute environ 25 ms à son ouverture ; le cadre suit la souris aussi vite. Le rendu accéléré n'est actif que tant qu'un éditeur est ouvert ;
   - ceux que WPF garde après le dernier éditeur, environ 30 Mo : une fenêtre hors de l'écran provoque l'affichage qui les rend ;

@@ -108,4 +108,29 @@ public class SelectionTests
         Assert.True(c.Release((40, 50), adjust: false));
         Assert.Equal(new PixelRect(10, 10, 31, 41), c.Selection);
     }
+
+    [Theory]
+    [InlineData(1, 300, 200)]
+    [InlineData(1.5, 300, 200)]
+    [InlineData(2, 7, 3)] // plus petite que ses crochets
+    public void Frame_never_covers_the_zone(double scale, int width, int height)
+    {
+        var zone = new System.Windows.Rect(100 / scale, 80 / scale, width / scale, height / scale);
+        var lines = SelectionFrame.Lines(zone, 1 / scale).ToList();
+        Assert.Contains(lines, l => l.Brush == Mark.Amber);
+        foreach (var (_, r) in lines)
+        {
+            var over = System.Windows.Rect.Intersect(zone, r);
+            Assert.True(over.IsEmpty || over.Width < 1e-6 || over.Height < 1e-6, $"{r} couvre {over}");
+            foreach (double v in new[] { r.X, r.Y, r.Right, r.Bottom }) if (width > 60) Assert.Equal(Math.Round(v * scale), v * scale, 6); // pixels entiers : traits nets
+        }
+    }
+
+    [Theory]
+    [InlineData(100, 100, 400, 300, 100, 72)] // au-dessus
+    [InlineData(100, 5, 400, 300, 100, 313)] // en dessous
+    [InlineData(0, 0, 1920, 1080, 0, 8)] // plein écran : dedans
+    [InlineData(1900, 100, 20, 300, 1840, 72)] // bord droit
+    public void Size_stays_on_screen(double x, double y, double w, double h, double atX, double atY) =>
+        Assert.Equal(new(atX, atY), SelectionWindow.PlaceSize(new(x, y, w, h), new(80, 20), new(1920, 1080)));
 }

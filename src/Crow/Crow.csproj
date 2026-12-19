@@ -27,6 +27,7 @@
   <ItemGroup>
     <Content Include="..\..\branding\ico\crow-tray-*.ico" LinkBase="Assets" CopyToOutputDirectory="PreserveNewest" />
     <Resource Include="..\..\branding\crow.ico" Link="Resources\crow.ico" />
+    <Resource Include="Resources\selector.cur" />
   </ItemGroup>
 
   <!-- Classe Strings générée à la compilation depuis le .resx, sans Visual Studio. -->

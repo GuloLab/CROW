@@ -4,7 +4,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 using Crow.Capture;
 using Crow.Resources;
 using Windows.Win32;
@@ -17,13 +16,16 @@ namespace Crow.Overlay;
 /// <summary>Sélecteur sur un écran : son image figée, un voile sombre, la zone choisie en clair.</summary>
 sealed unsafe class SelectionWindow : Window
 {
-    static readonly Brush Amber = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0xB0, 0x00))); // charte : Ambre
+    static readonly Cursor Cross = new(Application.GetResourceStream(new("/Crow;component/Resources/selector.cur", UriKind.Relative)).Stream, scaleWithDpi: true);
     readonly SelectionSession session;
     readonly HWND handle;
     readonly RectangleGeometry hole = new(Rect.Empty);
     readonly Image image = new() { Stretch = Stretch.Fill }, veiled = new() { Stretch = Stretch.Fill }; // l'image claire ne se voit que dans la zone
-    readonly Rectangle frame = new() { Stroke = Amber, StrokeThickness = 1, Visibility = Visibility.Collapsed };
-    readonly Magnifier magnifier = new(Amber);
+    readonly SelectionFrame frame = new() { Visibility = Visibility.Collapsed };
+    readonly Guide across = new(vertical: false), down = new(vertical: true);
+    readonly TextBlock size = new() { Foreground = Mark.Plume, FontSize = 13, FontWeight = FontWeights.SemiBold };
+    readonly Border sizeBox;
+    readonly Magnifier magnifier = new();
     readonly SelectionToolbar toolbar;
     static readonly HWND AboveAll = (HWND)(-1);
     Display? display;
@@ -36,15 +38,15 @@ sealed unsafe class SelectionWindow : Window
         toolbar = new(session);
         Title = Strings.SelectorTitle; // lu par les lecteurs d'écran
         Background = Brushes.Black;
-        Cursor = Cursors.Cross;
+        Cursor = Cross;
+        sizeBox = new() { Child = size, Background = Mark.Ink, BorderBrush = Mark.Edge, BorderThickness = new(1), CornerRadius = new(4), Padding = new(8, 2, 8, 3), Visibility = Visibility.Collapsed, IsHitTestVisible = false };
         foreach (var i in new[] { veiled, image })
         {
             RenderOptions.SetBitmapScalingMode(i, BitmapScalingMode.NearestNeighbor); // aucun lissage : pixels exacts à 150 %
             RenderOptions.SetEdgeMode(i, EdgeMode.Aliased);
         }
         image.Clip = hole;
-        RenderOptions.SetEdgeMode(frame, EdgeMode.Aliased);
-        Content = new Canvas { Children = { veiled, image, frame, toolbar, magnifier }, ClipToBounds = true };
+        Content = new Canvas { Children = { veiled, image, across, down, frame, sizeBox, toolbar, magnifier }, ClipToBounds = true };
         handle = (HWND)new WindowInteropHelper(this).EnsureHandle();
         HwndSource.FromHwnd(handle)!.CompositionTarget.RenderMode = RenderMode.SoftwareOnly; // aussi quand un éditeur est ouvert : une fenêtre cachée garderait ses tampons graphiques
 
@@ -60,8 +62,6 @@ sealed unsafe class SelectionWindow : Window
         BOOL value = on;
         PInvoke.DwmSetWindowAttribute(handle, DWMWINDOWATTRIBUTE.DWMWA_CLOAK, &value, (uint)sizeof(BOOL));
     }
-
-    static Brush Frozen(Brush b) { b.Freeze(); return b; }
 
     public void Open(FrozenScreen screen)
     {
@@ -80,29 +80,50 @@ sealed unsafe class SelectionWindow : Window
         if (IsMouseCaptured) ReleaseMouseCapture();
         Hide();
         veiled.Source = image.Source = null;
-        (hole.Rect, frame.Visibility, magnifier.Visibility, toolbar.Visibility) = (Rect.Empty, Visibility.Collapsed, Visibility.Collapsed, Visibility.Collapsed); // rien de l'ancienne zone à l'ouverture suivante
+        hole.Rect = Rect.Empty;
+        foreach (var mark in new UIElement[] { frame, across, down, sizeBox, magnifier, toolbar }) mark.Visibility = Visibility.Collapsed; // rien de l'ancienne zone à l'ouverture suivante
         if (display is { Bounds: var b }) PInvoke.SetWindowPos(handle, AboveAll, b.X, b.Y, 1, 1, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
     }
 
-    /// <param name="hint">Texte de la barre de modes ; null pour la cacher.</param>
-    public void ShowSelection(FrozenDesktop desktop, (int X, int Y) at, PixelRect selection, string? hint, bool hasLast)
+    /// <param name="adjusting">Le coin au point visé attend les flèches : il est marqué.</param>
+    /// <param name="hint">Texte de la barre de modes ; null pour la cacher, une fois le tracé commencé.</param>
+    public void ShowSelection(FrozenDesktop desktop, (int X, int Y) at, PixelRect selection, bool adjusting, string? hint, bool hasLast)
     {
         if (display is null) return;
-        bool here = display.Bounds.Contains(at.X, at.Y);
-        if (here) magnifier.Show(desktop, display, at, selection); else magnifier.Visibility = Visibility.Collapsed;
-        if (here && hint is not null) toolbar.Show(hint, hasLast, display.Bounds.Width / display.Scale); else toolbar.Visibility = Visibility.Collapsed;
-        var part = selection.Intersect(display.Bounds);
-        double s = display.Scale;
-        var r = new Rect((part.X - display.Bounds.X) / s, (part.Y - display.Bounds.Y) / s, part.Width / s, part.Height / s);
-        hole.Rect = part.IsEmpty ? Rect.Empty : r;
-        // Cadre tracé autour de la zone, pour ne masquer aucun de ses pixels ; en entier, c'est sur l'écran qui l'affiche.
-        var all = new Rect((selection.X - display.Bounds.X) / s, (selection.Y - display.Bounds.Y) / s, selection.Width / s, selection.Height / s);
-        frame.Visibility = part.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
-        if (part.IsEmpty) return;
-        all.Inflate(1 / s, 1 / s);
-        Canvas.SetLeft(frame, all.X);
-        Canvas.SetTop(frame, all.Y);
-        (frame.Width, frame.Height) = (all.Width, all.Height);
+        var (b, s) = (display.Bounds, display.Scale);
+        bool here = b.Contains(at.X, at.Y);
+        if (here && App.Settings.ShowMagnifier) magnifier.Show(desktop, display, at); else magnifier.Visibility = Visibility.Collapsed;
+        if (here && hint is not null)
+        {
+            toolbar.Show(hint, hasLast, b.Width / s);
+            var (point, reach) = (new Point((at.X - b.X) / s, (at.Y - b.Y) / s), Math.Max(b.Width, b.Height) / s);
+            across.Show(point, reach, s);
+            down.Show(point, reach, s);
+        }
+        else toolbar.Visibility = across.Visibility = down.Visibility = Visibility.Collapsed;
+
+        // Cadre en entier autour de la zone : c'est sur l'écran qui l'affiche que ses côtés se voient.
+        Rect Local(PixelRect r) => r.IsEmpty ? Rect.Empty : new((r.X - b.X) / s, (r.Y - b.Y) / s, r.Width / s, r.Height / s);
+        var part = selection.Intersect(b);
+        hole.Rect = Local(part);
+        frame.Show(part.IsEmpty ? Rect.Empty : Local(selection), 1 / s, adjusting ? (at.X > selection.X, at.Y > selection.Y) : null);
+        sizeBox.Visibility = here && !part.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+        if (sizeBox.Visibility != Visibility.Visible) return;
+        size.Text = string.Format(Strings.SelectorSize, selection.Width, selection.Height);
+        sizeBox.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+        var place = PlaceSize(Local(part), sizeBox.DesiredSize, new(b.Width / s, b.Height / s));
+        Canvas.SetLeft(sizeBox, place.X);
+        Canvas.SetTop(sizeBox, place.Y);
+    }
+
+    /// <summary>Au-dessus de la zone ; sinon en dessous ; sinon, plein écran, dans son coin.</summary>
+    internal static Point PlaceSize(Rect zone, Size box, Size screen)
+    {
+        const double Gap = 8;
+        double y = zone.Y - Gap - box.Height;
+        if (y < 0) y = zone.Bottom + Gap;
+        if (y + box.Height > screen.Height) y = zone.Y + Gap;
+        return new(Math.Clamp(zone.X, 0, Math.Max(0, screen.Width - box.Width)), y);
     }
 
     // Position portée par l'événement, en pixels physiques : la souris a souvent bougé depuis.

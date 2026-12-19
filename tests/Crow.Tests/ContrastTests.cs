@@ -39,6 +39,18 @@ public class ContrastTests
         foreach (var text in texts) foreach (var back in backs) Assert.True(Contrast(text, back) >= 4.5, $"{text} sur {back}");
     }
 
+    /// <summary>Cœur clair, bord d'encre : quel que soit le fond, l'un des deux s'en détache.</summary>
+    [Fact]
+    public void Selector_marks_show_on_any_background()
+    {
+        for (int v = 0; v < 256; v++)
+        {
+            var back = Color.FromRgb((byte)v, (byte)v, (byte)v);
+            foreach (var core in new[] { Crow.Overlay.Mark.PlumeColor, Crow.Overlay.Mark.AmberColor })
+                Assert.True(Math.Max(Contrast(core, back), Contrast(Crow.Overlay.Mark.InkColor, back)) >= 3, $"{core} sur {back}");
+        }
+    }
+
     static readonly Regex XamlText = new(@"\b(?:Text|Content|Header|Title|ToolTip|AutomationProperties\.\w+)=""(?!\{)(?!Ctrl\+)(?!Assertive|Polite|Level)[^""]*\p{L}");
     static readonly Regex CodeText = new(@"(?:\b(?:Text|Content|Header|Title|ToolTip)\s*=|MessageBox\.Show\([^""]*|Notify\(|\bSay\([^""]*|SetName\([^""]*|SetHelpText\([^""]*)\s*\$?""[^""{]*\p{L}");
 

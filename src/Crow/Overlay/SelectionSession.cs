@@ -103,6 +103,7 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected) : IDi
                 hint = NoLastZone;
                 Refresh();
                 return true;
+            case Key.M: App.Update(App.Settings with { ShowMagnifier = !App.Settings.ShowMagnifier }); Refresh(); return true;
             case Key.Left: cursor.Move(-step, 0); break;
             case Key.Right: cursor.Move(step, 0); break;
             case Key.Up: cursor.Move(0, -step); break;
@@ -119,7 +120,7 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected) : IDi
     void Refresh()
     {
         if (cursor is null || desktop is null) return;
-        foreach (var w in windows.Values) w.ShowSelection(desktop, cursor.At, cursor.Selection, cursor.Drawing ? null : hint, LastZone is not null);
+        foreach (var w in windows.Values) w.ShowSelection(desktop, cursor.At, cursor.Selection, cursor.Drawing && !cursor.Dragging, cursor.Drawing ? null : hint, LastZone is not null);
     }
 
     static string NoLastZone => App.Settings.LastRegion is null ? Strings.NoLastRegion : Strings.LastRegionHidden;

@@ -47,7 +47,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 | Dernière zone | À vérifier | CAP-05 | M1 |
 | Élément d'interface | Oui | CAP-11 | M3 |
 | Défilement | Oui | CAP-12 | M3 |
-| Capture retardée | Oui | CAP-13 | M3 |
+| Capture retardée | Oui | CAP-13 | M1 |
 | Préréglages et raccourcis | Oui | TRG-04, CAP-16 | M1, M3 |
 | Vidéo, son système, micro | Oui | REC-01, REC-02 | M2 |
 | Webcam incrustée | Oui | OVL-05 | M2 |
@@ -66,7 +66,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 | Export WebP, PDF | Oui | WRT-23 | M4 |
 | Reconnaissance de texte | Oui | CAP-19 | M3 |
 | Masquage automatique | Oui | WRT-24 | M5 |
-| Bibliothèque, étiquettes, recherche | Oui | LIB-03, LIB-04 | M5 |
+| Bibliothèque, étiquettes, recherche | Oui | LIB-03, LIB-04 | M1, M5 |
 | Capture d'étapes | Oui | CAP-20 | M5 |
 | Modèles de mise en page | Oui | WRT-26 | M5 |
 | Déplacement intelligent, simplification, arrière-plan supprimé | Oui | Écarté (§ 10) | — |
@@ -87,19 +87,20 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 | TRG-05 | Lancement au démarrage de Windows, en option, désactivé par défaut | Should | M1 |
 | TRG-06 | Une seule instance par session | Must | M1 |
 | TRG-07 | Ligne de commande pour automatiser les captures | Could | M5 |
+| TRG-08 | Fenêtre de CROW : modes de capture, délai, historique, réglages | Must | M1 |
 | CAP-01 | Zone libre | Must | M1 |
 | CAP-02 | Fenêtre, avec surbrillance au survol | Must | M1 |
 | CAP-03 | Un écran au choix | Must | M1 |
 | CAP-04 | Tous les écrans | Must | M1 |
 | CAP-05 | Dernière zone | Should | M1 |
 | CAP-06 | Exactitude au pixel sur écrans multiples, échelles mixtes et coordonnées négatives | Must | M1 |
-| CAP-07 | Loupe, dimensions en pixels, ajustement au clavier | Must | M1 |
+| CAP-07 | Lignes de repère, loupe masquable, dimensions en pixels, ajustement au clavier | Must | M1 |
 | CAP-08 | Image figée avant l'overlay ; menus et infobulles capturables | Must | M1 |
 | CAP-09 | Message explicite pour les contenus refusés par Windows | Must | M1 |
 | CAP-10 | Conversion HDR vers SDR fidèle | Must | M1 |
 | CAP-11 | Élément d'interface sous le curseur | Should | M3 |
 | CAP-12 | Défilement vertical, automatique ou manuel | Must | M3 |
-| CAP-13 | Capture retardée (3, 5, 10 s ou valeur libre) | Should | M3 |
+| CAP-13 | Capture retardée (3, 5 ou 10 s) | Should | M1 |
 | CAP-14 | Curseur inclus ou non, modifiable après capture | Should | M3 |
 | CAP-15 | Ratio ou taille fixe | Should | M3 |
 | CAP-16 | Préréglages : mode, options, destination, raccourci | Should | M3 |
@@ -156,7 +157,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 | WRT-27 | Purge définitive des pixels masqués ou hors cadre d'un projet | Should | M1 |
 | LIB-01 | Sauvegarde automatique et liste des captures récentes | Must | M1 |
 | LIB-02 | Récupération après plantage | Must | M1 |
-| LIB-03 | Bibliothèque en vignettes | Should | M5 |
+| LIB-03 | Historique en vignettes, que l'on peut masquer | Must | M1 |
 | LIB-04 | Recherche et étiquettes | Should | M5 |
 | LIB-05 | Recherche dans le texte des captures | Could | M5 |
 
@@ -169,6 +170,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 - **TRG-03** — Étant donné CROW lancé, quand j'ouvre le menu de l'icône, alors je peux capturer, ouvrir une capture récente, ouvrir les réglages et quitter.
 - **TRG-04** — Étant donné les réglages ouverts, quand je choisis un raccourci déjà pris, alors CROW le refuse, le dit, et l'ancien raccourci reste actif.
 - **TRG-06** — Étant donné CROW lancé, quand je le relance, alors aucun second processus ne subsiste et les réglages s'ouvrent dans l'instance existante.
+- **TRG-08** — Étant donné la fenêtre de CROW ouverte, quand je choisis un mode, alors la capture se fait sans autre validation et la fenêtre n'y figure pas. Elle ne s'ouvre ni au démarrage de Windows ni sur `Impr. écran`.
 
 #### Capture
 
@@ -177,7 +179,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 - **CAP-03** — Étant donné plusieurs écrans, quand je choisis « Écran » sur l'un d'eux, alors l'image a la définition native de cet écran.
 - **CAP-04** — Étant donné plusieurs écrans, quand je choisis « Tous », alors l'image couvre le bureau virtuel et les zones hors écran sont transparentes.
 - **CAP-06** — Étant donné des écrans à 100 % et 150 %, dont un à gauche du principal, quand je capture une mire de 200 × 100 pixels physiques sur chacun, alors chaque image fait 200 × 100 et correspond à la mire pixel pour pixel.
-- **CAP-07** — Étant donné une sélection en cours, quand j'utilise les flèches, alors le bord actif bouge de 1 pixel, ou de 10 avec `Maj` ; la loupe et les dimensions se mettent à jour.
+- **CAP-07** — Étant donné une sélection en cours, quand j'utilise les flèches, alors le bord actif bouge de 1 pixel, ou de 10 avec `Maj` ; la loupe et les dimensions se mettent à jour. Les traits se distinguent sur un fond clair, sombre ou chargé, et aucun ne couvre la zone choisie. `M` masque la loupe, et ce choix est gardé.
 - **CAP-08** — Étant donné un menu contextuel ouvert, quand j'appuie sur `Impr. écran`, alors le menu figure dans l'image figée.
 - **CAP-09** — Étant donné une fenêtre signalée par Windows comme protégée, quand je la capture, alors CROW indique qu'elle est protégée au lieu de livrer une image noire sans explication. Pour un contenu protégé non signalé par Windows, comme une vidéo en ligne, une image dont la moitié centrale est noire à 98 % ou plus déclenche un avertissement.
 - **CAP-10** — Étant donné un écran en mode HDR affichant une mire SDR, quand je la capture, alors chaque canal diffère d'au plus 3 sur 255 de la mire source. Un contenu HDR plus lumineux que le blanc SDR garde sa teinte au lieu de virer au blanc.
@@ -220,6 +222,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 
 - **LIB-01** — Étant donné une capture réalisée, quand je ferme l'éditeur sans enregistrer, alors elle figure dans « Récentes » et se rouvre avec ses annotations.
 - **LIB-02** — Étant donné une annotation posée depuis plus de 3 s, quand le processus est tué puis relancé, alors CROW propose de rouvrir le projet avec cette annotation.
+- **LIB-03** — Étant donné 500 captures, quand j'affiche l'historique, alors il défile sans à-coup. Je peux rouvrir une capture avec ses annotations, la copier, la glisser dans une autre application, ouvrir son dossier ou la supprimer après confirmation. Masqué, il le reste au lancement suivant.
 
 ## 7. Parcours clés
 

@@ -36,7 +36,9 @@ flowchart LR
     T111 --> T112 & T113 & T114 & T115
     T111 & T114 --> T116
     T114 & T115 --> T117
-    T103 & T106 & T108 & T112 & T113 & T116 & T117 & T121 --> T118 --> T119 --> T120
+    T103 & T106 & T108 & T112 & T113 & T116 & T117 & T121 --> T118 --> T119 --> T122 & T123 & T125
+    T123 --> T124
+    T122 & T124 & T125 --> T120
 ```
 
 Groupes parallélisables : **T-002, T-003, T-005, T-006** ; **T-101 et T-109** ; **T-102 et T-104** ; **T-112 à T-115**, à condition d'isoler les écritures dans `Write/`.
@@ -443,11 +445,59 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Écart** : CROW accepte maintenant un projet au lancement, ce que l'association demandait. Le lancement au démarrage ne se choisit que dans CROW ; l'installeur corrige seulement son chemin. Le relais n'est installé que pour l'utilisateur qui installe. `installer/relay.ps1` est supprimé. L'essai a montré un délai d'ouverture du sélecteur de 202 à 215 ms, pour 200 permis : ramené à 151 ms (ARCH § 10, SPIKES).
 - **Reste à faire** : réinstaller la version corrigée, essai sur un compte Windows neuf, réponse « Oui » à l'effacement des captures, disparition du dossier vide à la désinstallation (corrigé après l'essai). Au plus tard à la recette (T-120).
 
+### [x] T-122 — Sélecteur : repères, crochets et loupe
+- **Objectif** : viser et tracer sans hésiter, sur tout fond.
+- **Exigences** : CAP-07, OVL-01, NFR-01.
+- **Fichiers** : `Overlay/SelectionMarks.cs`, `Overlay/Magnifier.cs`, `Overlay/SelectionWindow.cs`.
+- **Dépendances** : T-119. Maquettes validées le 19/12/2026 : [AUDIT-UI](AUDIT-UI.md).
+- **Étapes** :
+  1. Lignes sur tout l'écran avant le tracé, pointeur en croix à deux tons.
+  2. Cadre à deux tons, crochets d'angle, coin actif marqué pendant l'ajustement.
+  3. Dimensions posées sur la zone. Loupe avec grille et axes, masquée par `M`.
+- **Vérification** : contraste des traits sur fond clair, sombre et chargé ; aucun pixel de la zone couvert ; retard du cadre et délai d'ouverture mesurés avant et après.
+- **Terminé** : définition commune.
+- **Résultat** : application en Release, rendu relu sur les trois fonds ([image](maquettes/1-selecteur-realise.png)). Retard sur la souris, p95 : lignes 41 ms, cadre 46 ms, contre 41 ms pour l'ancien cadre. Ouverture : p95 134 ms sur 20 essais. Mémoire 98 Mo après dix captures. Parcours au clavier refait en entier.
+- **Écart** : le pointeur est un fichier `Resources/selector.cur`, à quatre tailles : dessiné par CROW, il aurait suivi la souris avec retard. Les lignes ne traversent que l'écran du pointeur.
+- **Reste à faire**, au plus tard en T-120 : voir le sélecteur sur un écran à 150 % ou 200 %, vérifié ici par les tests seulement.
+
+### [ ] T-123 — Historique en vignettes
+- **Objectif** : retrouver une capture d'un coup d'œil.
+- **Exigences** : LIB-03, NFR-02, NFR-05.
+- **Fichiers** : `Library/HistoryView.xaml`, `Library/RecentCaptures.cs`, `Write/EditorWindow.xaml`.
+- **Dépendances** : T-119.
+- **Étapes** :
+  1. Liste lue dans le dossier des captures, vignettes chargées à la demande.
+  2. Bandeau dans l'éditeur, masquable par un bouton et `Ctrl+H`, choix mémorisé.
+  3. Ouvrir, copier, glisser, ouvrir le dossier, supprimer avec confirmation.
+- **Vérification** : 500 captures défilées sans à-coup ; mémoire rendue à la fermeture ; parcours au clavier.
+- **Terminé** : définition commune.
+
+### [ ] T-124 — Fenêtre de CROW
+- **Objectif** : donner accès à toutes les fonctions au même endroit.
+- **Exigences** : TRG-08, CAP-13, NFR-01.
+- **Fichiers** : `Shell/MainWindow.xaml`.
+- **Dépendances** : T-123.
+- **Étapes** :
+  1. Quatre modes qui capturent aussitôt, délai, copie dès la capture, réglages.
+  2. Historique de T-123, rangé par jour et masquable.
+  3. Fenêtre cachée avant de figer les écrans.
+- **Vérification** : la fenêtre n'apparaît dans aucune capture ; délai d'ouverture du sélecteur inchangé ; parcours au clavier.
+- **Terminé** : définition commune.
+
+### [ ] T-125 — Installeur aux couleurs de CROW
+- **Objectif** : reconnaître CROW dès l'installation.
+- **Exigences** : TRG-02, TRG-05, NFR-06.
+- **Fichiers** : `installer/crow.iss`, `branding/`.
+- **Dépendances** : T-119.
+- **Étapes** : accueil et fin avec panneau ambre, fond encre, barre ambre à l'installation et à la désinstallation.
+- **Vérification** : cycle complet de T-119 refait, images nettes de 100 à 200 %.
+- **Terminé** : définition commune.
+
 ### [ ] T-120 — Recette de M1
 - **Objectif** : démontrer le critère de sortie.
 - **Exigences** : toutes les exigences Must de M1.
 - **Fichiers** : `docs/RECETTE-M1.md`.
-- **Dépendances** : T-119.
+- **Dépendances** : T-122, T-124, T-125.
 - **Étapes** : dérouler chaque critère d'acceptation Must du PRD, noter le résultat, corriger les échecs, puis cinq jours d'usage réel. Y ajouter le contraste élevé de Windows en vrai (Alt gauche+Maj gauche+Impr. écran).
 - **Vérification** : chaque critère est marqué réussi avec sa date ; aucun échec ouvert.
 - **Terminé** : validation de l'utilisateur, version 0.1.
@@ -481,7 +531,7 @@ Ordre : E-201 → E-202 → E-203 → E-204 ; E-205 et E-206 ensuite, paralléli
 | E-302 | Dessin en direct, à l'écran puis en vidéo | OVL-03, OVL-04 |
 | E-303 | Défilement automatique et manuel | CAP-12 |
 | E-304 | Élément d'interface, fenêtre complète, curseur | CAP-11, CAP-14, CAP-17 |
-| E-305 | Délai, taille fixe, préréglages | CAP-13, CAP-15, CAP-16 |
+| E-305 | Taille fixe, préréglages | CAP-15, CAP-16 |
 | E-306 | OCR de zone, pipette, règle | CAP-18, CAP-19 |
 
 ## M4 — Write complet
@@ -499,7 +549,7 @@ Ordre : E-201 → E-202 → E-203 → E-204 ; E-205 et E-206 ensuite, paralléli
 
 | Épopée | Contenu | Exigences |
 |---|---|---|
-| E-501 | Vignettes, recherche, étiquettes, texte des captures | LIB-03, LIB-04, LIB-05 |
+| E-501 | Recherche, étiquettes, texte des captures | LIB-04, LIB-05 |
 | E-502 | Capture d'étapes et guides | CAP-20 |
 | E-503 | Recapture et modèles | CAP-21, WRT-26 |
 | E-504 | Détection des données sensibles | WRT-24 |

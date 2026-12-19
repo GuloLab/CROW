@@ -30,6 +30,9 @@ public sealed record Settings
     /// <summary>Dernière zone ou fenêtre capturée, en pixels du bureau.</summary>
     public PixelRect? LastRegion { get; init; }
 
+    /// <summary>Loupe du sélecteur ; la touche M change ce choix.</summary>
+    public bool ShowMagnifier { get; init; } = true;
+
     /// <summary>Copier l'image dès la capture, avant toute annotation.</summary>
     public bool CopyAfterCapture { get; init; } = true;
 
