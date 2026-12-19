@@ -7,7 +7,9 @@ public sealed class Startup(string root = @"Software\Microsoft\Windows\CurrentVe
 {
     const string Name = "CROW";
     readonly string run = root + @"\Run", approved = root + @"\Explorer\StartupApproved\Run"; // approved : choix fait dans le Gestionnaire des tâches
-    readonly string command = $"\"{Environment.ProcessPath}\"";
+    /// <summary>Dit à CROW qu'il est lancé par Windows : il reste alors près de l'horloge, sans ouvrir sa fenêtre.</summary>
+    public const string Argument = "--startup";
+    readonly string command = $"\"{Environment.ProcessPath}\" {Argument}";
 
     /// <summary>L'écriture lève UnauthorizedAccessException, SecurityException ou IOException si Windows la refuse.</summary>
     public bool Enabled

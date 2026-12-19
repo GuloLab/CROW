@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:r="clr-namespace:Crow.Resources" xmlns:w="clr-namespace:Crow.Write" xmlns:l="clr-namespace:Crow.Library"
         Title="{x:Static r:Strings.EditorTitle}" Icon="/Resources/crow.ico"
-        Background="{DynamicResource CrowBackground}" MinWidth="640" MinHeight="400" WindowStartupLocation="CenterScreen">
+        Background="{DynamicResource CrowBackground}" MinWidth="640" MinHeight="400" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
     <Window.Resources>
         <Style x:Key="SurfaceFocus" TargetType="Control">
             <Setter Property="Template">
@@ -62,6 +62,9 @@
             </Border>
             <Button x:Name="SaveButton" TabIndex="2" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="0,0,4,0" Padding="8" Click="OnSave"><Path Style="{StaticResource Icon}" Data="M2 2 H11 L14 5 V14 H2 Z M5 2 V6 H10 V2 M5 14 V9.5 H11 V14" /></Button>
             <WrapPanel KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
+                <Button x:Name="CaptureButton" Margin="0,0,12,4" Padding="10,7" AutomationProperties.Name="{x:Static r:Strings.ActionCapture}" ToolTip="{x:Static r:Strings.EditorCapture}" Click="OnCapture">
+                    <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1.5 4.5 H4.5 L6 2.5 H10 L11.5 4.5 H14.5 V13 H1.5 Z M5.4 8.6 A2.6 2.6 0 1 0 10.6 8.6 A2.6 2.6 0 1 0 5.4 8.6 Z" Margin="0,0,8,0" /><TextBlock Text="{x:Static r:Strings.ActionCapture}" /></StackPanel>
+                </Button>
                 <StackPanel x:Name="Tools" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle" Orientation="Horizontal" Margin="0,0,12,4">
                     <RadioButton Style="{StaticResource Tool}" Tag="S"><Path Style="{StaticResource Icon}" Data="M3 1 L3 13 L6.2 10 L8.5 15 L10.5 14 L8.3 9.3 L12.5 9 Z" /></RadioButton>
                     <RadioButton Style="{StaticResource Tool}" Tag="F"><Path Style="{StaticResource Icon}" Data="M2 14 L14 2 M7 2 L14 2 L14 9" /></RadioButton>
@@ -113,6 +116,7 @@
                     <Button DockPanel.Dock="Right" ToolTip="Ctrl+H" AutomationProperties.Name="{x:Static r:Strings.HistoryHide}" Click="OnHistory">
                         <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M4 6 L8 10 L12 6" Margin="0,0,6,0" /><TextBlock Text="{x:Static r:Strings.Hide}" /></StackPanel>
                     </Button>
+                    <Button DockPanel.Dock="Right" Content="{x:Static r:Strings.HistoryAll}" ToolTip="{x:Static r:Strings.HistoryAllHint}" Margin="0,0,8,0" Click="OnAllHistory" />
                     <TextBlock Text="{x:Static r:Strings.History}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                 </DockPanel>
                 <l:HistoryView x:Name="Captures" Height="138" />

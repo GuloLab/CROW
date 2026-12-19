@@ -16,7 +16,7 @@ public sealed class HotkeyService : IDisposable
     readonly Dictionary<HotkeyAction, (Hotkey Hotkey, int Id)> active = [];
     readonly PrintScreenRules rules = new();
     // -3 : fenêtre « message seul ». Elle sert aussi au relais administrateur, qui la trouve par son nom (ARCH § 5).
-    readonly HwndSource window = new(new HwndSourceParameters(RelayLink.Window) { ParentWindow = -3, Width = 0, Height = 0 });
+    readonly HwndSource window = new(new HwndSourceParameters(RelayLink.Window) { ParentWindow = -3, WindowStyle = 0, Width = 0, Height = 0 }); // sans style : celui de WPF, « visible », prendrait le clavier au lancement
     readonly uint relayMessage = PInvoke.RegisterWindowMessage(RelayLink.Message);
     readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
     readonly Action<HotkeyAction> run;

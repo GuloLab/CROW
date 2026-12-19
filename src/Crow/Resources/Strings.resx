@@ -183,4 +183,25 @@ Flèches : déplacer ; Ctrl+flèches : redimensionner ; Maj : par dix pixels</va
 Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="HistoryDeleted" xml:space="preserve"><value>Capture mise à la Corbeille.</value></data>
   <data name="HistoryDeleteFailed" xml:space="preserve"><value>Capture non supprimée : le fichier est protégé ou ouvert ailleurs.</value></data>
+  <data name="TrayOpen" xml:space="preserve"><value>_Ouvrir CROW</value></data>
+  <data name="SettingsName" xml:space="preserve"><value>Réglages</value></data>
+  <data name="ModeZone" xml:space="preserve"><value>Zone ou fenêtre</value></data>
+  <data name="ModeZoneHint" xml:space="preserve"><value>À la souris</value></data>
+  <data name="ModeScreenHint" xml:space="preserve"><value>Celui du pointeur</value></data>
+  <data name="ModeAllHint" xml:space="preserve"><value>En une image</value></data>
+  <data name="ModeLastHint" xml:space="preserve"><value>La même, à l'identique</value></data>
+  <data name="Delay" xml:space="preserve"><value>Délai</value></data>
+  <data name="DelayNone" xml:space="preserve"><value>Aucun</value></data>
+  <data name="DelaySeconds" xml:space="preserve"><value>{0} s</value></data>
+  <data name="CountdownTitle" xml:space="preserve"><value>Compte à rebours de CROW</value></data>
+  <data name="CountdownCancel" xml:space="preserve"><value>Cliquez ici pour annuler</value></data>
+  <data name="Show" xml:space="preserve"><value>Afficher</value></data>
+  <data name="HistoryOne" xml:space="preserve"><value>1 capture</value></data>
+  <data name="HistoryCount" xml:space="preserve"><value>{0} captures</value></data>
+  <data name="HistoryEmpty" xml:space="preserve"><value>Aucune capture pour le moment. Elles apparaîtront ici.</value></data>
+  <data name="Today" xml:space="preserve"><value>Aujourd'hui</value></data>
+  <data name="Yesterday" xml:space="preserve"><value>Hier</value></data>
+  <data name="HistoryAll" xml:space="preserve"><value>Tout voir</value></data>
+  <data name="HistoryAllHint" xml:space="preserve"><value>Ouvrir la fenêtre de CROW</value></data>
+  <data name="EditorCapture" xml:space="preserve"><value>Nouvelle capture : CROW s'efface, puis l'image s'ouvre ici</value></data>
 </root>

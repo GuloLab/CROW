@@ -14,7 +14,6 @@ using Crow.Library;
 using Crow.Resources;
 using Crow.Shell;
 using Microsoft.Win32;
-using Windows.Win32;
 
 namespace Crow.Write;
 
@@ -117,16 +116,24 @@ sealed partial class EditorWindow : Window
     }
 
     /// <summary>Montre une autre capture dans cette fenêtre. Sans effet si l'utilisateur a changé d'avis pendant la lecture.</summary>
-    public void Replace(Project project, string path)
+    public void Replace(Project project, string path) { if (wanted == path) TryReplace(project, path); }
+
+    /// <summary>Faux si l'utilisateur préfère garder la capture ouverte, qui n'a pas pu être enregistrée.</summary>
+    public bool TryReplace(Project project, string path)
     {
-        if (wanted != path || !Leave()) return;
+        if (!Leave()) return false;
+        wanted = path; // une lecture en cours ne la remplacera pas
         autoSave.Release();
         Begin(project, path, session.Tool is Tool.Crop ? Tool.Arrow : session.Tool);
         Canvas.Fit();
         Refresh();
         Canvas.Focus();
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, App.FreeImages); // l'image précédente peut peser 50 Mo
+        return true;
     }
+
+    void OnCapture(object sender, RoutedEventArgs e) => ((App)Application.Current).Capture(this, Overlay.CaptureKind.Zone);
+    void OnAllHistory(object sender, RoutedEventArgs e) => ((App)Application.Current).ShowMain(history: true);
 
     /// <summary>La capture n'existe plus : passe à sa voisine de l'historique, ou se ferme.</summary>
     public void Vanish()
@@ -171,11 +178,9 @@ sealed partial class EditorWindow : Window
     /// <summary>Image à 100 % si l'écran de la souris le permet.</summary>
     void SizeToImage()
     {
-        PInvoke.GetCursorPos(out var mouse);
-        var displays = Displays.All();
-        var display = displays.FirstOrDefault(d => d.Bounds.Contains(mouse.X, mouse.Y)) ?? displays[0];
+        var display = Displays.UnderPointer();
         double width = display.Bounds.Width / display.Scale * 0.9, height = display.Bounds.Height / display.Scale * 0.85;
-        Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 1494), width);
+        Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 1620), width);
         Height = Math.Min(Math.Max(source.PixelHeight / display.Scale + (App.Settings.ShowHistory ? 360 : 180), 480), height);
     }
 

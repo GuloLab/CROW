@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Crow.Capture;
 using Crow.Write;
 
 namespace Crow.Library;
@@ -63,13 +64,22 @@ public static class CrowFile
     }
 
     /// <summary>Vignette, ou null si elle est illisible.</summary>
-    public static BitmapSource? Preview(string path)
+    public static BitmapSource? Preview(string path) => Preview(path, out _);
+
+    /// <param name="size">Cadre de l'image finale ; vide s'il est illisible.</param>
+    public static BitmapSource? Preview(string path, out PixelRect size)
     {
+        size = default;
         try
         {
-            using var file = File.OpenRead(path);
-            using var zip = new ZipArchive(file, ZipArchiveMode.Read);
-            return Decode(Entry(zip, "preview.png", MaxPreview), PreviewSide, PreviewSide * PreviewSide);
+            byte[] preview, document;
+            using (var file = File.OpenRead(path)) // refermé avant de décoder : l'éditeur ne peut pas enregistrer entre-temps
+            using (var zip = new ZipArchive(file, ZipArchiveMode.Read))
+                (preview, document) = (Entry(zip, "preview.png", MaxPreview), Entry(zip, "document.json", MaxDocument));
+            var image = Decode(preview, PreviewSide, PreviewSide * PreviewSide);
+            try { size = DocumentJson.Read(document).Crop; }
+            catch (Exception e) when (e is InvalidDataException or NotSupportedException) { } // la vignette, elle, est bonne
+            return image;
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
     }

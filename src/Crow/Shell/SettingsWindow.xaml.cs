@@ -23,15 +23,15 @@ public partial class SettingsWindow : Window
         VersionText.Text = string.Format(Strings.SettingsVersion, typeof(App).Assembly.GetName().Version?.ToString(3));
         ThemeBox.ItemsSource = new[] { Strings.ThemeAuto, Strings.ThemePlume, Strings.ThemeInk, Strings.ThemeAmber, Strings.ThemeMonoInk, Strings.ThemeMonoWhite }; // ordre d'AppTheme
         ThemeBox.SelectedIndex = (int)App.Settings.Theme;
-        CopyBox.IsChecked = App.Settings.CopyAfterCapture;
         JpegBox.ItemsSource = new[] { 60, 70, 80, 90, 95, 100 }.Append(App.Settings.JpegQuality).Distinct().Order().ToArray();
         JpegBox.SelectedItem = App.Settings.JpegQuality;
         ShowLogo();
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         foreach (var action in Enum.GetValues<HotkeyAction>()) AddRow(action);
-        Activated += (_, _) => // les deux peuvent changer hors de CROW
+        Activated += (_, _) => // ils peuvent changer ailleurs
         {
             StartupBox.IsChecked = startup.Enabled;
+            CopyBox.IsChecked = App.Settings.CopyAfterCapture;
             RelayText.Text = RelayLink.IsRunning ? Strings.RelayActive : Strings.RelayAbsent;
             foreach (var action in fields.Keys) if (action != recording) ShowHotkey(action);
         };

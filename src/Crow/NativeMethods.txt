@@ -11,6 +11,7 @@ DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2
 DISPLAYCONFIG_SDR_WHITE_LEVEL
 DISPLAYCONFIG_SOURCE_DEVICE_NAME
 DisplayConfigGetDeviceInfo
+DwmFlush
 DwmGetWindowAttribute
 DwmSetWindowAttribute
 EnumDisplayMonitors
@@ -31,6 +32,7 @@ GetLayeredWindowAttributes
 GetMessage
 GetModuleHandle
 GetMonitorInfo
+GetShellWindow
 GetSystemMetricsForDpi
 GetWindowDisplayAffinity
 GetWindowLong
@@ -39,6 +41,7 @@ IsIconic
 IsWindowVisible
 KBDLLHOOKSTRUCT
 LoadImage
+MA_NOACTIVATE
 MapVirtualKey
 MONITORINFOEXW
 mouse_event
@@ -68,6 +71,7 @@ WM_CONTEXTMENU
 WM_DISPLAYCHANGE
 WM_HOTKEY
 WM_KEYDOWN
+WM_MOUSEACTIVATE
 WM_QUIT
 WM_SETTINGCHANGE
 WM_SYSKEYDOWN

@@ -28,6 +28,14 @@ public static unsafe class Displays
         return list;
     }
 
+    /// <summary>Écran du pointeur.</summary>
+    public static Display UnderPointer()
+    {
+        PInvoke.GetCursorPos(out var mouse);
+        var all = All();
+        return all.FirstOrDefault(d => d.Bounds.Contains(mouse.X, mouse.Y)) ?? all[0];
+    }
+
     /// <summary>Faux si l'écran a été débranché, déplacé ou redimensionné depuis sa lecture.</summary>
     public static bool IsCurrent(Display d) => Info(new((void*)d.Handle)) is { } info && info.Bounds == d.Bounds;
 

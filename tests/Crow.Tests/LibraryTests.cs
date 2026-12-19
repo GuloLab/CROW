@@ -60,7 +60,8 @@ public sealed class LibraryTests : IDisposable
     [Fact]
     public void Preview_is_flat_and_small()
     {
-        var one = CrowFile.Preview(Saved())!;
+        var one = CrowFile.Preview(Saved(), out var frame)!;
+        Assert.Equal(Full.Crop, frame);
         Assert.Equal((100, 60), (one.PixelWidth, one.PixelHeight)); // le cadre, pas l'image entière
         Assert.Equal(0xFFFF0000, Pixels(one)[10 * 100 + 20]); // sous le masque
         var wide = new CrowDocument(new("", 4000, 3), new(0, 0, 4000, 3), []);
@@ -223,6 +224,38 @@ public sealed class LibraryTests : IDisposable
             HistoryView.Merge(items, next);
             Assert.Equal(next, items.Select(x => x.File));
         }
+    }
+
+    [Fact]
+    public void History_is_arranged_by_day_and_walked_with_the_keys()
+    {
+        var today = new DateTime(2026, 12, 19);
+        HistoryItem Item(int days, int hour) => new(new($"{days}-{hour}", today.AddDays(-days).AddHours(hour), true, default));
+        List<HistoryItem> items = [.. new[] { 12, 11, 10, 9, 8 }.Select(h => Item(0, h)), Item(1, 23), Item(3, 10), Item(3, 9)];
+        var rows = new System.Collections.ObjectModel.ObservableCollection<HistoryRow>();
+        void Arrange(int columns, DateTime? now = null) => HistoryView.Arrange(rows, items, columns, now ?? today);
+        Arrange(3);
+        Assert.Equal([3, 2, 1, 2], rows.Select(r => r.Items.Count));
+        Assert.Equal(["Aujourd'hui", null, "Hier", "Mercredi 16 décembre 2026"], rows.Select(r => r.Day));
+        Assert.Equal(items, rows.SelectMany(r => r.Items));
+
+        HistoryItem? Go(int from, System.Windows.Input.Key key) => HistoryView.Next(rows, items[from], key);
+        Assert.Equal((items[3], items[2], items[0], items[7]), (Go(2, System.Windows.Input.Key.Right), Go(3, System.Windows.Input.Key.Left), Go(0, System.Windows.Input.Key.Left), Go(7, System.Windows.Input.Key.Right)));
+        Assert.Equal((items[4], items[5], items[3], items[6]), (Go(2, System.Windows.Input.Key.Down), Go(4, System.Windows.Input.Key.Down), Go(5, System.Windows.Input.Key.Up), Go(0, System.Windows.Input.Key.PageDown)));
+        Assert.Equal((items[0], items[7], null), (Go(5, System.Windows.Input.Key.Home), Go(1, System.Windows.Input.Key.End), Go(1, System.Windows.Input.Key.A)));
+
+        int changes = 0;
+        rows.CollectionChanged += (_, _) => changes++;
+        Arrange(3);
+        Assert.Equal(0, changes);
+        items.Insert(0, Item(0, 13));
+        Arrange(3);
+        Assert.Equal(2, changes); // les jours passés n'ont pas bougé
+        Arrange(3, today.AddDays(1));
+        Assert.Equal(["Hier", null, "Vendredi 18 décembre 2026", "Mercredi 16 décembre 2026"], rows.Select(r => r.Day));
+        items.Clear();
+        Arrange(3);
+        Assert.Empty(rows);
     }
 
     [Fact]

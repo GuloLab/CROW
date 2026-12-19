@@ -26,12 +26,16 @@ public partial class App : Application
     internal static readonly string LibraryFolder = Path.Combine(Folder, "Library");
     static readonly string SettingsPath = Path.Combine(Folder, "settings.json");
 
-    EventWaitHandle? showSettings, quit;
+    EventWaitHandle? showMain, quit;
     TrayIcon? tray;
     HotkeyService? hotkeys;
+    MainWindow? main;
     SettingsWindow? settingsWindow;
     FirstRunWindow? firstRun;
     SelectionSession? selector;
+    (Window From, IReadOnlyCollection<Window> Windows)? hidden; // fenêtres de CROW retirées de l'écran le temps d'une capture
+    Countdown? countdown;
+    CaptureKind planned; // à la fin du compte à rebours
 
     internal static Settings Settings { get; private set; } = new();
 
@@ -39,15 +43,17 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        // Un seul objet, propre à la session Windows : son existence désigne l'instance active, son signal lui demande d'ouvrir les réglages.
+        // Un seul objet, propre à la session Windows : son existence désigne l'instance active, son signal lui demande d'ouvrir sa fenêtre. Son nom date d'avant cette fenêtre : le changer laisserait deux versions tourner ensemble.
         bool first;
-        try { showSettings = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\CROW.ShowSettings", out first); }
+        bool atStartup = e.Args is [Shell.Startup.Argument];
+        string? file = !atStartup && e.Args is [{ Length: > 0 } given] ? Path.GetFullPath(given) : null; // double-clic sur un projet
+        try { showMain = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\CROW.ShowSettings", out first); }
         catch (UnauthorizedAccessException) { first = false; } // instance existante lancée en administrateur
         if (!first)
         {
             PInvoke.AllowSetForegroundWindow(PInvoke.ASFW_ANY);
-            if (e.Args is [{ Length: > 0 } file]) OpenRequests.Send(Path.GetFullPath(file)); // double-clic sur un projet
-            else showSettings?.Set();
+            if (file is not null) OpenRequests.Send(file);
+            else if (!atStartup) showMain?.Set();
             Shutdown();
             return;
         }
@@ -76,13 +82,13 @@ public partial class App : Application
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         Palette.Apply(Settings.Theme);
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
-        tray = new TrayIcon(() => Run(HotkeyAction.Capture), LibraryFolder, OpenProject, ShowSettings, Shutdown);
-        selector = new SelectionSession(Edit);
+        tray = new TrayIcon(() => Run(CaptureKind.Zone), LibraryFolder, OpenProject, () => ShowMain(), ShowSettings, Shutdown);
+        selector = new SelectionSession(Edit, () => ShowHidden(activate: true));
         selector.Prepare();
-        ThreadPool.RegisterWaitForSingleObject(showSettings!, (_, _) => Dispatcher.BeginInvoke(() => ShowSettings()), null, Timeout.Infinite, executeOnlyOnce: false);
+        ThreadPool.RegisterWaitForSingleObject(showMain!, (_, _) => Dispatcher.BeginInvoke(() => ShowMain()), null, Timeout.Infinite, executeOnlyOnce: false);
         ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => Dispatcher.BeginInvoke(() => Shutdown()), null, Timeout.Infinite, executeOnlyOnce: true);
         OpenRequests.Listen(path => Dispatcher.BeginInvoke(() => OpenProject(path)));
-        hotkeys = new HotkeyService(action => { if (action == HotkeyAction.Capture) firstRun?.Received(); Run(action); });
+        hotkeys = new HotkeyService(action => { if (action == HotkeyAction.Capture) firstRun?.Received(); Run(action == HotkeyAction.Capture ? CaptureKind.Zone : CaptureKind.LastZone); });
         foreach (var action in Enum.GetValues<HotkeyAction>())
             if (Settings.HotkeyOf(action) is { } hotkey && hotkeys.Set(action, hotkey) is var result and not HotkeyResult.Ok)
             {
@@ -91,7 +97,8 @@ public partial class App : Application
             }
         if (state != SettingsState.Ok) tray.Notify(Strings.SettingsResetTitle, state == SettingsState.Reset ? Strings.SettingsResetText : Strings.SettingsLockedText);
         if (RecentCaptures.Interrupted(LibraryFolder) is { Count: > 0 } lost) Dispatcher.BeginInvoke(() => Recover(lost));
-        if (e.Args is [{ Length: > 0 } project]) OpenProject(Path.GetFullPath(project));
+        if (file is not null) OpenProject(file);
+        else if (!atStartup && Settings.FirstRunDone) ShowMain();
         if (Settings.FirstRunDone) return;
         firstRun = new FirstRunWindow(hotkeys, () => ShowSettings(hotkeysPage: true));
         firstRun.Closed += (_, _) => firstRun = null;
@@ -105,9 +112,37 @@ public partial class App : Application
         if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Accessibility or UserPreferenceCategory.Color) Dispatcher.BeginInvoke(() => Palette.Apply(Settings.Theme));
     }
 
-    async void Run(HotkeyAction action)
+    /// <summary>Capture demandée dans une fenêtre de CROW : elles quittent toutes l'écran d'ici là. Pour les capturer elles-mêmes, il reste le raccourci.</summary>
+    internal async void Capture(Window from, CaptureKind mode, int delay = 0)
     {
-        try { await selector!.Open(last: action == HotkeyAction.LastRegion); }
+        if (hidden is not null) return;
+        Window[] windows = [.. Windows.Cast<Window>().Where(w => w.IsVisible && w is not SelectionWindow)];
+        hidden = (from, windows);
+        Foreground.Hide(windows, yield: delay > 0);
+        if (delay > 0)
+        {
+            planned = mode;
+            countdown = Countdown.Start(delay);
+            bool capture = await countdown.Done;
+            countdown = null;
+            if (!capture) { ShowHidden(activate: true); return; }
+            mode = planned;
+        }
+        Run(mode);
+    }
+
+    void ShowHidden(bool activate)
+    {
+        if (hidden is not { } h) return;
+        hidden = null;
+        Foreground.Show(h.Windows);
+        if (activate) Foreground.Take(h.From);
+    }
+
+    async void Run(CaptureKind mode)
+    {
+        if (countdown is not null) { planned = mode; countdown.End(capture: true); return; } // un raccourci n'attend pas
+        try { await selector!.Open(mode); }
         catch (Exception e)
         {
             Log.Error("Capture", e);
@@ -118,9 +153,13 @@ public partial class App : Application
 
     void Edit(System.Windows.Media.Imaging.BitmapSource image, CaptureIssue issue)
     {
+        var editor = hidden?.From as EditorWindow;
+        ShowHidden(activate: false);
         if (Settings.CopyAfterCapture) CopyCapture(image);
         var now = DateTime.Now;
-        ShowEditor(new EditorWindow(new(CrowDocument.Of(image, now), image, null), RecentCaptures.NewPath(LibraryFolder, now)));
+        var (project, path) = (new Project(CrowDocument.Of(image, now), image, null), RecentCaptures.NewPath(LibraryFolder, now));
+        if (editor?.TryReplace(project, path) == true) Foreground.Take(editor); // « Capturer » dans l'éditeur : la même fenêtre sert à la suite
+        else ShowEditor(new EditorWindow(project, path));
         if (issue == CaptureIssue.None) return;
         Log.Info($"Capture incomplète : {issue}");
         if (issue == CaptureIssue.ProtectedWindow) tray!.Notify(Strings.ProtectedTitle, Strings.ProtectedWindowText);
@@ -133,19 +172,21 @@ public partial class App : Application
         RenderOptions.ProcessRenderMode = RenderMode.Default;
         editor.Closed += (_, _) => Current.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
         {
-            if (!Current.Windows.OfType<EditorWindow>().Any())
-            {
-                RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
-                // WPF ne rend ses tampons qu'à l'affichage suivant : une fenêtre hors de l'écran le provoque.
-                var last = new Window { Width = 40, Height = 40, Left = -32000, Top = -32000, WindowStyle = WindowStyle.None, ShowActivated = false, ShowInTaskbar = false };
-                last.Show();
-                last.Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
-                last.Close();
-            }
-            FreeImages();
+            if (!Current.Windows.OfType<EditorWindow>().Any()) RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+            FreeWindow();
         });
         editor.Show();
         Foreground.Take(editor);
+    }
+
+    /// <summary>Après la fermeture d'une fenêtre : WPF ne rend ses tampons qu'à l'affichage suivant, qu'une fenêtre hors de l'écran provoque.</summary>
+    static void FreeWindow()
+    {
+        var last = new Window { Width = 40, Height = 40, Left = -32000, Top = -32000, WindowStyle = WindowStyle.None, ShowActivated = false, ShowInTaskbar = false };
+        last.Show();
+        last.Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+        last.Close();
+        FreeImages();
     }
 
     internal static EditorWindow? EditorOf(string path) => Current.Windows.OfType<EditorWindow>().FirstOrDefault(w => !w.IsGone && w.ProjectPath.Equals(path, StringComparison.OrdinalIgnoreCase));
@@ -224,10 +265,26 @@ public partial class App : Application
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Réglages non enregistrés", e); return false; }
     }
 
-    void ShowSettings() => ShowSettings(hotkeysPage: false);
+    /// <param name="history">Afficher l'historique, même s'il y était masqué.</param>
+    internal void ShowMain(bool history = false)
+    {
+        countdown?.End(capture: false); // elle est peut-être retirée de l'écran
+        if (main is null)
+        {
+            main = new MainWindow();
+            main.Closed += (_, _) => { main = null; Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeWindow); };
+            main.Show();
+        }
+        if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal;
+        if (history) main.ShowHistory(true);
+        Foreground.Take(main);
+    }
+
+    internal void ShowSettings() => ShowSettings(hotkeysPage: false);
 
     void ShowSettings(bool hotkeysPage)
     {
+        countdown?.End(capture: false);
         if (settingsWindow is null)
         {
             settingsWindow = new SettingsWindow(hotkeys!);

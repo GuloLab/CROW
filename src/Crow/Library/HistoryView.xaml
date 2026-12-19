@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:r="clr-namespace:Crow.Resources" xmlns:l="clr-namespace:Crow.Library">
     <UserControl.Resources>
+        <!-- CellWidth, CellHeight et CellShape sont posés par le constructeur. -->
         <ContextMenu x:Key="Menu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
             <MenuItem Header="{x:Static r:Strings.HistoryOpen}" InputGestureText="{x:Static r:Strings.KeyEnter}" Click="OnOpen" />
             <MenuItem Header="{x:Static r:Strings.EditorCopy}" InputGestureText="Ctrl+C" Click="OnCopy" />
@@ -28,50 +29,95 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="Cell" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="3,3,5,3" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+            <Setter Property="ContextMenu" Value="{StaticResource Menu}" />
+            <Setter Property="ToolTip" Value="{Binding Title}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value></Setter>
+        </Style>
+        <DataTemplate x:Key="Capture">
+            <StackPanel Background="Transparent">
+                <Border x:Name="Ring" BorderThickness="3" CornerRadius="6" BorderBrush="Transparent">
+                    <Grid Width="{StaticResource CellWidth}" Height="{StaticResource CellHeight}" Background="{DynamicResource CrowBackground}" Clip="{StaticResource CellShape}">
+                        <l:Thumbnail StretchDirection="DownOnly" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Border BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="1" CornerRadius="4" Opacity="0.25" />
+                        <Border x:Name="Actions" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4" CornerRadius="4" Background="{DynamicResource CrowBackground}" BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="1">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource Action}" ToolTip="{x:Static r:Strings.EditorCopy}" AutomationProperties.Name="{x:Static r:Strings.EditorCopy}" Click="OnCopy"><Path Style="{StaticResource Icon}" Data="M2 2 H10 V10 H2 Z M6 10 V14 H14 V6 H10" /></Button>
+                                <Button Style="{StaticResource Action}" ToolTip="{x:Static r:Strings.TrayOpenFolder}" AutomationProperties.Name="{x:Static r:Strings.TrayOpenFolder}" Click="OnFolder"><Path Style="{StaticResource Icon}" Data="M1.5 13 V3 H6 L7.5 5 H14.5 V13 Z" /></Button>
+                                <Button Style="{StaticResource Action}" ToolTip="{x:Static r:Strings.EditorDelete}" AutomationProperties.Name="{x:Static r:Strings.EditorDelete}" Click="OnDelete"><Path Style="{StaticResource Icon}" Data="M2 4 H14 M6 4 V2 H10 V4 M3.5 4 L4.5 14.5 H11.5 L12.5 4 M6.5 7 V12 M9.5 7 V12" /></Button>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+                <DockPanel Width="{StaticResource CellWidth}" Margin="4,1,0,0" HorizontalAlignment="Left">
+                    <TextBlock x:Name="Size" DockPanel.Dock="Right" Text="{Binding Size}" FontSize="12" Margin="8,0,0,0" Visibility="Collapsed" />
+                    <TextBlock x:Name="Label" Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"><Setter TargetName="Actions" Property="Visibility" Value="Visible" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource CrowMark}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Days, RelativeSource={RelativeSource AncestorType=l:HistoryView}}" Value="True">
+                    <Setter TargetName="Size" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Label" Property="Text" Value="{Binding Time}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Bandeau de l'éditeur. -->
+        <Style x:Key="Strip" TargetType="ListBox">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBox">
+                        <ScrollViewer CanContentScroll="True" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False" PreviewMouseWheel="OnWheel"><ItemsPresenter /></ScrollViewer>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><VirtualizingStackPanel Orientation="Horizontal" /></ItemsPanelTemplate></Setter.Value></Setter>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource Cell}" />
+            <Setter Property="ItemTemplate" Value="{StaticResource Capture}" />
+        </Style>
+
+        <!-- Fenêtre de CROW : des rangées, et non une grille, car WPF n'en crée que les visibles. -->
+        <Style x:Key="Rows" TargetType="ListBox">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBox">
+                        <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"><ItemsPresenter /></ScrollViewer>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Focusable" Value="False" />
+                        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value></Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <StackPanel Margin="0,0,0,8">
+                            <TextBlock x:Name="Day" Text="{Binding Day}" FontSize="13" Margin="8,4,0,4" AutomationProperties.HeadingLevel="Level2" />
+                            <ListBox ItemsSource="{Binding Items}" ItemContainerStyle="{StaticResource Cell}" ItemTemplate="{StaticResource Capture}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" IsTextSearchEnabled="False">
+                                <ListBox.Template><ControlTemplate TargetType="ListBox"><ItemsPresenter /></ControlTemplate></ListBox.Template>
+                                <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                            </ListBox>
+                        </StackPanel>
+                        <DataTemplate.Triggers><DataTrigger Binding="{Binding Day}" Value="{x:Null}"><Setter TargetName="Day" Property="Visibility" Value="Collapsed" /></DataTrigger></DataTemplate.Triggers>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
-    <ListBox x:Name="List" IsTextSearchEnabled="False" Foreground="{DynamicResource TextFillColorPrimaryBrush}" AutomationProperties.Name="{x:Static r:Strings.History}"
-             VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
-             KeyDown="OnKey" PreviewMouseLeftButtonDown="OnPress" PreviewMouseMove="OnMove" PreviewMouseLeftButtonUp="OnReleased">
-        <ListBox.Template>
-            <ControlTemplate TargetType="ListBox">
-                <ScrollViewer CanContentScroll="True" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False" PreviewMouseWheel="OnWheel"><ItemsPresenter /></ScrollViewer>
-            </ControlTemplate>
-        </ListBox.Template>
-        <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
-        <ListBox.ItemContainerStyle>
-            <Style TargetType="ListBoxItem">
-                <Setter Property="Margin" Value="3,3,5,3" />
-                <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
-                <Setter Property="ContextMenu" Value="{StaticResource Menu}" />
-                <Setter Property="ToolTip" Value="{Binding Title}" />
-                <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
-                <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value></Setter>
-            </Style>
-        </ListBox.ItemContainerStyle>
-        <ListBox.ItemTemplate>
-            <DataTemplate>
-                <StackPanel Background="Transparent">
-                    <Border x:Name="Ring" BorderThickness="3" CornerRadius="6" BorderBrush="Transparent">
-                        <Grid Width="138" Height="92" Background="{DynamicResource CrowBackground}">
-                            <Grid.Clip><RectangleGeometry Rect="0,0,138,92" RadiusX="4" RadiusY="4" /></Grid.Clip>
-                            <l:Thumbnail StretchDirection="DownOnly" RenderOptions.BitmapScalingMode="HighQuality" />
-                            <Border BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="1" CornerRadius="4" Opacity="0.25" />
-                            <Border x:Name="Actions" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4" CornerRadius="4" Background="{DynamicResource CrowBackground}" BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="1">
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Style="{StaticResource Action}" ToolTip="{x:Static r:Strings.EditorCopy}" AutomationProperties.Name="{x:Static r:Strings.EditorCopy}" Click="OnCopy"><Path Style="{StaticResource Icon}" Data="M2 2 H10 V10 H2 Z M6 10 V14 H14 V6 H10" /></Button>
-                                    <Button Style="{StaticResource Action}" ToolTip="{x:Static r:Strings.TrayOpenFolder}" AutomationProperties.Name="{x:Static r:Strings.TrayOpenFolder}" Click="OnFolder"><Path Style="{StaticResource Icon}" Data="M1.5 13 V3 H6 L7.5 5 H14.5 V13 Z" /></Button>
-                                    <Button Style="{StaticResource Action}" ToolTip="{x:Static r:Strings.EditorDelete}" AutomationProperties.Name="{x:Static r:Strings.EditorDelete}" Click="OnDelete"><Path Style="{StaticResource Icon}" Data="M2 4 H14 M6 4 V2 H10 V4 M3.5 4 L4.5 14.5 H11.5 L12.5 4 M6.5 7 V12 M9.5 7 V12" /></Button>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </Border>
-                    <TextBlock Text="{Binding Label}" FontSize="12" Margin="4,1,0,0" MaxWidth="138" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <DataTemplate.Triggers>
-                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"><Setter TargetName="Actions" Property="Visibility" Value="Visible" /></DataTrigger>
-                    <DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource CrowMark}" /></DataTrigger>
-                </DataTemplate.Triggers>
-            </DataTemplate>
-        </ListBox.ItemTemplate>
-    </ListBox>
+    <Grid>
+        <TextBlock x:Name="Empty" Text="{x:Static r:Strings.HistoryEmpty}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,48,0,0" />
+        <ListBox x:Name="List" IsTextSearchEnabled="False" Foreground="{DynamicResource TextFillColorPrimaryBrush}" AutomationProperties.Name="{x:Static r:Strings.History}"
+                 KeyboardNavigation.TabNavigation="Once" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+                 PreviewKeyDown="OnStep" KeyDown="OnKey" PreviewMouseLeftButtonDown="OnPress" PreviewMouseMove="OnMove" PreviewMouseLeftButtonUp="OnReleased" SizeChanged="OnSize" />
+    </Grid>
 </UserControl>

@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Crow.Resources;
@@ -21,12 +22,22 @@ sealed class HistoryItem(SavedCapture file) : INotifyPropertyChanged
     public string Path => file.Path;
     public string Title { get; } = RecentCaptures.Title(file.Path);
     /// <summary>L'heure suffit pour aujourd'hui.</summary>
-    public string Label => file.Named && file.Taken.Date == DateTime.Today ? file.Taken.ToString("t") : Title;
+    public string Label => file.Taken.Date == DateTime.Today ? Time : Title;
+    /// <summary>Sous son jour, l'heure suffit toujours ; un fichier renommé garde son nom.</summary>
+    public string Time => file.Named ? file.Taken.ToString("t") : Title;
+    /// <summary>Connue une fois la vignette lue.</summary>
+    public string? Size { get; set { if (field == value) return; field = value; PropertyChanged?.Invoke(this, new(null)); } }
     public string Spoken => IsCurrent ? string.Format(Strings.HistoryCurrent, Title) : Title;
 
     /// <summary>Ouverte dans la fenêtre qui montre l'historique.</summary>
     public bool IsCurrent { get; set { if (field == value) return; field = value; PropertyChanged?.Invoke(this, new(null)); } }
     public event PropertyChangedEventHandler? PropertyChanged;
+}
+
+/// <summary>Captures côte à côte, sous le nom de leur jour pour la première rangée.</summary>
+sealed record HistoryRow(string? Day, IReadOnlyList<HistoryItem> Items)
+{
+    public override string ToString() => Day ?? ""; // dit par les lecteurs d'écran
 }
 
 /// <summary>Vignette lue hors du fil d'interface, et seulement quand elle arrive à l'écran.</summary>
@@ -40,8 +51,10 @@ sealed class Thumbnail : Image
         wanted = item;
         if (before?.Path != item?.Path) Source = null; // même capture modifiée : l'ancienne image reste jusqu'à la nouvelle
         if (item is null) return;
-        var image = await Task.Run(() => wanted == item ? CrowFile.Preview(item.Path) : null); // déjà repartie en défilant vite
-        if (wanted == item) Source = image;
+        var (image, size) = await Task.Run(() => wanted == item ? (CrowFile.Preview(item.Path, out var size), size) : default); // déjà repartie en défilant vite
+        if (wanted != item) return;
+        Source = image;
+        if (!size.IsEmpty) item.Size = $"{size.Width} × {size.Height}";
     }
 }
 
@@ -49,21 +62,35 @@ sealed class Thumbnail : Image
 sealed partial class HistoryView : UserControl
 {
     readonly ObservableCollection<HistoryItem> items = [];
+    readonly ObservableCollection<HistoryRow> rows = [];
     readonly DispatcherTimer settle = new() { Interval = TimeSpan.FromMilliseconds(300) }; // une écriture provoque plusieurs signaux
     FileSystemWatcher? watcher;
     HistoryItem? pressed;
     Point from;
     int turn;
 
-    public HistoryView()
+    public HistoryView() : this(false) { }
+
+    /// <param name="days">Plusieurs rangées classées par jour, au lieu d'un bandeau.</param>
+    public HistoryView(bool days)
     {
+        Days = days;
+        var cell = days ? new Size(176, 117) : new Size(138, 92);
+        var shape = new RectangleGeometry(new(cell), 4, 4);
+        shape.Freeze(); // partagée : modifiable, elle retiendrait toutes les vignettes déjà défilées
+        (Resources["CellWidth"], Resources["CellHeight"], Resources["CellShape"]) = (cell.Width, cell.Height, shape); // lus par le XAML
         InitializeComponent();
-        List.ItemsSource = items;
+        List.Style = (System.Windows.Style)Resources[days ? "Rows" : "Strip"];
+        List.ItemsSource = days ? rows : items;
         settle.Tick += (_, _) => Read();
         List.LostMouseCapture += (_, _) => pressed = null;
         IsVisibleChanged += (_, _) => { if (IsVisible) Start(); else Stop(); };
     }
 
+    public bool Days { get; }
+    public int Count => items.Count;
+    /// <summary>Le dossier a été relu.</summary>
+    public event Action? Changed;
     /// <summary>L'utilisateur veut ouvrir cette capture.</summary>
     public event Action<string>? Opened;
     /// <summary>Résultat d'une action, à montrer.</summary>
@@ -75,7 +102,7 @@ sealed partial class HistoryView : UserControl
     void Mark()
     {
         foreach (var item in items) item.IsCurrent = item.Path == Current;
-        if (items.FirstOrDefault(i => i.IsCurrent) is not { } current) return;
+        if (Days || items.FirstOrDefault(i => i.IsCurrent) is not { } current) return;
         List.SelectedItem = current; // le clavier entre dans la liste par elle
         List.ScrollIntoView(current);
     }
@@ -113,6 +140,7 @@ sealed partial class HistoryView : UserControl
         watcher = null;
         turn++;
         items.Clear(); // rend les vignettes
+        rows.Clear();
     }
 
     async void Read()
@@ -122,9 +150,87 @@ sealed partial class HistoryView : UserControl
         var found = await Task.Run(() => RecentCaptures.All(App.LibraryFolder));
         if (mine != turn) return;
         bool first = items.Count == 0;
+        int at = List.IsKeyboardFocusWithin && Focused is { } focused ? items.IndexOf(focused) : -1;
         Merge(items, found);
+        Arrange();
         if (first) Mark();
         else foreach (var item in items) item.IsCurrent = item.Path == Current; // sans ramener en arrière qui fait défiler
+        if (Days && at >= 0 && items.Count > 0 && Focused is null) Focus(items[Math.Min(at, items.Count - 1)]); // sa rangée a été refaite
+        Empty.Visibility = Days && items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Changed?.Invoke();
+    }
+
+    static HistoryItem? Focused => (Keyboard.FocusedElement as FrameworkElement)?.DataContext as HistoryItem;
+
+    void OnSize(object sender, SizeChangedEventArgs e) { if (e.WidthChanged) Arrange(); }
+
+    /// <summary>Remet les captures en rangées, selon la largeur et la date du jour.</summary>
+    public void Arrange()
+    {
+        double cell = (double)Resources["CellWidth"] + 14; // marges et anneau
+        if (Days && List.ActualWidth > 0) Arrange(rows, items, Math.Max(1, (int)((List.ActualWidth - SystemParameters.VerticalScrollBarWidth) / cell)), DateTime.Today);
+    }
+
+    /// <summary>Ne remplace que les rangées qui changent.</summary>
+    internal static void Arrange(ObservableCollection<HistoryRow> rows, IEnumerable<HistoryItem> items, int columns, DateTime today)
+    {
+        int n = 0;
+        foreach (var day in items.GroupBy(i => i.File.Taken.Date))
+            foreach (var (i, cells) in day.Chunk(columns).Index())
+            {
+                string? name = i > 0 ? null : day.Key == today ? Strings.Today : day.Key == today.AddDays(-1) ? Strings.Yesterday : day.Key.ToString("D");
+                if (name is not null) name = char.ToUpper(name[0]) + name[1..];
+                if (n == rows.Count) rows.Add(new(name, cells));
+                else if (rows[n].Day != name || !rows[n].Items.SequenceEqual(cells)) rows[n] = new(name, cells);
+                n++;
+            }
+        while (rows.Count > n) rows.RemoveAt(rows.Count - 1);
+    }
+
+    /// <summary>Capture atteinte par cette touche, ou null si la touche ne sert pas à se déplacer.</summary>
+    internal static HistoryItem? Next(IReadOnlyList<HistoryRow> rows, HistoryItem from, Key key)
+    {
+        int r = rows.ToList().FindIndex(x => x.Items.Contains(from));
+        if (r < 0) return null;
+        int c = rows[r].Items.ToList().IndexOf(from);
+        HistoryItem At(int row) => rows[row = Math.Clamp(row, 0, rows.Count - 1)].Items[Math.Min(c, rows[row].Items.Count - 1)];
+        return key switch
+        {
+            Key.Left => c > 0 ? rows[r].Items[c - 1] : r > 0 ? rows[r - 1].Items[^1] : from,
+            Key.Right => c + 1 < rows[r].Items.Count ? rows[r].Items[c + 1] : r + 1 < rows.Count ? rows[r + 1].Items[0] : from,
+            Key.Up => At(r - 1),
+            Key.Down => At(r + 1),
+            Key.PageUp => At(r - 3),
+            Key.PageDown => At(r + 3),
+            Key.Home => rows[0].Items[0],
+            Key.End => rows[^1].Items[^1],
+            _ => null,
+        };
+    }
+
+    // D'une rangée à l'autre : WPF ne connaît que celles qui sont à l'écran.
+    void OnStep(object sender, KeyEventArgs e)
+    {
+        if (!Days || Keyboard.Modifiers != ModifierKeys.None || Focused is not { } from || Next(rows, from, e.Key) is not { } to) return;
+        Focus(to);
+        e.Handled = true;
+    }
+
+    void Focus(HistoryItem item)
+    {
+        if (rows.FirstOrDefault(r => r.Items.Contains(item)) is not { } row) return;
+        List.ScrollIntoView(row);
+        List.UpdateLayout();
+        if (List.ItemContainerGenerator.ContainerFromItem(row) is not { } container || Inner(container) is not { } line) return;
+        line.UpdateLayout();
+        (line.ItemContainerGenerator.ContainerFromItem(item) as ListBoxItem)?.Focus();
+
+        static ListBox? Inner(DependencyObject at)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++)
+                if (VisualTreeHelper.GetChild(at, i) is var child && (child as ListBox ?? Inner(child)) is { } found) return found;
+            return null;
+        }
     }
 
     /// <summary>Ne touche que ce qui a changé : le défilement et le clavier restent où ils sont.</summary>
@@ -185,9 +291,9 @@ sealed partial class HistoryView : UserControl
     /// <summary>Vignette sous la souris, sauf sur ses boutons.</summary>
     HistoryItem? Under(MouseEventArgs e)
     {
-        if (List.InputHitTest(e.GetPosition(List)) is not DependencyObject at || ItemsControl.ContainerFromElement(List, at) is not ListBoxItem container) return null;
-        for (DependencyObject? up = at; up is not null && up != container; up = System.Windows.Media.VisualTreeHelper.GetParent(up)) if (up is ButtonBase) return null;
-        return container.DataContext as HistoryItem;
+        for (var up = List.InputHitTest(e.GetPosition(List)) as DependencyObject; up is not null and not ButtonBase; up = VisualTreeHelper.GetParent(up))
+            if (up is ListBoxItem { DataContext: HistoryItem item }) return item;
+        return null;
     }
 
     // La souris ne prend pas le clavier : après un glisser, Ctrl+C et Suppr visent toujours l'image de l'éditeur.

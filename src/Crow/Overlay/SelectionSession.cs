@@ -10,8 +10,10 @@ using Windows.Win32.Foundation;
 
 namespace Crow.Overlay;
 
+enum CaptureKind { Zone, Screen, AllScreens, LastZone }
+
 /// <summary>Fige les écrans, affiche le sélecteur sur chacun et rend la zone choisie.</summary>
-sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected) : IDisposable
+sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected, Action cancelled) : IDisposable
 {
     readonly ScreenCapturer capturer = new();
     readonly Dictionary<string, SelectionWindow> windows = []; // par écran, gardées d'une capture à l'autre
@@ -31,9 +33,9 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected) : IDi
     }
 
     /// <summary>Sans effet si le sélecteur est déjà ouvert.</summary>
-    /// <param name="last">Refaire la dernière zone sans rien afficher ; le sélecteur ne s'ouvre que si elle n'est plus visible.</param>
+    /// <param name="mode">Sauf <see cref="CaptureKind.Zone"/>, la capture se fait sans rien afficher ; le sélecteur ne s'ouvre que si la dernière zone n'est plus visible.</param>
     /// <exception cref="System.ComponentModel.Win32Exception">Windows refuse toute capture.</exception>
-    public async Task Open(bool last = false)
+    public async Task Open(CaptureKind mode)
     {
         if (busy) return;
         busy = true;
@@ -42,14 +44,17 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected) : IDi
             var watch = Stopwatch.StartNew();
             previous = PInvoke.GetForegroundWindow();
             var windowsNow = Task.Run(WindowSnapshot.Take);
-            desktop = await Task.Run(() => capturer.Freeze(forDisplay: !last));
+            desktop = await Task.Run(() => capturer.Freeze(forDisplay: mode == CaptureKind.Zone));
             visible = await windowsNow;
             long frozen = watch.ElapsedMilliseconds;
-            if (last && LastZone is { } zone) { Finish(zone); return; }
+            PInvoke.GetCursorPos(out var mouse);
+            PixelRect? direct = mode switch { CaptureKind.Screen => ScreenAt((mouse.X, mouse.Y)), CaptureKind.AllScreens => desktop.Bounds, CaptureKind.LastZone => LastZone, _ => null };
+            if (direct is { } zone) { Finish(zone); return; }
+            bool last = mode == CaptureKind.LastZone;
             hint = last ? NoLastZone : Strings.SelectorHint;
             if (last) foreach (var screen in desktop.Screens) screen.PrepareImages();
             foreach (var screen in desktop.Screens) WindowFor(screen.Display.Name).Open(screen);
-            PInvoke.GetCursorPos(out var mouse);
+            PInvoke.GetCursorPos(out mouse);
             cursor = new SelectionCursor([.. desktop.Screens.Select(s => s.Display.Bounds)], (mouse.X, mouse.Y), Under);
             Refresh();
             var under = desktop.Screens.First(s => s.Display.Bounds.Contains(cursor.At.X, cursor.At.Y));
@@ -145,18 +150,22 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected) : IDi
     {
         Log.Info($"Zone {zone.Width} × {zone.Height}");
         var (image, windows) = (desktop!.Crop(zone), visible);
-        Close(giveBack: false); // l'éditeur prend la suite
+        Close(chosen: true); // l'éditeur prend la suite
         selected(image, CaptureDiagnostics.Check(image, zone, windows));
     }
 
-    /// <param name="giveBack">Rendre le clavier à l'application d'avant.</param>
-    internal void Close(bool giveBack = true)
+    /// <param name="chosen">Faux si l'utilisateur renonce : le clavier revient à l'application d'avant.</param>
+    internal void Close(bool chosen = false)
     {
         cursor = null;
         visible = [];
         keyed.Clear();
+        if (!chosen) // avant de cacher le sélecteur : sinon, Windows choisirait lui-même la fenêtre suivante et la ferait passer devant les autres
+        {
+            if (desktop is not null && !previous.IsNull) PInvoke.SetForegroundWindow(previous);
+            cancelled();
+        }
         foreach (var w in windows.Values) w.Clear();
-        if (giveBack && desktop is not null && !previous.IsNull) PInvoke.SetForegroundWindow(previous);
         desktop?.Dispose();
         desktop = null;
         busy = false;

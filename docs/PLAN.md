@@ -472,9 +472,9 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Vérification** : 500 captures défilées sans à-coup ; mémoire rendue à la fermeture ; parcours au clavier.
 - **Terminé** : définition commune.
 - **Résultat** : application en Release, rendu relu en clair et en sombre ([image](maquettes/3-editeur-realise.png)). 500 captures de 800 × 500 défilées d'un bout à l'autre : fenêtre bloquée 11 ms au plus, aucune vignette vide sur les images prises en route. Mémoire : 209 Mo au plus haut, 132 à 136 Mo après chacun de cinq cycles ouvrir, défiler, fermer ; 100 Mo après dix captures ordinaires. Ouvrir, copier, glisser vers l'Explorateur, supprimer et parcours au clavier vérifiés.
-- **Écart** : un clic remplace la capture dans la même fenêtre, après l'avoir enregistrée, au lieu d'ouvrir une fenêtre de plus. Son historique d'annulation est alors perdu, comme à la fermeture. Supprimer met à la Corbeille. Les captures sont rangées par date de prise : en annoter une ne la déplace pas. « Tout voir », présent sur la maquette, attend la fenêtre de T-124.
+- **Écart** : un clic remplace la capture dans la même fenêtre, après l'avoir enregistrée, au lieu d'ouvrir une fenêtre de plus. Son historique d'annulation est alors perdu, comme à la fermeture. Supprimer met à la Corbeille. Les captures sont rangées par date de prise : en annoter une ne la déplace pas. « Tout voir », présent sur la maquette, est venu avec T-124.
 
-### [ ] T-124 — Fenêtre de CROW
+### [x] T-124 — Fenêtre de CROW
 - **Objectif** : donner accès à toutes les fonctions au même endroit.
 - **Exigences** : TRG-08, CAP-13, NFR-01.
 - **Fichiers** : `Shell/MainWindow.xaml`.
@@ -485,6 +485,8 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
   3. Fenêtre cachée avant de figer les écrans.
 - **Vérification** : la fenêtre n'apparaît dans aucune capture ; délai d'ouverture du sélecteur inchangé ; parcours au clavier.
 - **Terminé** : définition commune.
+- **Résultat** : application en Release, rendu relu en clair et en sombre ([image](maquettes/2-fenetre-realisee.png)). Douze captures directes sur un fond uni : aucun pixel de la fenêtre, ni du compte à rebours après 3 s d'attente, et un menu ouvert pendant l'attente y figure en entier. Sélecteur : 135 ms au 95ᵉ centile. 500 captures défilées : fenêtre bloquée 27 ms au plus, 165 Mo au plus haut, 136 Mo après fermeture ; 105 Mo au repos après dix captures. Modes, annulation, `Impr. écran` pendant l'attente, suppression et parcours au clavier vérifiés.
+- **Écart** : relancer CROW ouvre cette fenêtre au lieu des réglages, qui y ont leur bouton (TRG-06 précisée). Elle s'ouvre aussi quand l'utilisateur lance CROW lui-même ; le lancement par Windows porte `--startup` et reste muet. « Capturer » dans l'éditeur réutilise la même fenêtre. Corrigés au passage : une fenêtre invisible de CROW prenait le clavier au lancement, et un bouton de l'éditeur pouvait décaler l'image d'une fraction de pixel.
 
 ### [ ] T-125 — Installeur aux couleurs de CROW
 - **Objectif** : reconnaître CROW dès l'installation.

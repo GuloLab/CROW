@@ -32,7 +32,7 @@ sealed class TrayIcon : IDisposable
 
     /// <param name="library">Dossier des projets.</param>
     /// <param name="open">Ouvre un projet.</param>
-    public TrayIcon(Action capture, string library, Action<string> open, Action openSettings, Action quit)
+    public TrayIcon(Action capture, string library, Action<string> open, Action openMain, Action openSettings, Action quit)
     {
         (this.capture, this.library, this.open) = (capture, library, open);
         menu = new ContextMenu { Placement = PlacementMode.MousePoint };
@@ -40,6 +40,7 @@ sealed class TrayIcon : IDisposable
         menu.Items.Add(Item(Strings.TrayCapture, () => menu.Dispatcher.InvokeAsync(async () => { await Task.Delay(250); capture(); })));
         menu.Items.Add(recent);
         menu.Items.Add(new Separator());
+        menu.Items.Add(Item(Strings.TrayOpen, openMain));
         menu.Items.Add(Item(Strings.TraySettings, openSettings));
         menu.Items.Add(Item(Strings.TrayQuit, quit));
 

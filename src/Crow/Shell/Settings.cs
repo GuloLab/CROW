@@ -39,6 +39,9 @@ public sealed record Settings
     /// <summary>Historique affiché dans l'éditeur ; Ctrl+H change ce choix.</summary>
     public bool ShowHistory { get; init; } = true;
 
+    /// <summary>Historique par jour affiché dans la fenêtre de CROW.</summary>
+    public bool ShowDays { get; init; } = true;
+
     /// <summary>De 1 à 100.</summary>
     public int JpegQuality { get; init; } = 90;
 

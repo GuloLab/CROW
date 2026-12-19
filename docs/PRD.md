@@ -167,9 +167,9 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 
 - **TRG-01** — Étant donné CROW installé et lancé, quand j'appuie sur `Impr. écran` devant une application ordinaire ou un programme administrateur, alors le sélecteur s'ouvre, répond au clavier, et l'Outil Capture ne s'ouvre pas. L'écran d'autorisation de Windows reste hors de portée.
 - **TRG-02** — Étant donné un premier lancement, quand j'accepte la proposition, alors `Impr. écran` ouvre CROW. Quand je refuse, la touche reste à Windows et un raccourci de remplacement m'est proposé. Quand CROW est fermé ou désinstallé, la touche ouvre de nouveau l'Outil Capture. Dans tous les cas, aucun réglage Windows n'est modifié.
-- **TRG-03** — Étant donné CROW lancé, quand j'ouvre le menu de l'icône, alors je peux capturer, ouvrir une capture récente, ouvrir les réglages et quitter.
+- **TRG-03** — Étant donné CROW lancé, quand j'ouvre le menu de l'icône, alors je peux capturer, ouvrir une capture récente, la fenêtre de CROW ou les réglages, et quitter.
 - **TRG-04** — Étant donné les réglages ouverts, quand je choisis un raccourci déjà pris, alors CROW le refuse, le dit, et l'ancien raccourci reste actif.
-- **TRG-06** — Étant donné CROW lancé, quand je le relance, alors aucun second processus ne subsiste et les réglages s'ouvrent dans l'instance existante.
+- **TRG-06** — Étant donné CROW lancé, quand je le relance, alors aucun second processus ne subsiste et la fenêtre de CROW s'ouvre dans l'instance existante.
 - **TRG-08** — Étant donné la fenêtre de CROW ouverte, quand je choisis un mode, alors la capture se fait sans autre validation et la fenêtre n'y figure pas. Elle ne s'ouvre ni au démarrage de Windows ni sur `Impr. écran`.
 
 #### Capture

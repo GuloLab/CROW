@@ -54,7 +54,7 @@ Root: HKLM; Subkey: Software\Classes\CROW.Project; ValueType: string; ValueData:
 Root: HKLM; Subkey: Software\Classes\CROW.Project\DefaultIcon; ValueType: string; ValueData: {app}\Assets\crow-file.ico
 Root: HKLM; Subkey: Software\Classes\CROW.Project\shell\open\command; ValueType: string; ValueData: """{app}\Crow.exe"" ""%1"""
 ; Le démarrage automatique se choisit dans CROW : ici, seulement le bon chemin s'il est déjà activé, et son retrait.
-Root: HKCU; Subkey: Software\Microsoft\Windows\CurrentVersion\Run; ValueName: CROW; ValueType: string; ValueData: """{app}\Crow.exe"""; Check: StartsWithWindows
+Root: HKCU; Subkey: Software\Microsoft\Windows\CurrentVersion\Run; ValueName: CROW; ValueType: string; ValueData: """{app}\Crow.exe"" --startup"; Check: StartsWithWindows
 Root: HKCU; Subkey: Software\Microsoft\Windows\CurrentVersion\Run; ValueName: CROW; ValueType: none; Flags: dontcreatekey uninsdeletevalue
 Root: HKCU; Subkey: Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run; ValueName: CROW; ValueType: none; Flags: dontcreatekey uninsdeletevalue
 

@@ -382,7 +382,7 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
 - **Sauvegarde automatique** : 2 s après la dernière modification, dans un fichier temporaire, qui remplace ensuite le projet. Nouvel essai pendant 0,2 s si un autre programme, ou l'historique, lit le fichier à cet instant.
 - **Récupération** : un fichier `.open` à côté de chaque projet ouvert ; présent au démarrage, il déclenche la proposition de reprise.
 - **Bibliothèque** : les fichiers `.crow` font foi. L'index est en mémoire, avec un cache JSON reconstruisible. Plafond visé : 10 000 éléments ; au-delà, SQLite.
-- **Historique** : `Library/HistoryView` lit le dossier et le suit (`FileSystemWatcher`) tant qu'il est visible. Seules les vignettes à l'écran existent ; chacune vient de `preview.png`, lue hors du fil d'interface. Masqué ou fermé, il ne garde rien.
+- **Historique** : `Library/HistoryView` lit le dossier et le suit (`FileSystemWatcher`) tant qu'il est visible. Seules les vignettes à l'écran existent ; chacune vient de `preview.png`, lue hors du fil d'interface. Fermé, il ne garde rien. Dans la fenêtre de CROW, les captures sont mises en rangées par jour : WPF ne sait rendre à la demande que des rangées, pas une grille.
 - **Suppression** : vers la Corbeille de Windows, après confirmation. Un projet ouvert laisse sa place à son voisin et n'est plus enregistré.
 - **Réglages illisibles** : fichier renommé en `.bak`, valeurs par défaut, message.
 
@@ -407,6 +407,8 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
   - le périphérique est gardé, environ 18 ms ;
   - le voile est une seconde image, assombrie en parallèle dès la capture, et non un calque dessiné par WPF ;
   - la liste des fenêtres est lue pendant la capture.
+- Capture demandée depuis une fenêtre de CROW (`App.Capture`) : elles sont toutes retirées de l'écran par `DWMWA_CLOAK`, sans animation ni changement d'état, puis deux `DwmFlush` attendent que l'écran ne les montre plus. Les cacher ou les réduire laisserait une trace dans l'image. Avec un délai, le clavier passe à l'application du dessous ; sans délai, non, car elle pourrait le reprendre au sélecteur. Le raccourci, lui, ne retire rien : c'est le moyen de capturer CROW.
+- Le compte à rebours ne prend pas le clavier, pour qu'un menu ouvert le reste, et quitte l'écran avant l'image.
 - Traits du sélecteur (`SelectionMarks.cs`) : cœur clair et bord d'encre, pour se voir sur tout fond, et tous à l'extérieur de la zone. Les lignes de repère sont dessinées une fois puis déplacées : redessinées à chaque mouvement, elles coûteraient à un rendu par le processeur.
 - Mémoire au repos (NFR-02), 471 Mo avant T-118, 97 après. Quatre causes, chacune mesurée :
   - les tampons du rendu accéléré de WPF, environ 250 Mo. Le sélecteur est dessiné par le processeur, ce qui ajoute environ 25 ms à son ouverture ; le cadre suit la souris aussi vite. Le rendu accéléré n'est actif que tant qu'un éditeur est ouvert ;
