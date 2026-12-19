@@ -22,6 +22,7 @@ public class DocumentJsonTests
         new Redaction(new(9, 10), new(11, 12)) { Style = Style },
         new Effect(EffectKind.Blur, new(1, 2), new(3, 4), 8) { Style = Style },
         new Effect(EffectKind.Pixelate, new(1, 2), new(3, 4), 12) { Style = Style },
+        new Pointer(new(1, 2), new(3, 4), PointerTests.Png(2, 2)) { Style = Style },
     ];
 
     static readonly CrowDocument Full = new(new("ab12", 3440, 1440), new(10, 20, 300, 200), [.. All]) { Captured = new(2026, 12, 19, 1, 2, 3) };
@@ -43,6 +44,12 @@ public class DocumentJsonTests
                 var b = Assert.IsType<Stroke>(back.Items[i]);
                 Assert.Equal(a.Points.AsEnumerable(), b.Points.AsEnumerable()); // un tableau se compare par référence dans un record
                 Assert.Equal(a, b with { Points = a.Points });
+            }
+            else if (All[i] is Pointer p)
+            {
+                var b = Assert.IsType<Pointer>(back.Items[i]);
+                Assert.Equal(p.Png, b.Png);
+                Assert.Equal(p, b with { Png = p.Png });
             }
             else Assert.Equal(All[i], back.Items[i]);
         }
@@ -87,5 +94,5 @@ public class DocumentJsonTests
     public void Duplicate_ids_are_refused() => Assert.Throws<InvalidDataException>(() => Read(Text(Full with { Items = [All[0], All[0]] })));
 
     [Fact]
-    public void Newer_version_is_told_apart_from_damage() => Assert.Throws<NotSupportedException>(() => Read("""{"formatVersion":2,"items":"autre chose"}"""));
+    public void Newer_version_is_told_apart_from_damage() => Assert.Throws<NotSupportedException>(() => Read("""{"formatVersion":3,"items":"autre chose"}"""));
 }

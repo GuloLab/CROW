@@ -33,6 +33,9 @@ public sealed record Settings
     /// <summary>Loupe du sélecteur ; la touche M change ce choix.</summary>
     public bool ShowMagnifier { get; init; } = true;
 
+    /// <summary>Mettre le pointeur de la souris dans l'image ; la touche P du sélecteur change ce choix.</summary>
+    public bool ShowPointer { get; init; }
+
     /// <summary>Copier l'image dès la capture, avant toute annotation.</summary>
     public bool CopyAfterCapture { get; init; } = true;
 

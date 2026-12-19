@@ -1,10 +1,12 @@
 using System.Diagnostics;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Crow.Capture;
 using Crow.Resources;
 using Crow.Shell;
+using Crow.Write;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 
@@ -13,7 +15,8 @@ namespace Crow.Overlay;
 enum CaptureKind { Zone, Screen, AllScreens, LastZone }
 
 /// <summary>Fige les écrans, affiche le sélecteur sur chacun et rend la zone choisie.</summary>
-sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected, Action cancelled) : IDisposable
+/// <param name="delayed">Le rouvrir après ce nombre de secondes.</param>
+sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selected, Action cancelled, Action<int> delayed) : IDisposable
 {
     readonly ScreenCapturer capturer = new();
     readonly Dictionary<string, SelectionWindow> windows = []; // par écran, gardées d'une capture à l'autre
@@ -22,6 +25,7 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected, Actio
     HWND previous; // rend le clavier à l'application d'avant, à la fermeture
     SelectionCursor? cursor;
     IReadOnlyList<WindowInfo> visible = []; // fenêtres au moment du gel
+    (PixelRect Place, BitmapSource Image)? pointer; // celui de la souris, au moment de la demande
     string hint = "";
     readonly HashSet<(int X, int Y)> keyed = []; // positions données au pointeur par le clavier, depuis le dernier vrai mouvement
 
@@ -42,10 +46,12 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected, Actio
         try
         {
             var watch = Stopwatch.StartNew();
+            var shot = PointerShot.Take(); // avant tout : le sélecteur le remplacerait par sa croix
             previous = PInvoke.GetForegroundWindow();
             var windowsNow = Task.Run(WindowSnapshot.Take);
             desktop = await Task.Run(() => capturer.Freeze(forDisplay: mode == CaptureKind.Zone));
             visible = await windowsNow;
+            pointer = shot is null ? null : (shot.Place, shot.Over(desktop));
             long frozen = watch.ElapsedMilliseconds;
             PInvoke.GetCursorPos(out var mouse);
             PixelRect? direct = mode switch { CaptureKind.Screen => ScreenAt((mouse.X, mouse.Y)), CaptureKind.AllScreens => desktop.Bounds, CaptureKind.LastZone => LastZone, _ => null };
@@ -53,7 +59,7 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected, Actio
             bool last = mode == CaptureKind.LastZone;
             hint = last ? NoLastZone : Strings.SelectorHint;
             if (last) foreach (var screen in desktop.Screens) screen.PrepareImages();
-            foreach (var screen in desktop.Screens) WindowFor(screen.Display.Name).Open(screen);
+            foreach (var screen in desktop.Screens) WindowFor(screen.Display.Name).Open(screen, pointer);
             PInvoke.GetCursorPos(out mouse);
             cursor = new SelectionCursor([.. desktop.Screens.Select(s => s.Display.Bounds)], (mouse.X, mouse.Y), Under);
             Refresh();
@@ -100,12 +106,22 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected, Actio
         {
             case Key.Escape: Close(); return true;
             case Key.Enter: if (cursor.Confirm()) FinishSelection(); else Refresh(); return true;
-            case Key.E or Key.T or Key.D when cursor.Dragging: return true;
+            case Key.E or Key.T or Key.D or Key.Z or Key.F when cursor.Dragging: return true;
             case Key.E: Finish(ScreenAt(cursor.At)); return true;
             case Key.T: Finish(desktop!.Bounds); return true;
             case Key.D:
                 if (LastZone is { } zone) { Finish(zone); return true; }
                 hint = NoLastZone;
+                Refresh();
+                return true;
+            case Key.Z or Key.F:
+                cursor.WindowsOnly = key == Key.F;
+                hint = cursor.WindowsOnly ? Strings.SelectorWindowHint : Strings.SelectorHint;
+                Refresh();
+                return true;
+            case Key.P:
+                App.Update(App.Settings with { ShowPointer = !App.Settings.ShowPointer });
+                hint = !App.Settings.ShowPointer ? Strings.PointerOut : pointer is null ? Strings.PointerNone : Strings.PointerIn;
                 Refresh();
                 return true;
             case Key.M: App.Update(App.Settings with { ShowMagnifier = !App.Settings.ShowMagnifier }); Refresh(); return true;
@@ -125,7 +141,7 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected, Actio
     void Refresh()
     {
         if (cursor is null || desktop is null) return;
-        foreach (var w in windows.Values) w.ShowSelection(desktop, cursor.At, cursor.Selection, cursor.Drawing && !cursor.Dragging, cursor.Drawing ? null : hint, LastZone is not null);
+        foreach (var w in windows.Values) w.ShowSelection(desktop, cursor.At, cursor.Selection, cursor.Drawing && !cursor.Dragging, cursor.Drawing ? null : hint, LastZone is not null, cursor.WindowsOnly);
     }
 
     static string NoLastZone => App.Settings.LastRegion is null ? Strings.NoLastRegion : Strings.LastRegionHidden;
@@ -150,25 +166,30 @@ sealed class SelectionSession(Action<BitmapSource, CaptureIssue> selected, Actio
     {
         Log.Info($"Zone {zone.Width} × {zone.Height}");
         var (image, windows) = (desktop!.Crop(zone), visible);
+        var drawn = App.Settings.ShowPointer && pointer is var (p, look) && !p.Intersect(zone).IsEmpty
+            ? new Pointer(new(p.X - zone.X, p.Y - zone.Y), new(p.Right - zone.X, p.Bottom - zone.Y), ImageExporter.Png(look)) { Style = new(default, 0) } : null;
         Close(chosen: true); // l'éditeur prend la suite
-        selected(image, CaptureDiagnostics.Check(image, zone, windows));
+        selected(image, drawn, CaptureDiagnostics.Check(image, zone, windows));
     }
 
     /// <param name="chosen">Faux si l'utilisateur renonce : le clavier revient à l'application d'avant.</param>
-    internal void Close(bool chosen = false)
+    /// <param name="delay">Le rouvrir après ce nombre de secondes ; 0 : non.</param>
+    internal void Close(bool chosen = false, int delay = 0)
     {
         cursor = null;
         visible = [];
+        pointer = null;
         keyed.Clear();
         if (!chosen) // avant de cacher le sélecteur : sinon, Windows choisirait lui-même la fenêtre suivante et la ferait passer devant les autres
         {
             if (desktop is not null && !previous.IsNull) PInvoke.SetForegroundWindow(previous);
-            cancelled();
+            if (delay == 0) cancelled();
         }
         foreach (var w in windows.Values) w.Clear();
         desktop?.Dispose();
         desktop = null;
         busy = false;
+        if (delay > 0) delayed(delay);
         // Au repos, la mémoire graphique et les images d'affichage pèseraient environ 170 Mo de plus (NFR-02).
         Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
         {

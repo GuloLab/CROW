@@ -103,7 +103,7 @@ public static class CrowFile
     }
 
     /// <summary>Dimensions lues dans l'en-tête avant de décoder : quelques octets peuvent annoncer une image de plusieurs gigaoctets.</summary>
-    static BitmapSource Decode(byte[] png, int maxSide, int maxPixels)
+    internal static BitmapSource Decode(byte[] png, int maxSide, int maxPixels)
     {
         if (png.Length < 33 || !png.AsSpan(0, 8).SequenceEqual<byte>([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) || !png.AsSpan(12, 4).SequenceEqual("IHDR"u8)) throw new InvalidDataException("Image illisible.");
         uint width = BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16)), height = BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(20));

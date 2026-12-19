@@ -14,7 +14,6 @@ namespace Crow.Shell;
 /// <summary>Fenêtre de CROW : chaque mode capture aussitôt, et l'historique est rangé par jour.</summary>
 sealed partial class MainWindow : Window
 {
-    static readonly int[] Seconds = [0, 3, 5, 10];
     readonly HistoryView captures = new(days: true);
     double full = 640; // hauteur avec l'historique
 
@@ -24,7 +23,7 @@ sealed partial class MainWindow : Window
     {
         InitializeComponent();
         Host.Child = captures;
-        foreach (int s in Seconds)
+        foreach (int s in Countdown.Choices)
         {
             var choice = new RadioButton { Style = (Style)Resources["Delay"], Content = s == 0 ? Strings.DelayNone : string.Format(Strings.DelaySeconds, s), Tag = s, IsChecked = s == 0 };
             AutomationProperties.SetName(choice, $"{Strings.Delay} : {choice.Content}");
@@ -45,6 +44,7 @@ sealed partial class MainWindow : Window
     void Follow()
     {
         CopyBox.IsChecked = App.Settings.CopyAfterCapture;
+        PointerButton.IsChecked = App.Settings.ShowPointer;
         AutomationProperties.SetHelpText(ZoneButton, App.Settings.CaptureHotkey?.Display() ?? Strings.ModeZoneHint);
         AutomationProperties.SetHelpText(LastButton, App.Settings.LastRegionHotkey?.Display() ?? Strings.ModeLastHint);
         captures.Arrange();
@@ -57,6 +57,7 @@ sealed partial class MainWindow : Window
     void OnLast(object sender, RoutedEventArgs e) => Capture(CaptureKind.LastZone);
 
     void OnCopy(object sender, RoutedEventArgs e) => App.Update(App.Settings with { CopyAfterCapture = CopyBox.IsChecked == true });
+    void OnPointer(object sender, RoutedEventArgs e) => App.Update(App.Settings with { ShowPointer = PointerButton.IsChecked == true });
     void OnSettings(object sender, RoutedEventArgs e) => App.ShowSettings();
     void OnFolder(object sender, RoutedEventArgs e) => Process.Start(new ProcessStartInfo(App.LibraryFolder) { UseShellExecute = true })?.Dispose();
     void OnHistory(object sender, RoutedEventArgs e) => ToggleHistory();

@@ -348,6 +348,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     void TakeStyle()
     {
         if (Selected is not { } item) return;
+        if (item is Pointer) return; // il n'a pas de style
         if (item is Effect e) { EffectLook = new(e.Kind, e.Strength); return; } // sa couleur ne sert à rien
         Style = item.Style;
         if (item is TextNote t) Look = new(t.Font, t.Size);

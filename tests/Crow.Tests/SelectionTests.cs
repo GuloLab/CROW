@@ -54,6 +54,24 @@ public class SelectionTests
     }
 
     [Fact]
+    public void Window_mode_never_draws_a_zone()
+    {
+        var c = At(100, 100);
+        c.Confirm(); // un coin posé en mode Zone
+        c.WindowsOnly = true;
+        Assert.False(c.Drawing);
+        c.Press((10, 10)); c.To((100, 100));
+        Assert.False(c.Drawing);
+        Assert.True(c.Release((700, 500), adjust: false)); // la fenêtre sous le relâchement
+        Assert.Equal(Window, c.Selection);
+
+        var keyboard = At(100, 100);
+        keyboard.WindowsOnly = true;
+        Assert.True(keyboard.Confirm()); // une seule fois Entrée
+        Assert.Equal(Window, keyboard.Selection);
+    }
+
+    [Fact]
     public void Enter_twice_takes_the_window()
     {
         var c = At(100, 100);

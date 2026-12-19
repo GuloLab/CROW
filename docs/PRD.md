@@ -101,7 +101,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 | CAP-11 | Élément d'interface sous le curseur | Should | M3 |
 | CAP-12 | Défilement vertical, automatique ou manuel | Must | M3 |
 | CAP-13 | Capture retardée (3, 5 ou 10 s) | Should | M1 |
-| CAP-14 | Curseur inclus ou non, modifiable après capture | Should | M3 |
+| CAP-14 | Pointeur inclus ou non, objet séparé, déplaçable ou supprimable après capture | Should | M1 |
 | CAP-15 | Ratio ou taille fixe | Should | M3 |
 | CAP-16 | Préréglages : mode, options, destination, raccourci | Should | M3 |
 | CAP-17 | Fenêtre complète même partiellement recouverte, coins propres | Should | M3 |

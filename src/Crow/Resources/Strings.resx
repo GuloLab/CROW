@@ -111,6 +111,24 @@ Les copies faites ailleurs ne changent pas : presse-papiers, fichiers enregistr�
   <data name="ModeAll" xml:space="preserve"><value>Tous les écrans</value></data>
   <data name="ModeLast" xml:space="preserve"><value>Dernière zone</value></data>
   <data name="SelectorHint" xml:space="preserve"><value>Tracez une zone, ou cliquez sur une fenêtre. M : loupe. Échap ou clic droit annule.</value></data>
+  <data name="SelectorZone" xml:space="preserve"><value>Zone</value></data>
+  <data name="SelectorZoneTip" xml:space="preserve"><value>Tracer un rectangle</value></data>
+  <data name="SelectorWindow" xml:space="preserve"><value>Fenêtre</value></data>
+  <data name="SelectorWindowTip" xml:space="preserve"><value>Prendre la fenêtre sous la souris</value></data>
+  <data name="SelectorWindowHint" xml:space="preserve"><value>Cliquez sur la fenêtre à capturer. Z : revenir à la zone. Échap ou clic droit annule.</value></data>
+  <data name="SelectorScreenTip" xml:space="preserve"><value>Prendre l'écran où est la souris</value></data>
+  <data name="SelectorAllTip" xml:space="preserve"><value>Prendre tous les écrans en une image</value></data>
+  <data name="SelectorLastTip" xml:space="preserve"><value>Reprendre la même zone, à l'identique</value></data>
+  <data name="SelectorDelayTip" xml:space="preserve"><value>Fermer, attendre, puis rouvrir le sélecteur</value></data>
+  <data name="SelectorCloseTip" xml:space="preserve"><value>Fermer (Échap)</value></data>
+  <data name="Pointer" xml:space="preserve"><value>Pointeur</value></data>
+  <data name="PointerTip" xml:space="preserve"><value>Mettre le pointeur de la souris dans l'image</value></data>
+  <data name="PointerIn" xml:space="preserve"><value>Le pointeur sera dans l'image. Il se déplace ou se supprime dans l'éditeur.</value></data>
+  <data name="PointerOut" xml:space="preserve"><value>Le pointeur ne sera pas dans l'image.</value></data>
+  <data name="PointerNone" xml:space="preserve"><value>Choix gardé, mais aucun pointeur n'était visible au moment de la demande.</value></data>
+  <data name="CopyNow" xml:space="preserve"><value>_Copier dès la capture</value></data>
+  <data name="CopyNowTip" xml:space="preserve"><value>L'image est prête à coller, sans passer par l'éditeur</value></data>
+  <data name="SettingsPointer" xml:space="preserve"><value>Mettre le _pointeur de la souris dans l'image</value></data>
   <data name="NoLastRegion" xml:space="preserve"><value>Aucune zone n'a encore été capturée. Tracez-en une, ou cliquez sur une fenêtre.</value></data>
   <data name="LastRegionHidden" xml:space="preserve"><value>La dernière zone n'est plus visible sur les écrans actuels. Tracez-en une autre.</value></data>
   <data name="ProtectedTitle" xml:space="preserve"><value>Contenu protégé</value></data>

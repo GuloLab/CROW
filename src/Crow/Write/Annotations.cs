@@ -18,6 +18,7 @@ public sealed record Style(Color Color, double Thickness, Color? Fill = null);
 [JsonDerivedType(typeof(Stroke), "stroke")]
 [JsonDerivedType(typeof(Redaction), "redaction")]
 [JsonDerivedType(typeof(Effect), "effect")]
+[JsonDerivedType(typeof(Pointer), "pointer")]
 public abstract record Annotation
 {
     public Guid Id { get; init; } = Guid.NewGuid();
@@ -49,6 +50,9 @@ public sealed record Stroke(bool Highlighter, ImmutableArray<Point> Points) : An
 
 /// <summary>Masque opaque, au-dessus de tout : cache réellement, contrairement à <see cref="Effect"/>.</summary>
 public sealed record Redaction(Point From, Point To) : Span(From, To);
+
+/// <summary>Pointeur de la souris relevé à la capture, posé par-dessus l'image : il se déplace et se supprime.</summary>
+public sealed record Pointer(Point From, Point To, byte[] Png) : Span(From, To);
 
 /// <summary>Effet visuel, sous les annotations : ne protège pas un secret.</summary>
 /// <param name="Strength">Rayon du flou ou côté d'un carreau, en pixels de l'image.</param>

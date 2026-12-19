@@ -14,7 +14,7 @@ public static class AnnotationEditing
     public static bool Touches(this Annotation a, Point at, double tolerance)
     {
         var outline = DocumentRenderer.Outline(a);
-        bool solid = a is Arrow or Step or TextNote or Redaction or Effect; // déjà un contour plein
+        bool solid = a is Arrow or Step or TextNote or Redaction or Effect or Pointer; // déjà un contour plein
         double stroke = solid ? 0 : a.Style.Thickness;
         return outline.StrokeContains(DocumentRenderer.Pen(Brushes.Black, stroke + 2 * tolerance, a is Stroke ? PenLineJoin.Round : PenLineJoin.Miter), at) || ((solid || a.Style.Fill is not null) && outline.FillContains(at));
     }
@@ -33,6 +33,7 @@ public static class AnnotationEditing
     /// <summary>Poignées : les deux extrémités d'un trait, ou les coins et milieux d'un cadre. Pour les deux, la dernière est <see cref="Span.To"/>.</summary>
     public static IReadOnlyList<Point> Handles(this Annotation item) => item switch
     {
+        Pointer p => [p.To], // si petit que huit poignées le cacheraient
         Span s when IsLine(s) => [s.From, s.To],
         Span s => Around(s.From, s.To),
         TextNote t => [DocumentRenderer.Outline(t).Bounds.BottomRight],
@@ -61,6 +62,11 @@ public static class AnnotationEditing
         {
             var v = t.Handles()[0] - t.At; // la taille de police suit la diagonale ; le coin haut gauche ne bouge pas
             return t with { Size = Math.Max(SmallestText, Math.Round(t.Size * ((to - t.At) * v / v.LengthSquared))) };
+        }
+        if (item is Pointer p)
+        {
+            var d = p.To - p.From; // comme un texte : il garde ses proportions
+            return d.Length == 0 ? p : p with { To = p.From + d * Math.Max(SmallestText / d.Length, (to - p.From) * d / d.LengthSquared) };
         }
         if (item is Stroke stroke) return Stretch(stroke, handle, to, constrain);
         if (item is not Span s) throw new NotSupportedException();

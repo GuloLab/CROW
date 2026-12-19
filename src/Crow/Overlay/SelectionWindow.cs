@@ -20,7 +20,7 @@ sealed unsafe class SelectionWindow : Window
     readonly SelectionSession session;
     readonly HWND handle;
     readonly RectangleGeometry hole = new(Rect.Empty);
-    readonly Image image = new() { Stretch = Stretch.Fill }, veiled = new() { Stretch = Stretch.Fill }; // l'image claire ne se voit que dans la zone
+    readonly Image image = new() { Stretch = Stretch.Fill }, veiled = new() { Stretch = Stretch.Fill }, pointer = new() { Stretch = Stretch.Fill, IsHitTestVisible = false }; // l'image claire ne se voit que dans la zone
     readonly SelectionFrame frame = new() { Visibility = Visibility.Collapsed };
     readonly Guide across = new(vertical: false), down = new(vertical: true);
     readonly TextBlock size = new() { Foreground = Mark.Plume, FontSize = 13, FontWeight = FontWeights.SemiBold };
@@ -40,13 +40,13 @@ sealed unsafe class SelectionWindow : Window
         Background = Brushes.Black;
         Cursor = Cross;
         sizeBox = new() { Child = size, Background = Mark.Ink, BorderBrush = Mark.Edge, BorderThickness = new(1), CornerRadius = new(4), Padding = new(8, 2, 8, 3), Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-        foreach (var i in new[] { veiled, image })
+        foreach (var i in new[] { veiled, image, pointer })
         {
             RenderOptions.SetBitmapScalingMode(i, BitmapScalingMode.NearestNeighbor); // aucun lissage : pixels exacts à 150 %
             RenderOptions.SetEdgeMode(i, EdgeMode.Aliased);
         }
         image.Clip = hole;
-        Content = new Canvas { Children = { veiled, image, across, down, frame, sizeBox, toolbar, magnifier }, ClipToBounds = true };
+        Content = new Canvas { Children = { veiled, image, pointer, across, down, frame, sizeBox, toolbar, magnifier }, ClipToBounds = true };
         handle = (HWND)new WindowInteropHelper(this).EnsureHandle();
         HwndSource.FromHwnd(handle)!.CompositionTarget.RenderMode = RenderMode.SoftwareOnly; // aussi quand un éditeur est ouvert : une fenêtre cachée garderait ses tampons graphiques
 
@@ -63,12 +63,19 @@ sealed unsafe class SelectionWindow : Window
         PInvoke.DwmSetWindowAttribute(handle, DWMWINDOWATTRIBUTE.DWMWA_CLOAK, &value, (uint)sizeof(BOOL));
     }
 
-    public void Open(FrozenScreen screen)
+    /// <param name="mouse">Pointeur de la souris au moment du gel, montré s'il sera dans l'image.</param>
+    public void Open(FrozenScreen screen, (PixelRect Place, BitmapSource Image)? mouse)
     {
         display = screen.Display;
         var b = display.Bounds;
         (veiled.Source, image.Source) = (screen.Veiled, screen.Image);
         (veiled.Width, veiled.Height) = (image.Width, image.Height) = (b.Width / display.Scale, b.Height / display.Scale);
+        if (mouse is var (place, look))
+        {
+            (pointer.Source, pointer.Width, pointer.Height) = (look, place.Width / display.Scale, place.Height / display.Scale);
+            Canvas.SetLeft(pointer, (place.X - b.X) / display.Scale);
+            Canvas.SetTop(pointer, (place.Y - b.Y) / display.Scale);
+        }
         // Deux fois : changer d'écran peut changer l'échelle, et WPF redimensionne alors la fenêtre.
         for (int i = 0; i < 2; i++) PInvoke.SetWindowPos(handle, AboveAll, b.X, b.Y, b.Width, b.Height, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
         Show();
@@ -79,7 +86,7 @@ sealed unsafe class SelectionWindow : Window
     {
         if (IsMouseCaptured) ReleaseMouseCapture();
         Hide();
-        veiled.Source = image.Source = null;
+        veiled.Source = image.Source = pointer.Source = null;
         hole.Rect = Rect.Empty;
         foreach (var mark in new UIElement[] { frame, across, down, sizeBox, magnifier, toolbar }) mark.Visibility = Visibility.Collapsed; // rien de l'ancienne zone à l'ouverture suivante
         if (display is { Bounds: var b }) PInvoke.SetWindowPos(handle, AboveAll, b.X, b.Y, 1, 1, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
@@ -87,20 +94,26 @@ sealed unsafe class SelectionWindow : Window
 
     /// <param name="adjusting">Le coin au point visé attend les flèches : il est marqué.</param>
     /// <param name="hint">Texte de la barre de modes ; null pour la cacher, une fois le tracé commencé.</param>
-    public void ShowSelection(FrozenDesktop desktop, (int X, int Y) at, PixelRect selection, bool adjusting, string? hint, bool hasLast)
+    public void ShowSelection(FrozenDesktop desktop, (int X, int Y) at, PixelRect selection, bool adjusting, string? hint, bool hasLast, bool windowsOnly)
     {
         if (display is null) return;
         var (b, s) = (display.Bounds, display.Scale);
         bool here = b.Contains(at.X, at.Y);
-        if (here && App.Settings.ShowMagnifier) magnifier.Show(desktop, display, at); else magnifier.Visibility = Visibility.Collapsed;
+        pointer.Visibility = App.Settings.ShowPointer ? Visibility.Visible : Visibility.Collapsed;
+        bool aiming = here && !toolbar.IsMouseOver; // la loupe et les lignes gêneraient le choix d'un bouton
+        if (aiming && App.Settings.ShowMagnifier) magnifier.Show(desktop, display, at); else magnifier.Visibility = Visibility.Collapsed;
         if (here && hint is not null)
         {
-            toolbar.Show(hint, hasLast, b.Width / s);
+            toolbar.Show(hint, hasLast, windowsOnly, b.Width / s);
+        }
+        else toolbar.Visibility = Visibility.Collapsed;
+        if (aiming && hint is not null && !windowsOnly)
+        {
             var (point, reach) = (new Point((at.X - b.X) / s, (at.Y - b.Y) / s), Math.Max(b.Width, b.Height) / s);
             across.Show(point, reach, s);
             down.Show(point, reach, s);
         }
-        else toolbar.Visibility = across.Visibility = down.Visibility = Visibility.Collapsed;
+        else across.Visibility = down.Visibility = Visibility.Collapsed;
 
         // Cadre en entier autour de la zone : c'est sur l'écran qui l'affiche que ses côtés se voient.
         Rect Local(PixelRect r) => r.IsEmpty ? Rect.Empty : new((r.X - b.X) / s, (r.Y - b.Y) / s, r.Width / s, r.Height / s);

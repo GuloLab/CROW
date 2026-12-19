@@ -4,36 +4,55 @@
              xmlns:r="clr-namespace:Crow.Resources"
              Cursor="Arrow" UseLayoutRounding="True">
     <UserControl.Resources>
-        <!-- Posée sur l'image figée : couleurs de la charte, quel que soit le thème. Sans focus : le clavier reste au sélecteur. -->
-        <Style TargetType="Button">
+        <!-- Posée sur l'image figée : couleurs de la charte, quel que soit le thème. Sans focus : le clavier reste au sélecteur. Tag : touche rappelée. -->
+        <Style x:Key="Item" TargetType="ButtonBase">
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Foreground" Value="#F6F7F9" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Back" Background="Transparent" CornerRadius="4" Padding="12,7">
+                    <ControlTemplate TargetType="ButtonBase">
+                        <Border x:Name="Back" Background="Transparent" CornerRadius="4" Padding="10,7">
                             <StackPanel Orientation="Horizontal">
-                                <ContentPresenter />
-                                <TextBlock Text="{TemplateBinding Tag}" Foreground="#FFB000" FontWeight="SemiBold" Margin="8,0,0,0" />
+                                <ContentPresenter VerticalAlignment="Center" />
+                                <TextBlock x:Name="Shortcut" Text="{TemplateBinding Tag}" Foreground="#FFB000" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" />
                             </StackPanel>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="Tag" Value="{x:Null}"><Setter TargetName="Shortcut" Property="Visibility" Value="Collapsed" /></Trigger>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="#2E343F" /></Trigger>
+                            <Trigger Property="ToggleButton.IsChecked" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="#FFB000" />
+                                <Setter TargetName="Shortcut" Property="Foreground" Value="#15181E" />
+                                <Setter Property="Foreground" Value="#15181E" />
+                            </Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5" /></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="Label" TargetType="TextBlock"><Setter Property="Margin" Value="8,0,0,0" /></Style>
+        <Style x:Key="Line" TargetType="Rectangle"><Setter Property="Width" Value="1" /><Setter Property="Height" Value="20" /><Setter Property="Margin" Value="6,0" /><Setter Property="Fill" Value="#5A6270" /></Style>
     </UserControl.Resources>
-    <Border Background="#15181E" BorderBrush="#5A6270" BorderThickness="1" CornerRadius="8" Padding="6">
-        <StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                <Button x:Name="ScreenButton" Content="{x:Static r:Strings.ModeScreen}" Tag="E" Click="OnScreen" />
-                <Button x:Name="AllButton" Content="{x:Static r:Strings.ModeAll}" Tag="T" Click="OnAll" />
-                <Button x:Name="LastButton" Content="{x:Static r:Strings.ModeLast}" Tag="D" Click="OnLast" />
+    <StackPanel>
+        <Border Background="#15181E" BorderBrush="#5A6270" BorderThickness="1" CornerRadius="8" Padding="6">
+            <StackPanel>
+                <WrapPanel HorizontalAlignment="Center">
+                    <RadioButton x:Name="ZoneButton" Style="{StaticResource Item}" Tag="Z" ToolTip="{x:Static r:Strings.SelectorZoneTip}" AutomationProperties.Name="{x:Static r:Strings.SelectorZone}" Click="OnKey"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M2 5V2H5M11 2H14V5M14 11V14H11M5 14H2V11" /><TextBlock Style="{StaticResource Label}" Text="{x:Static r:Strings.SelectorZone}" /></StackPanel></RadioButton>
+                    <RadioButton x:Name="WindowButton" Style="{StaticResource Item}" Tag="F" ToolTip="{x:Static r:Strings.SelectorWindowTip}" AutomationProperties.Name="{x:Static r:Strings.SelectorWindow}" Click="OnKey"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1.5 3H14.5V13H1.5ZM1.5 6H14.5" /><TextBlock Style="{StaticResource Label}" Text="{x:Static r:Strings.SelectorWindow}" /></StackPanel></RadioButton>
+                    <Button x:Name="ScreenButton" Style="{StaticResource Item}" Tag="E" ToolTip="{x:Static r:Strings.SelectorScreenTip}" AutomationProperties.Name="{x:Static r:Strings.ModeScreen}" Click="OnKey"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1.5 3H14.5V11.5H1.5ZM5.5 14H10.5M8 11.5V14" /><TextBlock Style="{StaticResource Label}" Text="{x:Static r:Strings.ModeScreen}" /></StackPanel></Button>
+                    <Button x:Name="AllButton" Style="{StaticResource Item}" Tag="T" ToolTip="{x:Static r:Strings.SelectorAllTip}" AutomationProperties.Name="{x:Static r:Strings.ModeAll}" Click="OnKey"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1 4H8.5V10H1ZM8.5 6H15V12H8.5ZM3 12.5H6" /><TextBlock Style="{StaticResource Label}" Text="{x:Static r:Strings.ModeAll}" /></StackPanel></Button>
+                    <Button x:Name="LastButton" Style="{StaticResource Item}" Tag="D" ToolTip="{x:Static r:Strings.SelectorLastTip}" AutomationProperties.Name="{x:Static r:Strings.ModeLast}" Click="OnKey"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M3 8a5 5 0 1 0 1.5-3.6M3 2.5V5.2H5.8M8 5.2V8L10 9.5" /><TextBlock Style="{StaticResource Label}" Text="{x:Static r:Strings.ModeLast}" /></StackPanel></Button>
+                    <Rectangle Style="{StaticResource Line}" />
+                    <Button x:Name="DelayButton" Style="{StaticResource Item}" ToolTip="{x:Static r:Strings.SelectorDelayTip}" AutomationProperties.Name="{x:Static r:Strings.Delay}" Click="OnDelay"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M8 2.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12M8 5.5V8.5L10 10M6.5 1H9.5" /><TextBlock Style="{StaticResource Label}" Text="{x:Static r:Strings.Delay}" /></StackPanel></Button>
+                    <ToggleButton x:Name="PointerButton" Style="{StaticResource Item}" Tag="P" ToolTip="{x:Static r:Strings.PointerTip}" AutomationProperties.Name="{x:Static r:Strings.Pointer}" Click="OnKey"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M4 1.5V12.5L7 9.8L9 14.2L10.9 13.4L9 9.1H13Z" /><TextBlock Style="{StaticResource Label}" Text="{x:Static r:Strings.Pointer}" /></StackPanel></ToggleButton>
+                    <Rectangle Style="{StaticResource Line}" />
+                    <Button Style="{StaticResource Item}" ToolTip="{x:Static r:Strings.SettingsName}" AutomationProperties.Name="{x:Static r:Strings.SettingsName}" Click="OnSettings"><Path Style="{StaticResource Icon}" Data="M1.5 4 H8.5 M12.5 4 H14.5 M1.5 12 H3.5 M7.5 12 H14.5 M8.5 4 A2 2 0 1 0 12.5 4 A2 2 0 1 0 8.5 4 Z M3.5 12 A2 2 0 1 0 7.5 12 A2 2 0 1 0 3.5 12 Z" /></Button>
+                    <Button Style="{StaticResource Item}" ToolTip="{x:Static r:Strings.SelectorCloseTip}" AutomationProperties.Name="{x:Static r:Strings.SettingsClose}" Click="OnClose"><Path Style="{StaticResource Icon}" Data="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5" /></Button>
+                </WrapPanel>
+                <TextBlock x:Name="Hint" Foreground="#F6F7F9" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="12,4,12,6" AutomationProperties.LiveSetting="Assertive" />
             </StackPanel>
-            <TextBlock x:Name="Hint" Foreground="#F6F7F9" HorizontalAlignment="Center" Margin="12,4,12,6" AutomationProperties.LiveSetting="Assertive" />
-        </StackPanel>
-    </Border>
+        </Border>
+        <Border x:Name="DelayMenu" Visibility="Collapsed" HorizontalAlignment="Left" Background="#15181E" BorderBrush="#5A6270" BorderThickness="1" CornerRadius="8" Padding="6"><StackPanel x:Name="Delays" /></Border>
+    </StackPanel>
 </UserControl>

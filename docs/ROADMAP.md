@@ -51,7 +51,7 @@ flowchart LR
 
 **Exigences**
 - Déclenchement : TRG-01, TRG-02, TRG-03, TRG-04, TRG-05, TRG-06, TRG-08
-- Capture : CAP-01, CAP-02, CAP-03, CAP-04, CAP-05, CAP-06, CAP-07, CAP-08, CAP-09, CAP-10, CAP-13
+- Capture : CAP-01, CAP-02, CAP-03, CAP-04, CAP-05, CAP-06, CAP-07, CAP-08, CAP-09, CAP-10, CAP-13, CAP-14
 - Overlay : OVL-01
 - Write : WRT-01, WRT-02, WRT-03, WRT-04, WRT-05, WRT-06, WRT-07, WRT-08, WRT-09, WRT-10, WRT-11, WRT-12, WRT-13, WRT-27
 - Bibliothèque : LIB-01, LIB-02, LIB-03
@@ -86,7 +86,7 @@ flowchart LR
 
 **Exigences**
 - Overlay : OVL-02, OVL-03, OVL-04
-- Capture : CAP-11, CAP-12, CAP-14, CAP-15, CAP-16, CAP-17, CAP-18, CAP-19
+- Capture : CAP-11, CAP-12, CAP-15, CAP-16, CAP-17, CAP-18, CAP-19
 
 **Dépendances** : M1 ; M2 pour OVL-04 seulement.
 

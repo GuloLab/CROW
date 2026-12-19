@@ -50,11 +50,33 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="Toggle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Grid>
+                            <Border x:Name="Back" Background="Transparent" CornerRadius="4" />
+                            <Border x:Name="Edge" BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="1" CornerRadius="4" Opacity="0.25" />
+                            <ContentPresenter Margin="13,0" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Edge" Property="Opacity" Value="1" /></Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
     <DockPanel>
         <Grid DockPanel.Dock="Top" Margin="20,16,20,0" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1.4*" /><ColumnDefinition Width="10" /><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition />
+                <ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition />
             </Grid.ColumnDefinitions>
             <Button x:Name="ZoneButton" Grid.Column="0" Style="{StaticResource Mode}" Background="{DynamicResource AccentFillColorDefaultBrush}" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" AutomationProperties.Name="{x:Static r:Strings.ModeZone}" Click="OnZone"><Path Style="{StaticResource BigIcon}" Data="M2 7 V2 H7 M17 2 H22 V7 M22 17 V22 H17 M7 22 H2 V17" /></Button>
             <Button x:Name="ScreenButton" Grid.Column="2" Style="{StaticResource Mode}" AutomationProperties.Name="{x:Static r:Strings.ModeScreen}" AutomationProperties.HelpText="{x:Static r:Strings.ModeScreenHint}" Click="OnScreen"><Path Style="{StaticResource BigIcon}" Data="M2 4 H22 V17 H2 Z M12 17 V21 M7 21 H17" /></Button>
@@ -65,13 +87,16 @@
             <Button DockPanel.Dock="Right" Background="Transparent" BorderBrush="Transparent" AutomationProperties.Name="{x:Static r:Strings.SettingsName}" Margin="16,0,0,0" KeyboardNavigation.TabIndex="3" Click="OnSettings">
                 <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1.5 4 H8.5 M12.5 4 H14.5 M1.5 12 H3.5 M7.5 12 H14.5 M8.5 4 A2 2 0 1 0 12.5 4 A2 2 0 1 0 8.5 4 Z M3.5 12 A2 2 0 1 0 7.5 12 A2 2 0 1 0 3.5 12 Z" Margin="0,0,8,0" /><TextBlock Text="{x:Static r:Strings.SettingsName}" /></StackPanel>
             </Button>
-            <CheckBox x:Name="CopyBox" DockPanel.Dock="Right" Content="{x:Static r:Strings.SettingsCopy}" VerticalAlignment="Center" KeyboardNavigation.TabIndex="2" Click="OnCopy" />
+            <CheckBox x:Name="CopyBox" DockPanel.Dock="Right" Content="{x:Static r:Strings.CopyNow}" ToolTip="{x:Static r:Strings.CopyNowTip}" VerticalAlignment="Center" KeyboardNavigation.TabIndex="2" Click="OnCopy" />
             <StackPanel Orientation="Horizontal" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
                 <TextBlock Text="{x:Static r:Strings.Delay}" VerticalAlignment="Center" Margin="0,0,10,0" />
                 <Grid>
                     <Border BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="1" CornerRadius="4" Opacity="0.25" />
                     <StackPanel x:Name="Delays" Orientation="Horizontal" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle" Margin="1" />
                 </Grid>
+                <ToggleButton x:Name="PointerButton" Style="{StaticResource Toggle}" ToolTip="{x:Static r:Strings.PointerTip}" AutomationProperties.Name="{x:Static r:Strings.Pointer}" Margin="14,0,0,0" Click="OnPointer">
+                    <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M4 1.5V12.5L7 9.8L9 14.2L10.9 13.4L9 9.1H13Z" Margin="0,0,8,0" /><TextBlock Text="{x:Static r:Strings.Pointer}" /></StackPanel>
+                </ToggleButton>
             </StackPanel>
         </DockPanel>
         <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource TextFillColorPrimaryBrush}" Opacity="0.2" />

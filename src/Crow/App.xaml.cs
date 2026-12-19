@@ -83,7 +83,7 @@ public partial class App : Application
         Palette.Apply(Settings.Theme);
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
         tray = new TrayIcon(() => Run(CaptureKind.Zone), LibraryFolder, OpenProject, () => ShowMain(), ShowSettings, Shutdown);
-        selector = new SelectionSession(Edit, () => ShowHidden(activate: true));
+        selector = new SelectionSession(Edit, () => ShowHidden(activate: true), Later);
         selector.Prepare();
         ThreadPool.RegisterWaitForSingleObject(showMain!, (_, _) => Dispatcher.BeginInvoke(() => ShowMain()), null, Timeout.Infinite, executeOnlyOnce: false);
         ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => Dispatcher.BeginInvoke(() => Shutdown()), null, Timeout.Infinite, executeOnlyOnce: true);
@@ -115,20 +115,25 @@ public partial class App : Application
     /// <summary>Capture demandée dans une fenêtre de CROW : elles quittent toutes l'écran d'ici là. Pour les capturer elles-mêmes, il reste le raccourci.</summary>
     internal async void Capture(Window from, CaptureKind mode, int delay = 0)
     {
-        if (hidden is not null) return;
+        if (hidden is not null || countdown is not null) return;
         Window[] windows = [.. Windows.Cast<Window>().Where(w => w.IsVisible && w is not SelectionWindow)];
         hidden = (from, windows);
         Foreground.Hide(windows, yield: delay > 0);
-        if (delay > 0)
-        {
-            planned = mode;
-            countdown = Countdown.Start(delay);
-            bool capture = await countdown.Done;
-            countdown = null;
-            if (!capture) { ShowHidden(activate: true); return; }
-            mode = planned;
-        }
-        Run(mode);
+        if (delay == 0) Run(mode); else if (await Wait(mode, delay)) Run(planned);
+    }
+
+    /// <summary>Attente demandée dans le sélecteur, qui se rouvre ensuite.</summary>
+    async void Later(int delay) { if (await Wait(CaptureKind.Zone, delay)) Run(planned); }
+
+    /// <returns>Faux si l'utilisateur renonce.</returns>
+    async Task<bool> Wait(CaptureKind mode, int delay)
+    {
+        planned = mode;
+        countdown = Countdown.Start(delay);
+        bool capture = await countdown.Done;
+        countdown = null;
+        if (!capture) ShowHidden(activate: true);
+        return capture;
     }
 
     void ShowHidden(bool activate)
@@ -151,13 +156,14 @@ public partial class App : Application
         }
     }
 
-    void Edit(System.Windows.Media.Imaging.BitmapSource image, CaptureIssue issue)
+    void Edit(System.Windows.Media.Imaging.BitmapSource image, Pointer? pointer, CaptureIssue issue)
     {
         var editor = hidden?.From as EditorWindow;
         ShowHidden(activate: false);
-        if (Settings.CopyAfterCapture) CopyCapture(image);
         var now = DateTime.Now;
-        var (project, path) = (new Project(CrowDocument.Of(image, now), image, null), RecentCaptures.NewPath(LibraryFolder, now));
+        var document = CrowDocument.Of(image, now, pointer);
+        if (Settings.CopyAfterCapture) CopyCapture(pointer is null ? image : DocumentRenderer.Flatten(document, image));
+        var (project, path) = (new Project(document, image, null), RecentCaptures.NewPath(LibraryFolder, now));
         if (editor?.TryReplace(project, path) == true) Foreground.Take(editor); // « Capturer » dans l'éditeur : la même fenêtre sert à la suite
         else ShowEditor(new EditorWindow(project, path));
         if (issue == CaptureIssue.None) return;
@@ -293,7 +299,7 @@ public partial class App : Application
         }
         if (settingsWindow.WindowState == WindowState.Minimized) settingsWindow.WindowState = WindowState.Normal;
         if (hotkeysPage) settingsWindow.Tabs.SelectedItem = settingsWindow.HotkeysTab;
-        settingsWindow.Activate();
+        Foreground.Take(settingsWindow);
     }
 
     protected override void OnExit(ExitEventArgs e)

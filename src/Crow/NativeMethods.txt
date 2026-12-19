@@ -1,6 +1,7 @@
 AllowSetForegroundWindow
 ASFW_ANY
 BitBlt
+BITMAP
 CallNextHookEx
 CreateCompatibleDC
 CreateDIBSection
@@ -11,6 +12,7 @@ DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2
 DISPLAYCONFIG_SDR_WHITE_LEVEL
 DISPLAYCONFIG_SOURCE_DEVICE_NAME
 DisplayConfigGetDeviceInfo
+DrawIconEx
 DwmFlush
 DwmGetWindowAttribute
 DwmSetWindowAttribute
@@ -21,17 +23,20 @@ GdiFlush
 GetAsyncKeyState
 GetClassName
 GetCurrentThreadId
+GetCursorInfo
 GetCursorPos
 GetDC
 GetDisplayConfigBufferSizes
 GetDpiForMonitor
 GetDpiForWindow
 GetForegroundWindow
+GetIconInfo
 GetKeyNameText
 GetLayeredWindowAttributes
 GetMessage
 GetModuleHandle
 GetMonitorInfo
+GetObject
 GetShellWindow
 GetSystemMetricsForDpi
 GetWindowDisplayAffinity

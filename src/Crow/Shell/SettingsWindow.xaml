@@ -30,6 +30,7 @@
                     </StackPanel>
                     <CheckBox x:Name="StartupBox" Content="{x:Static r:Strings.SettingsStartup}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnStartup" />
                     <CheckBox x:Name="CopyBox" Content="{x:Static r:Strings.SettingsCopy}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnCopy" />
+                    <CheckBox x:Name="PointerBox" Content="{x:Static r:Strings.SettingsPointer}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnPointer" />
                     <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
                         <Label x:Name="JpegLabel" Content="{x:Static r:Strings.SettingsJpeg}" Target="{Binding ElementName=JpegBox}" VerticalAlignment="Center" Padding="0" Margin="0,0,16,0" />
                         <ComboBox x:Name="JpegBox" AutomationProperties.LabeledBy="{Binding ElementName=JpegLabel}" MinWidth="96" ItemStringFormat="{}{0} %" SelectionChanged="OnJpeg" />

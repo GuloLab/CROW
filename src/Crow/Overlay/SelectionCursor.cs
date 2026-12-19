@@ -10,6 +10,9 @@ public sealed class SelectionCursor(IReadOnlyList<PixelRect> screens, (int X, in
     (int X, int Y)? anchor; // coin fixe de la zone ; l'autre est le point visé
     bool dragging, adjusting, fresh; // fresh : aucun coin n'était posé à l'appui, un simple clic choisit donc la fenêtre
 
+    /// <summary>Ne choisir que des fenêtres : appuyer puis glisser ne trace rien. Une zone déjà commencée est abandonnée.</summary>
+    public bool WindowsOnly { get; set { if (dragging) return; (field, anchor, adjusting) = (value, null, false); } }
+
     /// <summary>Point visé, toujours sur un écran. C'est aussi le coin que déplacent les flèches.</summary>
     public (int X, int Y) At { get; private set; } = Nearest(screens, start);
 
@@ -21,7 +24,7 @@ public sealed class SelectionCursor(IReadOnlyList<PixelRect> screens, (int X, in
     public PixelRect Selection => Drawing ? Zone : under(At);
 
     PixelRect Zone => anchor is { } a ? Between(a, At) : default;
-    bool Clicking => dragging && fresh && Zone is { Width: < ClickSize, Height: < ClickSize };
+    bool Clicking => dragging && fresh && (WindowsOnly || Zone is { Width: < ClickSize, Height: < ClickSize });
     bool SinglePixel => Zone is { Width: < 2, Height: < 2 };
 
     /// <summary>Rectangle entre deux pixels, tous deux compris.</summary>
@@ -61,6 +64,7 @@ public sealed class SelectionCursor(IReadOnlyList<PixelRect> screens, (int X, in
     public bool Confirm()
     {
         if (dragging) return false;
+        if (anchor is null && WindowsOnly) { TakeUnder(); return true; }
         if (anchor is null) { anchor = At; return false; }
         if (SinglePixel && !adjusting) TakeUnder();
         return true;

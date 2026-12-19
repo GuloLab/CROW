@@ -36,8 +36,10 @@ public class ContrastTests
         string xaml = File.ReadAllText(Path.Combine(Sources(), "Overlay", "SelectionToolbar.xaml"));
         Color[] Colors(string property) => [.. Regex.Matches(xaml, $"""(?:{property}="|Property="{property}" Value=")(#[0-9A-F]+)""").Select(m => (Color)ColorConverter.ConvertFromString(m.Groups[1].Value)).Distinct()];
         var (texts, backs) = (Colors("Foreground"), Colors("Background"));
-        Assert.Equal((2, 2), (texts.Length, backs.Length));
-        foreach (var text in texts) foreach (var back in backs) Assert.True(Contrast(text, back) >= 4.5, $"{text} sur {back}");
+        var (ink, amber) = (Crow.Overlay.Mark.InkColor, Crow.Overlay.Mark.AmberColor);
+        Assert.Equal((3, 3), (texts.Length, backs.Length));
+        foreach (var text in texts) foreach (var back in backs)
+            if ((text == ink) == (back == amber)) Assert.True(Contrast(text, back) >= 4.5, $"{text} sur {back}"); // encre sur ambre pour un choix actif, et seulement là
     }
 
     /// <summary>Cœur clair, bord d'encre : quel que soit le fond, l'un des deux s'en détache.</summary>

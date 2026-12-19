@@ -16,6 +16,8 @@ namespace Crow.Shell;
 /// <summary>Compte à rebours, en haut de l'écran du pointeur. Il ne prend jamais le clavier : un menu ouvert pendant l'attente le reste.</summary>
 sealed class Countdown : Window
 {
+    /// <summary>Secondes proposées ; 0 : pas d'attente.</summary>
+    public static readonly int[] Choices = [0, 3, 5, 10];
     readonly TextBlock number = new() { FontSize = 40, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly TaskCompletionSource<bool> done = new();

@@ -69,6 +69,9 @@ public static class DocumentRenderer
                 var at = s.At - new Vector(digits.Width * fit / 2, digits.Height * fit / 2);
                 dc.DrawGeometry(Brush(Readable(s.Style.Color)), null, Frozen(new GeometryGroup { Children = { ink }, Transform = new MatrixTransform(fit, 0, 0, fit, at.X, at.Y) }));
                 break;
+            case Pointer p:
+                dc.DrawImage(ImageOf(p), new(p.From, p.To));
+                break;
             case TextNote t:
                 if (fill is not null) dc.DrawGeometry(fill, null, Outline(t));
                 dc.DrawGeometry(Brush(InkOf(t.Style)), null, Layout(t).Ink);
@@ -84,6 +87,11 @@ public static class DocumentRenderer
                 break;
         }
     }
+
+    static readonly ConditionalWeakTable<byte[], BitmapSource> images = new(); // déplacer un pointeur garde le même fichier d'image
+
+    /// <exception cref="InvalidDataException">Illisible, ou plus grande que tout pointeur de Windows.</exception>
+    internal static BitmapSource ImageOf(Pointer p) => images.GetValue(p.Png, static png => Library.CrowFile.Decode(png, 512, 512 * 512));
 
     /// <summary>Couleur du texte : celle du style, sauf sur un fond plein de cette même couleur.</summary>
     public static Color InkOf(Style style) => style.Fill == style.Color ? Readable(style.Color) : style.Color;
@@ -134,6 +142,7 @@ public static class DocumentRenderer
         Step s => Frozen(new EllipseGeometry(s.At, s.Size / 2, s.Size / 2)),
         TextNote t => Frozen(new RectangleGeometry(Around(t), t.Size / 6, t.Size / 6)),
         Stroke s => Outline(s),
+        Pointer p => Frozen(new RectangleGeometry(new(p.From, p.To))),
         Redaction or Effect => Frozen(new RectangleGeometry(PixelBox((Span)item))),
         _ => throw new NotSupportedException($"Rendu de {item.GetType().Name}"), // l'omettre livrerait une image fausse, au pire un secret sans son masque
     };

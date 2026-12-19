@@ -198,14 +198,14 @@ sealed partial class EditorWindow : Window
         foreach (RadioButton swatch in Swatches.Children) swatch.IsChecked = (Color)swatch.Tag == session.Style.Color;
         // Réglages de l'annotation choisie, sinon de l'outil.
         var kind = session.Selected switch { null => session.Tool, TextNote => Tool.Text, Step => Tool.Step, Stroke => Tool.Pen, Redaction => Tool.Redact, Crow.Write.Effect => Tool.Effect, _ => Tool.Rectangle };
-        bool text = kind == Tool.Text, effect = kind == Tool.Effect, crop = kind == Tool.Crop;
+        bool text = kind == Tool.Text, effect = kind == Tool.Effect, crop = kind == Tool.Crop, pointer = session.Selected is Pointer;
         CropApplyButton.Visibility = CropResetButton.Visibility = Shown(crop);
         CropResetButton.IsEnabled = session.Frame != session.Document.Whole;
         FontBox.Visibility = TextSizeBox.Visibility = Shown(text);
         EffectBox.Visibility = StrengthBox.Visibility = EffectNote.Visibility = Shown(effect);
-        ThicknessBox.Visibility = Shown(kind is not (Tool.Text or Tool.Step or Tool.Redact or Tool.Effect or Tool.Crop));
-        FillBox.Visibility = Shown(kind is not (Tool.Step or Tool.Pen or Tool.Highlighter or Tool.Redact or Tool.Effect or Tool.Crop));
-        Swatches.Visibility = effect || crop ? Visibility.Hidden : Visibility.Visible; // garde sa place
+        ThicknessBox.Visibility = Shown(!pointer && kind is not (Tool.Text or Tool.Step or Tool.Redact or Tool.Effect or Tool.Crop));
+        FillBox.Visibility = Shown(!pointer && kind is not (Tool.Step or Tool.Pen or Tool.Highlighter or Tool.Redact or Tool.Effect or Tool.Crop));
+        Swatches.Visibility = effect || crop || pointer ? Visibility.Hidden : Visibility.Visible; // garde sa place
         Offer(ThicknessBox, Thicknesses, session.Style.Thickness);
         if (text)
         {
@@ -430,7 +430,7 @@ sealed partial class EditorWindow : Window
             Shape { Kind: ShapeKind.Line } => Tool.Line, Shape { Kind: ShapeKind.Ellipse } => Tool.Ellipse,
             _ => Tool.Rectangle,
         };
-        Say(session.Document, string.Format(Strings.EditorSelected, toolNames[(int)kind], session.Document.Items.IndexOf(item) + 1, session.Document.Items.Count));
+        Say(session.Document, string.Format(Strings.EditorSelected, item is Pointer ? Strings.Pointer : toolNames[(int)kind], session.Document.Items.IndexOf(item) + 1, session.Document.Items.Count));
         var bounds = DocumentRenderer.Outline(item).Bounds;
         var at = Canvas.FromImage(bounds.TopLeft + (bounds.BottomRight - bounds.TopLeft) / 2);
         if (!new Rect(Canvas.RenderSize).Contains(at)) Canvas.Pan(Middle - at);

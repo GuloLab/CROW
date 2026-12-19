@@ -364,7 +364,7 @@ Archive ZIP lue et écrite avec `System.IO.Compression` et `System.Text.Json` :
 | `images/<sha256>.png` | Images sources |
 | `preview.png` | Vignette **aplatie**, masques compris |
 
-- **Version** : entier, 1 au départ. Une version plus récente que celle de l'application est refusée avec un message, sans écriture.
+- **Version** : entier, 1 au départ ; 2 pour un projet qui contient un pointeur, les autres restent en version 1. Une version plus récente que celle de l'application est refusée avec un message, sans écriture.
 - **Migration** : une fonction `JsonNode → JsonNode` par version, appliquées en chaîne à l'ouverture. L'ancien fichier n'est remplacé qu'à l'enregistrement.
 - **Contrôles à la lecture** : seules les entrées attendues sont lues, sans extraction sur disque ; document limité à 50 Mo, image à 32 768 pixels par côté et 200 mégapixels.
 
@@ -522,7 +522,7 @@ CROW/
 | 9. Vie privée | 6, 11 | — | — |
 | 10. Licences | 2 | — | — |
 
-**Curseur** : WGC permet de l'inclure ou non (`IsCursorCaptureEnabled`). Pour l'image, CROW capture sans curseur et mémorise sa forme et sa position, ce qui permettra de l'ajouter après coup (CAP-14).
+**Curseur** : WGC permet de l'inclure ou non (`IsCursorCaptureEnabled`). Pour l'image, CROW capture sans curseur et relève sa forme et sa position avant d'ouvrir le sélecteur (`Capture/PointerShot`) ; il devient une annotation, jamais des pixels de l'image d'origine (CAP-14). Windows le dessine sur du noir puis sur du blanc : l'écart donne sa transparence, et les pixels qui inversent le fond sont calculés d'après l'image figée.
 
 ## 17. Hypothèses
 

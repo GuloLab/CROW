@@ -38,7 +38,8 @@ flowchart LR
     T114 & T115 --> T117
     T103 & T106 & T108 & T112 & T113 & T116 & T117 & T121 --> T118 --> T119 --> T122 & T123 & T125
     T123 --> T124
-    T122 & T124 & T125 --> T120
+    T122 & T124 --> T126 --> T127 --> T128 --> T129
+    T125 & T129 --> T120
 ```
 
 Groupes parallélisables : **T-002, T-003, T-005, T-006** ; **T-101 et T-109** ; **T-102 et T-104** ; **T-112 à T-115**, à condition d'isoler les écritures dans `Write/`.
@@ -502,11 +503,59 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Cycle réel** : mise à jour avec un éditeur ouvert (6 s), annotation gardée, lancement au démarrage corrigé avec `--startup` ; désinstallation avec CROW ouvert et réponse « Oui » : programme, relais, tâche, association, démarrage et données retirés, aucun dossier vide ; réinstallation, CROW ouvert avec des droits ordinaires.
 - **Reste à faire** : contraste élevé et écrans à 150 et 200 %, au plus tard à la recette (T-120).
 
+### [ ] T-126 — Tuiles égales et barre du sélecteur
+- **Objectif** : choisir quoi capturer, et quand, sans connaître les touches.
+- **Exigences** : CAP-02, CAP-03, CAP-04, CAP-13, TRG-08, NFR-01, NFR-06.
+- **Fichiers** : `Shell/MainWindow.xaml`, `Overlay/SelectionToolbar.xaml`, `Overlay/SelectionSession.cs`, `Overlay/SelectionCursor.cs`.
+- **Dépendances** : T-122, T-124. Maquettes validées le 19/12/2026 : [AUDIT-UI](AUDIT-UI.md).
+- **Étapes** :
+  1. Quatre tuiles de même taille à toutes les largeurs.
+  2. Barre : Zone, Fenêtre, Écran, Tous les écrans, Dernière zone, Délai, Pointeur, Réglages, Fermer ; touche rappelée et infobulle partout.
+  3. Mode Fenêtre : un clic ou une fois Entrée, aucun tracé. Délai : le sélecteur se ferme, attend et se rouvre.
+- **Vérification** : rendus à 100, 150 et 200 % et sur un écran étroit ; une capture simple ne demande aucun geste de plus ; délai d'ouverture du sélecteur mesuré.
+- **Terminé** : définition commune.
+- **Résultat** : rendus hors écran relus ([image](maquettes/8-tuiles-barre-pointeur-realise.png)). Tuiles égales au pixel près de 680 à 1 300 de large, dans les cinq thèmes. Sur un écran étroit, la barre passe à la ligne.
+- **Écart** : Zone a aussi sa touche, `Z`, absente de la maquette. Au-dessus de la barre, la loupe et les lignes s'effacent. « Photo ou vidéo » viendra avec M2.
+- **Reste à faire** : essai à l'écran (clics, infobulles, délai) et mesure de l'ouverture, repoussés pour ne pas gêner l'utilisateur.
+
+### [ ] T-127 — Pointeur dans l'image
+- **Objectif** : montrer où est la souris, sans toucher à l'image d'origine.
+- **Exigences** : CAP-14, WRT-13.
+- **Fichiers** : `Capture/PointerShot.cs`, `Write/Annotations.cs`, `Write/DocumentRenderer.cs`, `Write/DocumentJson.cs`.
+- **Dépendances** : T-126.
+- **Étapes** :
+  1. Un seul réglage, désactivé au départ : fenêtre de CROW, barre (`P`), réglages.
+  2. Relevé de la forme et de la position avant le gel des écrans.
+  3. Objet séparé : déplacer, redimensionner, supprimer, présent dans la copie immédiate.
+- **Vérification** : comparaison avec le pointeur dessiné par Windows ; anciens projets ouvrables ; fichier piégé refusé.
+- **Terminé** : définition commune.
+- **Résultat** : flèche et trait de saisie identiques au dessin de Windows sur une mire, à 2 niveaux sur 255 près. Sur l'écran HDR du poste, place et forme exactes du trait de saisie. Relevé : moins de 0,1 ms.
+- **Écart** : en HDR, Windows inverse le fond sous le trait de saisie un peu autrement (239 au lieu de 214 sur fond sombre). Un projet avec pointeur est en version 2 : les versions précédentes de CROW le refusent avec un message.
+- **Reste à faire**, au plus tard en T-120 : pointeur agrandi ou coloré, écrans à 150 et 200 %.
+
+### [ ] T-128 — Barre de l'éditeur
+- **Objectif** : trouver chaque outil sans chercher.
+- **Exigences** : WRT-01, NFR-05, NFR-06.
+- **Fichiers** : `Write/EditorWindow.xaml`.
+- **Dépendances** : T-127. Maquette validée : [éditeur complet](maquettes/5-editeur.png).
+- **Étapes** : actions permanentes en haut ; six groupes nommés ; groupes repliés en menus quand la fenêtre rétrécit ; aucun bouton pour un outil qui n'existe pas encore.
+- **Vérification** : cinq thèmes, trois largeurs, parcours au clavier, 16 ms par image.
+- **Terminé** : définition commune.
+
+### [ ] T-129 — Outils de l'éditeur, par lots
+- **Objectif** : couvrir les outils retenus dans [AUDIT-UI](AUDIT-UI.md) § 5.
+- **Exigences** : WRT-01, WRT-13. Celles de M3 et M4 avancées ici (pipette, bulles, alignement, rotation, images) changent de jalon au lancement de leur lot.
+- **Fichiers** : `Write/`.
+- **Dépendances** : T-128.
+- **Étapes** : 1. couleurs, opacité, traits, contour et fond ; 2. formes et bulles ; 3. gomme, remplissage, pipette ; 4. ordre, alignement, rotation, images ajoutées.
+- **Vérification** : aller-retour du projet, rendu identique à l'export, anciens projets ouvrables.
+- **Terminé** : définition commune, accord de l'utilisateur après chaque lot.
+
 ### [ ] T-120 — Recette de M1
 - **Objectif** : démontrer le critère de sortie.
 - **Exigences** : toutes les exigences Must de M1.
 - **Fichiers** : `docs/RECETTE-M1.md`.
-- **Dépendances** : T-122, T-124, T-125.
+- **Dépendances** : T-125, T-129.
 - **Étapes** : dérouler chaque critère d'acceptation Must du PRD, noter le résultat, corriger les échecs, puis cinq jours d'usage réel. Y ajouter le contraste élevé de Windows en vrai (Alt gauche+Maj gauche+Impr. écran).
 - **Vérification** : chaque critère est marqué réussi avec sa date ; aucun échec ouvert.
 - **Terminé** : validation de l'utilisateur, version 0.1.
@@ -541,7 +590,7 @@ Ordre : E-201 → E-202 → E-203 → E-204 ; E-205 et E-206 ensuite, paralléli
 | E-301 | Captures épinglées | OVL-02 |
 | E-302 | Dessin en direct, à l'écran puis en vidéo | OVL-03, OVL-04 |
 | E-303 | Défilement automatique et manuel | CAP-12 |
-| E-304 | Élément d'interface, fenêtre complète, curseur | CAP-11, CAP-14, CAP-17 |
+| E-304 | Élément d'interface, fenêtre complète | CAP-11, CAP-17 |
 | E-305 | Taille fixe, préréglages | CAP-15, CAP-16 |
 | E-306 | OCR de zone, pipette, règle | CAP-18, CAP-19 |
 
