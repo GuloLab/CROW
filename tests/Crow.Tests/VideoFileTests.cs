@@ -169,6 +169,20 @@ public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposabl
         Assert.Equal([.. Enumerable.Repeat(0xFF000000, 8), .. pixels, .. Enumerable.Repeat(0xFF000000, 8)], Compose(source, 80, new(8, 0, 64, 1), 0)); // fenêtre rétrécie
     }
 
+    /// <summary>Le cadre entoure la zone sans la couvrir ; il passe à l'intérieur là où elle touche le bord de son écran.</summary>
+    [Fact]
+    public void Frame_goes_around_the_zone()
+    {
+        PixelRect[] displays = [new(0, 0, 1920, 1080), new(1920, 0, 1920, 1080)];
+        var zone = new PixelRect(100, 200, 300, 150);
+        var sides = Crow.Overlay.RecordingFrame.Sides(zone, displays, 4);
+        Assert.Equal(new PixelRect(96, 196, 308, 158), sides.Aggregate((a, b) => a.Union(b)));
+        Assert.All(sides, s => Assert.True(s.Intersect(zone).IsEmpty));
+        Assert.Equal(displays[0], Crow.Overlay.RecordingFrame.Sides(displays[0], displays, 4).Aggregate((a, b) => a.Union(b))); // ne déborde pas sur l'écran voisin
+        Assert.Equal(new PixelRect(1896, 0, 108, 64), Crow.Overlay.RecordingFrame.Sides(new(1900, 0, 100, 60), displays, 4).Aggregate((a, b) => a.Union(b))); // à cheval, en haut
+        Assert.All(Crow.Overlay.RecordingFrame.Sides(new(5, 5, 1, 1), displays, 4), s => Assert.False(s.IsEmpty));
+    }
+
     [Theory]
     [InlineData(2560, 1440, 2560, 1440)]
     [InlineData(801, 601, 800, 600)] // un pixel coupé plutôt que tout réduire

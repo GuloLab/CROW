@@ -62,6 +62,48 @@ public class LiveSoundTests(ITestOutputHelper output)
         Assert.False(video.SoundLost);
     }
 
+    /// <summary>REC-03 : les bips joués pendant la pause manquent, les autres sont à leur place ; la durée ne compte pas la pause.</summary>
+    [Fact(Explicit = true)]
+    public async Task Pause_is_cut_out()
+    {
+        using var devices = new MMDeviceEnumerator();
+        string main = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Console).ID;
+        var quiet = devices.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).First(d => d.ID != main && d.FriendlyName.Contains("Realtek Digital"));
+        long beat = RecordClock.Now + 5_000_000;
+        using var stop = new ManualResetEventSlim();
+        var player = new Thread(() => Beep(quiet.ID, beat, stop)) { IsBackground = true, Priority = ThreadPriority.Highest };
+        player.Start();
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        RecordClock? clock = null;
+        var pausing = Task.CompletedTask;
+        var (video, sound, _, tracks) = await Film(8, (r, _) =>
+        {
+            clock = r.Clock;
+            pausing = Task.Run(async () => { await Task.Delay(2300); r.Pause(); await Task.Delay(2600); r.Resume(); });
+        }, new SoundInput(false, quiet.ID));
+        await pausing;
+        stop.Set();
+        player.Join();
+        double[] wanted = [.. Enumerable.Range(0, 20).Select(k => clock!.At(beat + k * 10_000_000L)).OfType<long>().Select(t => t / 1e7).Where(t => t > 0.2 && t < video.Length.TotalSeconds - 0.1)];
+        var found = SoundTests.Onsets(sound, 0.05f).Where(t => t > 0.2 && t < video.Length.TotalSeconds - 0.1).ToArray();
+        output.WriteLine("attendus " + string.Join(" ", wanted.Select(t => $"{t:F4}")) + " ; relus " + string.Join(" ", found.Select(t => $"{t:F4}")));
+        Assert.Equal(5.4, video.Length.TotalSeconds, 0.15);
+        Assert.Equal(tracks[0].End / 1e7, tracks[1].End / 1e7, 0.05);
+        Assert.Equal(0, video.Dropped);
+        Assert.Equal(wanted.Length, found.Length);
+        Assert.All(wanted.Zip(found), p => Assert.Equal(p.First, p.Second, 0.002));
+    }
+
+    /// <summary>Arrêtée pendant une pause, la vidéo se finit sans attendre la reprise.</summary>
+    [Fact(Explicit = true)]
+    public async Task Stop_works_while_paused()
+    {
+        var watch = Stopwatch.StartNew();
+        var (video, _, _, _) = await Film(1.5, (r, start) => Task.Run(async () => { await Task.Delay(700); r.Pause(); }), new SoundInput(false));
+        Assert.Equal(0.7, video.Length.TotalSeconds, 0.1);
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 6);
+    }
+
     static unsafe void Beep(string id, long beat, ManualResetEventSlim stop)
     {
         using var devices = new MMDeviceEnumerator();
@@ -101,7 +143,7 @@ public class LiveSoundTests(ITestOutputHelper output)
         foreach (var d in all) output.WriteLine($"{d.FriendlyName}{(d.ID == main ? " (par défaut)" : "")}, coupé : {d.AudioEndpointVolume.Mute}, volume {d.AudioEndpointVolume.MasterVolumeLevelScalar:P0}");
         var input = new SoundInput(true, all.FirstOrDefault(d => d.FriendlyName.Contains("BRIO"))?.ID); // le casque, posé, n'entend rien
         long start = 0;
-        using var beside = new SoundSource(input, () => Volatile.Read(ref start));
+        using var beside = new SoundSource(input, t => Volatile.Read(ref start) is var s and not 0 ? t - s : null);
         var reference = new float[3 * SoundTrack.Rate * 2];
         var (video, sound, _, _) = await Film(3.4, (_, t) => Volatile.Write(ref start, t), input);
         beside.Track.MixInto(reference, 0);

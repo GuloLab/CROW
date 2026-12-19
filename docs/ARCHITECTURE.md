@@ -252,7 +252,7 @@ flowchart TD
 
 L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documentation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity)). Vérifiée par P-04 pour WGC et `BitBlt`, fenêtre ordinaire ou transparente, écran HDR ou non : la fenêtre est absente et le fond reste visible. Si l'appel échoue, la barre est réduite à l'icône de notification.
 
-**Bordure système.** Windows encadre par défaut l'élément capturé par WGC. `IsBorderRequired = false` la supprime sans demande à l'utilisateur ni empaquetage (P-04), alors que la [documentation](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.graphicscapturesession.isborderrequired) mentionne une capacité de paquet. Ce comportement peut changer : si la bordure réapparaît, elle est acceptée. Elle ne sert donc jamais d'indicateur d'enregistrement.
+**Bordure système.** Windows encadre par défaut l'élément capturé par WGC. `IsBorderRequired = false` la supprime sans demande à l'utilisateur ni empaquetage (P-04), alors que la [documentation](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.graphicscapturesession.isborderrequired) mentionne une capacité de paquet. Ce comportement peut changer : si la bordure réapparaît, elle est acceptée. Elle n'est gardée que pour une fenêtre filmée : Windows la fait suivre la fenêtre et ne la met pas dans l'image. Si elle disparaît, la barre et l'icône restent. Pour une zone ou un écran, CROW dessine son propre cadre (`RecordingFrame`) : quatre bandes exclues de la vidéo, que les clics traversent.
 
 ## 7. Record
 
@@ -261,7 +261,8 @@ L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documen
 | Conteneur et codecs | MP4, H.264, AAC 48 kHz stéréo, par `IMFSinkWriter` |
 | Encodage matériel | `MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS = TRUE` : le Sink Writer ne l'utilise pas par défaut ([documentation](https://learn.microsoft.com/en-us/windows/win32/medfound/mf-readwrite-enable-hardware-transforms)). En cas d'échec, réouverture à `FALSE` et message. Coût mesuré en 1440p à 60 images/s : 0,6 % du processeur et 0,3 Go avec NVIDIA, 4 % et 1 Go en logiciel |
 | Cadence | Constante. WGC ne livre une image que si l'écran change ; CROW répète la dernière |
-| Horloge | `QueryPerformanceCounter` unique pour image et son |
+| Horloge | `QueryPerformanceCounter` unique pour image et son (`RecordClock`) |
+| Pause | Retirée de l'horloge : les images ne sont plus écrites, et un bloc de son capté pendant la pause est jeté. Automatique si la session est verrouillée |
 | Taille | Figée au départ, dimensions paires. Une fenêtre redimensionnée est ajustée avec bandes. Réduite au-delà de 4096 pixels de côté ou de 4096 × 2304 en surface ; au moins 160 × 96, avec des bandes |
 | Couleurs | Composition en RVB, puis conversion en NV12 BT.709 (16 à 235) par les shaders de `Compositor`. Laissée à Windows, la conversion passe en BT.601 pour les petites images, sans le dire. Écran HDR : mêmes règles que pour une image fixe (§ 4.3) |
 | Qualité | 0,05, 0,1 ou 0,2 bit par pixel et par image : environ 11, 22 ou 44 Mbit/s en 1440p à 60 images/s |
@@ -272,7 +273,7 @@ L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documen
 | Mixage | 200 ms après le temps réel, pour attendre les blocs en retard |
 | Conversion du son | Par Windows (`AUTOCONVERTPCM`), vers 48 kHz stéréo : un son 5.1 garde sa voie centrale |
 | Fin du son | Exactement celle de l'image ; l'arrêt attend les 200 ms du mixage |
-| Micro muet | Signalé dans la barre après 5 s sous −94 dB : micro coupé, ou casque posé sur sa base |
+| Micro muet | Signalé dans la barre si rien n'a dépassé −94 dB en 5 s : micro coupé, ou casque posé sur sa base |
 | Changement de périphérique | Périphérique par défaut comparé toutes les 500 ms, rouvert s'il change. Erreur 0x88890004 : silence, nouvelle tentative toutes les 500 ms, message (REC-10). Débranchement vérifié par P-06 |
 | Webcam | `MediaCapture` et `MediaFrameReader` |
 | Clics et touches | Raw Input, actif seulement si l'option l'est |
@@ -463,7 +464,7 @@ CROW/
 │  ├─ Crow.csproj         app.manifest, NativeMethods.txt
 │  ├─ App.xaml(.cs)
 │  ├─ Shell/  Trigger/  Capture/  Overlay/  Write/  Library/
-│  ├─ Record/             vidéo : `Recorder`, `Compositor`, `VideoFile`, `SoundSource`, `SoundTrack`, `Mf`
+│  ├─ Record/             vidéo : `Recorder`, `Compositor`, `VideoFile`, `RecordClock`, `SoundSource`, `SoundTrack`, `Mf`
 │  └─ Resources/          Strings.resx, thèmes, icônes
 ├─ src/Crow.Relay/        relais administrateur, Native AOT
 └─ tests/Crow.Tests/

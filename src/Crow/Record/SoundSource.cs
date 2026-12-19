@@ -12,10 +12,10 @@ sealed class SoundSource : IDisposable
 {
     const int Retry = 500; // ms, entre deux essais ou deux contrôles du périphérique par défaut
     readonly SoundInput input;
-    readonly Func<long> start;
+    readonly Func<long, long?> at;
     readonly ManualResetEventSlim stop = new();
-    volatile bool ready, missing;
-    long loud = Environment.TickCount64; // dernier son perceptible
+    readonly long since = Environment.TickCount64;
+    volatile bool ready, missing, loud;
 
     public SoundTrack Track { get; } = new();
     public bool Microphone => input.Microphone;
@@ -26,13 +26,13 @@ sealed class SoundSource : IDisposable
     /// <summary>Introuvable, débranché ou refusé par Windows en ce moment.</summary>
     public bool Missing => missing;
 
-    /// <summary>Rien d'entendu depuis cinq secondes, pas même un souffle : sans doute coupé, ou un casque posé sur sa base.</summary>
-    public bool Mute => !missing && Environment.TickCount64 - Volatile.Read(ref loud) > 5000;
+    /// <summary>Rien d'entendu du tout, pas même un souffle, en cinq secondes : sans doute coupé, ou un casque posé sur sa base. Un silence plus tard est normal : certains micros coupent le bruit entre deux phrases.</summary>
+    public bool Mute => !missing && !loud && Environment.TickCount64 - since > 5000;
 
-    /// <param name="start">Heure de la première image, en unités de 100 ns de QueryPerformanceCounter ; 0 tant qu'elle n'est pas là.</param>
-    public SoundSource(SoundInput input, Func<long> start)
+    /// <param name="at">Place dans la vidéo d'un instant de <see cref="RecordClock.Now"/> ; null s'il n'est pas filmé.</param>
+    public SoundSource(SoundInput input, Func<long, long?> at)
     {
-        (this.input, this.start) = (input, start);
+        (this.input, this.at) = (input, at);
         new Thread(Run) { Name = input.Microphone ? "Micro" : "Son", IsBackground = true, Priority = ThreadPriority.Highest }.Start();
     }
 
@@ -78,8 +78,8 @@ sealed class SoundSource : IDisposable
                 nint data = capture.GetBuffer(out int count, out var state, out _, out long heard);
                 var block = new ReadOnlySpan<float>((void*)data, count * 2);
                 bool silent = state.HasFlag(AudioClientBufferFlags.Silent);
-                if (!silent && block.ContainsAnyExceptInRange(-0.00002f, 0.00002f)) Volatile.Write(ref loud, Environment.TickCount64); // −94 dB : même filtré, un micro ouvert fait mieux
-                if (start() is var t and not 0) Track.Place(block, (heard - t) * (SoundTrack.Rate / 1e7), silent);
+                if (!loud && !silent && block.ContainsAnyExceptInRange(-0.00002f, 0.00002f)) loud = true; // −94 dB : même filtré, un micro ouvert fait mieux
+                if (at(heard) is { } t) Track.Place(block, t * (SoundTrack.Rate / 1e7), silent); else Track.Break();
                 capture.ReleaseBuffer(count);
             }
             if (input.Device is not null || Environment.TickCount64 < check) continue;

@@ -62,6 +62,43 @@ public class SoundTests
         Assert.All(mix, v => Assert.Equal(0f, v));
     }
 
+    /// <summary>REC-03 : ce qui est dit pendant la pause disparaît, la suite reste à sa place.</summary>
+    [Fact]
+    public void Paused_sound_is_cut_out()
+    {
+        const long Second = 10_000_000;
+        var clock = new RecordClock();
+        Assert.Null(clock.At(5 * Second));
+        clock.Start(10 * Second);
+        clock.Pause(12 * Second);
+        clock.Pause(13 * Second); // sans effet
+        Assert.True(clock.IsPaused);
+        Assert.Equal(2, clock.Elapsed(14 * Second).TotalSeconds);
+        Assert.Null(clock.At(14 * Second));
+        clock.Resume(22 * Second);
+        clock.Pause(23 * Second);
+        clock.Resume(24 * Second);
+        clock.Resume(30 * Second);
+        Assert.False(clock.IsPaused);
+        Assert.Equal(-Second, clock.At(9 * Second));
+        Assert.Equal(Second, clock.At(11 * Second));
+        Assert.Equal(2 * Second, clock.At(22 * Second));
+        Assert.Equal(4 * Second, clock.At(25 * Second));
+        Assert.Equal(5, clock.Elapsed(26 * Second).TotalSeconds);
+
+        var track = new SoundTrack();
+        var block = new float[960];
+        for (long t = 95 * Second / 10; t < 27 * Second; t += Second / 100) // un signal toutes les demi-secondes
+        {
+            for (int i = 0; i < 480; i++) block[i * 2] = block[i * 2 + 1] = (t + i * Second / SoundTrack.Rate) % (Second / 2) < Second / 500 ? 0.5f : 0;
+            if (clock.At(t) is { } at) track.Place(block, at * (SoundTrack.Rate / 1e7)); else track.Break();
+        }
+        var heard = new float[4 * SoundTrack.Rate * 2];
+        track.MixInto(heard, 0); // la file garde quatre secondes
+        Assert.All(Onsets(heard, 0.25f).Zip([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]), p => Assert.Equal(p.Second, p.First, 0.001));
+        Assert.Equal(8, Onsets(heard, 0.25f).Count);
+    }
+
     /// <summary>Deux bips à des instants connus, relus dans la copie finale : l'encodeur et la recopie ne décalent rien.</summary>
     [Fact]
     public void Sound_is_in_its_place_in_the_file()

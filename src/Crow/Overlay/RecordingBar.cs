@@ -16,13 +16,14 @@ using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Crow.Overlay;
 
-/// <summary>Barre de la vidéo en cours : durée et arrêt. Absente de la vidéo (OVL-08), elle se déplace à la souris et ne prend jamais le clavier.</summary>
+/// <summary>Barre de la vidéo en cours : durée, pause et arrêt. Absente de la vidéo (OVL-08), elle se déplace à la souris et ne prend jamais le clavier.</summary>
 sealed class RecordingBar : Window
 {
     readonly TextBlock time = new() { Text = Clock(TimeSpan.Zero), FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 0, 0, 0) };
+    readonly Action refresh;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
 
-    RecordingBar(Recorder recorder, Display on)
+    RecordingBar(Recorder recorder, Display on, RecordingFrame? frame, Action pause)
     {
         (Width, Height, WindowStyle, ResizeMode, AllowsTransparency, ShowInTaskbar, ShowActivated, Topmost) = (440, 56, WindowStyle.None, ResizeMode.NoResize, true, false, false, true);
         Title = Strings.RecordingTitle;
@@ -30,35 +31,58 @@ sealed class RecordingBar : Window
         Foreground = Mark.Plume; // couleurs de la charte quel que soit le thème, comme le sélecteur
         // Que des icônes et la durée : les mots sont dans les infobulles.
         var warning = new Path { Data = Geometry.Parse("M8 2L15 14H1ZM8 6.5V10M8 11.8V12.2"), Stroke = Mark.Amber, StrokeThickness = 1.5, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 0, 0, 0), Visibility = Visibility.Collapsed, ToolTip = Tip("") };
-        var stop = new Border
-        {
-            Background = Mark.Red, CornerRadius = new(5), Padding = new(14, 10, 14, 10), Margin = new(14, 0, 0, 0), Cursor = Cursors.Hand, ToolTip = Tip(Strings.RecordingStop),
-            Child = new Rectangle { Width = 12, Height = 12, Fill = Brushes.White },
-        };
-        AutomationProperties.SetName(stop, Strings.RecordingStop);
-        stop.MouseLeftButtonDown += (_, e) => e.Handled = true; // ne déplace pas la barre
-        stop.MouseLeftButtonUp += (_, _) => recorder.Stop();
+        var light = new Ellipse { Width = 12, Height = 12, VerticalAlignment = VerticalAlignment.Center };
+        var (filming, paused) = (new SolidColorBrush(Color.FromRgb(0xE5, 0x38, 0x3B)), Mark.Amber);
+        var (bars, play) = (Geometry.Parse("M3 1H5V11H3ZM7 1H9V11H7Z"), Geometry.Parse("M3 1L11 6L3 11Z"));
+        var symbol = new Path { Width = 12, Height = 12, Fill = Mark.Plume };
+        var hold = Button(symbol, Mark.Hover, new(14, 0, 0, 0), pause);
+        var stop = Button(new Rectangle { Width = 12, Height = 12, Fill = Brushes.White }, Mark.Red, new(6, 0, 0, 0), recorder.Stop);
+        Label(stop, Strings.RecordingStop);
         Content = new Border
         {
             Background = Mark.Ink, BorderBrush = Mark.Edge, BorderThickness = new(1), CornerRadius = new(8), Padding = new(14, 6, 6, 6), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { new Ellipse { Width = 12, Height = 12, Fill = new SolidColorBrush(Color.FromRgb(0xE5, 0x38, 0x3B)), VerticalAlignment = VerticalAlignment.Center }, time, warning, stop } },
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { light, time, warning, hold, stop } },
         };
         MouseLeftButtonDown += (_, _) => DragMove();
-        timer.Tick += (_, _) =>
+        refresh = () =>
         {
+            bool still = recorder.IsPaused;
+            light.Fill = still ? paused : filming;
+            symbol.Data = still ? play : bars;
+            Label(hold, still ? Strings.RecordingResume : Strings.RecordingPause);
+            frame?.Paint(filming: !still && recorder.Elapsed > TimeSpan.Zero);
             string problems = string.Join("\n", new[] { recorder.IsMissing(microphone: true) ? Strings.RecordingMicrophoneTip : recorder.IsMicrophoneMute ? Strings.RecordingMuteTip : null, recorder.IsMissing(microphone: false) ? Strings.RecordingSoundTip : null, recorder.Hardware == false ? Strings.RecordingSoftwareTip : null }.OfType<string>());
             warning.Visibility = problems == "" ? Visibility.Collapsed : Visibility.Visible;
             ((ToolTip)warning.ToolTip).Content = problems;
             AutomationProperties.SetName(warning, problems);
             if (recorder.IsStopping)
             {
-                (time.Text, stop.Visibility) = ("…", Visibility.Collapsed);
+                (time.Text, hold.Visibility, stop.Visibility) = ("…", Visibility.Collapsed, Visibility.Collapsed);
+                frame?.Dispose();
                 AutomationProperties.SetName(time, Strings.RecordingSaving);
             }
             else if (recorder.Elapsed is var e && e > TimeSpan.Zero) time.Text = Clock(e);
         };
+        timer.Tick += (_, _) => refresh();
         SourceInitialized += (_, _) => Shell.Foreground.Float(this, on);
         Closed += (_, _) => timer.Stop();
+    }
+
+    /// <summary>À rappeler après une pause ou une reprise, pour ne pas attendre le prochain relevé.</summary>
+    public void Refresh() => refresh();
+
+    static Border Button(UIElement symbol, Brush back, Thickness margin, Action click)
+    {
+        var b = new Border { Background = back, CornerRadius = new(5), Padding = new(14, 10, 14, 10), Margin = margin, Cursor = Cursors.Hand, ToolTip = Tip(""), Child = symbol };
+        b.MouseLeftButtonDown += (_, e) => e.Handled = true; // ne déplace pas la barre
+        b.MouseLeftButtonUp += (_, _) => click();
+        return b;
+    }
+
+    static void Label(Border button, string name)
+    {
+        ((ToolTip)button.ToolTip).Content = name;
+        AutomationProperties.SetName(button, name);
     }
 
     /// <summary>Infobulle absente de la vidéo, elle aussi : c'est une fenêtre à part, exclue avant d'être montrée.</summary>
@@ -73,11 +97,13 @@ sealed class RecordingBar : Window
     }
 
     /// <summary>Sur l'écran filmé. Si Windows refuse de l'exclure de la vidéo, elle n'est pas montrée : l'icône rouge et le raccourci restent.</summary>
-    public static RecordingBar Show(Recorder recorder, PixelRect zone)
+    /// <param name="pause">Met en pause, ou reprend.</param>
+    public static RecordingBar Show(Recorder recorder, PixelRect zone, RecordingFrame? frame, Action pause)
     {
-        var bar = new RecordingBar(recorder, Displays.All().MaxBy(d => d.Bounds.Intersect(zone) is var part ? (long)part.Width * part.Height : 0)!);
+        var bar = new RecordingBar(recorder, Displays.All().MaxBy(d => d.Bounds.Intersect(zone) is var part ? (long)part.Width * part.Height : 0)!, frame, pause);
         if (!PInvoke.SetWindowDisplayAffinity((HWND)new WindowInteropHelper(bar).EnsureHandle(), WINDOW_DISPLAY_AFFINITY.WDA_EXCLUDEFROMCAPTURE)) { Log.Info("Barre de la vidéo refusée : elle serait filmée"); return bar; }
         bar.Show();
+        bar.refresh();
         bar.timer.Start();
         return bar;
     }

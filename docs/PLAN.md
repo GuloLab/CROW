@@ -616,7 +616,7 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Étapes** : choix Photo ou Vidéo dans la barre du sélecteur ; `Ctrl+Impr. écran` ; compte à rebours de 3 s ; barre avec durée et arrêt, en icônes, absente de la vidéo comme ses infobulles ; icône rouge ; réglages ; message final.
 - **Résultat** : parcours complet essayé sur un bureau caché : renoncer, filmer 2 s et arrêter, dossier interdit ([image](maquettes/15-video-realisee.png)). Un clic sur une fenêtre la fait suivre ; une zone tracée reste en place. Les vidéos vont dans `Vidéos\CROW`.
 - **Écarts** : le compte à rebours et une première barre, prévus en E-203, sont faits ici : sans eux, rien n'indiquerait le départ ni l'arrêt.
-- **Reste à faire** : essai à l'écran ; un démarrage plus rapide, environ 0,8 s après le compte à rebours ; en E-203, la pause, le cadre de la zone filmée, le choix des sources et la vidéo depuis la fenêtre de CROW.
+- **Reste à faire** : essai à l'écran ; un démarrage plus rapide, environ 0,8 s après le compte à rebours ; la vidéo depuis la fenêtre de CROW (E-203).
 
 ### [ ] T-203 — E-202 : son de l'ordinateur et du micro
 - **Objectif** : entendre dans la vidéo ce que fait l'ordinateur, la voix, les deux ou rien.
@@ -627,6 +627,16 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Résultat** : dix minutes en 3440 × 1440 à 60 images/s, son compris : 36 302 images, aucune perdue ; processeur 0,3 %, mémoire 317 Mo ; bips à 0,1 ms de leur place du début à la fin ; vidéo finie en 6 s, copie comprise. Le son du micro BRIO relu dans la vidéo est identique à une écoute faite en parallèle, sans décalage. Périphérique introuvable : silence, vidéo de la bonne durée et message. Le micro est désactivé au départ ([image](maquettes/16-son-realise.png)).
 - **Écarts** : le choix des sources, prévu en E-203, est fait ici.
 - **Reste à faire** : essai à l'écran ; changement de périphérique par défaut en cours de vidéo, non essayé pour ne pas toucher aux réglages de Windows ; choix d'un micro précis, à décider.
+
+### [ ] T-204 — E-203 : pause et cadre de la zone filmée
+- **Objectif** : suspendre une vidéo sans la couper en deux, et voir ce qui est filmé.
+- **Exigences** : REC-03, REC-07, OVL-08.
+- **Fichiers** : `src/Crow/Record/RecordClock.cs`, `Recorder.cs`, `src/Crow/Overlay/RecordingFrame.cs`, `RecordingBar.cs`, `src/Crow/Shell/TrayIcon.cs`.
+- **Étapes** : horloge commune à l'image et au son, pauses déduites ; bouton de la barre, menu et icône de pause ; pause au verrouillage de la session ; cadre ambre avant le départ et en pause, rouge pendant la vidéo.
+- **Vérification** : bips joués à travers une pause et relus dans le fichier ; arrêt pendant une pause ; place du cadre au bord d'un écran et à cheval ; parcours complet sur un bureau caché.
+- **Résultat** : après 2,6 s de pause, les bips joués pendant la pause manquent et les suivants sont à 0,1 ms de leur place ; la durée ne compte pas la pause. Les quatre bandes du cadre sont exclues de la capture, au-dessus des fenêtres et traversées par les clics ([image](maquettes/17-pause-cadre-realise.png)).
+- **Écarts** : une fenêtre filmée est encadrée par Windows, en jaune, sans changement de couleur en pause ; ce cadre est absent de la vidéo.
+- **Reste à faire** : essai à l'écran ; verrouillage de la session, non essayé ; raccourci clavier pour la pause, à décider ; vidéo depuis la fenêtre de CROW.
 
 ## M3 — Overlay et capture complète
 

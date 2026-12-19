@@ -40,6 +40,7 @@ public partial class App : Application
     Countdown? countdown;
     CaptureKind planned; // à la fin du compte à rebours
     Recorder? recorder;
+    RecordingBar? recordingBar;
 
     internal static bool IsFilming => Current is App { recorder: not null };
 
@@ -88,7 +89,8 @@ public partial class App : Application
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         Palette.Apply(Settings.Theme);
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
-        tray = new TrayIcon(() => { if (IsFilming) recorder!.Stop(); else Run(CaptureKind.Zone); }, Record, LibraryFolder, OpenProject, () => ShowMain(), ShowSettings, Shutdown);
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+        tray = new TrayIcon(() => { if (IsFilming) recorder!.Stop(); else Run(CaptureKind.Zone); }, Record, () => Pause(recorder?.IsPaused == false), LibraryFolder, OpenProject, () => ShowMain(), ShowSettings, Shutdown);
         selector = new SelectionSession(Edit, Film, () => ShowHidden(activate: true), Later);
         selector.Prepare();
         ThreadPool.RegisterWaitForSingleObject(showMain!, (_, _) => Dispatcher.BeginInvoke(() => ShowMain()), null, Timeout.Infinite, executeOnlyOnce: false);
@@ -158,13 +160,26 @@ public partial class App : Application
     /// <summary>Filme, ou arrête la vidéo en cours (REC-01).</summary>
     void Record() { if (recorder is not null) recorder.Stop(); else Run(CaptureKind.Zone, filming: true); }
 
+    void Pause(bool on)
+    {
+        if (recorder is null || recorder.IsStopping) return;
+        if (on) recorder.Pause(); else recorder.Resume();
+        tray!.Paused = on;
+        recordingBar?.Refresh();
+    }
+
+    // Session verrouillée : il n'y a plus rien à filmer, et ce qui s'entend ne regarde personne.
+    void OnSessionSwitch(object sender, SessionSwitchEventArgs e) { if (e.Reason == SessionSwitchReason.SessionLock) Dispatcher.BeginInvoke(() => Pause(true)); }
+
     async void Film(RecordTarget target)
     {
-        if (recorder is not null || !await Wait(CaptureKind.Zone, FilmDelay)) return;
+        if (recorder is not null) return;
+        using var frame = target.Window == 0 ? new RecordingFrame(target.Zone) : null; // une fenêtre filmée est encadrée par Windows, qui la suit
+        if (!await Wait(CaptureKind.Zone, FilmDelay)) return;
         var now = DateTime.Now;
         recorder = new Recorder(target, Path.Combine(VideoFolder, ImageExporter.FileName(now) + ".mp4"), Settings.VideoFps, Settings.VideoQuality, Settings.ShowPointer, inputs: [.. Settings.RecordSound ? [new SoundInput(false)] : Array.Empty<SoundInput>(), .. Settings.RecordMicrophone ? [new SoundInput(true)] : Array.Empty<SoundInput>()]);
         tray!.Recording = true;
-        var bar = RecordingBar.Show(recorder, target.Zone);
+        recordingBar = RecordingBar.Show(recorder, target.Zone, frame, () => Pause(recorder?.IsPaused == false));
         try
         {
             var video = await recorder.Done;
@@ -178,7 +193,8 @@ public partial class App : Application
         catch (Exception) { tray.Notify(Strings.VideoFailedTitle, Strings.VideoFailedText); } // déjà dans le journal
         recorder = null;
         tray.Recording = false;
-        bar.Close();
+        recordingBar.Close();
+        recordingBar = null;
         ShowHidden(activate: true);
         _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeImages);
     }
@@ -349,6 +365,7 @@ public partial class App : Application
     {
         if (tray is not null) Log.Info("Arrêt");
         SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
         hotkeys?.Dispose();
         if (recorder is not null) // la vidéo en cours est gardée
         {

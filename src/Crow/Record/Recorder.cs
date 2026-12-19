@@ -30,6 +30,7 @@ sealed class Recorder
     static readonly TimeSpan FirstImages = TimeSpan.FromSeconds(1), SoundDelay = TimeSpan.FromMilliseconds(200); // le son est mixé après coup, pour attendre les blocs en retard
     readonly Lock gate = new(); // entre l'arrivée des images et leur dessin
     readonly ManualResetEventSlim stop = new();
+    readonly RecordClock clock = new();
     readonly TaskCompletionSource<Recording> done = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly RecordTarget target;
     readonly string path;
@@ -40,7 +41,7 @@ sealed class Recorder
     readonly float[] mix = new float[SoundTrack.Rate / 10 * 2];
     SoundSource[] sounds = [];
     List<Display> displays = []; // ceux que touche la zone
-    long started, heard; // heure de la première image ; échantillons de son écrits
+    long heard; // échantillons de son écrits
 
     /// <param name="path">Fichier .mp4 final. Pendant l'enregistrement, la vidéo est à côté, en .part.mp4.</param>
     /// <param name="hardware">Chercher d'abord l'encodeur de la carte graphique.</param>
@@ -51,8 +52,17 @@ sealed class Recorder
         new Thread(Run) { Name = "Vidéo", IsBackground = true, Priority = ThreadPriority.AboveNormal }.Start();
     }
 
-    /// <summary>Durée filmée jusqu'ici ; zéro tant que la première image n'est pas arrivée.</summary>
-    public TimeSpan Elapsed => Volatile.Read(ref started) is var t and not 0 ? Stopwatch.GetElapsedTime(t) : default;
+    /// <summary>Durée filmée jusqu'ici, sans les pauses ; zéro tant que la première image n'est pas arrivée.</summary>
+    public TimeSpan Elapsed => clock.Elapsed(RecordClock.Now);
+
+    internal RecordClock Clock => clock;
+
+    public bool IsPaused => clock.IsPaused;
+
+    /// <summary>Ce qui se passe et s'entend pendant une pause n'est pas dans la vidéo (REC-03).</summary>
+    public void Pause() => clock.Pause(RecordClock.Now);
+
+    public void Resume() => clock.Resume(RecordClock.Now);
 
     /// <summary>Encodeur de la carte graphique ; null tant que le fichier n'est pas ouvert.</summary>
     public bool? Hardware { get; private set; }
@@ -109,7 +119,7 @@ sealed class Recorder
         List<Source> sources = [];
         VideoFile? file = null;
         // D'abord : un micro met parfois une demi-seconde à s'ouvrir.
-        Volatile.Write(ref sounds, [.. inputs.Select(i => new SoundSource(i, () => (long)(Volatile.Read(ref started) * (1e7 / Stopwatch.Frequency))))]);
+        Volatile.Write(ref sounds, [.. inputs.Select(i => new SoundSource(i, clock.At))]);
         try
         {
             foreach (var (item, place, look) in Items()) sources.Add(new(this, device, winrt, item, place, look));
@@ -118,19 +128,24 @@ sealed class Recorder
             file = Open(part, device, width, height);
             Hardware = file.Hardware;
             using var compositor = new Compositor(device, width, height);
-            using var clock = new FrameClock(fps);
+            using var timer = new FrameTimer(fps);
 
             var patience = Stopwatch.StartNew();
             while (!(sources.TrueForAll(s => s.HasImage) && Array.TrueForAll(sounds, s => s.Ready)) && patience.Elapsed < FirstImages && !stop.IsSet) Thread.Sleep(2);
 
-            Volatile.Write(ref started, Stopwatch.GetTimestamp());
+            clock.Start(RecordClock.Now);
             var (frames, dropped) = (0L, 0L);
             try
             {
                 long n = 0;
                 for (; ; n++)
                 {
-                    clock.Wait(Elapsed, n);
+                    do
+                    {
+                        while (IsPaused && !stop.IsSet && !IsGone(0)) stop.Wait(10);
+                        timer.Wait(Elapsed, n);
+                    }
+                    while (IsPaused && !stop.IsSet && !IsGone(0)); // pause demandée pendant l'attente
                     if (n > 0 && (stop.IsSet || IsGone(n))) break;
                     if (target.Window != 0 && n % fps == 0) sources[0].Look = LookOf(target.Window);
                     WriteSound(file, (long)((Elapsed - SoundDelay).TotalSeconds * SoundTrack.Rate));
@@ -144,11 +159,8 @@ sealed class Recorder
                     frames++;
                 }
                 long end = n * SoundTrack.Rate / fps; // le son finit avec l'image
-                while (sounds.Length > 0 && heard < end)
-                {
-                    WriteSound(file, Math.Min(end, (long)((Elapsed - SoundDelay).TotalSeconds * SoundTrack.Rate)));
-                    Thread.Sleep(5);
-                }
+                if (sounds.Length > 0) Thread.Sleep(SoundDelay);
+                WriteSound(file, end);
             }
             catch (Exception e) when (frames > 0) { Log.Error("Vidéo interrompue, gardée jusque-là", e); } // carte graphique réinitialisée, disque plein
             foreach (var s in sources) s.Dispose();
@@ -252,7 +264,7 @@ sealed class Recorder
             pool = Direct3D11CaptureFramePool.CreateFreeThreaded(winrt, format, 2, size);
             session = pool.CreateCaptureSession(item);
             session.IsCursorCaptureEnabled = owner.pointer;
-            session.IsBorderRequired = false;
+            session.IsBorderRequired = window; // cadre dessiné par Windows : il suit la fenêtre et n'est pas dans l'image
             session.MinUpdateInterval = TimeSpan.FromMilliseconds(600.0 / owner.fps); // au plus juste, une image sur six serait répétée (P-05)
             pool.FrameArrived += (_, _) =>
             {
@@ -301,7 +313,7 @@ sealed class Recorder
     }
 
     /// <summary>Attend l'heure de chaque image. Minuterie de précision : les autres se relâchent quand CROW n'a aucune fenêtre visible.</summary>
-    sealed unsafe class FrameClock(int fps) : IDisposable
+    sealed unsafe class FrameTimer(int fps) : IDisposable
     {
         readonly Microsoft.Win32.SafeHandles.SafeFileHandle timer = PInvoke.CreateWaitableTimerEx(null, null, PInvoke.CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, 0x1F0003);
 

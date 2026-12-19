@@ -155,6 +155,7 @@ public class LiveRecordTests(ITestOutputHelper output)
                 output.WriteLine($"image {frame} : " + string.Join(" ", new[] { 5, 60, 130, 320, 500, 635 }.Select(x => luma[200 * pitch + x])));
                 if (black > 0) Assert.InRange(luma[200 * pitch + black], 14, 20);
                 Assert.InRange(luma[200 * pitch + white], 230, 238);
+                if (black == 0) Assert.All(Enumerable.Range(0, 640), x => Assert.InRange(luma[x], 230, 238)); // le cadre de Windows n'est pas filmé
                 Assert.InRange(luma[200 * pitch + 320], 230, 238);
             }
         }

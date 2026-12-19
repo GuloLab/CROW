@@ -340,5 +340,10 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="SettingsSound" xml:space="preserve"><value>Enregistrer le son de l'ordinateur</value></data>
   <data name="SettingsMicrophone" xml:space="preserve"><value>Enregistrer le micro</value></data>
   <data name="SettingsSoundHint" xml:space="preserve"><value>CROW prend le micro et la sortie audio choisis par défaut dans Windows, et suit le changement si vous en choisissez d'autres en cours de vidéo.</value></data>
-  <data name="RecordingMuteTip" xml:space="preserve"><value>Le micro n'entend rien depuis cinq secondes. Vérifiez qu'il n'est pas coupé, ou choisissez-en un autre dans Windows.</value></data>
+  <data name="RecordingMuteTip" xml:space="preserve"><value>Le micro n'a encore rien entendu. Vérifiez qu'il n'est pas coupé, ou choisissez-en un autre dans Windows.</value></data>
+  <data name="RecordingPause" xml:space="preserve"><value>Mettre en pause</value></data>
+  <data name="RecordingResume" xml:space="preserve"><value>Reprendre</value></data>
+  <data name="TrayPause" xml:space="preserve"><value>Mettre la vidéo en _pause</value></data>
+  <data name="TrayResume" xml:space="preserve"><value>Re_prendre la vidéo</value></data>
+  <data name="TrayPaused" xml:space="preserve"><value>CROW : vidéo en pause</value></data>
 </root>

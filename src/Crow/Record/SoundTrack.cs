@@ -44,6 +44,9 @@ sealed class SoundTrack
         next += length;
     }
 
+    /// <summary>Pause : le prochain bloc sera placé exactement à son heure, sans rattrapage.</summary>
+    public void Break() => next = double.NaN;
+
     /// <summary>Ajoute au mélange ce qui a été entendu à partir du rang donné. Les rangs se suivent d'un appel à l'autre.</summary>
     public void MixInto(Span<float> mix, long from)
     {

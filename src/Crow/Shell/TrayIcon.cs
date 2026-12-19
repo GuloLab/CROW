@@ -25,7 +25,7 @@ sealed class TrayIcon : IDisposable
     readonly uint taskbarCreated = PInvoke.RegisterWindowMessage("TaskbarCreated");
     readonly ContextMenu menu;
     readonly Action capture;
-    readonly MenuItem record;
+    readonly MenuItem record, pause;
     Action? told; // ce que fait un clic sur la dernière notification
     readonly MenuItem recent = new() { Header = Strings.TrayRecent };
     readonly string library;
@@ -36,13 +36,16 @@ sealed class TrayIcon : IDisposable
     /// <param name="open">Ouvre un projet.</param>
     /// <param name="capture">Clic sur l'icône.</param>
     /// <param name="film">Filme, ou arrête la vidéo.</param>
-    public TrayIcon(Action capture, Action film, string library, Action<string> open, Action openMain, Action openSettings, Action quit)
+    /// <param name="hold">Met la vidéo en pause, ou la reprend.</param>
+    public TrayIcon(Action capture, Action film, Action hold, string library, Action<string> open, Action openMain, Action openSettings, Action quit)
     {
         (this.capture, this.library, this.open) = (capture, library, open);
         menu = new ContextMenu { Placement = PlacementMode.MousePoint };
         // Après la fermeture du menu, pour qu'il ne figure pas dans l'image.
         menu.Items.Add(Item(Strings.TrayCapture, () => menu.Dispatcher.InvokeAsync(async () => { await Task.Delay(250); capture(); })));
         menu.Items.Add(record = Item(Strings.TrayRecord, () => menu.Dispatcher.InvokeAsync(async () => { await Task.Delay(250); film(); })));
+        menu.Items.Add(pause = Item(Strings.TrayPause, hold));
+        pause.Visibility = Visibility.Collapsed;
         menu.Items.Add(recent);
         menu.Items.Add(new Separator());
         menu.Items.Add(Item(Strings.TrayOpen, openMain));
@@ -56,7 +59,10 @@ sealed class TrayIcon : IDisposable
     }
 
     /// <summary>Icône rouge et menu « Arrêter » pendant une vidéo (REC-07).</summary>
-    public bool Recording { get; set { field = value; record.Header = value ? Strings.TrayStop : Strings.TrayRecord; Refresh(); } }
+    public bool Recording { get; set { (field, Paused) = (value, false); record.Header = value ? Strings.TrayStop : Strings.TrayRecord; pause.Visibility = value ? Visibility.Visible : Visibility.Collapsed; Refresh(); } }
+
+    /// <summary>Vidéo en pause : icône et menu « Reprendre ».</summary>
+    public bool Paused { get; set { field = value; pause.Header = value ? Strings.TrayResume : Strings.TrayPause; Refresh(); } }
 
     static MenuItem Item(string text, Action? click)
     {
@@ -117,7 +123,7 @@ sealed class TrayIcon : IDisposable
         uFlags = flags,
         uCallbackMessage = Callback,
         hIcon = icon,
-        szTip = Recording ? Strings.TrayRecording : Strings.AppName,
+        szTip = Paused ? Strings.TrayPaused : Recording ? Strings.TrayRecording : Strings.AppName,
     };
 
     /// <summary>Icône adaptée à la couleur et à l'échelle de la barre des tâches.</summary>
@@ -125,7 +131,7 @@ sealed class TrayIcon : IDisposable
     {
         using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
         string theme = key?.GetValue("SystemUsesLightTheme") is 1 ? "clair" : "sombre";
-        string file = Path.Combine(AppContext.BaseDirectory, "Assets", $"crow-tray-{(Recording ? "enregistrement" : "repos")}-theme-{theme}.ico");
+        string file = Path.Combine(AppContext.BaseDirectory, "Assets", $"crow-tray-{(Paused ? "pause" : Recording ? "enregistrement" : "repos")}-theme-{theme}.ico");
         uint dpi = PInvoke.GetDpiForWindow(PInvoke.FindWindow("Shell_TrayWnd", null));
         int size = PInvoke.GetSystemMetricsForDpi(SYSTEM_METRICS_INDEX.SM_CXSMICON, dpi == 0 ? 96 : dpi);
         HICON old = icon;
