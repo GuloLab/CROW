@@ -17,12 +17,15 @@ static class Mark
     public static int Core(double scale) => scale < 2 ? 1 : 3;
 }
 
-/// <summary>Cadre de la zone et crochets d'angle, entièrement à l'extérieur d'elle.</summary>
+/// <summary>Cadre pointillé de la zone, crochets d'angle et repères au milieu des côtés, entièrement à l'extérieur d'elle.</summary>
 sealed class SelectionFrame : FrameworkElement
 {
+    static readonly DashStyle Dashes = Dash();
     (Rect Zone, double Pixel, (bool Right, bool Bottom)? Active) shown;
 
     public SelectionFrame() => RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
+
+    static DashStyle Dash() { var d = new DashStyle([4, 4], 0); d.Freeze(); return d; }
 
     /// <param name="pixel">Taille d'un pixel physique.</param>
     /// <param name="active">Coin que déplacent les flèches ; null pour n'en marquer aucun.</param>
@@ -37,7 +40,16 @@ sealed class SelectionFrame : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         if (shown.Zone.IsEmpty || shown.Pixel == 0) return;
-        foreach (var (brush, rect) in Lines(shown.Zone, shown.Pixel)) dc.DrawRectangle(brush, null, rect);
+        foreach (var (brush, r) in Lines(shown.Zone, shown.Pixel))
+        {
+            if (brush != Mark.Plume) { dc.DrawRectangle(brush, null, r); continue; }
+            // Tirets blancs sur l'encre, qui reste continue : le cadre se voit sur tout fond.
+            bool flat = r.Width > r.Height;
+            double thick = flat ? r.Height : r.Width, half = thick / 2;
+            var pen = new Pen(brush, thick) { DashStyle = Dashes, DashCap = PenLineCap.Flat };
+            pen.Freeze();
+            dc.DrawLine(pen, new(flat ? r.X : r.X + half, flat ? r.Y + half : r.Y), new(flat ? r.Right : r.X + half, flat ? r.Y + half : r.Bottom));
+        }
         if (shown.Active is not { } a) return;
         var (z, t) = (shown.Zone, Math.Round(1 / shown.Pixel) * shown.Pixel);
         var center = new Point(a.Right ? z.Right + 5 * t : z.X - 5 * t, a.Bottom ? z.Bottom + 5 * t : z.Y - 5 * t);
@@ -52,7 +64,15 @@ sealed class SelectionFrame : FrameworkElement
         foreach (var r in Around(z, 0, t)) yield return (Mark.Plume, r);
 
         double w = Math.Min(20 * t, z.Width / 3), h = Math.Min(20 * t, z.Height / 3);
+        // Repères du milieu : absents d'un petit côté, où ils toucheraient les crochets.
+        double length = 20 * t, midX = Middle(z.X, z.Width), midY = Middle(z.Y, z.Height);
+        double Middle(double from, double side) => Math.Round((from + (side - length) / 2) / pixel) * pixel;
         foreach (var (brush, thick, edge) in new[] { (Mark.Ink, 4 * t, t), (Mark.Amber, 3 * t, 0.0) })
+        {
+            if (z.Width >= 4 * length)
+                foreach (double y in new[] { z.Y - thick, z.Bottom }) yield return (brush, new(midX - edge, y, length + 2 * edge, thick));
+            if (z.Height >= 4 * length)
+                foreach (double x in new[] { z.X - thick, z.Right }) yield return (brush, new(x, midY - edge, thick, length + 2 * edge));
             foreach (bool right in new[] { false, true })
                 foreach (bool bottom in new[] { false, true })
                 {
@@ -60,6 +80,7 @@ sealed class SelectionFrame : FrameworkElement
                     yield return (brush, new Rect(right ? z.Right - w - edge : z.X - thick, y, w + thick + edge, thick));
                     yield return (brush, new Rect(x, bottom ? z.Bottom - h - edge : z.Y - thick, thick, h + thick + edge));
                 }
+        }
     }
 
     /// <summary>Les quatre côtés d'un anneau autour de la zone.</summary>

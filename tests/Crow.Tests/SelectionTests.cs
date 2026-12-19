@@ -127,6 +127,17 @@ public class SelectionTests
     }
 
     [Theory]
+    [InlineData(300, 200, 12)] // huit traits de crochets et un repère par côté
+    [InlineData(300, 60, 10)] // côtés courts : sans repère, il toucherait les crochets
+    public void Sides_are_marked_in_the_middle(int width, int height, int expected)
+    {
+        var amber = SelectionFrame.Lines(new(100, 80, width, height), 1).Where(l => l.Brush == Mark.Amber).Select(l => l.Rect).ToList();
+        Assert.Equal(expected, amber.Count);
+        Assert.Equal(2, amber.Count(r => r.X + r.Width / 2 == 100 + width / 2));
+        Assert.Equal(expected - 10, amber.Count(r => r.Y + r.Height / 2 == 80 + height / 2));
+    }
+
+    [Theory]
     [InlineData(100, 100, 400, 300, 100, 72)] // au-dessus
     [InlineData(100, 5, 400, 300, 100, 313)] // en dessous
     [InlineData(0, 0, 1920, 1080, 0, 8)] // plein écran : dedans

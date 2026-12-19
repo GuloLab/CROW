@@ -458,6 +458,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Terminé** : définition commune.
 - **Résultat** : application en Release, rendu relu sur les trois fonds ([image](maquettes/1-selecteur-realise.png)). Retard sur la souris, p95 : lignes 41 ms, cadre 46 ms, contre 41 ms pour l'ancien cadre. Ouverture : p95 134 ms sur 20 essais. Mémoire 98 Mo après dix captures. Parcours au clavier refait en entier.
 - **Écart** : le pointeur est un fichier `Resources/selector.cur`, à quatre tailles : dessiné par CROW, il aurait suivi la souris avec retard. Les lignes ne traversent que l'écran du pointeur.
+- **Retouche du 19/12/2026**, demandée à l'usage : partie blanche du cadre en pointillés sur l'encre continue, et un repère ambre au milieu de chaque côté ([image](maquettes/1-selecteur-cadre.png)). Côté de moins de 80 pixels : pas de repère, il toucherait les crochets. Retard du cadre, p95 : 46 ms, inchangé.
 - **Reste à faire**, au plus tard en T-120 : voir le sélecteur sur un écran à 150 % ou 200 %, vérifié ici par les tests seulement.
 
 ### [x] T-123 — Historique en vignettes
