@@ -17,7 +17,13 @@ public class DocumentJsonTests
         new Shape(ShapeKind.Rectangle, new(1, 2), new(3, 4)) { Style = Style with { Fill = null } },
         new Shape(ShapeKind.Ellipse, new(1, 2), new(3, 4)) { Style = Style },
         new TextNote(new(5, 6), "Éléphant œuvre ça\nligne « 2 » </script> 🐦", "Segoe UI", 24) { Style = Style },
-        new Step(new(7, 8), 32) { Style = Style },
+        new Step(new(7, 8), 32) { Style = Style with { Shadow = true } },
+        new Arrow(new(1, 2), new(3, 4), Both: true) { Style = Style },
+        new Shape(ShapeKind.Star, new(1, 2), new(3, 4)) { Style = Style },
+        new TextNote(new(5, 6), "gras", "Segoe UI", 24, Bold: true) { Style = Style },
+        new TextNote(new(5, 6), "penché", "Segoe UI", 24, Italic: true) { Style = Style },
+        new TextNote(new(5, 6), "à droite", "Segoe UI", 24, Align: TextAlign.Right) { Style = Style },
+        new TextNote(new(5, 6), "bulle", "Segoe UI", 24, Balloon: new(new(-7, 8), Oval: true)) { Style = Style },
         new Stroke(true, [new(0, 0), new(0.1, 1e-9), new(1 / 3.0, 12345.678)]) { Style = Style },
         new Redaction(new(9, 10), new(11, 12)) { Style = Style },
         new Effect(EffectKind.Blur, new(1, 2), new(3, 4), 8) { Style = Style },
@@ -63,7 +69,10 @@ public class DocumentJsonTests
 
     /// <summary>Sans ce qui est nouveau, un projet reste lisible par un CROW plus ancien.</summary>
     [Fact]
-    public void Version_is_the_oldest_that_can_read_it() => Assert.Equal([1, 2, 3], new[] { [All[1]], [All[1], All[^1]], All }.Select(items => DocumentJson.Read(DocumentJson.Write(Full with { Items = [.. items] })).FormatVersion));
+    public void Version_is_the_oldest_that_can_read_it() => Assert.Equal([1, 2, 3, 4, 4, 4, 4, 4, 4, 4], new Annotation[][] { [All[1]], [All[1], All[^1]], [All[0], All[^1]] }.Concat(All[5..12].Select(a => new[] { All[1], a })).Select(items => DocumentJson.Read(DocumentJson.Write(Full with { Items = [.. items] })).FormatVersion));
+
+    [Fact]
+    public void A_bubble_out_of_reach_is_refused() => Assert.Throws<InvalidDataException>(() => Read(Text(Full with { Items = [new TextNote(new(5, 6), "", "Segoe UI", 24, Balloon: new(new(1e300, 0), false)) { Style = Style }] })));
 
     [Theory]
     [InlineData("\"type\":\"arrow\"", "\"type\":\"hologram\"")] // type inconnu
@@ -98,5 +107,5 @@ public class DocumentJsonTests
     public void Duplicate_ids_are_refused() => Assert.Throws<InvalidDataException>(() => Read(Text(Full with { Items = [All[0], All[0]] })));
 
     [Fact]
-    public void Newer_version_is_told_apart_from_damage() => Assert.Throws<NotSupportedException>(() => Read("""{"formatVersion":4,"items":"autre chose"}"""));
+    public void Newer_version_is_told_apart_from_damage() => Assert.Throws<NotSupportedException>(() => Read("""{"formatVersion":5,"items":"autre chose"}"""));
 }

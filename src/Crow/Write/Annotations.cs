@@ -9,8 +9,8 @@ public enum Dash { Solid, Dashed, Dotted }
 
 /// <param name="Color">Trait, texte, pastille ou masque. Son opacité ne concerne que lui.</param>
 /// <param name="Fill">Intérieur d'une forme ou fond d'un texte, avec sa propre opacité ; null : aucun.</param>
-/// <param name="Dash">Absent du fichier quand le trait est plein : il reste lisible par une version plus ancienne.</param>
-public sealed record Style(Color Color, double Thickness, Color? Fill = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Dash Dash = Dash.Solid);
+/// <param name="Dash">Comme tout ce qui porte <c>WhenWritingDefault</c> dans ce fichier, absent du projet s'il ne sert pas : celui-ci reste lisible par une version plus ancienne.</param>
+public sealed record Style(Color Color, double Thickness, Color? Fill = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Dash Dash = Dash.Solid, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Shadow = false);
 
 /// <summary>Élément posé sur l'image. Coordonnées en pixels de l'image d'origine, quel que soit le cadre.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
@@ -31,17 +31,29 @@ public abstract record Annotation
 /// <summary>Annotation définie par deux points : extrémités d'un trait, ou coins opposés d'un cadre, dans n'importe quel ordre.</summary>
 public abstract record Span(Point From, Point To) : Annotation;
 
-public enum ShapeKind { Line, Rectangle, Ellipse }
+public enum ShapeKind { Line, Rectangle, Ellipse, RoundedRectangle, Triangle, Diamond, Hexagon, Star }
 public enum EffectKind { Blur, Pixelate }
 
 /// <param name="To">Pointe.</param>
-public sealed record Arrow(Point From, Point To) : Span(From, To);
+/// <param name="Both">Une pointe à chaque bout.</param>
+public sealed record Arrow(Point From, Point To, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Both = false) : Span(From, To);
 
 public sealed record Shape(ShapeKind Kind, Point From, Point To) : Span(From, To);
 
+public enum TextAlign { Left, Center, Right }
+
+/// <summary>Bulle autour d'un texte. Elle suit sa taille.</summary>
+/// <param name="Tail">Ce que la bulle désigne.</param>
+public sealed record Balloon(Point Tail, bool Oval);
+
 /// <param name="At">Coin haut gauche.</param>
 /// <param name="Size">Hauteur de police, en pixels de l'image.</param>
-public sealed record TextNote(Point At, string Text, string Font, double Size) : Annotation;
+/// <param name="Align">Des lignes entre elles.</param>
+public sealed record TextNote(Point At, string Text, string Font, double Size,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Bold = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Italic = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TextAlign Align = TextAlign.Left,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Balloon? Balloon = null) : Annotation;
 
 /// <summary>Pastille numérotée. Son numéro vient de l'ordre du document, il n'est jamais stocké.</summary>
 /// <param name="At">Centre.</param>

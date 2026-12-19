@@ -178,6 +178,21 @@ Flèches : déplacer ; Ctrl+flèches : redimensionner ; Maj : par dix pixels</va
   <data name="ToolLine" xml:space="preserve"><value>Ligne</value></data>
   <data name="ToolRectangle" xml:space="preserve"><value>Rectangle</value></data>
   <data name="ToolEllipse" xml:space="preserve"><value>Ellipse</value></data>
+  <data name="ToolDoubleArrow" xml:space="preserve"><value>Flèche double</value></data>
+  <data name="ToolRoundedRectangle" xml:space="preserve"><value>Rectangle arrondi</value></data>
+  <data name="ToolTriangle" xml:space="preserve"><value>Triangle</value></data>
+  <data name="ToolDiamond" xml:space="preserve"><value>Losange</value></data>
+  <data name="ToolHexagon" xml:space="preserve"><value>Hexagone</value></data>
+  <data name="ToolStar" xml:space="preserve"><value>Étoile</value></data>
+  <data name="ToolBubble" xml:space="preserve"><value>Bulle</value></data>
+  <data name="BubbleHint" xml:space="preserve"><value>Glissez de ce qu'elle désigne vers son texte</value></data>
+  <data name="ToolOvalBubble" xml:space="preserve"><value>Bulle ovale</value></data>
+  <data name="EditorShadow" xml:space="preserve"><value>Ombre</value></data>
+  <data name="TextBold" xml:space="preserve"><value>Gras</value></data>
+  <data name="TextItalic" xml:space="preserve"><value>Italique</value></data>
+  <data name="AlignLeft" xml:space="preserve"><value>Aligner à gauche</value></data>
+  <data name="AlignCenter" xml:space="preserve"><value>Centrer</value></data>
+  <data name="AlignRight" xml:space="preserve"><value>Aligner à droite</value></data>
   <data name="FillNone" xml:space="preserve"><value>Sans fond</value></data>
   <data name="ColorRed" xml:space="preserve"><value>Rouge</value></data>
   <data name="ColorAmber" xml:space="preserve"><value>Ambre</value></data>

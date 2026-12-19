@@ -24,7 +24,7 @@ public static class AnnotationEditing
     public static Annotation Move(this Annotation item, Vector by) => item switch
     {
         Span s => s with { From = s.From + by, To = s.To + by },
-        TextNote t => t with { At = t.At + by },
+        TextNote t => t with { At = t.At + by, Balloon = t.Balloon is { } b ? b with { Tail = b.Tail + by } : null },
         Step s => s with { At = s.At + by },
         Stroke s => s with { Points = [.. s.Points.Select(p => p + by)] },
         _ => throw new NotSupportedException(),
@@ -36,7 +36,8 @@ public static class AnnotationEditing
         Pointer p => [p.To], // si petit que huit poignées le cacheraient
         Span s when IsLine(s) => [s.From, s.To],
         Span s => Around(s.From, s.To),
-        TextNote t => [DocumentRenderer.Outline(t).Bounds.BottomRight],
+        TextNote { Balloon: { } b } t => [DocumentRenderer.BoxOf(t).BottomRight, b.Tail],
+        TextNote t => [DocumentRenderer.BoxOf(t).BottomRight],
         Step s => [s.At + Diagonal * s.Size / 2],
         Stroke { Points.Length: <= 2 } s => s.Points, // trait droit : ses extrémités
         Stroke s => Around(Bounds(s)),
@@ -58,6 +59,7 @@ public static class AnnotationEditing
     public static Annotation Resize(this Annotation item, int handle, Point to, bool constrain)
     {
         if (item is Step step) return step with { Size = Math.Max(SmallestStep, Math.Round((to - step.At).Length * 2)) };
+        if (item is TextNote { Balloon: { } b } bubble && handle == 1) return bubble with { Balloon = b with { Tail = to } };
         if (item is TextNote t)
         {
             var v = t.Handles()[0] - t.At; // la taille de police suit la diagonale ; le coin haut gauche ne bouge pas

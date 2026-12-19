@@ -53,6 +53,7 @@ public sealed record Settings
     public Style Style { get; init; } = new(System.Windows.Media.Color.FromRgb(0xE5, 0x39, 0x35), 4);
     public Style Highlighter { get; init; } = new(System.Windows.Media.Color.FromRgb(0xFF, 0xB0, 0x00), 24);
     public Style Mask { get; init; } = new(System.Windows.Media.Color.FromRgb(0x15, 0x18, 0x1E), 4);
+    public Style Bubble { get; init; } = new(System.Windows.Media.Color.FromRgb(0xE5, 0x39, 0x35), 4, System.Windows.Media.Colors.White);
     public EffectLook EffectLook { get; init; } = new(EffectKind.Blur, 12);
 
     public Hotkey? HotkeyOf(HotkeyAction action) => action == HotkeyAction.Capture ? CaptureHotkey : LastRegionHotkey;

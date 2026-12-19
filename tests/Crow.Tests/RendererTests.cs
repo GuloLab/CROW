@@ -80,7 +80,36 @@ public class RendererTests
         new Shape(ShapeKind.Ellipse, new(170, 100), new(300, 150)) { Style = Filled with { Dash = Dash.Dotted } },
         new Stroke(false, [new(170, 190), new(220, 165), new(250, 185), new(300, 165)]) { Style = Thick with { Dash = Dash.Dotted } });
 
-    static CrowDocument Named(string name) => name switch { "tirets" => Dashed, "fleches" => Arrows, "formes" => Shapes, "traits" => Strokes, "effets" => Effects, _ => Texts };
+    static readonly Style White = new(Colors.Firebrick, 4, Colors.White);
+    static readonly CrowDocument MoreShapes = Document(320, 200,
+        new Arrow(new(10, 20), new(100, 20), Both: true) { Style = Clear },
+        new Arrow(new(10, 60), new(100, 60), Both: true) { Style = Thick with { Dash = Dash.Dotted } },
+        new Arrow(new(20, 90), new(40, 90), Both: true) { Style = Thick }, // tout en pointes
+        new Shape(ShapeKind.RoundedRectangle, new(120, 10), new(200, 60)) { Style = Filled },
+        new Shape(ShapeKind.Triangle, new(220, 10), new(300, 60)) { Style = Filled },
+        new Shape(ShapeKind.Diamond, new(120, 80), new(200, 130)) { Style = Filled with { Dash = Dash.Dashed } },
+        new Shape(ShapeKind.Hexagon, new(220, 80), new(300, 130)) { Style = Filled },
+        new Shape(ShapeKind.Star, new(100, 190), new(30, 120)) { Style = Filled }, // tracée à l'envers
+        new Shape(ShapeKind.Star, new(120, 145), new(300, 190)) { Style = Thick });
+
+    static readonly CrowDocument Bubbles = Document(320, 200,
+        new TextNote(new(30, 20), "Bulle\ncentrée", "Segoe UI", 16, Align: TextAlign.Center, Balloon: new(new(20, 110), false)) { Style = White },
+        new TextNote(new(130, 30), "Ovale", "Segoe UI", 18, Bold: true, Balloon: new(new(230, 10), true)) { Style = White with { Fill = Glass } },
+        new TextNote(new(240, 60), "", "Segoe UI", 18, Balloon: new(new(250, 70), false)) { Style = White }, // vide, pointe à l'intérieur
+        new TextNote(new(60, 110), "court\nbien plus long", "Segoe UI", 16, Align: TextAlign.Right) { Style = Thick },
+        new TextNote(new(200, 110), "Gras", "Segoe UI", 20, Bold: true) { Style = Thick },
+        new TextNote(new(200, 150), "Italique", "Segoe UI", 20, Italic: true) { Style = Thick });
+
+    static readonly CrowDocument Shadows = Document(320, 200, [.. new Annotation[]
+    {
+        new Arrow(new(20, 60), new(90, 20)) { Style = Thick }, new Arrow(new(20, 100), new(90, 60)) { Style = Thick with { Dash = Dash.Dashed } },
+        new Shape(ShapeKind.Rectangle, new(110, 20), new(180, 70)) { Style = White }, new Shape(ShapeKind.Ellipse, new(200, 20), new(290, 70)) { Style = Filled }, // fond transparent : contour seul
+        new TextNote(new(20, 110), "Texte", "Segoe UI", 24) { Style = White with { Fill = null } }, new TextNote(new(120, 110), "Fond", "Segoe UI", 24) { Style = White },
+        new TextNote(new(210, 100), "Bulle", "Segoe UI", 20, Balloon: new(new(290, 180), false)) { Style = White },
+        new Step(new(40, 170), 32) { Style = Thick }, new Stroke(false, [new(80, 170), new(120, 185), new(180, 165)]) { Style = Thick },
+    }.Select(a => a with { Style = a.Style with { Shadow = true } })]);
+
+    static CrowDocument Named(string name) => name switch { "formes-suite" => MoreShapes, "bulles" => Bubbles, "ombres" => Shadows, "tirets" => Dashed, "fleches" => Arrows, "formes" => Shapes, "traits" => Strokes, "effets" => Effects, _ => Texts };
 
     /// <summary>Après un changement voulu : lancer avec CROW_REFERENCES=1, puis regarder les images modifiées.</summary>
     [Theory]
@@ -90,6 +119,9 @@ public class RendererTests
     [InlineData("traits")]
     [InlineData("effets")]
     [InlineData("tirets")]
+    [InlineData("formes-suite")]
+    [InlineData("bulles")]
+    [InlineData("ombres")]
     public void Matches_the_reference_image(string name)
     {
         var image = DocumentRenderer.Flatten(Named(name), Source(320, 200));

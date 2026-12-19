@@ -547,7 +547,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 
 ### [ ] T-129 — Outils de l'éditeur, par lots
 - **Objectif** : couvrir les outils retenus dans [AUDIT-UI](AUDIT-UI.md) § 5.
-- **Exigences** : WRT-01, WRT-13. Celles de M3 et M4 avancées ici (pipette, bulles, alignement, rotation, images) changent de jalon au lancement de leur lot.
+- **Exigences** : WRT-01, WRT-13, WRT-14. Celles de M3 et M4 avancées ici (pipette, alignement, rotation, images) changent de jalon au lancement de leur lot.
 - **Fichiers** : `Write/`.
 - **Dépendances** : T-128.
 - **Étapes** : 1. couleurs, opacité, traits, contour et fond ; 2. formes et bulles, ombre, gras, italique et alignement du texte ; 3. gomme, remplissage, pipette ; 4. ordre, alignement, rotation, images ajoutées.
@@ -556,6 +556,9 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Lot 1, résultat** : 16 couleurs et une couleur libre (nuancier ou code), contour et fond séparés, opacité propre à chacun, traits pleins, tirets ou pointillés ([image](maquettes/10-editeur-couleurs-realise.png)). Rendus hors écran relus dans les cinq thèmes et à quatre largeurs ; calcul d'un glisser : 1,4 ms au 95ᵉ centile. Un projet sans tirets garde son ancienne version de format.
 - **Lot 1, écarts** : « fond léger » et « fond plein » sont remplacés par la couleur du fond et son opacité. Le nuancier n'offre pas les teintes grisées, à saisir par leur code. Ni opacité pour le masque, toujours opaque, ni pour le surligneur, toujours transparent. Tous les groupes sont ouverts dès 1 040 pixels, contre 820 avant.
 - **Lot 1, reste à faire** : essai à l'écran du nuancier à la souris.
+- **Lot 2, résultat** : huit formes de plus, soit douze (flèche double, rectangle arrondi, triangle, losange, hexagone, étoile, bulle, bulle ovale) ; ombre ; gras, italique et alignement ([image](maquettes/11-editeur-formes-realise.png)). Une bulle se trace de ce qu'elle désigne vers son texte et suit sa taille ; geste et texte sont une seule étape d'annulation. Rendus hors écran relus. Calcul d'un glisser : 2,4 ms au 95ᵉ centile pour une bulle ombrée.
+- **Lot 2, écarts** : le contour d'une bulle suit la taille de son texte et prend sa couleur. L'ombre est un empilement de formes pâles, pas un flou calculé ; un fond transparent n'en fait pas. L'export avec 100 ombres prend 0,65 s. Tous les groupes sont ouverts dès 1 220 pixels ; la fenêtre en fait 1 240 au départ.
+- **Lot 2, reste à faire** : essai à l'écran d'une bulle à la souris, du tracé à la frappe.
 
 ### [ ] T-120 — Recette de M1
 - **Objectif** : démontrer le critère de sortie.
@@ -606,7 +609,7 @@ Ordre : E-201 → E-202 → E-203 → E-204 ; E-205 et E-206 ensuite, paralléli
 |---|---|---|
 | E-401 | Connecteurs, aimantation, alignement, groupes, canevas vierge | WRT-16, WRT-17, WRT-25 |
 | E-402 | Calques | WRT-18 |
-| E-403 | Bulles, tampons, loupe, projecteur | WRT-14, WRT-15 |
+| E-403 | Tampons, loupe, projecteur | WRT-15 |
 | E-404 | Taille, rotation, bordure, ombre, suppression d'une bande, images incrustées | WRT-19, WRT-20, WRT-21 |
 | E-405 | Styles et thèmes | WRT-22 |
 | E-406 | Export WebP et PDF ; migration du format de projet | WRT-23 |

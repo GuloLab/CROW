@@ -3,16 +3,20 @@ using Crow.Capture;
 
 namespace Crow.Write;
 
-public enum Tool { Select, Arrow, Line, Rectangle, Ellipse, Text, Step, Pen, Highlighter, Redact, Effect, Crop }
+public enum Tool { Select, Arrow, Line, Rectangle, Ellipse, Text, Step, Pen, Highlighter, Redact, Effect, Crop, DoubleArrow, RoundedRectangle, Triangle, Diamond, Hexagon, Star, Bubble, OvalBubble }
 
-/// <summary>Outils au style distinct : un surligneur est large et clair, un masque est sombre.</summary>
-public enum StyleUse { Common, Highlighter, Mask }
+/// <summary>Outils au style distinct : un surligneur est large et clair, un masque est sombre, une bulle a un fond.</summary>
+public enum StyleUse { Common, Highlighter, Mask, Bubble }
 
-public sealed record TextLook(string Font, double Size);
+public sealed record TextLook(string Font, double Size, bool Bold = false, bool Italic = false, TextAlign Align = TextAlign.Left)
+{
+    public static TextLook Of(TextNote t) => new(t.Font, t.Size, t.Bold, t.Italic, t.Align);
+    public TextNote On(TextNote t) => t with { Font = Font, Size = Size, Bold = Bold, Italic = Italic, Align = Align };
+}
 public sealed record EffectLook(EffectKind Kind, double Strength);
 
 /// <summary>Gestes de l'éditeur, en pixels de l'image. Un geste, de l'appui au relâchement, n'est qu'une étape d'annulation.</summary>
-public sealed class EditorSession(CrowDocument start, Style style, TextLook? look = null, Style? marker = null, Style? mask = null, EffectLook? effect = null)
+public sealed class EditorSession(CrowDocument start, Style style, TextLook? look = null, Style? marker = null, Style? mask = null, EffectLook? effect = null, Style? bubble = null)
 {
     readonly History history = new(start);
     CrowDocument? draft; // geste en cours
@@ -36,12 +40,13 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         }
     }
 
-    readonly Style[] styles = [style, marker ?? style, mask ?? style]; // ordre de StyleUse
+    readonly Style[] styles = [style, marker ?? style, mask ?? style, bubble ?? style]; // ordre de StyleUse
     public StyleUse Use => Selected switch
     {
-        null => Tool switch { Tool.Highlighter => StyleUse.Highlighter, Tool.Redact => StyleUse.Mask, _ => StyleUse.Common },
+        null => Tool switch { Tool.Highlighter => StyleUse.Highlighter, Tool.Redact => StyleUse.Mask, Tool.Bubble or Tool.OvalBubble => StyleUse.Bubble, _ => StyleUse.Common },
         Stroke { Highlighter: true } => StyleUse.Highlighter,
         Redaction => StyleUse.Mask,
+        TextNote { Balloon: not null } => StyleUse.Bubble,
         _ => StyleUse.Common,
     };
     /// <summary>Style de la prochaine annotation ; aussi celui de l'annotation choisie.</summary>
@@ -76,8 +81,17 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
 
     /// <summary>Cadre à régler, avec l'outil de recadrage. Il n'entre dans le document qu'à <see cref="Commit"/>.</summary>
     public PixelRect? Frame => Tool == Tool.Crop ? frame ?? Document.Crop : null;
-    /// <summary>Document à l'écran : l'image entière pendant le recadrage ; le texte en cours de saisie est montré par la zone de saisie.</summary>
-    public CrowDocument Shown => Frame is not null ? Document with { Crop = Document.Whole } : Typing is null ? Document : Document with { Items = Document.Items.RemoveAll(a => a.Id == Typing.Id) };
+    /// <summary>Document à l'écran : l'image entière pendant le recadrage ; le texte en cours de saisie est montré par la zone de saisie, sauf dans une bulle, qui suit la frappe.</summary>
+    public CrowDocument Shown
+    {
+        get
+        {
+            if (Frame is not null) return Document with { Crop = Document.Whole };
+            if (Typing is not { } note) return Document;
+            int i = Document.Items.FindIndex(a => a.Id == note.Id);
+            return Document with { Items = note.Balloon is null ? i < 0 ? Document.Items : Document.Items.RemoveAt(i) : i < 0 ? Document.Items.Add(note) : Document.Items.SetItem(i, note) };
+        }
+    }
     public Annotation? Selected => Typing ?? Document.Items.Find(a => a.Id == selected);
     public bool CanUndo => history.CanUndo || draft is not null || Typing is not null || (frame is { } f && f != Document.Crop);
     public bool CanRedo => history.CanRedo;
@@ -99,13 +113,14 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         }
         handle = HandleAt(at, tolerance);
         // Quel que soit l'outil : on ajuste souvent ce qu'on vient de poser. Mais un texte ou une étape se pose aussi sur une forme choisie.
-        if (handle >= 0 || (Selected?.Touches(at, tolerance) == true && Tool switch { Tool.Text => Selected is TextNote, Tool.Step => Selected is Step, _ => true })) { held = Selected; return; }
-        if (Tool is Tool.Text or Tool.Step)
+        if (handle >= 0 || (Selected?.Touches(at, tolerance) == true && Tool switch { Tool.Text or Tool.Bubble or Tool.OvalBubble => Selected is TextNote, Tool.Step => Selected is Step, _ => true })) { held = Selected; return; }
+        if (Tool is Tool.Text or Tool.Step or Tool.Bubble or Tool.OvalBubble)
         {
-            var same = Document.Items.FindLast(a => (Tool == Tool.Text ? a is TextNote : a is Step) && a.Touches(at, tolerance));
+            var same = Document.Items.FindLast(a => (Tool == Tool.Step ? a is Step : a is TextNote) && a.Touches(at, tolerance));
             Select(same);
             held = same;
             if (Tool == Tool.Text || same is not null) return;
+            if (Tool != Tool.Step) { held = NewBubble(Rounded(at), new(Look.Size, -3 * Look.Size)); creating = true; return; }
             held = new Step(Rounded(at), stepSize) { Style = Style };
             creating = true;
             draft = Document with { Items = Document.Items.Add(held) }; // posée dès l'appui, ajustable jusqu'au relâchement
@@ -122,12 +137,21 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     Annotation Drawn(Point p, Point to) => Tool switch
     {
         Tool.Arrow => new Arrow(p, to) { Style = Style },
-        Tool.Line => new Shape(ShapeKind.Line, p, to) { Style = Style },
-        Tool.Rectangle => new Shape(ShapeKind.Rectangle, p, to) { Style = Style },
+        Tool.DoubleArrow => new Arrow(p, to, Both: true) { Style = Style },
         Tool.Redact => new Redaction(p, to) { Style = Style },
         Tool.Effect => new Effect(EffectLook.Kind, p, to, EffectLook.Strength) { Style = Style },
-        _ => new Shape(ShapeKind.Ellipse, p, to) { Style = Style },
+        _ => new Shape(ShapeOf(Tool) ?? throw new NotSupportedException(), p, to) { Style = Style },
     };
+
+    public static ShapeKind? ShapeOf(Tool tool) => tool switch
+    {
+        Tool.Line => ShapeKind.Line, Tool.Rectangle => ShapeKind.Rectangle, Tool.RoundedRectangle => ShapeKind.RoundedRectangle, Tool.Ellipse => ShapeKind.Ellipse,
+        Tool.Triangle => ShapeKind.Triangle, Tool.Diamond => ShapeKind.Diamond, Tool.Hexagon => ShapeKind.Hexagon, Tool.Star => ShapeKind.Star, _ => null,
+    };
+
+    TextNote NewText(Point at) => Look.On(new(at, "", Look.Font, Look.Size) { Style = Style });
+    /// <param name="by">De ce que désigne la bulle à son texte.</param>
+    TextNote NewBubble(Point tail, Vector by) => NewText(Rounded(tail + by)) with { Balloon = new(tail, Tool == Tool.OvalBubble) };
 
     /// <param name="constrain">Touche Maj.</param>
     /// <param name="passed">Points parcourus depuis le dernier appel, <paramref name="at"/> compris : un geste rapide reste rond.</param>
@@ -141,7 +165,8 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
             return;
         }
         if (!pressed || held is null || (draft is null && (at - from).Length < tolerance / 2)) return; // une main tremble en cliquant
-        var now = handle >= 0 ? held.Resize(handle, Rounded(at), constrain) : held.Move((Vector)Rounded((Point)(at - from)));
+        var now = creating && held is TextNote { Balloon: not null } bubble ? bubble with { At = Rounded(at - new Vector(0, Look.Size * 0.66)) } // la pointe reste sur ce qu'elle désigne
+            : handle >= 0 ? held.Resize(handle, Rounded(at), constrain) : held.Move((Vector)Rounded((Point)(at - from)));
         var current = history.Current;
         draft = current with { Items = creating ? current.Items.Add(now) : current.Items.SetItem(current.Items.FindIndex(a => a.Id == now.Id), now) };
         selected = now.Id;
@@ -157,8 +182,14 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
             draft = history.Current with { Items = history.Current.Items.Add(s with { Points = AnnotationEditing.Simplify(s.Points, 0.5) }) };
             Commit();
         }
-        else if (Tool == Tool.Text && draft is null && handle < 0)
-            Type(held as TextNote ?? new(Rounded(from - new Vector(0, Look.Size * 0.66)), "", Look.Font, Look.Size) { Style = Style }); // première ligne à hauteur du clic
+        else if (creating && held is TextNote bubble) // posée : au texte, qui fera avec elle une seule étape d'annulation
+        {
+            var placed = draft?.Items[^1] as TextNote ?? bubble;
+            draft = null;
+            Type(placed);
+        }
+        else if (Tool is Tool.Text or Tool.Bubble or Tool.OvalBubble && draft is null && handle < 0)
+            Type(held as TextNote ?? NewText(Rounded(from - new Vector(0, Look.Size * 0.66)))); // première ligne à hauteur du clic
         else if (creating && draft is null) Select(Document.Hit(from, tolerance)); // simple clic avec un outil de forme : choisir
         else { Commit(); TakeStyle(); }
     }
@@ -222,9 +253,9 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     {
         if (pressed) return;
         Look = look;
-        if (Typing is not null) { Typing = Typing with { Font = look.Font, Size = look.Size }; return; }
+        if (Typing is not null) { Typing = look.On(Typing); return; }
         Commit();
-        if (Selected is TextNote t && (t.Font, t.Size) != (look.Font, look.Size)) history.Add(With(t with { Font = look.Font, Size = look.Size }));
+        if (Selected is TextNote t && TextLook.Of(t) != look) history.Add(With(look.On(t)));
     }
 
     public void SetEffect(EffectLook look)
@@ -245,7 +276,8 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         var crop = Document.Crop;
         var at = Rounded(new(Math.Clamp(center.X, crop.X, crop.Right), Math.Clamp(center.Y, crop.Y, crop.Bottom)));
         Vector half = new(Math.Ceiling(Math.Min(length, crop.Width / 2.0) / 2), Math.Ceiling(Math.Min(length * 0.6, crop.Height / 2.0) / 2)), across = new(half.X, 0);
-        if (Tool == Tool.Text) { Type(new(at, "", Look.Font, Look.Size) { Style = Style }); return; }
+        if (Tool == Tool.Text) { Type(NewText(at)); return; }
+        if (Tool is Tool.Bubble or Tool.OvalBubble) { Type(NewBubble(at, new(Look.Size, -3 * Look.Size))); return; }
         Annotation item = Tool switch
         {
             Tool.Step => new Step(at, stepSize) { Style = Style },
@@ -351,7 +383,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         if (item is Pointer) return; // il n'a pas de style
         if (item is Effect e) { EffectLook = new(e.Kind, e.Strength); return; } // sa couleur ne sert à rien
         Style = item.Style;
-        if (item is TextNote t) Look = new(t.Font, t.Size);
+        if (item is TextNote t) Look = TextLook.Of(t);
         if (item is Step s) stepSize = s.Size;
     }
     CrowDocument With(Annotation item) => Document with { Items = Document.Items.SetItem(Document.Items.FindIndex(a => a.Id == item.Id), item) };

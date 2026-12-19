@@ -53,7 +53,7 @@ flowchart LR
 - Déclenchement : TRG-01, TRG-02, TRG-03, TRG-04, TRG-05, TRG-06, TRG-08
 - Capture : CAP-01, CAP-02, CAP-03, CAP-04, CAP-05, CAP-06, CAP-07, CAP-08, CAP-09, CAP-10, CAP-13, CAP-14
 - Overlay : OVL-01
-- Write : WRT-01, WRT-02, WRT-03, WRT-04, WRT-05, WRT-06, WRT-07, WRT-08, WRT-09, WRT-10, WRT-11, WRT-12, WRT-13, WRT-27
+- Write : WRT-01, WRT-02, WRT-03, WRT-04, WRT-05, WRT-06, WRT-07, WRT-08, WRT-09, WRT-10, WRT-11, WRT-12, WRT-13, WRT-14, WRT-27
 - Bibliothèque : LIB-01, LIB-02, LIB-03
 - Qualité : NFR-01, NFR-02, NFR-05, NFR-06, NFR-07, NFR-08, NFR-09, NFR-10
 
@@ -98,7 +98,7 @@ flowchart LR
 
 **Objectif.** Réaliser un schéma propre et réutilisable sans quitter CROW.
 
-**Exigences** : WRT-14, WRT-15, WRT-16, WRT-17, WRT-18, WRT-19, WRT-20, WRT-21, WRT-22, WRT-23, WRT-25.
+**Exigences** : WRT-15, WRT-16, WRT-17, WRT-18, WRT-19, WRT-20, WRT-21, WRT-22, WRT-23, WRT-25.
 
 **Dépendances** : M1. Peut avancer avant ou après M3.
 

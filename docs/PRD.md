@@ -58,7 +58,8 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 | Capture épinglée au premier plan | À vérifier | OVL-02 | M3 |
 | Flèches, formes, texte, étapes | Oui | WRT-02 à WRT-04 | M1 |
 | Flou, masquage | Oui | WRT-06, WRT-07 | M1 |
-| Bulles, tampons, loupe | Oui | WRT-14, WRT-15 | M4 |
+| Bulles | Oui | WRT-14 | M1 |
+| Tampons, loupe | Oui | WRT-15 | M4 |
 | Projecteur | Mac seulement | WRT-15 | M4 |
 | Connecteurs entre formes | À vérifier | WRT-16 | M4 |
 | Suppression d'une bande | Oui | WRT-20 | M4 |
@@ -141,7 +142,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 | WRT-11 | Export PNG et JPG | Must | M1 |
 | WRT-12 | Glisser-déposer vers une autre application | Should | M1 |
 | WRT-13 | Projet `.crow` rouvrable avec ses annotations | Must | M1 |
-| WRT-14 | Bulles | Should | M4 |
+| WRT-14 | Bulles | Should | M1 |
 | WRT-15 | Tampons, loupe, projecteur | Should | M4 |
 | WRT-16 | Connecteurs qui suivent les formes reliées | Must | M4 |
 | WRT-17 | Alignement, aimantation, groupes | Must | M4 |

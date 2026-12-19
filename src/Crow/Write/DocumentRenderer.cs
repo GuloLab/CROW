@@ -54,19 +54,21 @@ public static class DocumentRenderer
 
     static void Draw(DrawingContext dc, CrowDocument document, Annotation item)
     {
+        if (item.Style.Shadow && item is not (Pointer or Stroke { Highlighter: true }))
+            foreach (double spread in (double[])[0, 2, 4, 6]) // de plus en plus large et toujours aussi pâle : un bord doux, sans calcul de flou
+            {
+                dc.PushOpacity(0.09); // pour l'ensemble : pas plus foncé où le trait recouvre le fond
+                dc.PushTransform(ShadowOffset);
+                Silhouette(dc, item, spread);
+                dc.Pop();
+                dc.Pop();
+            }
         var color = Brush(item.Style.Color);
         var fill = item.Style.Fill is { } f ? Brush(f) : null;
         switch (item)
         {
-            case Arrow { Style.Dash: not Dash.Solid } a when a.From != a.To:
-                var neck = Parts(a).Neck;
-                double gap = a.Style.Dash == Dash.Dotted ? a.Style.Thickness * 1.5 : 0, shaft = (neck - a.From).Length; // centre du premier point : il ne touche pas la pointe
-                // De la pointe vers l'arrière : un tiret coupé se voit moins au bout de la tige.
-                if (shaft > gap) dc.DrawLine(Pen(color, a.Style.Thickness, dash: a.Style.Dash, ends: gap > 0 ? PenLineCap.Round : PenLineCap.Flat), neck + (a.From - neck) * (gap / shaft), a.From);
-                dc.DrawGeometry(color, null, Outline(a, shaftless: true));
-                break;
-            case Arrow:
-                dc.DrawGeometry(color, null, Outline(item));
+            case Arrow a:
+                DrawArrow(dc, a, color, 0);
                 break;
             case Step s:
                 dc.DrawGeometry(color, null, Outline(s));
@@ -80,7 +82,7 @@ public static class DocumentRenderer
                 dc.DrawImage(ImageOf(p), new(p.From, p.To));
                 break;
             case TextNote t:
-                if (fill is not null) dc.DrawGeometry(fill, null, Outline(t));
+                if (fill is not null || t.Balloon is not null) dc.DrawGeometry(fill, t.Balloon is null ? null : Pen(color, BorderOf(t)), Outline(t));
                 dc.DrawGeometry(Brush(InkOf(t.Style)), null, Layout(t).Ink);
                 break;
             case Stroke { Highlighter: true } s:
@@ -93,6 +95,37 @@ public static class DocumentRenderer
                 dc.DrawGeometry(fill, Pen(color, item.Style.Thickness, dash: item.Style.Dash), Outline(item));
                 break;
         }
+    }
+
+    static readonly TranslateTransform ShadowOffset = Frozen(new TranslateTransform(3, 3));
+
+    /// <summary>Forme noire de l'annotation, élargie de <paramref name="spread"/>. Un fond transparent ne fait pas d'ombre : elle le salirait.</summary>
+    static void Silhouette(DrawingContext dc, Annotation item, double spread)
+    {
+        var black = Brushes.Black;
+        bool solid = item.Style.Fill?.A == 255;
+        switch (item)
+        {
+            case Arrow a: DrawArrow(dc, a, black, spread); break;
+            case Step s: dc.DrawGeometry(black, Pen(black, spread), Outline(s)); break;
+            case TextNote t:
+                if (solid || t.Balloon is not null) dc.DrawGeometry(solid ? black : null, Pen(black, (t.Balloon is null ? 0 : BorderOf(t)) + spread), Outline(t));
+                if (!solid) dc.DrawGeometry(black, Pen(black, spread / 2), Layout(t).Ink); // lettres fines : un bord plus serré
+                break;
+            default: dc.DrawGeometry(solid ? black : null, Pen(black, item.Style.Thickness + spread, item is Stroke ? PenLineJoin.Round : PenLineJoin.Miter, item.Style.Dash), Outline(item)); break;
+        }
+    }
+
+    static void DrawArrow(DrawingContext dc, Arrow a, Brush color, double spread)
+    {
+        var edge = spread > 0 ? Pen(color, spread) : null;
+        if (a.Style.Dash == Dash.Solid || a.From == a.To) { dc.DrawGeometry(color, edge, Outline(a)); return; }
+        var (_, neck, back, _) = Parts(a);
+        bool dotted = a.Style.Dash == Dash.Dotted;
+        double gap = dotted ? a.Style.Thickness * 1.5 : 0, shaft = (neck - back).Length; // centre du premier point : il ne touche pas la pointe
+        // De la pointe vers l'arrière : un tiret coupé se voit moins au bout de la tige.
+        if (shaft > (a.Both ? 2 * gap : gap)) dc.DrawLine(Pen(color, a.Style.Thickness + spread, dash: a.Style.Dash, ends: dotted ? PenLineCap.Round : PenLineCap.Flat), neck + (back - neck) * (gap / shaft), a.Both ? back + (neck - back) * (gap / shaft) : back);
+        dc.DrawGeometry(color, edge, Outline(a, shaftless: true));
     }
 
     static readonly ConditionalWeakTable<byte[], BitmapSource> images = new(); // déplacer un pointeur garde le même fichier d'image
@@ -117,26 +150,77 @@ public static class DocumentRenderer
     public static IReadOnlyDictionary<string, FontFamily> InstalledFonts => fonts.Value;
     static readonly Lazy<IReadOnlyDictionary<string, FontFamily>> fonts = new(() => Fonts.SystemFontFamilies.DistinctBy(f => f.Source, StringComparer.OrdinalIgnoreCase).OrderBy(f => f.Source).ToDictionary(f => f.Source, StringComparer.OrdinalIgnoreCase));
 
-    static FormattedText Format(string text, string font, double size, FontWeight weight) =>
-        new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new(InstalledFonts.GetValueOrDefault(font) ?? new(DefaultFont), FontStyles.Normal, weight, FontStretches.Normal), size, Brushes.Black, 1);
+    static FormattedText Format(string text, string font, double size, FontWeight weight, FontStyle style = default) =>
+        new(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new(InstalledFonts.GetValueOrDefault(font) ?? new(DefaultFont), style, weight, FontStretches.Normal), size, Brushes.Black, 1);
 
     // Tracé des lettres plutôt que texte : même dessin à tous les zooms et à l'export. Gardé tant que l'annotation existe.
     static readonly ConditionalWeakTable<TextNote, TextLayout> layouts = new();
-    sealed record TextLayout(Geometry Ink, Rect Box);
+    sealed record TextLayout(Geometry Ink, Rect Box, Geometry Outline);
     static TextLayout Layout(TextNote note) => layouts.GetValue(note, static t =>
     {
-        var text = Format(t.Text, t.Font, t.Size, FontWeights.Normal);
-        return new(Frozen(text.BuildGeometry(t.At)), new(t.At, new Size(text.WidthIncludingTrailingWhitespace, text.Height)));
+        var text = Format(t.Text, t.Font, t.Size, t.Bold ? FontWeights.Bold : FontWeights.Normal, t.Italic ? FontStyles.Italic : FontStyles.Normal);
+        var size = new Size(text.WidthIncludingTrailingWhitespace, text.Height);
+        text.TextAlignment = Alignment(t.Align);
+        var ink = Frozen(text.BuildGeometry(t.At + new Vector(size.Width * (int)t.Align / 2, 0))); // aligné autour de ce point
+        var box = new Rect(t.At, size);
+        double padding = PaddingOf(t);
+        if (t.Balloon is not { } balloon)
+        {
+            box.Inflate(padding, padding);
+            return new(ink, box, Frozen(new RectangleGeometry(box, t.Size / 6, t.Size / 6)));
+        }
+        box.Inflate(padding + Math.Max(0, t.Size - size.Width) / 2, padding); // encore vide, elle a déjà une forme
+        if (balloon.Oval) box.Inflate(box.Width * 0.15, box.Height * 0.15);
+        return new(ink, box, Around(box, balloon));
     });
 
-    /// <summary>Marge du fond autour du texte.</summary>
-    public static double PaddingOf(TextNote t) => Math.Round(t.Size / 4);
-
-    static Rect Around(TextNote t)
+    /// <summary>Cadre ou ovale, et sa pointe, d'un seul tenant.</summary>
+    static Geometry Around(Rect box, Balloon balloon)
     {
-        var box = Layout(t).Box;
-        box.Inflate(PaddingOf(t), PaddingOf(t));
-        return box;
+        Geometry body = balloon.Oval ? new EllipseGeometry(box) : new RectangleGeometry(box, Math.Min(box.Width, box.Height) / 5, Math.Min(box.Width, box.Height) / 5);
+        double half = Math.Min(box.Width, box.Height) / 5; // demi-largeur de la pointe à sa base
+        Point center = box.TopLeft + (box.BottomRight - box.TopLeft) / 2;
+        var foot = new Point(Math.Clamp(balloon.Tail.X, box.Left + 2 * half, box.Right - 2 * half), Math.Clamp(balloon.Tail.Y, box.Top + 2 * half, box.Bottom - 2 * half));
+        if (balloon.Oval) foot = center + (foot - center) * 0.6;
+        var along = balloon.Tail - foot;
+        if (along.Length == 0 || box.Contains(balloon.Tail)) return Frozen(body);
+        along.Normalize();
+        var side = new Vector(-along.Y, along.X) * half;
+        return Frozen(Geometry.Combine(body, Polygon([foot + side, balloon.Tail, foot - side]), GeometryCombineMode.Union, null, 0.02, ToleranceType.Absolute)); // courbes lisses jusqu'à 800 %
+    }
+
+    static Geometry Polygon(Point[] points)
+    {
+        var g = new StreamGeometry();
+        using (var c = g.Open())
+        {
+            c.BeginFigure(points[0], isFilled: true, isClosed: true);
+            c.PolyLineTo(points[1..], isStroked: true, isSmoothJoin: false);
+        }
+        return Frozen(g);
+    }
+
+    internal static TextAlignment Alignment(TextAlign align) => align switch { TextAlign.Center => TextAlignment.Center, TextAlign.Right => TextAlignment.Right, _ => TextAlignment.Left };
+
+    /// <summary>Marge du fond autour du texte.</summary>
+    public static double PaddingOf(TextNote t) => Math.Round(t.Size / (t.Balloon is null ? 4 : 2));
+    /// <summary>Cadre du texte et de son fond, sans la pointe d'une bulle.</summary>
+    internal static Rect BoxOf(TextNote t) => Layout(t).Box;
+    /// <summary>Contour d'une bulle : il suit la taille du texte.</summary>
+    static double BorderOf(TextNote t) => Math.Max(1, Math.Round(t.Size / 12));
+
+    // Sommets dans un cadre de 1 sur 1.
+    static readonly Point[] triangle = [new(0.5, 0), new(1, 1), new(0, 1)], diamond = [new(0.5, 0), new(1, 0.5), new(0.5, 1), new(0, 0.5)], hexagon = [new(0.25, 0), new(0.75, 0), new(1, 0.5), new(0.75, 1), new(0.25, 1), new(0, 0.5)], star = Star();
+    static Point[] Star()
+    {
+        var points = Enumerable.Range(0, 10).Select(i => new Point((i % 2 == 0 ? 1 : 0.382) * Math.Sin(i * Math.PI / 5), -(i % 2 == 0 ? 1 : 0.382) * Math.Cos(i * Math.PI / 5))).ToArray();
+        double left = points.Min(p => p.X), top = points.Min(p => p.Y), width = points.Max(p => p.X) - left, height = points.Max(p => p.Y) - top;
+        return [.. points.Select(p => new Point((p.X - left) / width, (p.Y - top) / height))];
+    }
+    static Geometry InBox(Point[] points, Shape s)
+    {
+        var box = new Rect(s.From, s.To);
+        return Polygon([.. points.Select(p => new Point(box.X + p.X * box.Width, box.Y + p.Y * box.Height))]);
     }
 
     /// <summary>Contour exact, pour dessiner comme pour viser à la souris.</summary>
@@ -146,38 +230,51 @@ public static class DocumentRenderer
         Shape { Kind: ShapeKind.Line } s => Frozen(new LineGeometry(s.From, s.To)),
         Shape { Kind: ShapeKind.Rectangle } s => Frozen(new RectangleGeometry(new(s.From, s.To))),
         Shape { Kind: ShapeKind.Ellipse } s => Frozen(new EllipseGeometry(new(s.From, s.To))),
+        Shape { Kind: ShapeKind.RoundedRectangle } s => Frozen(new RectangleGeometry(new(s.From, s.To), Corner(s), Corner(s))),
+        Shape { Kind: ShapeKind.Triangle } s => InBox(triangle, s),
+        Shape { Kind: ShapeKind.Diamond } s => InBox(diamond, s),
+        Shape { Kind: ShapeKind.Hexagon } s => InBox(hexagon, s),
+        Shape { Kind: ShapeKind.Star } s => InBox(star, s),
         Step s => Frozen(new EllipseGeometry(s.At, s.Size / 2, s.Size / 2)),
-        TextNote t => Frozen(new RectangleGeometry(Around(t), t.Size / 6, t.Size / 6)),
+        TextNote t => Layout(t).Outline,
         Stroke s => Outline(s),
         Pointer p => Frozen(new RectangleGeometry(new(p.From, p.To))),
         Redaction or Effect => Frozen(new RectangleGeometry(PixelBox((Span)item))),
         _ => throw new NotSupportedException($"Rendu de {item.GetType().Name}"), // l'omettre livrerait une image fausse, au pire un secret sans son masque
     };
 
+    static double Corner(Shape s) => Math.Min(Math.Abs(s.To.X - s.From.X), Math.Abs(s.To.Y - s.From.Y)) / 6;
+
     /// <summary>Tige et pointe d'un seul tenant : une couleur transparente garde la même teinte partout.</summary>
     /// <param name="shaftless">La pointe seule : la tige est en tirets.</param>
     static Geometry Outline(Arrow a, bool shaftless = false)
     {
         if (a.From == a.To) return Geometry.Empty;
-        var (side, neck, head) = Parts(a);
+        var (side, neck, back, head) = Parts(a);
         double shaft = a.Style.Thickness / 2;
         var g = new StreamGeometry();
         using (var c = g.Open())
         {
+            Point[] tail = a.Both ? [back + side * head / 2, a.From, back - side * head / 2] : [];
             c.BeginFigure(a.To, isFilled: true, isClosed: true);
-            if (shaftless) c.PolyLineTo([neck + side * head / 2, neck - side * head / 2], isStroked: false, isSmoothJoin: false);
-            else c.PolyLineTo([neck + side * head / 2, neck + side * shaft, a.From + side * shaft, a.From - side * shaft, neck - side * shaft, neck - side * head / 2], isStroked: false, isSmoothJoin: false);
+            if (!shaftless) c.PolyLineTo([neck + side * head / 2, neck + side * shaft, back + side * shaft, .. tail, back - side * shaft, neck - side * shaft, neck - side * head / 2], isStroked: true, isSmoothJoin: false);
+            else
+            {
+                c.PolyLineTo([neck + side * head / 2, neck - side * head / 2], isStroked: true, isSmoothJoin: false);
+                if (a.Both) c.BeginFigure(tail[0], isFilled: true, isClosed: true);
+                if (a.Both) c.PolyLineTo(tail[1..], isStroked: true, isSmoothJoin: false);
+            }
         }
         return Frozen(g);
     }
 
-    /// <returns>Direction en travers, point où la tige rejoint la pointe, longueur de la pointe.</returns>
-    static (Vector Side, Point Neck, double Head) Parts(Arrow a)
+    /// <returns>Direction en travers, les deux bouts de la tige, longueur d'une pointe.</returns>
+    static (Vector Side, Point Neck, Point Back, double Head) Parts(Arrow a)
     {
         var along = a.To - a.From;
-        double length = along.Length, head = Math.Min(length, 6 + 3.5 * a.Style.Thickness); // tout en pointe si elle est très courte
+        double length = along.Length, head = Math.Min(a.Both ? length / 2 : length, 6 + 3.5 * a.Style.Thickness); // tout en pointe si elle est très courte
         along /= length;
-        return (new(-along.Y, along.X), a.To - along * head, head);
+        return (new(-along.Y, along.X), a.To - along * head, a.Both ? a.From + along * head : a.From, head);
     }
 
     static Geometry Outline(Stroke s)

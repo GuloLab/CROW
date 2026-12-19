@@ -12,14 +12,15 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="Tool" TargetType="RadioButton">
+        <Style x:Key="Tool" TargetType="ToggleButton">
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
             <Setter Property="Margin" Value="1" />
+            <Setter Property="Padding" Value="7" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Back" Background="Transparent" BorderBrush="Transparent" BorderThickness="2" CornerRadius="4" Padding="7">
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Back" Background="Transparent" BorderBrush="Transparent" BorderThickness="2" CornerRadius="4" Padding="{TemplateBinding Padding}">
                             <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -175,17 +176,26 @@
                     </UniformGrid>
                 </w:ToolGroup>
                 <w:ToolGroup x:Name="ShapesGroup" Header="{x:Static r:Strings.GroupShapes}" Icon="M1.5 3.5 H14.5 V12.5 H1.5 Z" Order="3">
-                    <UniformGrid Columns="2" VerticalAlignment="Top" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
+                    <UniformGrid Columns="6" VerticalAlignment="Top" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
                         <RadioButton x:Name="LineTool" Style="{StaticResource Tool}" Tag="L"><Path Style="{StaticResource Icon}" Data="M2 14 L14 2" /></RadioButton>
                         <RadioButton x:Name="ArrowTool" Style="{StaticResource Tool}" Tag="F"><Path Style="{StaticResource Icon}" Data="M2 14 L14 2 M7 2 L14 2 L14 9" /></RadioButton>
+                        <RadioButton x:Name="DoubleArrowTool" Style="{StaticResource Tool}"><Path Style="{StaticResource Icon}" Data="M2.5 13.5 L13.5 2.5 M8 2.5 H13.5 V8 M2.5 8 V13.5 H8" /></RadioButton>
                         <RadioButton x:Name="RectangleTool" Style="{StaticResource Tool}" Tag="R"><Path Style="{StaticResource Icon}" Data="M1.5 3.5 H14.5 V12.5 H1.5 Z" /></RadioButton>
+                        <RadioButton x:Name="RoundedRectangleTool" Style="{StaticResource Tool}"><Path Style="{StaticResource Icon}" Data="M5 3.5 H11 A3.5 3.5 0 0 1 14.5 7 V9 A3.5 3.5 0 0 1 11 12.5 H5 A3.5 3.5 0 0 1 1.5 9 V7 A3.5 3.5 0 0 1 5 3.5 Z" /></RadioButton>
                         <RadioButton x:Name="EllipseTool" Style="{StaticResource Tool}" Tag="E"><Path Style="{StaticResource Icon}" Data="M1 8 A7 5 0 1 0 15 8 A7 5 0 1 0 1 8 Z" /></RadioButton>
+                        <RadioButton x:Name="TriangleTool" Style="{StaticResource Tool}"><Path Style="{StaticResource Icon}" Data="M8 2 L14.5 13.5 H1.5 Z" /></RadioButton>
+                        <RadioButton x:Name="DiamondTool" Style="{StaticResource Tool}"><Path Style="{StaticResource Icon}" Data="M8 1 L15 8 L8 15 L1 8 Z" /></RadioButton>
+                        <RadioButton x:Name="HexagonTool" Style="{StaticResource Tool}"><Path Style="{StaticResource Icon}" Data="M4.5 2 H11.5 L15 8 L11.5 14 H4.5 L1 8 Z" /></RadioButton>
+                        <RadioButton x:Name="StarTool" Style="{StaticResource Tool}"><Path Style="{StaticResource Icon}" Data="M8 1 L10 6 L15.3 6.3 L11.2 9.6 L12.6 14.8 L8 11.9 L3.4 14.8 L4.8 9.6 L0.7 6.3 L6 6 Z" /></RadioButton>
+                        <RadioButton x:Name="BubbleTool" Style="{StaticResource Tool}" Tag="B"><Path Style="{StaticResource Icon}" Data="M1.5 2 H14.5 V11 H8 L4 14.5 V11 H1.5 Z" /></RadioButton>
+                        <RadioButton x:Name="OvalBubbleTool" Style="{StaticResource Tool}"><Path Style="{StaticResource Icon}" Data="M5.2 11.1 A7 4.8 0 1 1 8.6 11.6 L4 14.8 Z" /></RadioButton>
                     </UniformGrid>
                 </w:ToolGroup>
                 <w:ToolGroup x:Name="StyleGroup" Header="{x:Static r:Strings.GroupStyle}" Icon="M2 3H14M2 7.5H14M2 8.5H14M2 12.5H14M2 13.5H14M2 14.5H14" Order="5">
                     <!-- Largeur fixe : aucun groupe ne bouge quand les réglages changent avec l'outil. -->
-                    <Grid Width="246" Height="72">
+                    <Grid Width="280" Height="72">
                         <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                        <ToggleButton x:Name="ShadowButton" Style="{StaticResource Tool}" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorShadow}" ToolTip="{x:Static r:Strings.EditorShadow}" Click="OnShadow"><Path Style="{StaticResource Icon}" Data="M1.5 1.5 H11 V11 H1.5 Z M13 5 V13 H5 M14.5 6.5 V14.5 H6.5" /></ToggleButton>
                         <StackPanel Orientation="Horizontal">
                             <ComboBox x:Name="ThicknessBox" MinWidth="88" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorThickness}" ToolTip="{x:Static r:Strings.EditorThickness}" ItemStringFormat="{}{0} px" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed" />
                             <ComboBox x:Name="DashBox" Width="150" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorDash}" ToolTip="{x:Static r:Strings.EditorDash}" TextSearch.TextPath="Name" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed">
@@ -205,7 +215,14 @@
                             <Button x:Name="CropApplyButton" Margin="0,0,4,0" VerticalAlignment="Center" Content="{x:Static r:Strings.CropApply}" ToolTip="{x:Static r:Strings.KeyEnter}" Click="OnCropApply" />
                         </StackPanel>
                         <StackPanel Grid.Row="1" Orientation="Horizontal">
-                            <ComboBox x:Name="OpacityBox" MinWidth="150" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorOpacity}" ToolTip="{x:Static r:Strings.EditorOpacity}" ItemStringFormat="{x:Static r:Strings.OpacityValue}" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed" />
+                            <ComboBox x:Name="OpacityBox" Width="136" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorOpacity}" ToolTip="{x:Static r:Strings.EditorOpacity}" ItemStringFormat="{x:Static r:Strings.OpacityValue}" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed" />
+                            <StackPanel x:Name="LookPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+                                <ToggleButton x:Name="BoldButton" Style="{StaticResource Tool}" Padding="4,7" Margin="0" Click="OnLookClick"><Path Style="{StaticResource Icon}" StrokeThickness="2.4" Data="M4 2 H8.5 A2.9 2.9 0 0 1 8.5 7.8 H4 Z M4 7.8 H9.3 A3.1 3.1 0 0 1 9.3 14 H4 Z" /></ToggleButton>
+                                <ToggleButton x:Name="ItalicButton" Style="{StaticResource Tool}" Padding="4,7" Margin="0" Click="OnLookClick"><Path Style="{StaticResource Icon}" StrokeThickness="1.5" Data="M6.5 2 H12 M4 14 H9.5 M9.3 2 L6.7 14" /></ToggleButton>
+                                <RadioButton x:Name="LeftButton" Style="{StaticResource Tool}" Padding="4,7" Margin="0" Click="OnLookClick"><Path Style="{StaticResource Icon}" StrokeThickness="1.5" Data="M2 3 H14 M2 8 H9 M2 13 H12" /></RadioButton>
+                                <RadioButton x:Name="CenterButton" Style="{StaticResource Tool}" Padding="4,7" Margin="0" Click="OnLookClick"><Path Style="{StaticResource Icon}" StrokeThickness="1.5" Data="M2 3 H14 M4.5 8 H11.5 M3 13 H13" /></RadioButton>
+                                <RadioButton x:Name="RightButton" Style="{StaticResource Tool}" Padding="4,7" Margin="0" Click="OnLookClick"><Path Style="{StaticResource Icon}" StrokeThickness="1.5" Data="M2 3 H14 M7 8 H14 M4 13 H14" /></RadioButton>
+                            </StackPanel>
                             <Button x:Name="CropResetButton" HorizontalAlignment="Left" VerticalAlignment="Center" Content="{x:Static r:Strings.CropReset}" ToolTip="{x:Static r:Strings.CropResetHint}" ToolTipService.ShowOnDisabled="True" Click="OnCropReset" />
                         </StackPanel>
                     </Grid>
