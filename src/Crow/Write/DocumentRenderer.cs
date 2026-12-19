@@ -58,6 +58,13 @@ public static class DocumentRenderer
         var fill = item.Style.Fill is { } f ? Brush(f) : null;
         switch (item)
         {
+            case Arrow { Style.Dash: not Dash.Solid } a when a.From != a.To:
+                var neck = Parts(a).Neck;
+                double gap = a.Style.Dash == Dash.Dotted ? a.Style.Thickness * 1.5 : 0, shaft = (neck - a.From).Length; // centre du premier point : il ne touche pas la pointe
+                // De la pointe vers l'arrière : un tiret coupé se voit moins au bout de la tige.
+                if (shaft > gap) dc.DrawLine(Pen(color, a.Style.Thickness, dash: a.Style.Dash, ends: gap > 0 ? PenLineCap.Round : PenLineCap.Flat), neck + (a.From - neck) * (gap / shaft), a.From);
+                dc.DrawGeometry(color, null, Outline(a, shaftless: true));
+                break;
             case Arrow:
                 dc.DrawGeometry(color, null, Outline(item));
                 break;
@@ -77,13 +84,13 @@ public static class DocumentRenderer
                 dc.DrawGeometry(Brush(InkOf(t.Style)), null, Layout(t).Ink);
                 break;
             case Stroke { Highlighter: true } s:
-                dc.DrawGeometry(null, PenOf(s, Frozen(new SolidColorBrush(s.Style.Color) { Opacity = 0.4 })), Outline(s)); // un seul tracé : la teinte ne s'accumule pas aux croisements
+                dc.DrawGeometry(null, Pen(Frozen(new SolidColorBrush(s.Style.Color) { Opacity = 0.4 }), s.Style.Thickness, PenLineJoin.Round), Outline(s)); // un seul tracé : la teinte ne s'accumule pas aux croisements
                 break;
             case Stroke s:
-                dc.DrawGeometry(null, PenOf(s, color), Outline(s));
+                dc.DrawGeometry(null, Pen(color, s.Style.Thickness, PenLineJoin.Round, s.Style.Dash), Outline(s));
                 break;
             default:
-                dc.DrawGeometry(fill, Pen(color, item.Style.Thickness), Outline(item));
+                dc.DrawGeometry(fill, Pen(color, item.Style.Thickness, dash: item.Style.Dash), Outline(item));
                 break;
         }
     }
@@ -148,21 +155,29 @@ public static class DocumentRenderer
     };
 
     /// <summary>Tige et pointe d'un seul tenant : une couleur transparente garde la même teinte partout.</summary>
-    static Geometry Outline(Arrow a)
+    /// <param name="shaftless">La pointe seule : la tige est en tirets.</param>
+    static Geometry Outline(Arrow a, bool shaftless = false)
     {
-        var along = a.To - a.From;
-        double length = along.Length, shaft = a.Style.Thickness / 2, head = Math.Min(length, 6 + 3.5 * a.Style.Thickness); // tout en pointe si elle est très courte
-        if (length == 0) return Geometry.Empty;
-        along /= length;
-        var side = new Vector(-along.Y, along.X);
-        var neck = a.To - along * head;
+        if (a.From == a.To) return Geometry.Empty;
+        var (side, neck, head) = Parts(a);
+        double shaft = a.Style.Thickness / 2;
         var g = new StreamGeometry();
         using (var c = g.Open())
         {
             c.BeginFigure(a.To, isFilled: true, isClosed: true);
-            c.PolyLineTo([neck + side * head / 2, neck + side * shaft, a.From + side * shaft, a.From - side * shaft, neck - side * shaft, neck - side * head / 2], isStroked: false, isSmoothJoin: false);
+            if (shaftless) c.PolyLineTo([neck + side * head / 2, neck - side * head / 2], isStroked: false, isSmoothJoin: false);
+            else c.PolyLineTo([neck + side * head / 2, neck + side * shaft, a.From + side * shaft, a.From - side * shaft, neck - side * shaft, neck - side * head / 2], isStroked: false, isSmoothJoin: false);
         }
         return Frozen(g);
+    }
+
+    /// <returns>Direction en travers, point où la tige rejoint la pointe, longueur de la pointe.</returns>
+    static (Vector Side, Point Neck, double Head) Parts(Arrow a)
+    {
+        var along = a.To - a.From;
+        double length = along.Length, head = Math.Min(length, 6 + 3.5 * a.Style.Thickness); // tout en pointe si elle est très courte
+        along /= length;
+        return (new(-along.Y, along.X), a.To - along * head, head);
     }
 
     static Geometry Outline(Stroke s)
@@ -176,9 +191,16 @@ public static class DocumentRenderer
         return Frozen(g);
     }
 
-    static Pen PenOf(Stroke s, Brush brush) => Pen(brush, s.Style.Thickness, PenLineJoin.Round);
-
     static SolidColorBrush Brush(Color c) => Frozen(new SolidColorBrush(c));
-    internal static Pen Pen(Brush brush, double thickness, PenLineJoin join = PenLineJoin.Miter) => Frozen(new Pen(brush, thickness) { LineJoin = join, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
+
+    /// <summary>Trait puis vide, en épaisseurs de trait.</summary>
+    internal static readonly DoubleCollection Dashes = Frozen(new DoubleCollection([3, 2])), Dots = Frozen(new DoubleCollection([0, 2]));
+    static readonly DashStyle dashed = Frozen(new DashStyle(Dashes, 0)), dotted = Frozen(new DashStyle(Dots, 0));
+    internal static Pen Pen(Brush brush, double thickness, PenLineJoin join = PenLineJoin.Miter, Dash dash = Dash.Solid, PenLineCap ends = PenLineCap.Round) => Frozen(new Pen(brush, thickness)
+    {
+        LineJoin = join, StartLineCap = ends, EndLineCap = ends,
+        DashStyle = dash switch { Dash.Dashed => dashed, Dash.Dotted => dotted, _ => DashStyles.Solid }, DashCap = dash == Dash.Dotted ? PenLineCap.Round : PenLineCap.Flat,
+    });
+
     static T Frozen<T>(T value) where T : Freezable { value.Freeze(); return value; }
 }

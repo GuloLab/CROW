@@ -71,7 +71,16 @@ public class RendererTests
         new Effect(EffectKind.Pixelate, new(20, 110), new(125, 185), 12) { Style = Thick },
         new Effect(EffectKind.Blur, new(200, 40), new(280, 100), 16) { Style = Thick }); // déborde du masque
 
-    static CrowDocument Named(string name) => name switch { "fleches" => Arrows, "formes" => Shapes, "traits" => Strokes, "effets" => Effects, _ => Texts };
+    static readonly CrowDocument Dashed = Document(320, 200,
+        new Arrow(new(20, 180), new(140, 100)) { Style = Clear with { Dash = Dash.Dashed } }, // teinte uniforme à la jonction
+        new Arrow(new(20, 120), new(140, 40)) { Style = Clear with { Dash = Dash.Dotted } },
+        new Arrow(new(20, 20), new(36, 20)) { Style = Thick with { Dash = Dash.Dashed } }, // tout en pointe
+        new Shape(ShapeKind.Line, new(60, 20), new(150, 20)) { Style = Thin with { Dash = Dash.Dashed } },
+        new Shape(ShapeKind.Rectangle, new(170, 20), new(300, 80)) { Style = Filled with { Dash = Dash.Dashed } },
+        new Shape(ShapeKind.Ellipse, new(170, 100), new(300, 150)) { Style = Filled with { Dash = Dash.Dotted } },
+        new Stroke(false, [new(170, 190), new(220, 165), new(250, 185), new(300, 165)]) { Style = Thick with { Dash = Dash.Dotted } });
+
+    static CrowDocument Named(string name) => name switch { "tirets" => Dashed, "fleches" => Arrows, "formes" => Shapes, "traits" => Strokes, "effets" => Effects, _ => Texts };
 
     /// <summary>Après un changement voulu : lancer avec CROW_REFERENCES=1, puis regarder les images modifiées.</summary>
     [Theory]
@@ -80,6 +89,7 @@ public class RendererTests
     [InlineData("textes")]
     [InlineData("traits")]
     [InlineData("effets")]
+    [InlineData("tirets")]
     public void Matches_the_reference_image(string name)
     {
         var image = DocumentRenderer.Flatten(Named(name), Source(320, 200));

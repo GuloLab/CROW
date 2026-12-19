@@ -13,15 +13,16 @@ public sealed record ImageRef(string Sha256, int Width, int Height);
 /// <param name="Items">De la plus basse à la plus haute. Les étapes sont numérotées dans cet ordre.</param>
 public sealed record CrowDocument(ImageRef Source, PixelRect Crop, ImmutableList<Annotation> Items)
 {
-    /// <summary>1 ; 2 avec un <see cref="Pointer"/>, qu'une version plus ancienne de CROW refuserait comme un fichier abîmé.</summary>
-    public const int CurrentVersion = 2;
-    public int FormatVersion { get; init; } = 1;
+    public const int CurrentVersion = 3;
+    /// <summary>La plus ancienne qui sache lire ce document : 2 pour un <see cref="Pointer"/>, 3 pour des tirets. Un CROW plus ancien dit alors « trop récent » et non « abîmé ».</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] // en lecture seule, elle ne serait pas écrite
+    public int FormatVersion => Items.Exists(a => a.Style.Dash != Dash.Solid) ? 3 : Items.Exists(a => a is Pointer) ? 2 : 1;
     /// <summary>Date de la capture.</summary>
     public DateTime Captured { get; init; }
 
     /// <summary>Document pour cette image, sans annotation autre que le pointeur.</summary>
     public static CrowDocument Of(BitmapSource image, DateTime captured, Pointer? pointer = null) =>
-        new(new("", image.PixelWidth, image.PixelHeight), new(0, 0, image.PixelWidth, image.PixelHeight), pointer is null ? [] : [pointer]) { Captured = captured, FormatVersion = pointer is null ? 1 : 2 };
+        new(new("", image.PixelWidth, image.PixelHeight), new(0, 0, image.PixelWidth, image.PixelHeight), pointer is null ? [] : [pointer]) { Captured = captured };
 
     /// <summary>Cadre de l'image entière.</summary>
     [JsonIgnore] public PixelRect Whole => new(0, 0, Source.Width, Source.Height);

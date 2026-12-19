@@ -5,9 +5,12 @@ using System.Windows.Media;
 
 namespace Crow.Write;
 
-/// <param name="Color">Trait, texte, pastille ou masque.</param>
-/// <param name="Fill">Intérieur d'une forme ou fond d'un texte ; null : aucun.</param>
-public sealed record Style(Color Color, double Thickness, Color? Fill = null);
+public enum Dash { Solid, Dashed, Dotted }
+
+/// <param name="Color">Trait, texte, pastille ou masque. Son opacité ne concerne que lui.</param>
+/// <param name="Fill">Intérieur d'une forme ou fond d'un texte, avec sa propre opacité ; null : aucun.</param>
+/// <param name="Dash">Absent du fichier quand le trait est plein : il reste lisible par une version plus ancienne.</param>
+public sealed record Style(Color Color, double Thickness, Color? Fill = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Dash Dash = Dash.Solid);
 
 /// <summary>Élément posé sur l'image. Coordonnées en pixels de l'image d'origine, quel que soit le cadre.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]

@@ -12,7 +12,7 @@ public class DocumentJsonTests
 
     static readonly Annotation[] All =
     [
-        new Arrow(new(1.25, -2), new(3, 4)) { Style = Style },
+        new Arrow(new(1.25, -2), new(3, 4)) { Style = Style with { Dash = Dash.Dotted } },
         new Shape(ShapeKind.Line, new(1, 2), new(3, 4)) { Style = Style },
         new Shape(ShapeKind.Rectangle, new(1, 2), new(3, 4)) { Style = Style with { Fill = null } },
         new Shape(ShapeKind.Ellipse, new(1, 2), new(3, 4)) { Style = Style },
@@ -61,6 +61,10 @@ public class DocumentJsonTests
         """{"source":{"sha256":"ab12","width":3440,"height":1440},"crop":{"x":10,"y":20,"width":300,"height":200},"items":[{"type":"shape","kind":"line","from":{"x":1,"y":2},"to":{"x":3,"y":4},"id":"00000000-0000-0000-0000-000000000000","style":{"color":"#80FFB001","thickness":2.5,"fill":"#FFFFFFFF"}}],"formatVersion":1,"captured":"2026-12-19T01:02:03"}""",
         Text(Full with { Items = [All[1] with { Id = Guid.Empty }] }));
 
+    /// <summary>Sans ce qui est nouveau, un projet reste lisible par un CROW plus ancien.</summary>
+    [Fact]
+    public void Version_is_the_oldest_that_can_read_it() => Assert.Equal([1, 2, 3], new[] { [All[1]], [All[1], All[^1]], All }.Select(items => DocumentJson.Read(DocumentJson.Write(Full with { Items = [.. items] })).FormatVersion));
+
     [Theory]
     [InlineData("\"type\":\"arrow\"", "\"type\":\"hologram\"")] // type inconnu
     [InlineData("\"type\":\"arrow\",", "")] // sans type
@@ -77,7 +81,7 @@ public class DocumentJsonTests
     [InlineData("\"captured\":\"2026-12-19T01:02:03\"}", "")] // tronqué
     public void Damaged_document_is_refused(string from, string to)
     {
-        string good = Text(Full with { Items = [All[0]] });
+        string good = Text(Full with { Items = [All[0] with { Style = Style }] });
         Assert.Contains(from, good);
         Read(good);
         Assert.Throws<InvalidDataException>(() => Read(good.Replace(from, to)));
@@ -94,5 +98,5 @@ public class DocumentJsonTests
     public void Duplicate_ids_are_refused() => Assert.Throws<InvalidDataException>(() => Read(Text(Full with { Items = [All[0], All[0]] })));
 
     [Fact]
-    public void Newer_version_is_told_apart_from_damage() => Assert.Throws<NotSupportedException>(() => Read("""{"formatVersion":3,"items":"autre chose"}"""));
+    public void Newer_version_is_told_apart_from_damage() => Assert.Throws<NotSupportedException>(() => Read("""{"formatVersion":4,"items":"autre chose"}"""));
 }

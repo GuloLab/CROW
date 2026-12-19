@@ -364,7 +364,7 @@ Archive ZIP lue et écrite avec `System.IO.Compression` et `System.Text.Json` :
 | `images/<sha256>.png` | Images sources |
 | `preview.png` | Vignette **aplatie**, masques compris |
 
-- **Version** : entier, 1 au départ ; 2 pour un projet qui contient un pointeur, les autres restent en version 1. Une version plus récente que celle de l'application est refusée avec un message, sans écriture.
+- **Version** : entier, 1 au départ ; 2 pour un projet qui contient un pointeur, 3 s'il contient des tirets ou des pointillés. Le fichier porte la plus ancienne version qui sait le lire. Une version plus récente que celle de l'application est refusée avec un message, sans écriture.
 - **Migration** : une fonction `JsonNode → JsonNode` par version, appliquées en chaîne à l'ouverture. L'ancien fichier n'est remplacé qu'à l'enregistrement.
 - **Contrôles à la lecture** : seules les entrées attendues sont lues, sans extraction sur disque ; document limité à 50 Mo, image à 32 768 pixels par côté et 200 mégapixels.
 

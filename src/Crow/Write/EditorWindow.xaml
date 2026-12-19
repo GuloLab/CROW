@@ -34,7 +34,6 @@
             </Setter>
         </Style>
         <Style x:Key="Swatch" TargetType="RadioButton">
-            <Setter Property="Margin" Value="1" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Template">
@@ -46,11 +45,43 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True"><Setter TargetName="Ring" Property="Visibility" Value="Visible" /></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.35" /></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- Contour ou Fond : celui que les couleurs et l'opacité changent. -->
+        <Style x:Key="Target" TargetType="RadioButton">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Width" Value="54" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <StackPanel Background="Transparent">
+                            <Border x:Name="Ring" Width="38" Height="38" BorderBrush="Transparent" BorderThickness="2" CornerRadius="6" Padding="2">
+                                <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="1" CornerRadius="3" />
+                            </Border>
+                            <ContentPresenter TextElement.FontSize="12" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" /></Trigger>
+                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" /></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.35" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <LinearGradientBrush x:Key="Hues" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Offset="0" Color="#F00" /><GradientStop Offset="0.16666667" Color="#FF0" /><GradientStop Offset="0.33333333" Color="#0F0" /><GradientStop Offset="0.5" Color="#0FF" /><GradientStop Offset="0.66666667" Color="#00F" /><GradientStop Offset="0.83333333" Color="#F0F" /><GradientStop Offset="1" Color="#F00" />
+        </LinearGradientBrush>
+        <DrawingBrush x:Key="NoColor">
+            <DrawingBrush.Drawing>
+                <DrawingGroup ClipGeometry="M0 0 H20 V20 H0 Z"><GeometryDrawing Brush="White" Geometry="M0 0 H20 V20 H0 Z" /><GeometryDrawing Geometry="M0 20 L20 0"><GeometryDrawing.Pen><Pen Brush="#E53935" Thickness="2.5" /></GeometryDrawing.Pen></GeometryDrawing></DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
         <Style x:Key="Flat" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" /></Style>
         <Style TargetType="w:ToolGroup">
             <Setter Property="Focusable" Value="False" />
@@ -157,6 +188,16 @@
                         <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
                         <StackPanel Orientation="Horizontal">
                             <ComboBox x:Name="ThicknessBox" MinWidth="88" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorThickness}" ToolTip="{x:Static r:Strings.EditorThickness}" ItemStringFormat="{}{0} px" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed" />
+                            <ComboBox x:Name="DashBox" Width="150" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorDash}" ToolTip="{x:Static r:Strings.EditorDash}" TextSearch.TextPath="Name" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Line X1="2" X2="30" Y1="2" Y2="2" Width="32" Height="4" Margin="0,0,8,0" VerticalAlignment="Center" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="3" StrokeDashArray="{Binding Lengths}" StrokeDashCap="{Binding Cap}" StrokeStartLineCap="{Binding Cap}" />
+                                            <TextBlock Text="{Binding Name}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                             <ComboBox x:Name="FontBox" Width="150" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorFont}" ToolTip="{x:Static r:Strings.EditorFont}" SelectionChanged="OnLook" DropDownClosed="OnDropDownClosed" />
                             <ComboBox x:Name="TextSizeBox" MinWidth="88" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorTextSize}" ToolTip="{x:Static r:Strings.EditorTextSize}" ItemStringFormat="{}{0} px" SelectionChanged="OnLook" DropDownClosed="OnDropDownClosed" />
                             <ComboBox x:Name="EffectBox" Width="150" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorEffect}" ToolTip="{x:Static r:Strings.EditorEffect}" SelectionChanged="OnEffect" DropDownClosed="OnDropDownClosed" />
@@ -164,13 +205,36 @@
                             <Button x:Name="CropApplyButton" Margin="0,0,4,0" VerticalAlignment="Center" Content="{x:Static r:Strings.CropApply}" ToolTip="{x:Static r:Strings.KeyEnter}" Click="OnCropApply" />
                         </StackPanel>
                         <StackPanel Grid.Row="1" Orientation="Horizontal">
-                            <ComboBox x:Name="FillBox" MinWidth="120" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorFill}" ToolTip="{x:Static r:Strings.EditorFill}" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed" />
+                            <ComboBox x:Name="OpacityBox" MinWidth="150" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorOpacity}" ToolTip="{x:Static r:Strings.EditorOpacity}" ItemStringFormat="{x:Static r:Strings.OpacityValue}" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed" />
                             <Button x:Name="CropResetButton" HorizontalAlignment="Left" VerticalAlignment="Center" Content="{x:Static r:Strings.CropReset}" ToolTip="{x:Static r:Strings.CropResetHint}" ToolTipService.ShowOnDisabled="True" Click="OnCropReset" />
                         </StackPanel>
                     </Grid>
                 </w:ToolGroup>
                 <w:ToolGroup x:Name="ColorsGroup" Header="{x:Static r:Strings.GroupColors}" Icon="M8 2 A6 6 0 1 0 8 14 A6 6 0 1 0 8 2 Z M8 2 V14 M2 8 H14" Order="4">
-                    <UniformGrid x:Name="Swatches" Columns="4" VerticalAlignment="Center" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                    <StackPanel x:Name="ColorsPanel" Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,6,0" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
+                            <RadioButton x:Name="ColorTarget" Style="{StaticResource Target}" IsChecked="True" Click="OnTarget" />
+                            <RadioButton x:Name="FillTarget" Style="{StaticResource Target}" Content="{x:Static r:Strings.EditorFill}" Click="OnTarget" />
+                        </StackPanel>
+                        <UniformGrid x:Name="Swatches" Columns="9" VerticalAlignment="Center" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                        <Popup x:Name="FreeColor" PlacementTarget="{Binding ElementName=Swatches}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" Closed="OnFreeColorClosed">
+                            <Border Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="1" CornerRadius="6" Padding="10">
+                                <StackPanel>
+                                    <Border x:Name="Spectrum" Width="264" Height="132" Background="{StaticResource Hues}" Cursor="Cross" AutomationProperties.Name="{x:Static r:Strings.ColorSpectrum}" MouseLeftButtonDown="OnSpectrumDown" MouseMove="OnSpectrumMove" MouseLeftButtonUp="OnSpectrumUp">
+                                        <Rectangle>
+                                            <Rectangle.Fill>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FFFFFFFF" /><GradientStop Offset="0.5" Color="#00FFFFFF" /><GradientStop Offset="0.5" Color="#00000000" /><GradientStop Offset="1" Color="#FF000000" /></LinearGradientBrush>
+                                            </Rectangle.Fill>
+                                        </Rectangle>
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <Border x:Name="FreePreview" Width="32" Height="32" BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="1" CornerRadius="3" Margin="0,0,8,0" />
+                                        <TextBox x:Name="FreeCode" Width="110" MaxLength="9" AutomationProperties.Name="{x:Static r:Strings.ColorCode}" ToolTip="{x:Static r:Strings.ColorCode}" TextChanged="OnFreeCode" KeyDown="OnFreeKey" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </StackPanel>
                 </w:ToolGroup>
                 <w:ToolGroup x:Name="ArrangeGroup" Header="{x:Static r:Strings.GroupArrange}" Icon="M2 2 H10 V10 H2 Z M6 10 V14 H14 V6 H10" Order="2">
                     <UniformGrid Columns="1" VerticalAlignment="Top">

@@ -23,6 +23,9 @@ public class HitTestTests
     public void Thin_line_is_easy_to_grab(double x, double y, bool hit) => Assert.Equal(hit, Document(Line).Hit(new(x, y), 4) is not null);
 
     [Fact]
+    public void Gaps_of_a_dotted_line_are_part_of_it() => Assert.All(Enumerable.Range(0, 100), x => Assert.NotNull(Document(Line with { Style = new(Colors.Red, 8, Dash: Dash.Dotted) }).Hit(new(x, 50), 1)));
+
+    [Fact]
     public void Inside_counts_only_when_filled()
     {
         Assert.Null(Document(Box).Hit(new(100, 50), 4));

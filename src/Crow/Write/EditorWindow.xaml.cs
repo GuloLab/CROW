@@ -22,14 +22,18 @@ namespace Crow.Write;
 sealed partial class EditorWindow : Window
 {
     const double HandleReach = 8; // rayon de prise d'une poignée, à l'écran
-    const byte LightFill = 0x40;
     static readonly double[] Thicknesses = [2, 4, 6, 8, 12, 16, 24]; // paires : un bord posé sur un pixel entier reste net
     static readonly double[] Strengths = [4, 8, 12, 16, 24, 32, 48];
     static readonly double[] TextSizes = [12, 16, 20, 24, 32, 40, 48, 64, 96, 128];
-    static readonly (string Name, Color Color)[] Choices =
+    static readonly double[] Opacities = [10, 25, 50, 75, 100];
+    sealed record DashChoice(string Name, DoubleCollection? Lengths, PenLineCap Cap) { public override string ToString() => Name; } // lu par les lecteurs d'écran
+    static readonly DashChoice[] Dashes = [new(Strings.DashSolid, null, PenLineCap.Flat), new(Strings.DashDashed, DocumentRenderer.Dashes, PenLineCap.Flat), new(Strings.DashDotted, DocumentRenderer.Dots, PenLineCap.Round)]; // ordre de Dash
+    static readonly (string Name, Color Color)[] Choices = // une rangée vive, une rangée claire
     [
-        (Strings.ColorRed, Color.FromRgb(0xE5, 0x39, 0x35)), (Strings.ColorAmber, Color.FromRgb(0xFF, 0xB0, 0x00)), (Strings.ColorGreen, Color.FromRgb(0x2E, 0x9E, 0x44)), (Strings.ColorBlue, Color.FromRgb(0x1E, 0x73, 0xE8)),
-        (Strings.ColorPurple, Color.FromRgb(0x8E, 0x44, 0xC9)), (Strings.ColorInk, Color.FromRgb(0x15, 0x18, 0x1E)), (Strings.ColorGray, Color.FromRgb(0x80, 0x88, 0x94)), (Strings.ColorWhite, Colors.White),
+        (Strings.ColorInk, Color.FromRgb(0x15, 0x18, 0x1E)), (Strings.ColorGray, Color.FromRgb(0x80, 0x88, 0x94)), (Strings.ColorRed, Color.FromRgb(0xE5, 0x39, 0x35)), (Strings.ColorOrange, Color.FromRgb(0xF2, 0x71, 0x1C)),
+        (Strings.ColorAmber, Color.FromRgb(0xFF, 0xB0, 0x00)), (Strings.ColorGreen, Color.FromRgb(0x2E, 0x9E, 0x44)), (Strings.ColorBlue, Color.FromRgb(0x1E, 0x73, 0xE8)), (Strings.ColorPurple, Color.FromRgb(0x8E, 0x44, 0xC9)),
+        (Strings.ColorWhite, Colors.White), (Strings.ColorLightGray, Color.FromRgb(0xC9, 0xCE, 0xD6)), (Strings.ColorLightRed, Color.FromRgb(0xF7, 0xB4, 0xB4)), (Strings.ColorLightOrange, Color.FromRgb(0xFF, 0xD3, 0xA6)),
+        (Strings.ColorLightAmber, Color.FromRgb(0xFF, 0xE9, 0xA8)), (Strings.ColorLightGreen, Color.FromRgb(0xB5, 0xE3, 0xC1)), (Strings.ColorLightBlue, Color.FromRgb(0xB7, 0xD4, 0xFB)), (Strings.ColorLightPurple, Color.FromRgb(0xDC, 0xC3, 0xF3)),
     ];
     BitmapSource source;
     EditorSession session;
@@ -37,6 +41,7 @@ sealed partial class EditorWindow : Window
     readonly string[] toolNames;
     readonly RadioButton[] tools; // ordre de Tool
     readonly ToolGroup[] groups;
+    readonly RadioButton freeSwatch, noneSwatch;
     static int lastFilter = 1; // PNG ou JPG, comme la dernière fois
     CrowDocument? reported; // document dont parle le message en bas
     Point? dragFrom;
@@ -66,16 +71,12 @@ sealed partial class EditorWindow : Window
         }
         SelectTool.ToolTip += "\n" + Strings.EditorKeys;
         AutomationProperties.SetHelpText(Canvas, Strings.EditorKeys);
-        foreach (var (name, color) in Choices)
-        {
-            var swatch = new RadioButton { Style = (System.Windows.Style)Resources["Swatch"], Background = new SolidColorBrush(color), Tag = color, ToolTip = name };
-            AutomationProperties.SetName(swatch, name);
-            swatch.Click += (_, _) => Do(ApplyStyle);
-            Swatches.Children.Add(swatch);
-        }
+        foreach (var (name, color) in Choices) Swatch(name, new SolidColorBrush(color), () => Do(() => Paint(color))).Tag = color;
+        freeSwatch = Swatch(Strings.ColorFree, (Brush)Resources["Hues"], OpenFreeColor, 8); // au bout de la première rangée
+        noneSwatch = Swatch(Strings.FillNone, (Brush)Resources["NoColor"], () => Do(() => Paint(null)));
         ThicknessBox.ItemsSource = Thicknesses;
+        DashBox.ItemsSource = Dashes;
         EffectBox.ItemsSource = new[] { Strings.EffectBlur, Strings.EffectPixelate }; // ordre d'EffectKind
-        FillBox.ItemsSource = new[] { Strings.FillNone, Strings.FillLight, Strings.FillSolid };
         Describe(UndoButton, Strings.EditorUndo, "Ctrl+Z");
         Describe(RedoButton, Strings.EditorRedo, "Ctrl+Y");
         Describe(DuplicateButton, Strings.EditorDuplicate, "Ctrl+D");
@@ -107,6 +108,15 @@ sealed partial class EditorWindow : Window
         Canvas.KeyUp += (_, e) => { if (Direction(e.Key) != default && session.Tool != Tool.Crop) { session.Commit(); Refresh(); } };
         Loaded += (_, _) => Canvas.Focus();
         Refresh();
+    }
+
+    RadioButton Swatch(string name, Brush color, Action click, int? at = null)
+    {
+        var swatch = new RadioButton { Style = (System.Windows.Style)Resources["Swatch"], Background = color, ToolTip = name };
+        AutomationProperties.SetName(swatch, name);
+        swatch.Click += (_, _) => click();
+        Swatches.Children.Insert(at ?? Swatches.Children.Count, swatch);
+        return swatch;
     }
 
     [MemberNotNull(nameof(source), nameof(session), nameof(autoSave), nameof(ProjectPath))]
@@ -209,20 +219,21 @@ sealed partial class EditorWindow : Window
         PurgeButton.IsEnabled = session.Document.Crop != session.Document.Whole || session.Document.Items.Exists(a => a is Redaction);
         showing = true;
         foreach (var (i, tool) in tools.Index()) tool.IsChecked = i == (int)session.Tool;
-        foreach (RadioButton swatch in Swatches.Children) swatch.IsChecked = (Color)swatch.Tag == session.Style.Color;
         // Réglages de l'annotation choisie, sinon de l'outil.
-        var kind = session.Selected switch { null => session.Tool, TextNote => Tool.Text, Step => Tool.Step, Stroke => Tool.Pen, Redaction => Tool.Redact, Crow.Write.Effect => Tool.Effect, _ => Tool.Rectangle };
+        var kind = session.Selected is { } selected ? KindOf(selected) : session.Tool;
         bool text = kind == Tool.Text, effect = kind == Tool.Effect, crop = kind == Tool.Crop, pointer = session.Selected is Pointer;
+        bool line = !pointer && kind is Tool.Select or Tool.Arrow or Tool.Line or Tool.Rectangle or Tool.Ellipse or Tool.Pen, fill = !pointer && kind is Tool.Select or Tool.Rectangle or Tool.Ellipse or Tool.Text;
         StyleGroup.Header = text ? Strings.ToolText : effect ? Strings.EditorEffect : crop ? Strings.GroupCrop : Strings.GroupStyle;
         CropApplyButton.Visibility = CropResetButton.Visibility = Shown(crop);
         CropResetButton.IsEnabled = session.Frame != session.Document.Whole;
         FontBox.Visibility = TextSizeBox.Visibility = Shown(text);
         EffectBox.Visibility = StrengthBox.Visibility = EffectNote.Visibility = Shown(effect);
-        ThicknessBox.Visibility = Shown(!pointer && kind is not (Tool.Text or Tool.Step or Tool.Redact or Tool.Effect or Tool.Crop));
-        FillBox.Visibility = Shown(!pointer && kind is not (Tool.Step or Tool.Pen or Tool.Highlighter or Tool.Redact or Tool.Effect or Tool.Crop));
-        Swatches.IsEnabled = !(effect || crop || pointer);
-        Swatches.Opacity = Swatches.IsEnabled ? 1 : 0.3;
+        ThicknessBox.Visibility = Shown(line || kind == Tool.Highlighter);
+        DashBox.Visibility = Shown(line);
+        OpacityBox.Visibility = Shown(line || kind is Tool.Text or Tool.Step); // un masque est toujours opaque, un surligneur toujours transparent
         Offer(ThicknessBox, Thicknesses, session.Style.Thickness);
+        DashBox.SelectedIndex = (int)session.Style.Dash;
+        ShowColors(enabled: !(effect || crop || pointer), fill, text);
         if (text)
         {
             FontBox.ItemsSource ??= DocumentRenderer.InstalledFonts.Keys; // liste longue à établir : seulement si elle sert
@@ -231,13 +242,33 @@ sealed partial class EditorWindow : Window
         }
         EffectBox.SelectedIndex = (int)session.EffectLook.Kind;
         Offer(StrengthBox, Strengths, session.EffectLook.Strength);
-        FillBox.SelectedIndex = session.Style.Fill switch { null => 0, { A: LightFill } => 1, _ => 2 };
         showing = false;
         (UndoButton.IsEnabled, RedoButton.IsEnabled) = (session.CanUndo, session.CanRedo);
         DuplicateButton.IsEnabled = DeleteButton.IsEnabled = session.Selected is not null;
 
         static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    bool Filling => FillTarget.IsChecked == true;
+    Color? Chosen => Filling ? session.Style.Fill : session.Style.Color;
+
+    /// <param name="fill">L'outil ou l'annotation a un fond.</param>
+    void ShowColors(bool enabled, bool fill, bool text)
+    {
+        if (!fill) ColorTarget.IsChecked = true;
+        (ColorsPanel.IsEnabled, FillTarget.IsEnabled, noneSwatch.IsEnabled) = (enabled, fill, Filling);
+        ColorTarget.Content = text ? Strings.ToolText : fill ? Strings.EditorOutline : Strings.EditorColor;
+        ColorTarget.Background = new SolidColorBrush(session.Style.Color);
+        FillTarget.Background = session.Style.Fill is { } back ? new SolidColorBrush(back) : (Brush)Resources["NoColor"];
+        Color? shown = enabled && Chosen is { } c ? DocumentRenderer.Opaque(c) : null;
+        foreach (RadioButton swatch in Swatches.Children) swatch.IsChecked = swatch.Tag is Color color && color == shown;
+        noneSwatch.IsChecked = enabled && shown is null;
+        freeSwatch.IsChecked = shown is not null && !Swatches.Children.Cast<RadioButton>().Any(s => s.IsChecked == true);
+        OpacityBox.IsEnabled = Chosen is not null;
+        Offer(OpacityBox, Opacities, PercentOf(Chosen ?? Colors.White));
+    }
+
+    static double PercentOf(Color c) => Math.Round(c.A / 2.55);
 
     /// <summary>Une valeur obtenue par une poignée s'ajoute à la liste, sinon rien n'y serait choisi.</summary>
     static void Offer(ComboBox box, double[] usual, double value)
@@ -299,9 +330,26 @@ sealed partial class EditorWindow : Window
 
     void ApplyStyle()
     {
-        var color = Swatches.Children.Cast<RadioButton>().FirstOrDefault(s => s.IsChecked == true)?.Tag as Color? ?? session.Style.Color;
-        Color? fill = FillBox.SelectedIndex switch { 1 => Color.FromArgb(LightFill, color.R, color.G, color.B), 2 => color, _ => null };
-        session.SetStyle(new(color, ThicknessBox.SelectedItem as double? ?? session.Style.Thickness, fill));
+        var style = session.Style with { Thickness = ThicknessBox.SelectedItem as double? ?? session.Style.Thickness, Dash = (Dash)Math.Max(0, DashBox.SelectedIndex) };
+        if (OpacityBox.SelectedItem is double percent && Chosen is { } c && PercentOf(c) != percent)
+        {
+            var color = Color.FromArgb((byte)Math.Round(percent * 2.55), c.R, c.G, c.B);
+            style = Filling ? style with { Fill = color } : style with { Color = color };
+        }
+        Restyle(style);
+    }
+
+    /// <summary>Change la couleur du contour ou du fond, sans toucher à son opacité.</summary>
+    /// <param name="color">null : sans fond.</param>
+    void Paint(Color? color)
+    {
+        if (color is { } c) color = Color.FromArgb(Chosen?.A ?? 255, c.R, c.G, c.B);
+        Restyle(Filling ? session.Style with { Fill = color } : session.Style with { Color = color ?? session.Style.Color });
+    }
+
+    void Restyle(Style style)
+    {
+        session.SetStyle(style);
         var settings = session.Use switch
         {
             StyleUse.Highlighter => App.Settings with { Highlighter = session.Style },
@@ -311,6 +359,42 @@ sealed partial class EditorWindow : Window
         if (App.Settings != settings) App.Update(settings);
         Refresh();
     }
+
+    void OnTarget(object sender, RoutedEventArgs e) { Refresh(); if (!ColorsGroup.IsOpen) FocusWork(); }
+
+    void OpenFreeColor()
+    {
+        FreeCode.Text = Chosen is { } c ? ColorCode.Of(c) : "#";
+        FreeColor.IsOpen = true;
+        FreeCode.Focus();
+        FreeCode.SelectAll();
+    }
+
+    void OnFreeColorClosed(object? sender, EventArgs e) { Refresh(); if (!ColorsGroup.IsOpen) FocusWork(); }
+
+    void OnFreeCode(object sender, TextChangedEventArgs e)
+    {
+        var color = ColorCode.Parse(FreeCode.Text);
+        FreePreview.Background = color is { } c ? new SolidColorBrush(c) : null;
+        if (FreeColor.IsOpen && color is not null && !Spectrum.IsMouseCaptured) Paint(color); // dans le nuancier, au relâchement : une seule étape d'annulation
+    }
+
+    void OnFreeKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Escape)) return;
+        FreeColor.IsOpen = false;
+        e.Handled = true;
+    }
+
+    void OnSpectrumDown(object sender, MouseButtonEventArgs e) { if (Spectrum.CaptureMouse()) PickColor(e); }
+    void OnSpectrumMove(object sender, MouseEventArgs e) { if (Spectrum.IsMouseCaptured) PickColor(e); }
+    void OnSpectrumUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!Spectrum.IsMouseCaptured) return;
+        Spectrum.ReleaseMouseCapture();
+        Paint(ColorCode.Parse(FreeCode.Text));
+    }
+    void PickColor(MouseEventArgs e) { var at = e.GetPosition(Spectrum); FreeCode.Text = ColorCode.Of(ColorCode.At(at.X / Spectrum.ActualWidth, at.Y / Spectrum.ActualHeight)); }
 
     void Do(Action action)
     {
@@ -455,23 +539,25 @@ sealed partial class EditorWindow : Window
     void Reveal()
     {
         if (session.Selected is not { } item) return;
-        var kind = item switch
-        {
-            Arrow => Tool.Arrow, TextNote => Tool.Text, Step => Tool.Step, Redaction => Tool.Redact, Crow.Write.Effect => Tool.Effect,
-            Stroke s => s.Highlighter ? Tool.Highlighter : Tool.Pen,
-            Shape { Kind: ShapeKind.Line } => Tool.Line, Shape { Kind: ShapeKind.Ellipse } => Tool.Ellipse,
-            _ => Tool.Rectangle,
-        };
-        Say(session.Document, string.Format(Strings.EditorSelected, item is Pointer ? Strings.Pointer : toolNames[(int)kind], session.Document.Items.IndexOf(item) + 1, session.Document.Items.Count));
+        Say(session.Document, string.Format(Strings.EditorSelected, item is Pointer ? Strings.Pointer : toolNames[(int)KindOf(item)], session.Document.Items.IndexOf(item) + 1, session.Document.Items.Count));
         var bounds = DocumentRenderer.Outline(item).Bounds;
         var at = Canvas.FromImage(bounds.TopLeft + (bounds.BottomRight - bounds.TopLeft) / 2);
         if (!new Rect(Canvas.RenderSize).Contains(at)) Canvas.Pan(Middle - at);
     }
 
+    /// <summary>Outil qui pose cette annotation.</summary>
+    static Tool KindOf(Annotation item) => item switch
+    {
+        Arrow => Tool.Arrow, TextNote => Tool.Text, Step => Tool.Step, Redaction => Tool.Redact, Crow.Write.Effect => Tool.Effect,
+        Stroke s => s.Highlighter ? Tool.Highlighter : Tool.Pen,
+        Shape { Kind: ShapeKind.Line } => Tool.Line, Shape { Kind: ShapeKind.Ellipse } => Tool.Ellipse,
+        _ => Tool.Rectangle,
+    };
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Handled || Keyboard.FocusedElement is ComboBox or ComboBoxItem) return;
+        if (e.Handled || Keyboard.FocusedElement is ComboBox or ComboBoxItem || FreeCode.IsKeyboardFocused) return;
         if (TextEditor.IsKeyboardFocused) // les lettres et les raccourcis vont au texte
         {
             if (e.Key != Key.Escape && (e.Key, Keyboard.Modifiers) != (Key.Enter, ModifierKeys.Control)) return;

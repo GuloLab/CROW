@@ -157,7 +157,15 @@ Page suivante, Page précédente : choisir une annotation
 Flèches : déplacer ; Ctrl+flèches : redimensionner ; Maj : par dix pixels</value></data>
   <data name="EditorCopied" xml:space="preserve"><value>Image copiée.</value></data>
   <data name="EditorThickness" xml:space="preserve"><value>Épaisseur du trait</value></data>
-  <data name="EditorFill" xml:space="preserve"><value>Remplissage</value></data>
+  <data name="EditorFill" xml:space="preserve"><value>Fond</value></data>
+  <data name="EditorOutline" xml:space="preserve"><value>Contour</value></data>
+  <data name="EditorColor" xml:space="preserve"><value>Couleur</value></data>
+  <data name="EditorDash" xml:space="preserve"><value>Type de trait</value></data>
+  <data name="DashSolid" xml:space="preserve"><value>Plein</value></data>
+  <data name="DashDashed" xml:space="preserve"><value>Tirets</value></data>
+  <data name="DashDotted" xml:space="preserve"><value>Pointillés</value></data>
+  <data name="EditorOpacity" xml:space="preserve"><value>Opacité de la couleur choisie</value></data>
+  <data name="OpacityValue" xml:space="preserve"><value>Opacité {0} %</value></data>
   <data name="EditorFit" xml:space="preserve"><value>Ajuster</value></data>
   <data name="EditorActualSize" xml:space="preserve"><value>Taille réelle (Ctrl+1)</value></data>
   <data name="EditorUndo" xml:space="preserve"><value>Annuler</value></data>
@@ -171,8 +179,6 @@ Flèches : déplacer ; Ctrl+flèches : redimensionner ; Maj : par dix pixels</va
   <data name="ToolRectangle" xml:space="preserve"><value>Rectangle</value></data>
   <data name="ToolEllipse" xml:space="preserve"><value>Ellipse</value></data>
   <data name="FillNone" xml:space="preserve"><value>Sans fond</value></data>
-  <data name="FillLight" xml:space="preserve"><value>Fond léger</value></data>
-  <data name="FillSolid" xml:space="preserve"><value>Fond plein</value></data>
   <data name="ColorRed" xml:space="preserve"><value>Rouge</value></data>
   <data name="ColorAmber" xml:space="preserve"><value>Ambre</value></data>
   <data name="ColorGreen" xml:space="preserve"><value>Vert</value></data>
@@ -181,6 +187,17 @@ Flèches : déplacer ; Ctrl+flèches : redimensionner ; Maj : par dix pixels</va
   <data name="ColorInk" xml:space="preserve"><value>Encre</value></data>
   <data name="ColorGray" xml:space="preserve"><value>Gris</value></data>
   <data name="ColorWhite" xml:space="preserve"><value>Blanc</value></data>
+  <data name="ColorOrange" xml:space="preserve"><value>Orange</value></data>
+  <data name="ColorLightGray" xml:space="preserve"><value>Gris clair</value></data>
+  <data name="ColorLightRed" xml:space="preserve"><value>Rose</value></data>
+  <data name="ColorLightOrange" xml:space="preserve"><value>Pêche</value></data>
+  <data name="ColorLightAmber" xml:space="preserve"><value>Jaune clair</value></data>
+  <data name="ColorLightGreen" xml:space="preserve"><value>Vert clair</value></data>
+  <data name="ColorLightBlue" xml:space="preserve"><value>Bleu clair</value></data>
+  <data name="ColorLightPurple" xml:space="preserve"><value>Violet clair</value></data>
+  <data name="ColorFree" xml:space="preserve"><value>Autre couleur</value></data>
+  <data name="ColorCode" xml:space="preserve"><value>Code de la couleur, par exemple #1E73E8</value></data>
+  <data name="ColorSpectrum" xml:space="preserve"><value>Nuancier</value></data>
   <data name="ToolText" xml:space="preserve"><value>Texte</value></data>
   <data name="ToolStep" xml:space="preserve"><value>Étape numérotée</value></data>
   <data name="ToolPen" xml:space="preserve"><value>Dessin libre</value></data>

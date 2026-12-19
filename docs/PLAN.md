@@ -550,9 +550,12 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Exigences** : WRT-01, WRT-13. Celles de M3 et M4 avancées ici (pipette, bulles, alignement, rotation, images) changent de jalon au lancement de leur lot.
 - **Fichiers** : `Write/`.
 - **Dépendances** : T-128.
-- **Étapes** : 1. couleurs, opacité, traits, contour et fond ; 2. formes et bulles ; 3. gomme, remplissage, pipette ; 4. ordre, alignement, rotation, images ajoutées.
+- **Étapes** : 1. couleurs, opacité, traits, contour et fond ; 2. formes et bulles, ombre, gras, italique et alignement du texte ; 3. gomme, remplissage, pipette ; 4. ordre, alignement, rotation, images ajoutées.
 - **Vérification** : aller-retour du projet, rendu identique à l'export, anciens projets ouvrables.
 - **Terminé** : définition commune, accord de l'utilisateur après chaque lot.
+- **Lot 1, résultat** : 16 couleurs et une couleur libre (nuancier ou code), contour et fond séparés, opacité propre à chacun, traits pleins, tirets ou pointillés ([image](maquettes/10-editeur-couleurs-realise.png)). Rendus hors écran relus dans les cinq thèmes et à quatre largeurs ; calcul d'un glisser : 1,4 ms au 95ᵉ centile. Un projet sans tirets garde son ancienne version de format.
+- **Lot 1, écarts** : « fond léger » et « fond plein » sont remplacés par la couleur du fond et son opacité. Le nuancier n'offre pas les teintes grisées, à saisir par leur code. Ni opacité pour le masque, toujours opaque, ni pour le surligneur, toujours transparent. Tous les groupes sont ouverts dès 1 040 pixels, contre 820 avant.
+- **Lot 1, reste à faire** : essai à l'écran du nuancier à la souris.
 
 ### [ ] T-120 — Recette de M1
 - **Objectif** : démontrer le critère de sortie.
