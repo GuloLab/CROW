@@ -37,12 +37,16 @@ sealed partial class SelectionToolbar : UserControl
     /// <param name="width">Largeur de l'écran : la barre passe à la ligne sur un écran étroit.</param>
     public void Show(string hint, bool hasLast, bool windowsOnly, double width)
     {
+        var before = (Hint.Visibility, SoundButton.Visibility);
         (Hint.Text, Hint.Visibility, LastButton.IsEnabled, Visibility, MaxWidth) = (hint, hint.Length > 0 ? Visibility.Visible : Visibility.Collapsed, hasLast, Visibility.Visible, width - 32);
         (ZoneButton.IsChecked, WindowButton.IsChecked, PointerButton.IsChecked) = (!windowsOnly, windowsOnly, App.Settings.ShowPointer);
         bool film = session.Filming;
         (PhotoButton.IsChecked, VideoButton.IsChecked, VideoButton.IsEnabled) = (!film, film, !App.IsFilming);
+        SoundButton.Visibility = MicrophoneButton.Visibility = film ? Visibility.Visible : Visibility.Collapsed;
+        (SoundButton.IsChecked, MicrophoneButton.IsChecked) = (App.Settings.RecordSound, App.Settings.RecordMicrophone);
         foreach (var button in new[] { ZoneButton, WindowButton, VideoButton }) // rouge : réservé à la vidéo
             (button.Resources["Chosen"], button.Resources["OnChosen"]) = film ? (Mark.Red, Brushes.White) : (Resources["Chosen"], Resources["OnChosen"]);
+        if (before != (Hint.Visibility, SoundButton.Visibility)) UpdateLayout(); // sans cela, la mesure rend l'ancienne largeur
         Measure(new(double.PositiveInfinity, double.PositiveInfinity));
         Canvas.SetLeft(this, Math.Round((width - DesiredSize.Width) / 2));
         Canvas.SetTop(this, 24);

@@ -270,7 +270,10 @@ L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documen
 | Silences | Sans aucun son, le loopback ne livre aucun bloc (P-06) ; le trou reste en silence, selon l'horloge |
 | Dérive | Écart entre position audio et horloge mesuré en continu, corrigé par rééchantillonnage linéaire limité à 0,2 % ; recalage au-delà de 50 ms. Un micro de webcam dérive de 120 ms par heure sans correction (P-06) |
 | Mixage | 200 ms après le temps réel, pour attendre les blocs en retard |
-| Changement de périphérique | Erreur 0x88890004 : silence, nouvelle tentative toutes les 500 ms, message (REC-10). Débranchement vérifié par P-06 |
+| Conversion du son | Par Windows (`AUTOCONVERTPCM`), vers 48 kHz stéréo : un son 5.1 garde sa voie centrale |
+| Fin du son | Exactement celle de l'image ; l'arrêt attend les 200 ms du mixage |
+| Micro muet | Signalé dans la barre après 5 s sous −94 dB : micro coupé, ou casque posé sur sa base |
+| Changement de périphérique | Périphérique par défaut comparé toutes les 500 ms, rouvert s'il change. Erreur 0x88890004 : silence, nouvelle tentative toutes les 500 ms, message (REC-10). Débranchement vérifié par P-06 |
 | Webcam | `MediaCapture` et `MediaFrameReader` |
 | Clics et touches | Raw Input, actif seulement si l'option l'est |
 | Découpe | Source Reader vers Sink Writer avec réencodage, précis à l'image |
@@ -460,7 +463,7 @@ CROW/
 │  ├─ Crow.csproj         app.manifest, NativeMethods.txt
 │  ├─ App.xaml(.cs)
 │  ├─ Shell/  Trigger/  Capture/  Overlay/  Write/  Library/
-│  ├─ Record/             vidéo : `Recorder`, `Compositor`, `VideoFile`, `Mf`
+│  ├─ Record/             vidéo : `Recorder`, `Compositor`, `VideoFile`, `SoundSource`, `SoundTrack`, `Mf`
 │  └─ Resources/          Strings.resx, thèmes, icônes
 ├─ src/Crow.Relay/        relais administrateur, Native AOT
 └─ tests/Crow.Tests/

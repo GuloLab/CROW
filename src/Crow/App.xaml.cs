@@ -162,7 +162,7 @@ public partial class App : Application
     {
         if (recorder is not null || !await Wait(CaptureKind.Zone, FilmDelay)) return;
         var now = DateTime.Now;
-        recorder = new Recorder(target, Path.Combine(VideoFolder, ImageExporter.FileName(now) + ".mp4"), Settings.VideoFps, Settings.VideoQuality, Settings.ShowPointer);
+        recorder = new Recorder(target, Path.Combine(VideoFolder, ImageExporter.FileName(now) + ".mp4"), Settings.VideoFps, Settings.VideoQuality, Settings.ShowPointer, inputs: [.. Settings.RecordSound ? [new SoundInput(false)] : Array.Empty<SoundInput>(), .. Settings.RecordMicrophone ? [new SoundInput(true)] : Array.Empty<SoundInput>()]);
         tray!.Recording = true;
         var bar = RecordingBar.Show(recorder, target.Zone);
         try
@@ -171,7 +171,9 @@ public partial class App : Application
             double lost = 100.0 * video.Dropped / Math.Max(1, video.Frames + video.Dropped);
             Log.Info($"Vidéo de {video.Length.TotalSeconds:F1} s, {video.Frames} images, {video.Dropped} perdues, {(video.Hardware ? "carte graphique" : "processeur")}");
             string text = string.Format(Strings.VideoSavedText, Path.GetFileName(video.Path), RecordingBar.Clock(video.Length));
-            tray.Notify(Strings.VideoSavedTitle, lost > 1 ? text + " " + string.Format(Strings.VideoLostText, Math.Ceiling(lost)) : text, () => Reveal(video.Path));
+            if (lost > 1) text += " " + string.Format(Strings.VideoLostText, Math.Ceiling(lost));
+            if (video.SoundLost) text += " " + Strings.VideoSoundLostText;
+            tray.Notify(Strings.VideoSavedTitle, text, () => Reveal(video.Path));
         }
         catch (Exception) { tray.Notify(Strings.VideoFailedTitle, Strings.VideoFailedText); } // déjà dans le journal
         recorder = null;

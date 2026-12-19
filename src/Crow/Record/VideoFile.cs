@@ -20,13 +20,15 @@ sealed unsafe class VideoFile : IDisposable
     readonly IMFDXGIDeviceManager manager;
     readonly IMFSinkWriter writer;
     readonly VideoFrame[] frames;
+    readonly int sound = -1;
 
     /// <summary>L'encodeur de la carte graphique est utilisé.</summary>
     public bool Hardware { get; }
 
     /// <param name="width">Pair, comme la hauteur.</param>
     /// <param name="hardware">Chercher d'abord l'encodeur de la carte graphique.</param>
-    public VideoFile(string path, ID3D11Device device, int width, int height, int fps, VideoQuality quality, bool hardware)
+    /// <param name="withSound">Ajouter une piste AAC, 48 kHz stéréo.</param>
+    public VideoFile(string path, ID3D11Device device, int width, int height, int fps, VideoQuality quality, bool hardware, bool withSound = false)
     {
         (this.width, this.height, this.fps) = (width, height, fps);
         manager = MediaFactory.MFCreateDXGIDeviceManager();
@@ -43,6 +45,14 @@ sealed unsafe class VideoFile : IDisposable
             using var options = Mf.Attributes();
             options.Set(Mf.BFrames, 0u); // elles retardent la vidéo de deux images (P-05)
             writer.SetInputMediaType(stream, input, options);
+            if (withSound)
+            {
+                using var aac = SoundType(Mf.Aac, 24_000); // 192 kbit/s, le plus que propose l'encodeur de Windows
+                using var pcm = SoundType(Mf.Pcm, SoundTrack.Rate * 4);
+                pcm.Set(Mf.BlockSize, 4u);
+                sound = writer.AddStream(aac);
+                writer.SetInputMediaType(sound, pcm, null);
+            }
             writer.BeginWriting();
             Hardware = hardware && IsHardware();
             var description = new Texture2DDescription { Width = (uint)width, Height = (uint)height, MipLevels = 1, ArraySize = 1, Format = Format.NV12, SampleDescription = new(1, 0), BindFlags = BindFlags.RenderTarget | BindFlags.ShaderResource };
@@ -74,6 +84,18 @@ sealed unsafe class VideoFile : IDisposable
         t.Set(Mf.Matrix, 1u); // BT.709, dite dans le fichier : sans cela, les lecteurs devinent et les couleurs changent
         t.Set(Mf.Primaries, 2u);
         t.Set(Mf.Transfer, 5u);
+        return t;
+    }
+
+    static IMFMediaType SoundType(Guid format, uint bytesPerSecond)
+    {
+        var t = Mf.Type();
+        t.Set(Mf.Major, Mf.Audio);
+        t.Set(Mf.Sub, format);
+        t.Set(Mf.SampleBits, 16u);
+        t.Set(Mf.SampleRate, (uint)SoundTrack.Rate);
+        t.Set(Mf.Channels, 2u);
+        t.Set(Mf.BytesPerSecond, bytesPerSecond);
         return t;
     }
 
@@ -113,6 +135,24 @@ sealed unsafe class VideoFile : IDisposable
         writer.WriteSample(0, sample);
     }
 
+    /// <param name="mix">Gauche et droite alternées ; ce qui dépasse 1 est écrêté.</param>
+    /// <param name="from">Rang du premier échantillon dans la vidéo. Les blocs se suivent sans trou.</param>
+    public void WriteSound(ReadOnlySpan<float> mix, long from)
+    {
+        static long At(long rank) => rank * 10_000_000 / SoundTrack.Rate;
+        using var buffer = MediaFactory.MFCreateMemoryBuffer(mix.Length * 2);
+        buffer.Lock(out nint data, out _, out _);
+        var samples = new Span<short>((void*)data, mix.Length);
+        for (int i = 0; i < mix.Length; i++) samples[i] = (short)(Math.Clamp(mix[i], -1, 1) * short.MaxValue);
+        buffer.Unlock();
+        buffer.CurrentLength = mix.Length * 2;
+        using var sample = Mf.Sample();
+        sample.AddBuffer(buffer);
+        sample.SampleTime = At(from);
+        sample.SampleDuration = At(from + mix.Length / 2) - At(from);
+        writer.WriteSample(sound, sample);
+    }
+
     /// <summary>Attend la fin de l'encodage et ferme le fichier.</summary>
     public void Finish() => writer.Finalize();
 
@@ -128,35 +168,50 @@ sealed unsafe class VideoFile : IDisposable
     public static void Remux(string from, string to)
     {
         using (var reader = Mf.Reader(from))
-        using (var type = reader.GetNativeMediaType(SourceReaderIndex.FirstVideoStream, 0))
         using (var writer = Mf.Writer(to, fragmented: false, hardware: false, null))
         {
-            int stream = writer.AddStream(type);
-            writer.SetInputMediaType(stream, type, null);
+            int count = Streams(reader);
+            for (int s = 0; s < count; s++)
+            {
+                using var type = reader.GetNativeMediaType(s, 0);
+                writer.SetInputMediaType(writer.AddStream(type), type, null);
+            }
             writer.BeginWriting();
-            foreach (var sample in Samples(reader)) writer.WriteSample(stream, sample);
+            foreach (var (stream, sample) in Samples(reader, count)) writer.WriteSample(stream, sample);
             writer.Finalize();
         }
-        var (a, b) = (Length(from), Length(to));
-        if (a.Frames != b.Frames || Math.Abs(a.End - b.End) > 100_000) throw new IOException("Copie incomplète."); // 10 ms : les durées sont arrondies
+        if (!Measure(from).Zip(Measure(to)).All(p => p.First.Count == p.Second.Count && Math.Abs(p.First.End - p.Second.End) <= 100_000)) throw new IOException("Copie incomplète."); // 10 ms : les durées sont arrondies
     }
 
     /// <summary>Nombre d'images et fin de la dernière, en unités de 100 ns, sans décoder.</summary>
-    public static (int Frames, long End) Length(string path)
+    public static (int Frames, long End) Length(string path) => Measure(path)[0];
+
+    /// <summary>Par piste, l'image puis le son s'il y en a : nombre d'échantillons codés et fin du dernier.</summary>
+    internal static (int Count, long End)[] Measure(string path)
     {
         using var reader = Mf.Reader(path);
-        var (count, end) = (0, 0L);
-        foreach (var sample in Samples(reader)) { count++; end = Math.Max(end, sample.SampleTime + sample.SampleDuration); }
-        return (count, end);
+        var all = new (int Count, long End)[Streams(reader)];
+        foreach (var (stream, sample) in Samples(reader, all.Length)) all[stream] = (all[stream].Count + 1, Math.Max(all[stream].End, sample.SampleTime + sample.SampleDuration));
+        using (var first = reader.GetNativeMediaType(0, 0))
+            if (first.GetGUID(Mf.Major) != Mf.Video) Array.Reverse(all); // Windows numérote parfois le son d'abord
+        return all;
     }
 
-    static IEnumerable<IMFSample> Samples(IMFSourceReader reader)
+    static int Streams(IMFSourceReader reader)
     {
-        while (true)
+        for (int s = 0; ; s++)
+            try { reader.GetNativeMediaType(s, 0).Dispose(); reader.SetStreamSelection(s, true); }
+            catch (SharpGenException) { return s; } // pas d'autre piste
+    }
+
+    /// <summary>Toutes les pistes, dans l'ordre du fichier.</summary>
+    static IEnumerable<(int Stream, IMFSample Sample)> Samples(IMFSourceReader reader, int streams)
+    {
+        for (int ended = 0; ended < streams;)
         {
-            using var sample = reader.ReadSample(SourceReaderIndex.FirstVideoStream, SourceReaderControlFlag.None, out _, out var flags, out _);
-            if (sample is not null) yield return sample;
-            if (flags.HasFlag(SourceReaderFlag.EndOfStream)) yield break;
+            using var sample = reader.ReadSample(SourceReaderIndex.AnyStream, SourceReaderControlFlag.None, out int stream, out var flags, out _);
+            if (sample is not null) yield return (stream, sample);
+            if (flags.HasFlag(SourceReaderFlag.EndOfStream)) ended++;
         }
     }
 }

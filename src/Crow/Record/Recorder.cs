@@ -20,13 +20,14 @@ public readonly record struct RecordTarget(PixelRect Zone, nint Window = 0);
 
 /// <param name="Dropped">Images perdues, l'encodeur étant en retard ; la précédente est alors prolongée.</param>
 /// <param name="Ordinary">Faux si la copie finale a échoué : la vidéo est lisible, mais sa durée est mal annoncée.</param>
-public sealed record Recording(string Path, TimeSpan Length, long Frames, long Dropped, bool Hardware, bool Ordinary);
+/// <param name="SoundLost">Un son demandé manquait à la fin : jamais trouvé, ou débranché sans être remplacé.</param>
+public sealed record Recording(string Path, TimeSpan Length, long Frames, long Dropped, bool Hardware, bool Ordinary, bool SoundLost);
 
 /// <summary>Filme une zone, un écran ou une fenêtre dans un MP4, à cadence constante (ARCH § 7).</summary>
 sealed class Recorder
 {
     const int MaxSide = 4096, MaxArea = 4096 * 2304, MinWidth = 160, MinHeight = 96; // limites des encodeurs H.264
-    static readonly TimeSpan FirstImages = TimeSpan.FromSeconds(1);
+    static readonly TimeSpan FirstImages = TimeSpan.FromSeconds(1), SoundDelay = TimeSpan.FromMilliseconds(200); // le son est mixé après coup, pour attendre les blocs en retard
     readonly Lock gate = new(); // entre l'arrivée des images et leur dessin
     readonly ManualResetEventSlim stop = new();
     readonly TaskCompletionSource<Recording> done = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -35,14 +36,18 @@ sealed class Recorder
     readonly int fps;
     readonly VideoQuality quality;
     readonly bool pointer, hardware;
+    readonly SoundInput[] inputs;
+    readonly float[] mix = new float[SoundTrack.Rate / 10 * 2];
+    SoundSource[] sounds = [];
     List<Display> displays = []; // ceux que touche la zone
-    long started;
+    long started, heard; // heure de la première image ; échantillons de son écrits
 
     /// <param name="path">Fichier .mp4 final. Pendant l'enregistrement, la vidéo est à côté, en .part.mp4.</param>
     /// <param name="hardware">Chercher d'abord l'encodeur de la carte graphique.</param>
-    public Recorder(RecordTarget target, string path, int fps, VideoQuality quality, bool pointer, bool hardware = true)
+    /// <param name="inputs">Sons à mélanger sur une seule piste ; vide pour une vidéo muette.</param>
+    public Recorder(RecordTarget target, string path, int fps, VideoQuality quality, bool pointer, bool hardware = true, params SoundInput[] inputs)
     {
-        (this.target, this.path, this.fps, this.quality, this.pointer, this.hardware) = (target, path, fps, quality, pointer, hardware);
+        (this.target, this.path, this.fps, this.quality, this.pointer, this.hardware, this.inputs) = (target, path, fps, quality, pointer, hardware, inputs);
         new Thread(Run) { Name = "Vidéo", IsBackground = true, Priority = ThreadPriority.AboveNormal }.Start();
     }
 
@@ -51,6 +56,12 @@ sealed class Recorder
 
     /// <summary>Encodeur de la carte graphique ; null tant que le fichier n'est pas ouvert.</summary>
     public bool? Hardware { get; private set; }
+
+    /// <summary>Le son de l'ordinateur, ou le micro, est demandé mais introuvable en ce moment.</summary>
+    public bool IsMissing(bool microphone) => Volatile.Read(ref sounds).Any(s => s.Microphone == microphone && s.Missing);
+
+    /// <summary>Le micro est ouvert mais n'entend rien. Le silence de l'ordinateur, lui, est normal.</summary>
+    public bool IsMicrophoneMute => Volatile.Read(ref sounds).Any(s => s.Microphone && s.Mute);
 
     /// <summary>Vidéo finie : arrêt demandé, fenêtre fermée ou écran débranché. En échec si rien n'a pu être filmé.</summary>
     public Task<Recording> Done => done.Task;
@@ -66,7 +77,7 @@ sealed class Recorder
         {
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
             var (frames, dropped, hard) = Film(part);
-            done.SetResult(new(path, TimeSpan.FromSeconds((double)(frames + dropped) / fps), frames, dropped, hard, Settle(part)));
+            done.SetResult(new(path, TimeSpan.FromSeconds((double)(frames + dropped) / fps), frames, dropped, hard, Settle(part), sounds.Any(s => s.Missing)));
         }
         catch (Exception e)
         {
@@ -97,6 +108,8 @@ sealed class Recorder
         using var w = winrt;
         List<Source> sources = [];
         VideoFile? file = null;
+        // D'abord : un micro met parfois une demi-seconde à s'ouvrir.
+        Volatile.Write(ref sounds, [.. inputs.Select(i => new SoundSource(i, () => (long)(Volatile.Read(ref started) * (1e7 / Stopwatch.Frequency))))]);
         try
         {
             foreach (var (item, place, look) in Items()) sources.Add(new(this, device, winrt, item, place, look));
@@ -108,17 +121,19 @@ sealed class Recorder
             using var clock = new FrameClock(fps);
 
             var patience = Stopwatch.StartNew();
-            while (!sources.TrueForAll(s => s.HasImage) && patience.Elapsed < FirstImages && !stop.IsSet) Thread.Sleep(2);
+            while (!(sources.TrueForAll(s => s.HasImage) && Array.TrueForAll(sounds, s => s.Ready)) && patience.Elapsed < FirstImages && !stop.IsSet) Thread.Sleep(2);
 
             Volatile.Write(ref started, Stopwatch.GetTimestamp());
             var (frames, dropped) = (0L, 0L);
             try
             {
-                for (long n = 0; ; n++)
+                long n = 0;
+                for (; ; n++)
                 {
                     clock.Wait(Elapsed, n);
                     if (n > 0 && (stop.IsSet || IsGone(n))) break;
                     if (target.Window != 0 && n % fps == 0) sources[0].Look = LookOf(target.Window);
+                    WriteSound(file, (long)((Elapsed - SoundDelay).TotalSeconds * SoundTrack.Rate));
                     if (file.Next() is not { } frame) { dropped++; continue; }
                     lock (gate)
                     {
@@ -127,6 +142,12 @@ sealed class Recorder
                     }
                     file.Write(frame, n);
                     frames++;
+                }
+                long end = n * SoundTrack.Rate / fps; // le son finit avec l'image
+                while (sounds.Length > 0 && heard < end)
+                {
+                    WriteSound(file, Math.Min(end, (long)((Elapsed - SoundDelay).TotalSeconds * SoundTrack.Rate)));
+                    Thread.Sleep(5);
                 }
             }
             catch (Exception e) when (frames > 0) { Log.Error("Vidéo interrompue, gardée jusque-là", e); } // carte graphique réinitialisée, disque plein
@@ -137,18 +158,31 @@ sealed class Recorder
         }
         finally
         {
+            foreach (var s in sounds) s.Dispose();
             foreach (var s in sources) s.Dispose();
             file?.Dispose();
             device.ImmediateContext.Flush();
         }
     }
 
+    void WriteSound(VideoFile file, long until)
+    {
+        while (sounds.Length > 0 && heard < until)
+        {
+            var block = mix.AsSpan(0, (int)Math.Min(mix.Length / 2, until - heard) * 2);
+            block.Clear();
+            foreach (var s in sounds) s.Track.MixInto(block, heard);
+            file.WriteSound(block, heard);
+            heard += block.Length / 2;
+        }
+    }
+
     VideoFile Open(string part, ID3D11Device device, int width, int height)
     {
         if (hardware)
-            try { return new(part, device, width, height, fps, quality, hardware: true); }
+            try { return new(part, device, width, height, fps, quality, hardware: true, inputs.Length > 0); }
             catch (Exception e) { Log.Error("Encodeur de la carte graphique, repli logiciel", e); }
-        return new(part, device, width, height, fps, quality, hardware: false);
+        return new(part, device, width, height, fps, quality, hardware: false, inputs.Length > 0);
     }
 
     /// <param name="Hdr">Images en HDR, à convertir.</param>

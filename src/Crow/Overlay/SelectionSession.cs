@@ -130,6 +130,16 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selec
                 hint = App.Settings.ShowPointer && pointer is null ? Strings.PointerNone : "";
                 Refresh();
                 return true;
+            case Key.S when Filming:
+                App.Update(App.Settings with { RecordSound = !App.Settings.RecordSound });
+                hint = "";
+                Refresh();
+                return true;
+            case Key.C when Filming:
+                App.Update(App.Settings with { RecordMicrophone = !App.Settings.RecordMicrophone });
+                hint = App.Settings.RecordMicrophone && !SoundSource.HasMicrophone ? Strings.MicrophoneNone : "";
+                Refresh();
+                return true;
             case Key.M: App.Update(App.Settings with { ShowMagnifier = !App.Settings.ShowMagnifier }); Refresh(); return true;
             case Key.Left: cursor.Move(-step, 0); break;
             case Key.Right: cursor.Move(step, 0); break;

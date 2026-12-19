@@ -29,8 +29,7 @@ sealed class RecordingBar : Window
         Background = Brushes.Transparent;
         Foreground = Mark.Plume; // couleurs de la charte quel que soit le thème, comme le sélecteur
         // Que des icônes et la durée : les mots sont dans les infobulles.
-        var software = new Path { Data = Geometry.Parse("M8 2L15 14H1ZM8 6.5V10M8 11.8V12.2"), Stroke = Mark.Amber, StrokeThickness = 1.5, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 0, 0, 0), Visibility = Visibility.Collapsed, ToolTip = Tip(Strings.RecordingSoftwareTip) };
-        AutomationProperties.SetName(software, Strings.RecordingSoftwareTip);
+        var warning = new Path { Data = Geometry.Parse("M8 2L15 14H1ZM8 6.5V10M8 11.8V12.2"), Stroke = Mark.Amber, StrokeThickness = 1.5, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 0, 0, 0), Visibility = Visibility.Collapsed, ToolTip = Tip("") };
         var stop = new Border
         {
             Background = Mark.Red, CornerRadius = new(5), Padding = new(14, 10, 14, 10), Margin = new(14, 0, 0, 0), Cursor = Cursors.Hand, ToolTip = Tip(Strings.RecordingStop),
@@ -42,12 +41,15 @@ sealed class RecordingBar : Window
         Content = new Border
         {
             Background = Mark.Ink, BorderBrush = Mark.Edge, BorderThickness = new(1), CornerRadius = new(8), Padding = new(14, 6, 6, 6), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { new Ellipse { Width = 12, Height = 12, Fill = new SolidColorBrush(Color.FromRgb(0xE5, 0x38, 0x3B)), VerticalAlignment = VerticalAlignment.Center }, time, software, stop } },
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { new Ellipse { Width = 12, Height = 12, Fill = new SolidColorBrush(Color.FromRgb(0xE5, 0x38, 0x3B)), VerticalAlignment = VerticalAlignment.Center }, time, warning, stop } },
         };
         MouseLeftButtonDown += (_, _) => DragMove();
         timer.Tick += (_, _) =>
         {
-            software.Visibility = recorder.Hardware == false ? Visibility.Visible : Visibility.Collapsed;
+            string problems = string.Join("\n", new[] { recorder.IsMissing(microphone: true) ? Strings.RecordingMicrophoneTip : recorder.IsMicrophoneMute ? Strings.RecordingMuteTip : null, recorder.IsMissing(microphone: false) ? Strings.RecordingSoundTip : null, recorder.Hardware == false ? Strings.RecordingSoftwareTip : null }.OfType<string>());
+            warning.Visibility = problems == "" ? Visibility.Collapsed : Visibility.Visible;
+            ((ToolTip)warning.ToolTip).Content = problems;
+            AutomationProperties.SetName(warning, problems);
             if (recorder.IsStopping)
             {
                 (time.Text, stop.Visibility) = ("…", Visibility.Collapsed);

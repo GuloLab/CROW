@@ -50,8 +50,10 @@
                         <Label x:Name="QualityLabel" Grid.Row="1" Content="{x:Static r:Strings.SettingsVideoQuality}" Target="{Binding ElementName=QualityBox}" VerticalAlignment="Center" Padding="0" Margin="0,8,16,0" />
                         <ComboBox x:Name="QualityBox" Grid.Row="1" Grid.Column="1" AutomationProperties.LabeledBy="{Binding ElementName=QualityLabel}" Margin="0,8,0,0" SelectionChanged="OnVideo" />
                     </Grid>
+                    <CheckBox x:Name="SoundBox" Content="{x:Static r:Strings.SettingsSound}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnSound" />
+                    <CheckBox x:Name="MicrophoneBox" Content="{x:Static r:Strings.SettingsMicrophone}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnSound" />
+                    <TextBlock Text="{x:Static r:Strings.SettingsSoundHint}" TextWrapping="Wrap" Margin="0,8,0,0" />
                     <TextBlock x:Name="VideoFolderText" TextWrapping="Wrap" Margin="0,24,0,0" />
-                    <TextBlock Text="{x:Static r:Strings.SettingsVideoNoSound}" TextWrapping="Wrap" Margin="0,8,0,0" />
                 </StackPanel>
             </TabItem>
             <TabItem x:Name="HotkeysTab" Header="{x:Static r:Strings.SettingsHotkeys}">

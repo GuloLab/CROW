@@ -53,6 +53,12 @@ public sealed record Settings
     public int VideoFps { get; init; } = 60;
     public VideoQuality VideoQuality { get; init; } = VideoQuality.Normal;
 
+    /// <summary>Son de l'ordinateur dans la vidéo ; la touche S du sélecteur change ce choix.</summary>
+    public bool RecordSound { get; init; } = true;
+
+    /// <summary>Micro dans la vidéo : jamais sans que l'utilisateur l'ait demandé. Touche C du sélecteur.</summary>
+    public bool RecordMicrophone { get; init; }
+
     /// <summary>De 1 à 100.</summary>
     public int JpegQuality { get; init; } = 90;
 

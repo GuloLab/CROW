@@ -329,5 +329,16 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="VideoNormal" xml:space="preserve"><value>Normale</value></data>
   <data name="VideoHigh" xml:space="preserve"><value>Haute : gros fichiers</value></data>
   <data name="SettingsVideoFolder" xml:space="preserve"><value>Les vidéos sont rangées dans {0}.</value></data>
-  <data name="SettingsVideoNoSound" xml:space="preserve"><value>Le son n'est pas encore enregistré.</value></data>
+  <data name="Sound" xml:space="preserve"><value>Son de l'ordinateur</value></data>
+  <data name="SoundTip" xml:space="preserve"><value>Enregistrer dans la vidéo ce que l'ordinateur fait entendre</value></data>
+  <data name="Microphone" xml:space="preserve"><value>Micro</value></data>
+  <data name="MicrophoneTip" xml:space="preserve"><value>Enregistrer votre voix dans la vidéo</value></data>
+  <data name="MicrophoneNone" xml:space="preserve"><value>Choix gardé, mais aucun micro n'est branché.</value></data>
+  <data name="RecordingSoundTip" xml:space="preserve"><value>Son de l'ordinateur introuvable : la vidéo continue sans lui, et il reviendra dès que possible.</value></data>
+  <data name="RecordingMicrophoneTip" xml:space="preserve"><value>Micro introuvable, ou refusé par Windows : la vidéo continue sans lui, et il reviendra dès que possible.</value></data>
+  <data name="VideoSoundLostText" xml:space="preserve"><value>Une partie du son manque : un micro ou une sortie audio était introuvable.</value></data>
+  <data name="SettingsSound" xml:space="preserve"><value>Enregistrer le son de l'ordinateur</value></data>
+  <data name="SettingsMicrophone" xml:space="preserve"><value>Enregistrer le micro</value></data>
+  <data name="SettingsSoundHint" xml:space="preserve"><value>CROW prend le micro et la sortie audio choisis par défaut dans Windows, et suit le changement si vous en choisissez d'autres en cours de vidéo.</value></data>
+  <data name="RecordingMuteTip" xml:space="preserve"><value>Le micro n'entend rien depuis cinq secondes. Vérifiez qu'il n'est pas coupé, ou choisissez-en un autre dans Windows.</value></data>
 </root>

@@ -597,7 +597,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 
 Ordre : E-201 → E-202 → E-203 → E-204 ; E-205 et E-206 ensuite, parallélisables.
 
-À lever d'abord, d'après M0 : son du micro relu dans la vidéo et changement de périphérique par défaut (E-202). La recopie du MP4 fragmenté est faite (T-201). L'encodeur Intel reste à essayer, sur un autre ordinateur.
+La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-203), réserves de M0, sont levés. L'encodeur Intel reste à essayer, sur un autre ordinateur.
 
 ### [x] T-201 — E-201 : moteur d'enregistrement
 - **Objectif** : filmer une zone, un écran ou une fenêtre dans un MP4 à cadence constante, sans le son.
@@ -607,7 +607,7 @@ Ordre : E-201 → E-202 → E-203 → E-204 ; E-205 et E-206 ensuite, paralléli
 - **Vérification** : numéro et couleurs de chaque image relus dans le fichier, avec les deux encodeurs ; vidéo comparée à une image fixe du même instant ; durée et images perdues sur les vrais écrans.
 - **Résultat** : 30,02 s filmées, 30,03 s dans le fichier, 1 802 images, aucune perdue en 3440 × 1440 à 60 images/s ; processeur 0,2 % avec NVIDIA, 2,1 % en logiciel. Sur deux essais, une image de la vidéo a entre 97,8 et 100 % de ses pixels à moins de 5 niveaux sur 255 de l'image fixe, écran HDR, zone à cheval et fenêtre compris ; l'écran n'était pas figé entre les deux prises. Fin de la vidéo en 0,1 à 0,4 s, copie comprise.
 - **Écarts** : CROW convertit lui-même les couleurs en BT.709 : laissée à Windows, la conversion change de norme avec la taille de l'image, et les petites zones sortaient fausses. Windows ne signale pas la fermeture d'une fenêtre filmée : CROW le vérifie à chaque image.
-- **Reste à faire** : dix minutes en continu sur l'application (NFR-03) ; mémoire au repos après une vidéo : elle ne fuit pas, mais se stabilise vers 370 Mo après cinq vidéos dans le programme d'essai, au-dessus de la cible de 150 Mo ; coupure en cours de vidéo (carte graphique réinitialisée, disque plein, écran débranché), codée mais pas essayée ; encodeurs Intel et AMD.
+- **Reste à faire** : mémoire au repos après une vidéo : elle ne fuit pas, mais se stabilise vers 370 Mo après cinq vidéos dans le programme d'essai, au-dessus de la cible de 150 Mo ; coupure en cours de vidéo (carte graphique réinitialisée, disque plein, écran débranché), codée mais pas essayée ; encodeurs Intel et AMD.
 
 ### [ ] T-202 — E-201 : filmer depuis le sélecteur
 - **Objectif** : choisir, démarrer et arrêter une vidéo.
@@ -617,6 +617,16 @@ Ordre : E-201 → E-202 → E-203 → E-204 ; E-205 et E-206 ensuite, paralléli
 - **Résultat** : parcours complet essayé sur un bureau caché : renoncer, filmer 2 s et arrêter, dossier interdit ([image](maquettes/15-video-realisee.png)). Un clic sur une fenêtre la fait suivre ; une zone tracée reste en place. Les vidéos vont dans `Vidéos\CROW`.
 - **Écarts** : le compte à rebours et une première barre, prévus en E-203, sont faits ici : sans eux, rien n'indiquerait le départ ni l'arrêt.
 - **Reste à faire** : essai à l'écran ; un démarrage plus rapide, environ 0,8 s après le compte à rebours ; en E-203, la pause, le cadre de la zone filmée, le choix des sources et la vidéo depuis la fenêtre de CROW.
+
+### [ ] T-203 — E-202 : son de l'ordinateur et du micro
+- **Objectif** : entendre dans la vidéo ce que fait l'ordinateur, la voix, les deux ou rien.
+- **Exigences** : REC-02, REC-04, REC-10, NFR-03, NFR-04.
+- **Fichiers** : `src/Crow/Record/SoundSource.cs`, `SoundTrack.cs`, `Recorder.cs`, `VideoFile.cs`, `SoundTests.cs`, `LiveSoundTests.cs`.
+- **Étapes** : capture par WASAPI ; placement d'après l'heure de chaque bloc ; mixage sur une piste AAC ; recopie des deux pistes ; choix dans le sélecteur (`S`, `C`) et les réglages ; périphérique absent, débranché, remplacé ou muet.
+- **Vérification** : horloges fausses fabriquées ; bips joués dans une sortie audio inutilisée, à des heures connues, relus dans le fichier ; bruit du micro comparé à une seconde écoute.
+- **Résultat** : dix minutes en 3440 × 1440 à 60 images/s, son compris : 36 302 images, aucune perdue ; processeur 0,3 %, mémoire 317 Mo ; bips à 0,1 ms de leur place du début à la fin ; vidéo finie en 6 s, copie comprise. Le son du micro BRIO relu dans la vidéo est identique à une écoute faite en parallèle, sans décalage. Périphérique introuvable : silence, vidéo de la bonne durée et message. Le micro est désactivé au départ ([image](maquettes/16-son-realise.png)).
+- **Écarts** : le choix des sources, prévu en E-203, est fait ici.
+- **Reste à faire** : essai à l'écran ; changement de périphérique par défaut en cours de vidéo, non essayé pour ne pas toucher aux réglages de Windows ; choix d'un micro précis, à décider.
 
 ## M3 — Overlay et capture complète
 
