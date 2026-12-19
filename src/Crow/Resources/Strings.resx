@@ -137,6 +137,17 @@ Les copies faites ailleurs ne changent pas : presse-papiers, fichiers enregistr�
   <data name="BlackCenterText" xml:space="preserve"><value>Le centre de l'image est noir : le contenu est probablement protégé, comme une vidéo en ligne. L'image est tout de même copiée.</value></data>
   <data name="SettingsCopy" xml:space="preserve"><value>_Copier l'image dès la capture</value></data>
   <data name="EditorTitle" xml:space="preserve"><value>Éditeur de CROW</value></data>
+  <data name="GroupImage" xml:space="preserve"><value>Image</value></data>
+  <data name="GroupTools" xml:space="preserve"><value>Outils</value></data>
+  <data name="GroupShapes" xml:space="preserve"><value>Formes</value></data>
+  <data name="GroupStyle" xml:space="preserve"><value>Style</value></data>
+  <data name="GroupCrop" xml:space="preserve"><value>Recadrage</value></data>
+  <data name="GroupColors" xml:space="preserve"><value>Couleurs</value></data>
+  <data name="GroupArrange" xml:space="preserve"><value>Organiser</value></data>
+  <data name="ZoomIn" xml:space="preserve"><value>Agrandir</value></data>
+  <data name="ZoomOut" xml:space="preserve"><value>Réduire</value></data>
+  <data name="ZoomLevel" xml:space="preserve"><value>Zoom</value></data>
+  <data name="PointerAt" xml:space="preserve"><value>{0}, {1} px</value></data>
   <data name="EditorSurface" xml:space="preserve"><value>Image à annoter</value></data>
   <data name="EditorCopy" xml:space="preserve"><value>Copier</value></data>
   <data name="EditorSelected" xml:space="preserve"><value>{0}, {1} sur {2}</value></data>

@@ -75,7 +75,7 @@ public sealed record Palette(bool Dark, Color Background, Color Surface, Color T
 
         Set(Background, "ApplicationBackgroundBrush", "WindowBackground", "SolidBackgroundFillColorBaseBrush");
         Set(Surface, "ContextMenuBackground", "SolidBackgroundFillColorQuarternaryBrush", "ComboBoxDropDownBackground", "TabViewItemHeaderBackgroundSelected");
-        Set(Accent == Amber && !Dark ? DeepAmber : Accent, MarkKey); // l'ambre ne se voit pas sur du blanc
+        Set(Accent == Amber && !Dark ? DeepAmber : Accent, MarkKey, "SliderThumbBackground", "SliderThumbBackgroundPointerOver"); // l'ambre ne se voit pas sur du blanc
         Set(Text, "TextFillColorPrimaryBrush", "WindowForeground", "ContextMenuForeground", "ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed",
             "LabelForeground", "ComboBoxForeground", "ComboBoxForegroundFocused", "ComboBoxForegroundPointerOver", "ComboBoxForegroundPressed", "ComboBoxForegroundFocusedPressed", "ComboBoxItemForegroundSelected", "TabViewForeground", "TabViewItemForegroundSelected");
         Set(Accent, "AccentFillColorDefaultBrush", "AccentButtonBackground", "AccentFillColorSelectedTextBackgroundBrush", "ComboBoxItemPillFillBrush",

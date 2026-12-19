@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -34,9 +35,12 @@ sealed partial class EditorWindow : Window
     EditorSession session;
     AutoSave autoSave;
     readonly string[] toolNames;
+    readonly RadioButton[] tools; // ordre de Tool
+    readonly ToolGroup[] groups;
     static int lastFilter = 1; // PNG ou JPG, comme la dernière fois
     CrowDocument? reported; // document dont parle le message en bas
     Point? dragFrom;
+    bool sliding; // le curseur de zoom suit l'image
     bool showing; // l'interface suit le document : ses propres changements ne sont pas des choix de l'utilisateur
 
     string? wanted; // dernière capture demandée dans l'historique
@@ -53,12 +57,14 @@ sealed partial class EditorWindow : Window
         SizeToImage();
 
         toolNames = [Strings.ToolSelect, Strings.ToolArrow, Strings.ToolLine, Strings.ToolRectangle, Strings.ToolEllipse, Strings.ToolText, Strings.ToolStep, Strings.ToolPen, Strings.ToolHighlighter, Strings.ToolRedact, Strings.ToolEffect, Strings.ToolCrop]; // ordre de Tool
-        foreach (var (i, button) in Tools.Children.Cast<RadioButton>().Index())
+        tools = [SelectTool, ArrowTool, LineTool, RectangleTool, EllipseTool, TextTool, StepTool, PenTool, HighlighterTool, RedactTool, EffectTool, CropTool];
+        groups = [ImageGroup, ToolsGroup, ShapesGroup, StyleGroup, ColorsGroup, ArrangeGroup];
+        foreach (var (i, button) in tools.Index())
         {
             Describe(button, toolNames[i], (string)button.Tag);
             button.Click += (_, _) => Do(() => session.Tool = (Tool)i);
         }
-        Tools.Children.Cast<RadioButton>().First().ToolTip += "\n" + Strings.EditorKeys;
+        SelectTool.ToolTip += "\n" + Strings.EditorKeys;
         AutomationProperties.SetHelpText(Canvas, Strings.EditorKeys);
         foreach (var (name, color) in Choices)
         {
@@ -75,6 +81,9 @@ sealed partial class EditorWindow : Window
         Describe(DuplicateButton, Strings.EditorDuplicate, "Ctrl+D");
         Describe(SaveButton, Strings.EditorSave, "Ctrl+S");
         Describe(DeleteButton, Strings.EditorDelete, Strings.KeyDelete);
+        Describe(ZoomInButton, Strings.ZoomIn, "Ctrl++");
+        Describe(ZoomOutButton, Strings.ZoomOut, "Ctrl+-");
+        (ZoomSlider.Minimum, ZoomSlider.Maximum) = (Math.Log2(EditorCanvas.MinZoom), Math.Log2(EditorCanvas.MaxZoom)); // un même écart double toujours la taille
 
         Canvas.MouseLeftButtonDown += (_, e) =>
         {
@@ -85,10 +94,12 @@ sealed partial class EditorWindow : Window
             if (session.Typing is null) Canvas.Focus();
             e.Handled = true; // sans quoi la fenêtre reprendrait le clavier à la zone de saisie
         };
-        Canvas.MouseMove += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed) { session.MoveTo(At(e), Shift, Passed(e)); Refresh(); } else ShowCursor(At(e)); };
+        Canvas.MouseMove += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed) { session.MoveTo(At(e), Shift, Passed(e)); Refresh(); } else ShowCursor(At(e)); ShowPointer(At(e)); };
+        Canvas.MouseLeave += (_, _) => PointerPanel.Opacity = 0;
         Canvas.MouseLeftButtonUp += (_, _) => Canvas.ReleaseMouseCapture();
         Canvas.LostMouseCapture += (_, _) => { session.Release(); Refresh(); }; // aussi quand une autre fenêtre prend la souris
-        Canvas.ViewChanged += () => { ActualButton.Content = Canvas.Zoom.ToString("P0"); ShowTextEditor(); };
+        Canvas.ViewChanged += () => { ActualButton.Content = Canvas.Zoom.ToString("P0"); sliding = true; ZoomSlider.Value = Math.Log2(Canvas.Zoom); sliding = false; ShowTextEditor(); };
+        SizeChanged += (_, _) => PointerPanel.Visibility = SelectionPanel.Visibility = ZoomSlider.Visibility = ActualWidth < 1000 ? Visibility.Collapsed : Visibility.Visible; // la place va aux messages
         Captures.Opened += Open;
         Captures.Reported += text => Say(session.Document, text);
         ShowHistory(App.Settings.ShowHistory);
@@ -180,8 +191,8 @@ sealed partial class EditorWindow : Window
     {
         var display = Displays.UnderPointer();
         double width = display.Bounds.Width / display.Scale * 0.9, height = display.Bounds.Height / display.Scale * 0.85;
-        Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 1620), width);
-        Height = Math.Min(Math.Max(source.PixelHeight / display.Scale + (App.Settings.ShowHistory ? 360 : 180), 480), height);
+        Width = Math.Min(Math.Max(source.PixelWidth / display.Scale + 48, 1100), width);
+        Height = Math.Min(Math.Max(source.PixelHeight / display.Scale + (App.Settings.ShowHistory ? 460 : 280), 560), height);
     }
 
     void Refresh()
@@ -189,23 +200,28 @@ sealed partial class EditorWindow : Window
         Canvas.Show(session.Shown, source, session.Handles, session.Frame);
         var size = session.Frame ?? session.Document.Crop;
         SizeText.Text = string.Format(Strings.SelectorSize, size.Width, size.Height);
+        var box = session.Selected is { } chosen ? DocumentRenderer.Outline(chosen).Bounds : Rect.Empty;
+        SelectionText.Text = box.IsEmpty ? "" : string.Format(Strings.SelectorSize, Math.Round(box.Width), Math.Round(box.Height));
+        SelectionPanel.Opacity = box.IsEmpty ? 0 : 1; // garde sa place
         ShowTextEditor();
         if (session.Document != reported || (session.Frame is { } pending && pending != session.Document.Crop)) Message.Text = "";
         autoSave.Changed();
         PurgeButton.IsEnabled = session.Document.Crop != session.Document.Whole || session.Document.Items.Exists(a => a is Redaction);
         showing = true;
-        ((RadioButton)Tools.Children[(int)session.Tool]).IsChecked = true;
+        foreach (var (i, tool) in tools.Index()) tool.IsChecked = i == (int)session.Tool;
         foreach (RadioButton swatch in Swatches.Children) swatch.IsChecked = (Color)swatch.Tag == session.Style.Color;
         // Réglages de l'annotation choisie, sinon de l'outil.
         var kind = session.Selected switch { null => session.Tool, TextNote => Tool.Text, Step => Tool.Step, Stroke => Tool.Pen, Redaction => Tool.Redact, Crow.Write.Effect => Tool.Effect, _ => Tool.Rectangle };
         bool text = kind == Tool.Text, effect = kind == Tool.Effect, crop = kind == Tool.Crop, pointer = session.Selected is Pointer;
+        StyleGroup.Header = text ? Strings.ToolText : effect ? Strings.EditorEffect : crop ? Strings.GroupCrop : Strings.GroupStyle;
         CropApplyButton.Visibility = CropResetButton.Visibility = Shown(crop);
         CropResetButton.IsEnabled = session.Frame != session.Document.Whole;
         FontBox.Visibility = TextSizeBox.Visibility = Shown(text);
         EffectBox.Visibility = StrengthBox.Visibility = EffectNote.Visibility = Shown(effect);
         ThicknessBox.Visibility = Shown(!pointer && kind is not (Tool.Text or Tool.Step or Tool.Redact or Tool.Effect or Tool.Crop));
         FillBox.Visibility = Shown(!pointer && kind is not (Tool.Step or Tool.Pen or Tool.Highlighter or Tool.Redact or Tool.Effect or Tool.Crop));
-        Swatches.Visibility = effect || crop || pointer ? Visibility.Hidden : Visibility.Visible; // garde sa place
+        Swatches.IsEnabled = !(effect || crop || pointer);
+        Swatches.Opacity = Swatches.IsEnabled ? 1 : 0.3;
         Offer(ThicknessBox, Thicknesses, session.Style.Thickness);
         if (text)
         {
@@ -252,11 +268,17 @@ sealed partial class EditorWindow : Window
 
     void OnTyped(object sender, TextChangedEventArgs e) { if (TextEditor.IsVisible) { session.SetText(TextEditor.Text); autoSave.Changed(); } }
 
+    void ShowPointer(Point at)
+    {
+        PointerPanel.Opacity = 1;
+        PointerText.Text = string.Format(Strings.PointerAt, Math.Floor(at.X - session.Shown.Crop.X), Math.Floor(at.Y - session.Shown.Crop.Y));
+    }
+
     void ShowCursor(Point at) =>
         Canvas.Cursor = session.HandleAt(at, Reach) >= 0 ? Cursors.Hand : session.FrameMoves(at) ? Cursors.SizeAll : session.Selected?.Touches(at, Reach) == true ? Cursors.SizeAll : session.Tool == Tool.Text ? Cursors.IBeam : session.Tool != Tool.Select ? Cursors.Cross : session.Document.Hit(at, Reach) is not null ? Cursors.SizeAll : Cursors.Arrow;
 
     void OnStyle(object sender, SelectionChangedEventArgs e) { if (!showing) ApplyStyle(); }
-    void OnDropDownClosed(object? sender, EventArgs e) => FocusWork();
+    void OnDropDownClosed(object? sender, EventArgs e) { if (!StyleGroup.IsOpen) FocusWork(); } // d'autres réglages suivent peut-être
     void FocusWork() { if (session.Typing is null) Canvas.Focus(); else TextEditor.Focus(); }
 
     void OnLook(object sender, SelectionChangedEventArgs e)
@@ -290,7 +312,13 @@ sealed partial class EditorWindow : Window
         Refresh();
     }
 
-    void Do(Action action) { action(); Refresh(); FocusWork(); }
+    void Do(Action action)
+    {
+        foreach (var group in groups) group.IsOpen = false;
+        action();
+        Refresh();
+        FocusWork();
+    }
     void OnUndo(object sender, RoutedEventArgs e) => Do(session.Undo);
     void OnRedo(object sender, RoutedEventArgs e) => Do(session.Redo);
     void OnDuplicate(object sender, RoutedEventArgs e) => Do(session.Duplicate);
@@ -300,6 +328,10 @@ sealed partial class EditorWindow : Window
     void ApplyCrop() => session.Tool = Tool.Select; // quitter l'outil valide le cadre
     void OnFit(object sender, RoutedEventArgs e) => Do(Canvas.Fit);
     void OnActualSize(object sender, RoutedEventArgs e) => Do(() => Zoom(1));
+    void OnZoomIn(object sender, RoutedEventArgs e) => Do(() => Zoom(Canvas.Zoom * 1.25));
+    void OnZoomOut(object sender, RoutedEventArgs e) => Do(() => Zoom(Canvas.Zoom / 1.25));
+    void OnZoomSlider(object sender, RoutedPropertyChangedEventArgs<double> e) { if (!sliding && IsLoaded) Zoom(Math.Abs(e.NewValue) < 0.1 ? 1 : Math.Pow(2, e.NewValue)); } // 100 % s'attrape facilement
+    void OnZoomDone(object sender, DragCompletedEventArgs e) => FocusWork();
     void OnCopy(object sender, RoutedEventArgs e) => Do(Copy);
 
     void Zoom(double zoom) => Canvas.SetZoom(zoom, new(Canvas.ActualWidth / 2, Canvas.ActualHeight / 2));
@@ -472,7 +504,7 @@ sealed partial class EditorWindow : Window
 
     Action? ToolFor(Key key)
     {
-        int i = Tools.Children.Cast<RadioButton>().ToList().FindIndex(t => (string)t.Tag == key.ToString());
+        int i = Array.FindIndex(tools, t => (string)t.Tag == key.ToString());
         return i < 0 ? null : () => session.Tool = (Tool)i;
     }
 }

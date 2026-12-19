@@ -541,6 +541,9 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Étapes** : actions permanentes en haut ; six groupes nommés ; groupes repliés en menus quand la fenêtre rétrécit ; aucun bouton pour un outil qui n'existe pas encore.
 - **Vérification** : cinq thèmes, trois largeurs, parcours au clavier, 16 ms par image.
 - **Terminé** : définition commune.
+- **Résultat** : rendus hors écran relus dans les cinq thèmes ([image](maquettes/9-editeur-barre-realisee.png)). Tous les groupes sont ouverts dès 820 pixels ; à 640, Formes, Style et Couleurs sont des menus. Calcul d'un glisser : 0,4 ms au 95ᵉ centile ; replier la barre : 1,2 ms. En bas, position du pointeur, taille de l'élément choisi et curseur de zoom.
+- **Écart** : aucun emplacement vide pour les outils à venir, qui rempliront les groupes avec T-129. Image et Organiser, plus étroits que leur bouton de menu, ne se replient pas. Sous 1 000 pixels, le bas de la fenêtre garde la taille de l'image et les boutons.
+- **Reste à faire** : essai à l'écran des menus repliés, à la souris et au clavier.
 
 ### [ ] T-129 — Outils de l'éditeur, par lots
 - **Objectif** : couvrir les outils retenus dans [AUDIT-UI](AUDIT-UI.md) § 5.

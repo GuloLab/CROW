@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:r="clr-namespace:Crow.Resources" xmlns:w="clr-namespace:Crow.Write" xmlns:l="clr-namespace:Crow.Library"
         Title="{x:Static r:Strings.EditorTitle}" Icon="/Resources/crow.ico"
-        Background="{DynamicResource CrowBackground}" MinWidth="640" MinHeight="400" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
+        Background="{DynamicResource CrowBackground}" MinWidth="640" MinHeight="480" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
     <Window.Resources>
         <Style x:Key="SurfaceFocus" TargetType="Control">
             <Setter Property="Template">
@@ -14,7 +14,7 @@
         </Style>
         <Style x:Key="Tool" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="Margin" Value="1" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -34,7 +34,7 @@
             </Setter>
         </Style>
         <Style x:Key="Swatch" TargetType="RadioButton">
-            <Setter Property="Margin" Value="0,0,2,0" />
+            <Setter Property="Margin" Value="1" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Template">
@@ -51,66 +51,153 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="Flat" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" /></Style>
+        <Style TargetType="w:ToolGroup">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="w:ToolGroup">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" Width="1" Margin="0,8" Background="{DynamicResource TextFillColorPrimaryBrush}" Opacity="0.2" />
+                            <TextBlock DockPanel.Dock="Bottom" Text="{TemplateBinding Header}" FontSize="12" HorizontalAlignment="Center" Margin="10,0,10,6" />
+                            <ContentPresenter Margin="10,6,10,4" />
+                        </DockPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsFolded" Value="True">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="w:ToolGroup">
+                                <DockPanel Width="{x:Static w:ToolGroups.Folded}">
+                                    <Border DockPanel.Dock="Right" Width="1" Margin="0,8" Background="{DynamicResource TextFillColorPrimaryBrush}" Opacity="0.2" />
+                                    <Grid>
+                                        <ToggleButton x:Name="Toggle" IsChecked="{Binding IsOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" Foreground="{TemplateBinding Foreground}" FocusVisualStyle="{StaticResource Focus}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="4,6" AutomationProperties.Name="{TemplateBinding Header}">
+                                            <ToggleButton.Template>
+                                                <ControlTemplate TargetType="ToggleButton">
+                                                    <Border x:Name="Back" Background="Transparent" BorderBrush="Transparent" BorderThickness="2" CornerRadius="4"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" /></Trigger>
+                                                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" /></Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </ToggleButton.Template>
+                                            <StackPanel>
+                                                <Path Style="{StaticResource Icon}" Data="{Binding Icon, RelativeSource={RelativeSource AncestorType=w:ToolGroup}}" HorizontalAlignment="Center" Margin="0,0,0,8" />
+                                                <TextBlock Text="{Binding Header, RelativeSource={RelativeSource AncestorType=w:ToolGroup}}" FontSize="12" HorizontalAlignment="Center" />
+                                                <Path Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" Data="M0 0 L4 4 L8 0" HorizontalAlignment="Center" Margin="0,5,0,0" />
+                                            </StackPanel>
+                                        </ToggleButton>
+                                        <Popup x:Name="Menu" IsOpen="{Binding IsOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" PlacementTarget="{Binding ElementName=Toggle}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                                            <Border Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="1" CornerRadius="6" Padding="10"><ContentPresenter /></Border>
+                                        </Popup>
+                                    </Grid>
+                                </DockPanel>
+                                <ControlTemplate.Triggers>
+                                    <!-- Sans cela, le clic qui referme le menu le rouvrirait aussitôt. -->
+                                    <Trigger Property="IsOpen" Value="True"><Setter TargetName="Toggle" Property="IsHitTestVisible" Value="False" /></Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
     <DockPanel>
         <!-- Ordre de tabulation : celui de la lecture, alors que les éléments ancrés à droite sont déclarés avant. -->
         <DockPanel DockPanel.Dock="Top" Margin="12,8" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
-            <Button x:Name="CopyButton" TabIndex="3" DockPanel.Dock="Right" VerticalAlignment="Top" Content="{x:Static r:Strings.EditorCopy}" ToolTip="Ctrl+C" MinWidth="88" Style="{DynamicResource AccentButtonStyle}" Click="OnCopy" />
+            <Button x:Name="CopyButton" TabIndex="3" DockPanel.Dock="Right" AutomationProperties.Name="{x:Static r:Strings.EditorCopy}" ToolTip="Ctrl+C" MinWidth="88" Style="{DynamicResource AccentButtonStyle}" Click="OnCopy">
+                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M2 2 H10 V10 H2 Z M6 10 V14 H14 V6 H10" Margin="0,0,8,0" /><TextBlock Text="{x:Static r:Strings.EditorCopy}" /></StackPanel>
+            </Button>
             <!-- Poignée de glissement : sur l'image, glisser dessine. -->
-            <Border x:Name="DragHandle" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="0,0,8,0" Padding="8" Background="Transparent" Cursor="Hand" ToolTip="{x:Static r:Strings.EditorDrag}" AutomationProperties.Name="{x:Static r:Strings.EditorDrag}" MouseLeftButtonDown="OnDragDown" MouseMove="OnDragMove" MouseLeftButtonUp="OnDragUp" LostMouseCapture="OnDragLost">
+            <Border x:Name="DragHandle" DockPanel.Dock="Right" Margin="0,0,8,0" Padding="8" Background="Transparent" Cursor="Hand" ToolTip="{x:Static r:Strings.EditorDrag}" AutomationProperties.Name="{x:Static r:Strings.EditorDrag}" MouseLeftButtonDown="OnDragDown" MouseMove="OnDragMove" MouseLeftButtonUp="OnDragUp" LostMouseCapture="OnDragLost">
                 <Path Width="16" Height="16" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M9 2 H2 V14 H14 V9 M7 9 L14 2 M10 2 H14 V6" />
             </Border>
-            <Button x:Name="SaveButton" TabIndex="2" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="0,0,4,0" Padding="8" Click="OnSave"><Path Style="{StaticResource Icon}" Data="M2 2 H11 L14 5 V14 H2 Z M5 2 V6 H10 V2 M5 14 V9.5 H11 V14" /></Button>
-            <WrapPanel KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
-                <Button x:Name="CaptureButton" Margin="0,0,12,4" Padding="10,7" AutomationProperties.Name="{x:Static r:Strings.ActionCapture}" ToolTip="{x:Static r:Strings.EditorCapture}" Click="OnCapture">
+            <Button Style="{StaticResource Flat}" x:Name="SaveButton" TabIndex="2" DockPanel.Dock="Right" Margin="0,0,4,0" Padding="8" Click="OnSave"><Path Style="{StaticResource Icon}" Data="M2 2 H11 L14 5 V14 H2 Z M5 2 V6 H10 V2 M5 14 V9.5 H11 V14" /></Button>
+            <StackPanel Orientation="Horizontal" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
+                <Button x:Name="CaptureButton" Margin="0,0,12,0" Padding="10,7" AutomationProperties.Name="{x:Static r:Strings.ActionCapture}" ToolTip="{x:Static r:Strings.EditorCapture}" Click="OnCapture">
                     <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1.5 4.5 H4.5 L6 2.5 H10 L11.5 4.5 H14.5 V13 H1.5 Z M5.4 8.6 A2.6 2.6 0 1 0 10.6 8.6 A2.6 2.6 0 1 0 5.4 8.6 Z" Margin="0,0,8,0" /><TextBlock Text="{x:Static r:Strings.ActionCapture}" /></StackPanel>
                 </Button>
-                <StackPanel x:Name="Tools" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle" Orientation="Horizontal" Margin="0,0,12,4">
-                    <RadioButton Style="{StaticResource Tool}" Tag="S"><Path Style="{StaticResource Icon}" Data="M3 1 L3 13 L6.2 10 L8.5 15 L10.5 14 L8.3 9.3 L12.5 9 Z" /></RadioButton>
-                    <RadioButton Style="{StaticResource Tool}" Tag="F"><Path Style="{StaticResource Icon}" Data="M2 14 L14 2 M7 2 L14 2 L14 9" /></RadioButton>
-                    <RadioButton Style="{StaticResource Tool}" Tag="L"><Path Style="{StaticResource Icon}" Data="M2 14 L14 2" /></RadioButton>
-                    <RadioButton Style="{StaticResource Tool}" Tag="R"><Path Style="{StaticResource Icon}" Data="M1.5 3.5 H14.5 V12.5 H1.5 Z" /></RadioButton>
-                    <RadioButton Style="{StaticResource Tool}" Tag="E"><Path Style="{StaticResource Icon}" Data="M1 8 A7 5 0 1 0 15 8 A7 5 0 1 0 1 8 Z" /></RadioButton>
-                    <RadioButton Style="{StaticResource Tool}" Tag="T"><Path Style="{StaticResource Icon}" Data="M2.5 4.5 V2.5 H13.5 V4.5 M8 2.5 V13.5 M5.5 13.5 H10.5" /></RadioButton>
-                    <RadioButton Style="{StaticResource Tool}" Tag="N"><Path Style="{StaticResource Icon}" Data="M1 8 A7 7 0 1 0 15 8 A7 7 0 1 0 1 8 Z M6.3 6 L8.5 4.5 V11.5" /></RadioButton>
-                    <RadioButton Style="{StaticResource Tool}" Tag="D"><Path Style="{StaticResource Icon}" Data="M1.5 12 C3 4 6 2.5 7 5 S4 12.5 7 12.5 S10 6 12 6.5 S12 11 14.5 10" /></RadioButton>
-                    <RadioButton Style="{StaticResource Tool}" Tag="H"><Path Style="{StaticResource Icon}" Data="M5 8.5 L11 2 L14 5 L7.5 11 Z M5 8.5 L3.5 11.5 L4.5 12.5 L7.5 11 M1.5 15 H14.5" /></RadioButton>
-                    <RadioButton Style="{StaticResource Tool}" Tag="M"><Path Style="{StaticResource Icon}" Fill="{Binding Stroke, RelativeSource={RelativeSource Self}}" Data="M1.5 4.5 H14.5 V11.5 H1.5 Z" /></RadioButton>
-                    <RadioButton Style="{StaticResource Tool}" Tag="P"><Path Style="{StaticResource Icon}" Data="M2 2 H14 V14 H2 Z M6 2 V14 M10 2 V14 M2 6 H14 M2 10 H14" /></RadioButton>
-                    <RadioButton Style="{StaticResource Tool}" Tag="C"><Path Style="{StaticResource Icon}" Data="M4 1 V12 H15 M1 4 H12 V15" /></RadioButton>
-                </StackPanel>
-                <StackPanel x:Name="Swatches" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle" Orientation="Horizontal" Margin="0,0,12,4" />
-                <!-- Largeur fixe : si la barre changeait de hauteur avec l'outil, l'image bougerait sous la souris. -->
-                <StackPanel Orientation="Horizontal" Width="366" Margin="0,0,12,4">
-                    <ComboBox x:Name="ThicknessBox" MinWidth="88" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorThickness}" ToolTip="{x:Static r:Strings.EditorThickness}" ItemStringFormat="{}{0} px" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed" />
-                    <ComboBox x:Name="FontBox" Width="150" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorFont}" ToolTip="{x:Static r:Strings.EditorFont}" SelectionChanged="OnLook" DropDownClosed="OnDropDownClosed" />
-                    <ComboBox x:Name="TextSizeBox" MinWidth="88" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorTextSize}" ToolTip="{x:Static r:Strings.EditorTextSize}" ItemStringFormat="{}{0} px" SelectionChanged="OnLook" DropDownClosed="OnDropDownClosed" />
-                    <Button x:Name="CropApplyButton" Margin="0,0,4,0" VerticalAlignment="Center" Content="{x:Static r:Strings.CropApply}" ToolTip="{x:Static r:Strings.KeyEnter}" Click="OnCropApply" />
-                    <Button x:Name="CropResetButton" VerticalAlignment="Center" Content="{x:Static r:Strings.CropReset}" ToolTip="{x:Static r:Strings.CropResetHint}" ToolTipService.ShowOnDisabled="True" Click="OnCropReset" />
-                    <ComboBox x:Name="EffectBox" Width="150" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorEffect}" ToolTip="{x:Static r:Strings.EditorEffect}" SelectionChanged="OnEffect" DropDownClosed="OnDropDownClosed" />
-                    <ComboBox x:Name="StrengthBox" MinWidth="88" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorEffectStrength}" ToolTip="{x:Static r:Strings.EditorEffectStrength}" ItemStringFormat="{}{0} px" SelectionChanged="OnEffect" DropDownClosed="OnDropDownClosed" />
-                    <ComboBox x:Name="FillBox" MinWidth="120" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorFill}" ToolTip="{x:Static r:Strings.EditorFill}" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,12,4">
-                    <Button x:Name="UndoButton" Margin="0,0,4,0" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnUndo"><Path Style="{StaticResource Icon}" Data="M5 2 L2 5 L5 8 M2 5 H10 A4 4 0 0 1 10 13 H6" /></Button>
-                    <Button x:Name="RedoButton" Margin="0,0,4,0" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnRedo"><Path Style="{StaticResource Icon}" Data="M11 2 L14 5 L11 8 M14 5 H6 A4 4 0 0 0 6 13 H10" /></Button>
-                    <Button x:Name="DuplicateButton" Margin="0,0,4,0" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnDuplicate"><Path Style="{StaticResource Icon}" Data="M2 2 H10 V10 H2 Z M6 10 V14 H14 V6 H10" /></Button>
-                    <Button x:Name="DeleteButton" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnDelete"><Path Style="{StaticResource Icon}" Data="M2 4 H14 M6 4 V2 H10 V4 M3.5 4 L4.5 14.5 H11.5 L12.5 4 M6.5 7 V12 M9.5 7 V12" /></Button>
-                </StackPanel>
-            </WrapPanel>
+                <Button Style="{StaticResource Flat}" x:Name="UndoButton" Margin="0,0,4,0" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnUndo"><Path Style="{StaticResource Icon}" Data="M5 2 L2 5 L5 8 M2 5 H10 A4 4 0 0 1 10 13 H6" /></Button>
+                <Button Style="{StaticResource Flat}" x:Name="RedoButton" Margin="0,0,4,0" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnRedo"><Path Style="{StaticResource Icon}" Data="M11 2 L14 5 L11 8 M14 5 H6 A4 4 0 0 0 6 13 H10" /></Button>
+            </StackPanel>
         </DockPanel>
-        <DockPanel DockPanel.Dock="Bottom" Margin="12,4" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="4">
-            <Button x:Name="PurgeButton" TabIndex="4" DockPanel.Dock="Right" Content="{x:Static r:Strings.Purge}" ToolTip="{x:Static r:Strings.PurgeHint}" ToolTipService.ShowOnDisabled="True" Margin="24,0,0,0" Click="OnPurge" />
+        <Border DockPanel.Dock="Top" Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2">
+            <w:ToolGroups Margin="4,0">
+                <w:ToolGroup x:Name="ImageGroup" Header="{x:Static r:Strings.GroupImage}" Icon="M4 1 V12 H15 M1 4 H12 V15" Order="1">
+                    <UniformGrid Columns="1" VerticalAlignment="Top" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
+                        <RadioButton x:Name="CropTool" Style="{StaticResource Tool}" Tag="C"><Path Style="{StaticResource Icon}" Data="M4 1 V12 H15 M1 4 H12 V15" /></RadioButton>
+                    </UniformGrid>
+                </w:ToolGroup>
+                <w:ToolGroup x:Name="ToolsGroup" Header="{x:Static r:Strings.GroupTools}" Icon="M3 1 L3 13 L6.2 10 L8.5 15 L10.5 14 L8.3 9.3 L12.5 9 Z" Order="6">
+                    <UniformGrid Columns="4" VerticalAlignment="Top" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
+                        <RadioButton x:Name="SelectTool" Style="{StaticResource Tool}" Tag="S"><Path Style="{StaticResource Icon}" Data="M3 1 L3 13 L6.2 10 L8.5 15 L10.5 14 L8.3 9.3 L12.5 9 Z" /></RadioButton>
+                        <RadioButton x:Name="PenTool" Style="{StaticResource Tool}" Tag="D"><Path Style="{StaticResource Icon}" Data="M1.5 12 C3 4 6 2.5 7 5 S4 12.5 7 12.5 S10 6 12 6.5 S12 11 14.5 10" /></RadioButton>
+                        <RadioButton x:Name="HighlighterTool" Style="{StaticResource Tool}" Tag="H"><Path Style="{StaticResource Icon}" Data="M5 8.5 L11 2 L14 5 L7.5 11 Z M5 8.5 L3.5 11.5 L4.5 12.5 L7.5 11 M1.5 15 H14.5" /></RadioButton>
+                        <RadioButton x:Name="TextTool" Style="{StaticResource Tool}" Tag="T"><Path Style="{StaticResource Icon}" Data="M2.5 4.5 V2.5 H13.5 V4.5 M8 2.5 V13.5 M5.5 13.5 H10.5" /></RadioButton>
+                        <RadioButton x:Name="StepTool" Style="{StaticResource Tool}" Tag="N"><Path Style="{StaticResource Icon}" Data="M1 8 A7 7 0 1 0 15 8 A7 7 0 1 0 1 8 Z M6.3 6 L8.5 4.5 V11.5" /></RadioButton>
+                        <RadioButton x:Name="RedactTool" Style="{StaticResource Tool}" Tag="M"><Path Style="{StaticResource Icon}" Fill="{Binding Stroke, RelativeSource={RelativeSource Self}}" Data="M1.5 4.5 H14.5 V11.5 H1.5 Z" /></RadioButton>
+                        <RadioButton x:Name="EffectTool" Style="{StaticResource Tool}" Tag="P"><Path Style="{StaticResource Icon}" Data="M2 2 H14 V14 H2 Z M6 2 V14 M10 2 V14 M2 6 H14 M2 10 H14" /></RadioButton>
+                    </UniformGrid>
+                </w:ToolGroup>
+                <w:ToolGroup x:Name="ShapesGroup" Header="{x:Static r:Strings.GroupShapes}" Icon="M1.5 3.5 H14.5 V12.5 H1.5 Z" Order="3">
+                    <UniformGrid Columns="2" VerticalAlignment="Top" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
+                        <RadioButton x:Name="LineTool" Style="{StaticResource Tool}" Tag="L"><Path Style="{StaticResource Icon}" Data="M2 14 L14 2" /></RadioButton>
+                        <RadioButton x:Name="ArrowTool" Style="{StaticResource Tool}" Tag="F"><Path Style="{StaticResource Icon}" Data="M2 14 L14 2 M7 2 L14 2 L14 9" /></RadioButton>
+                        <RadioButton x:Name="RectangleTool" Style="{StaticResource Tool}" Tag="R"><Path Style="{StaticResource Icon}" Data="M1.5 3.5 H14.5 V12.5 H1.5 Z" /></RadioButton>
+                        <RadioButton x:Name="EllipseTool" Style="{StaticResource Tool}" Tag="E"><Path Style="{StaticResource Icon}" Data="M1 8 A7 5 0 1 0 15 8 A7 5 0 1 0 1 8 Z" /></RadioButton>
+                    </UniformGrid>
+                </w:ToolGroup>
+                <w:ToolGroup x:Name="StyleGroup" Header="{x:Static r:Strings.GroupStyle}" Icon="M2 3H14M2 7.5H14M2 8.5H14M2 12.5H14M2 13.5H14M2 14.5H14" Order="5">
+                    <!-- Largeur fixe : aucun groupe ne bouge quand les réglages changent avec l'outil. -->
+                    <Grid Width="246" Height="72">
+                        <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                        <StackPanel Orientation="Horizontal">
+                            <ComboBox x:Name="ThicknessBox" MinWidth="88" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorThickness}" ToolTip="{x:Static r:Strings.EditorThickness}" ItemStringFormat="{}{0} px" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed" />
+                            <ComboBox x:Name="FontBox" Width="150" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorFont}" ToolTip="{x:Static r:Strings.EditorFont}" SelectionChanged="OnLook" DropDownClosed="OnDropDownClosed" />
+                            <ComboBox x:Name="TextSizeBox" MinWidth="88" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorTextSize}" ToolTip="{x:Static r:Strings.EditorTextSize}" ItemStringFormat="{}{0} px" SelectionChanged="OnLook" DropDownClosed="OnDropDownClosed" />
+                            <ComboBox x:Name="EffectBox" Width="150" Margin="0,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorEffect}" ToolTip="{x:Static r:Strings.EditorEffect}" SelectionChanged="OnEffect" DropDownClosed="OnDropDownClosed" />
+                            <ComboBox x:Name="StrengthBox" MinWidth="88" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorEffectStrength}" ToolTip="{x:Static r:Strings.EditorEffectStrength}" ItemStringFormat="{}{0} px" SelectionChanged="OnEffect" DropDownClosed="OnDropDownClosed" />
+                            <Button x:Name="CropApplyButton" Margin="0,0,4,0" VerticalAlignment="Center" Content="{x:Static r:Strings.CropApply}" ToolTip="{x:Static r:Strings.KeyEnter}" Click="OnCropApply" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal">
+                            <ComboBox x:Name="FillBox" MinWidth="120" VerticalAlignment="Center" AutomationProperties.Name="{x:Static r:Strings.EditorFill}" ToolTip="{x:Static r:Strings.EditorFill}" SelectionChanged="OnStyle" DropDownClosed="OnDropDownClosed" />
+                            <Button x:Name="CropResetButton" HorizontalAlignment="Left" VerticalAlignment="Center" Content="{x:Static r:Strings.CropReset}" ToolTip="{x:Static r:Strings.CropResetHint}" ToolTipService.ShowOnDisabled="True" Click="OnCropReset" />
+                        </StackPanel>
+                    </Grid>
+                </w:ToolGroup>
+                <w:ToolGroup x:Name="ColorsGroup" Header="{x:Static r:Strings.GroupColors}" Icon="M8 2 A6 6 0 1 0 8 14 A6 6 0 1 0 8 2 Z M8 2 V14 M2 8 H14" Order="4">
+                    <UniformGrid x:Name="Swatches" Columns="4" VerticalAlignment="Center" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                </w:ToolGroup>
+                <w:ToolGroup x:Name="ArrangeGroup" Header="{x:Static r:Strings.GroupArrange}" Icon="M2 2 H10 V10 H2 Z M6 10 V14 H14 V6 H10" Order="2">
+                    <UniformGrid Columns="1" VerticalAlignment="Top">
+                        <Button Style="{StaticResource Flat}" x:Name="DuplicateButton" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnDuplicate"><Path Style="{StaticResource Icon}" Data="M2 2 H10 V10 H2 Z M6 10 V14 H14 V6 H10" /></Button>
+                        <Button Style="{StaticResource Flat}" x:Name="DeleteButton" Padding="8" ToolTipService.ShowOnDisabled="True" Click="OnDelete"><Path Style="{StaticResource Icon}" Data="M2 4 H14 M6 4 V2 H10 V4 M3.5 4 L4.5 14.5 H11.5 L12.5 4 M6.5 7 V12 M9.5 7 V12" /></Button>
+                    </UniformGrid>
+                </w:ToolGroup>
+            </w:ToolGroups>
+        </Border>
+        <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource TextFillColorPrimaryBrush}" Opacity="0.2" />
+        <DockPanel DockPanel.Dock="Bottom" Margin="12,4" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="5">
+            <Button x:Name="ZoomInButton" TabIndex="7" DockPanel.Dock="Right" Style="{StaticResource Flat}" Padding="8" AutomationProperties.Name="{x:Static r:Strings.ZoomIn}" Click="OnZoomIn"><Path Style="{StaticResource Icon}" Data="M2 7 A5 5 0 1 0 12 7 A5 5 0 1 0 2 7 Z M10.6 10.6 L14.5 14.5 M4.5 7 H9.5 M7 4.5 V9.5" /></Button>
+            <Slider x:Name="ZoomSlider" TabIndex="6" DockPanel.Dock="Right" Width="120" VerticalAlignment="Center" IsMoveToPointEnabled="True" SmallChange="0.25" LargeChange="1" AutomationProperties.Name="{x:Static r:Strings.ZoomLevel}" ValueChanged="OnZoomSlider" Thumb.DragCompleted="OnZoomDone" />
+            <Button x:Name="ZoomOutButton" TabIndex="5" DockPanel.Dock="Right" Style="{StaticResource Flat}" Padding="8" AutomationProperties.Name="{x:Static r:Strings.ZoomOut}" Click="OnZoomOut"><Path Style="{StaticResource Icon}" Data="M2 7 A5 5 0 1 0 12 7 A5 5 0 1 0 2 7 Z M10.6 10.6 L14.5 14.5 M4.5 7 H9.5" /></Button>
+            <Button x:Name="ActualButton" TabIndex="4" DockPanel.Dock="Right" MinWidth="64" Margin="8,0,4,0" ToolTip="{x:Static r:Strings.EditorActualSize}" Click="OnActualSize" />
             <Button x:Name="FitButton" TabIndex="3" DockPanel.Dock="Right" Content="{x:Static r:Strings.EditorFit}" ToolTip="Ctrl+0" Margin="8,0,0,0" Click="OnFit" />
-            <Button x:Name="ActualButton" TabIndex="2" DockPanel.Dock="Right" MinWidth="64" ToolTip="{x:Static r:Strings.EditorActualSize}" Click="OnActualSize" />
-            <Button x:Name="HistoryButton" TabIndex="1" DockPanel.Dock="Right" ToolTip="Ctrl+H" Margin="0,0,8,0" AutomationProperties.Name="{x:Static r:Strings.HistoryShow}" Click="OnHistory">
+            <Button x:Name="PurgeButton" TabIndex="2" DockPanel.Dock="Right" Content="{x:Static r:Strings.Purge}" ToolTip="{x:Static r:Strings.PurgeHint}" ToolTipService.ShowOnDisabled="True" Margin="8,0,0,0" Click="OnPurge" />
+            <Button x:Name="HistoryButton" TabIndex="1" DockPanel.Dock="Right" ToolTip="Ctrl+H" AutomationProperties.Name="{x:Static r:Strings.HistoryShow}" Click="OnHistory">
                 <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M4 10 L8 6 L12 10" Margin="0,0,6,0" /><TextBlock Text="{x:Static r:Strings.History}" /></StackPanel>
             </Button>
-            <TextBlock x:Name="SizeText" VerticalAlignment="Center" />
-            <TextBlock x:Name="EffectNote" Text="{x:Static r:Strings.EffectNote}" VerticalAlignment="Center" Margin="16,0,0,0" AutomationProperties.LiveSetting="Polite" />
+            <StackPanel x:Name="PointerPanel" Opacity="0" Orientation="Horizontal" Width="112" VerticalAlignment="Center"><Path Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.2" Margin="0,0,6,0" Data="M4 1.5V12.5L7 9.8L9 14.2L10.9 13.4L9 9.1H13Z" /><TextBlock x:Name="PointerText" /></StackPanel>
+            <StackPanel x:Name="SelectionPanel" Orientation="Horizontal" Width="132" VerticalAlignment="Center"><Path Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.2" Margin="0,0,6,0" Data="M2 5V2H5M11 2H14V5M14 11V14H11M5 14H2V11" /><TextBlock x:Name="SelectionText" /></StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Path Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.2" Margin="0,0,6,0" Data="M1.5 3.5 H14.5 V12.5 H1.5 Z" /><TextBlock x:Name="SizeText" /></StackPanel>
+            <TextBlock x:Name="EffectNote" Text="{x:Static r:Strings.EffectNote}" VerticalAlignment="Center" Margin="16,0,0,0" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
             <TextBlock x:Name="Message" VerticalAlignment="Center" Margin="16,0,0,0" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
-        <Border x:Name="HistoryPanel" DockPanel.Dock="Bottom" Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" Padding="12,6,12,4" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="3">
+        <Border x:Name="HistoryPanel" DockPanel.Dock="Bottom" Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" Padding="12,6,12,4" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="4">
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
                     <Button DockPanel.Dock="Right" ToolTip="Ctrl+H" AutomationProperties.Name="{x:Static r:Strings.HistoryHide}" Click="OnHistory">
@@ -122,7 +209,7 @@
                 <l:HistoryView x:Name="Captures" Height="138" />
             </DockPanel>
         </Border>
-        <Grid ClipToBounds="True" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2">
+        <Grid ClipToBounds="True" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="3">
             <!-- Stylet : sans l'appui long ni les gestes de Windows, qui retiendraient le début du trait. -->
             <w:EditorCanvas x:Name="Canvas" FocusVisualStyle="{StaticResource SurfaceFocus}" Stylus.IsPressAndHoldEnabled="False" Stylus.IsFlicksEnabled="False" AutomationProperties.Name="{x:Static r:Strings.EditorSurface}" />
             <!-- Saisie posée sur l'image, à l'endroit et à la taille du texte final. Cadre dessiné hors du texte. -->
