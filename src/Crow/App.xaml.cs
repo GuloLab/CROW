@@ -179,13 +179,16 @@ public partial class App : Application
         if (!await Wait(CaptureKind.Zone, FilmDelay)) return;
         var now = DateTime.Now;
         recorder = new Recorder(target, Path.Combine(VideoFolder, ImageExporter.FileName(now) + ".mp4"), Settings.VideoFps, Settings.VideoQuality, Settings.ShowPointer, inputs: [.. Settings.RecordSound ? [new SoundInput(false)] : Array.Empty<SoundInput>(), .. Settings.RecordMicrophone ? [new SoundInput(true)] : Array.Empty<SoundInput>()]);
+        string? made = null;
         tray!.Recording = true;
         recordingBar = RecordingBar.Show(recorder, target.Zone, frame, () => Pause(recorder?.IsPaused == false));
         try
         {
             var video = await recorder.Done;
             Log.Info($"Vidéo de {video.Length.TotalSeconds:F1} s, {video.Frames} images, {video.Dropped} perdues, {(video.Hardware ? "carte graphique" : "processeur")}");
-            tray.Notify(Strings.VideoSavedTitle, About(video), () => Reveal(video.Path));
+            bool usable = !video.Path.EndsWith(LostVideos.Part);
+            if (usable) made = video.Path;
+            if (!usable || video.End != RecordingEnd.Normal || video.SoundLost || Lost(video) > 1) Tell(Strings.VideoSavedTitle, About(video), video.Path);
         }
         catch (Exception e) when (LostVideos.IsFull(e)) { tray.Notify(Strings.VideoFullTitle, Strings.VideoFullText); }
         catch (Exception) { tray.Notify(Strings.VideoFailedTitle, Strings.VideoFailedText); } // déjà dans le journal
@@ -193,18 +196,35 @@ public partial class App : Application
         tray.Recording = false;
         recordingBar.Close();
         recordingBar = null;
-        ShowHidden(activate: true);
+        ShowHidden(activate: made is null);
+        if (made is not null) OpenVideo(made);
         _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeImages);
     }
+
+    /// <summary>Revoir et découper une vidéo, dans sa fenêtre si elle est déjà ouverte.</summary>
+    internal void OpenVideo(string path)
+    {
+        if (Windows.OfType<VideoWindow>().FirstOrDefault(w => w.VideoPath.Equals(path, StringComparison.OrdinalIgnoreCase)) is not { } open)
+        {
+            ShowAccelerated(new VideoWindow(path));
+            return;
+        }
+        if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+        Foreground.Take(open);
+    }
+
+    internal void Tell(string title, string text, string path) => tray!.Notify(title, text, () => Reveal(path));
+
+    /// <summary>Images perdues, en pour cent.</summary>
+    static double Lost(Recording video) => 100.0 * video.Dropped / Math.Max(1, video.Frames + video.Dropped);
 
     /// <summary>Message de fin, le plus important d'abord : Windows n'en montre que 255 caractères.</summary>
     internal static string About(Recording video)
     {
-        double lost = 100.0 * video.Dropped / Math.Max(1, video.Frames + video.Dropped);
         string text = string.Format(Strings.VideoSavedText, Path.GetFileName(video.Path), RecordingBar.Clock(video.Length));
         if (video.End != RecordingEnd.Normal) text = $"{(video.End == RecordingEnd.DiskFull ? Strings.VideoFullStopText : Strings.VideoCutText)} {text}";
         if (video.Path.EndsWith(LostVideos.Part)) text += " " + Strings.VideoUnsettledText;
-        if (lost > 1) text += " " + string.Format(Strings.VideoLostText, Math.Ceiling(lost));
+        if (Lost(video) > 1) text += " " + string.Format(Strings.VideoLostText, Math.Ceiling(Lost(video)));
         if (video.SoundLost) text += " " + Strings.VideoSoundLostText;
         return text;
     }
@@ -216,7 +236,7 @@ public partial class App : Application
         if (all.Count == 0) return;
         Log.Info($"Vidéos interrompues : {string.Join(", ", all.Select(v => v.Outcome))}");
         var (title, text, shown) = About(all);
-        tray!.Notify(title, text, () => Reveal(shown));
+        Tell(title, text, shown);
         _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeImages);
     }
 
@@ -232,7 +252,7 @@ public partial class App : Application
         return (title, text, (saved.Count > 0 ? saved : all)[^1].Path);
     }
 
-    static void Reveal(string path) => System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose();
+    internal static void Reveal(string path) => System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose();
 
     async void Run(CaptureKind mode, bool filming = false)
     {
@@ -255,20 +275,20 @@ public partial class App : Application
         if (Settings.CopyAfterCapture) CopyCapture(pointer is null ? image : DocumentRenderer.Flatten(document, image));
         var (project, path) = (new Project(document, image, null), RecentCaptures.NewPath(LibraryFolder, now));
         if (editor?.TryReplace(project, path) == true) Foreground.Take(editor); // « Capturer » dans l'éditeur : la même fenêtre sert à la suite
-        else ShowEditor(new EditorWindow(project, path));
+        else ShowAccelerated(new EditorWindow(project, path));
         if (issue == CaptureIssue.None) return;
         Log.Info($"Capture incomplète : {issue}");
         if (issue == CaptureIssue.ProtectedWindow) tray!.Notify(Strings.ProtectedTitle, Strings.ProtectedWindowText);
         else tray!.Notify(Strings.BlackCenterTitle, Strings.BlackCenterText);
     }
 
-    // Rendu accéléré tant qu'un éditeur est ouvert, et seulement alors : au repos, ses tampons graphiques pèseraient environ 250 Mo (NFR-02).
-    static void ShowEditor(EditorWindow editor)
+    // Rendu accéléré tant qu'un éditeur ou une vidéo est ouvert, et seulement alors : au repos, ses tampons graphiques pèseraient environ 250 Mo (NFR-02).
+    static void ShowAccelerated(Window editor)
     {
         RenderOptions.ProcessRenderMode = RenderMode.Default;
         editor.Closed += (_, _) => Current.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
         {
-            if (!Current.Windows.OfType<EditorWindow>().Any()) RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+            if (!Current.Windows.Cast<Window>().Any(w => w is EditorWindow or VideoWindow)) RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
             FreeWindow();
         });
         editor.Show();
@@ -322,7 +342,7 @@ public partial class App : Application
                 Foreground.Take(open);
             }
             else if (project is not null && into is not null) into.Replace(project, path);
-            else if (project is not null) ShowEditor(new EditorWindow(project, path));
+            else if (project is not null) ShowAccelerated(new EditorWindow(project, path));
         }
         catch (Exception e) when (WhyUnreadable(e) is { } problem)
         {

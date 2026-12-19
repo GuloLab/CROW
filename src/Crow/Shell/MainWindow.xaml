@@ -107,6 +107,9 @@
             <Button x:Name="FolderButton" DockPanel.Dock="Right" Background="Transparent" BorderBrush="Transparent" AutomationProperties.Name="{x:Static r:Strings.TrayOpenFolder}" KeyboardNavigation.TabIndex="1" Click="OnFolder">
                 <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1.5 13 V3 H6 L7.5 5 H14.5 V13 Z" Margin="0,0,8,0" /><TextBlock Text="{x:Static r:Strings.TrayOpenFolder}" /></StackPanel>
             </Button>
+            <Button x:Name="VideoButton" DockPanel.Dock="Right" Background="Transparent" BorderBrush="Transparent" AutomationProperties.Name="{x:Static r:Strings.VideoOpen}" ToolTip="{x:Static r:Strings.VideoOpenTip}" KeyboardNavigation.TabIndex="0" Click="OnVideo">
+                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1.5 4 H10.5 V12 H1.5 Z M10.5 7 L14.5 4.5 V11.5 L10.5 9" Margin="0,0,8,0" /><TextBlock Text="{x:Static r:Strings.VideoOpen}" /></StackPanel>
+            </Button>
             <TextBlock Text="{x:Static r:Strings.History}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
             <TextBlock x:Name="CountText" VerticalAlignment="Center" Margin="12,0,0,0" />
             <TextBlock x:Name="Message" VerticalAlignment="Center" Margin="16,0,8,0" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />

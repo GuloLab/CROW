@@ -122,10 +122,11 @@ static class LostVideos
         return true;
     }
 
-    static string Unused(string name)
+    /// <param name="name">Chemin sans extension ; un numéro le suit si le fichier existe déjà.</param>
+    internal static string Unused(string name, string extension = ".mp4")
     {
-        string path = name + ".mp4";
-        for (int n = 2; File.Exists(path); n++) path = $"{name}_{n}.mp4";
+        string path = name + extension;
+        for (int n = 2; File.Exists(path); n++) path = $"{name}_{n}{extension}";
         return path;
     }
 

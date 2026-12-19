@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -60,6 +61,12 @@ sealed partial class MainWindow : Window
     void OnPointer(object sender, RoutedEventArgs e) => App.Update(App.Settings with { ShowPointer = PointerButton.IsChecked == true });
     void OnSettings(object sender, RoutedEventArgs e) => App.ShowSettings();
     void OnFolder(object sender, RoutedEventArgs e) => Process.Start(new ProcessStartInfo(App.LibraryFolder) { UseShellExecute = true })?.Dispose();
+    void OnVideo(object sender, RoutedEventArgs e)
+    {
+        var choice = new Microsoft.Win32.OpenFileDialog { Filter = Strings.VideoFilter + "|*.mp4", InitialDirectory = Directory.Exists(App.VideoFolder) ? App.VideoFolder : "" };
+        if (choice.ShowDialog(this) == true) App.OpenVideo(choice.FileName);
+    }
+
     void OnHistory(object sender, RoutedEventArgs e) => ToggleHistory();
 
     void ToggleHistory()

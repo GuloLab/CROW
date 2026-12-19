@@ -132,7 +132,7 @@ sealed class Recorder
             foreach (var (item, place, look) in Items()) sources.Add(new(this, device, winrt, item, place, look));
             var content = target.Window == 0 ? target.Zone : sources[0].Place;
             var (width, height) = SizeOf(content.Width, content.Height);
-            file = Open(part, device, width, height);
+            file = VideoFile.Open(part, device, width, height, fps, quality, hardware, inputs.Length > 0);
             Hardware = file.Hardware;
             using var compositor = new Compositor(device, width, height);
             using var timer = new FrameTimer(fps);
@@ -197,14 +197,6 @@ sealed class Recorder
             file.WriteSound(block, heard);
             heard += block.Length / 2;
         }
-    }
-
-    VideoFile Open(string part, ID3D11Device device, int width, int height)
-    {
-        if (hardware)
-            try { return new(part, device, width, height, fps, quality, hardware: true, inputs.Length > 0); }
-            catch (Exception e) { Log.Error("Encodeur de la carte graphique, repli logiciel", e); }
-        return new(part, device, width, height, fps, quality, hardware: false, inputs.Length > 0);
     }
 
     /// <param name="Hdr">Images en HDR, à convertir.</param>

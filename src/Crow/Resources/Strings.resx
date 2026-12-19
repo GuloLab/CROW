@@ -331,6 +331,41 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="VideoLostTitle" xml:space="preserve"><value>Vidéo interrompue non récupérée</value></data>
   <data name="VideoDamagedText" xml:space="preserve"><value>{0} est abîmée. Le fichier est gardé.</value></data>
   <data name="VideoWaitingText" xml:space="preserve"><value>{0} : place libre insuffisante ou fichier inaccessible. CROW réessaiera à son prochain démarrage.</value></data>
+  <data name="KeySpace" xml:space="preserve"><value>Espace</value></data>
+  <data name="VideoTimeline" xml:space="preserve"><value>Ligne de temps</value></data>
+  <data name="VideoPlay" xml:space="preserve"><value>Lire</value></data>
+  <data name="VideoPause" xml:space="preserve"><value>Mettre en pause</value></data>
+  <data name="VideoBack" xml:space="preserve"><value>Image précédente</value></data>
+  <data name="VideoNext" xml:space="preserve"><value>Image suivante</value></data>
+  <data name="VideoRemove" xml:space="preserve"><value>Retirer le passage</value></data>
+  <data name="VideoRemoveTip" xml:space="preserve"><value>Glissez sur la ligne de temps pour sélectionner un passage, puis retirez-le</value></data>
+  <data name="VideoRestore" xml:space="preserve"><value>Remettre</value></data>
+  <data name="VideoRestoreTip" xml:space="preserve"><value>Remet le passage retiré sous le repère, ou dans la sélection</value></data>
+  <data name="VideoSaveCut" xml:space="preserve"><value>Enregistrer la découpe</value></data>
+  <data name="VideoSaveCutTip" xml:space="preserve"><value>Écrit une nouvelle vidéo à côté de l'originale, qui reste intacte</value></data>
+  <data name="VideoSaveCutFirst" xml:space="preserve"><value>Retirez d'abord un passage : la vidéo d'origine est déjà enregistrée</value></data>
+  <data name="VideoSaveGif" xml:space="preserve"><value>Enregistrer en GIF</value></data>
+  <data name="GifSmall" xml:space="preserve"><value>Petit : {0} pixels de large, {1} images par seconde</value></data>
+  <data name="GifNormal" xml:space="preserve"><value>Normal : {0} pixels de large, {1} images par seconde</value></data>
+  <data name="GifLarge" xml:space="preserve"><value>Grand : {0} pixels de large, {1} images par seconde</value></data>
+  <data name="VideoReveal" xml:space="preserve"><value>Voir dans le dossier</value></data>
+  <data name="VideoLength" xml:space="preserve"><value>Durée {0}</value></data>
+  <data name="VideoKept" xml:space="preserve"><value>Gardé {0} sur {1}</value></data>
+  <data name="VideoSelected" xml:space="preserve"><value>Sélection {0}</value></data>
+  <data name="VideoUnreadable" xml:space="preserve"><value>Cette vidéo ne peut pas être lue.</value></data>
+  <data name="VideoSaving" xml:space="preserve"><value>Enregistrement de {0}…</value></data>
+  <data name="VideoSavingLongGif" xml:space="preserve"><value>Un GIF de plus de 30 s peut être très lourd…</value></data>
+  <data name="VideoExported" xml:space="preserve"><value>{0} enregistré, {1}</value></data>
+  <data name="Kilobytes" xml:space="preserve"><value>{0} Ko</value></data>
+  <data name="Megabytes" xml:space="preserve"><value>{0} Mo</value></data>
+  <data name="VideoExportedTitle" xml:space="preserve"><value>Export terminé</value></data>
+  <data name="VideoExportStopped" xml:space="preserve"><value>Export annulé.</value></data>
+  <data name="VideoExportFailed" xml:space="preserve"><value>L'export a échoué. La vidéo d'origine est intacte.</value></data>
+  <data name="VideoExportFull" xml:space="preserve"><value>Export impossible : le disque est plein. La vidéo d'origine est intacte.</value></data>
+  <data name="VideoExportFailedTitle" xml:space="preserve"><value>Export interrompu</value></data>
+  <data name="VideoOpen" xml:space="preserve"><value>Ouvrir une vidéo</value></data>
+  <data name="VideoOpenTip" xml:space="preserve"><value>Revoir une vidéo, la découper ou en faire un GIF</value></data>
+  <data name="VideoFilter" xml:space="preserve"><value>Vidéos MP4</value></data>
   <data name="ActionRecord" xml:space="preserve"><value>Filmer, ou arrêter la vidéo</value></data>
   <data name="SettingsVideo" xml:space="preserve"><value>Vidéo</value></data>
   <data name="SettingsVideoFps" xml:space="preserve"><value>Images par seconde</value></data>

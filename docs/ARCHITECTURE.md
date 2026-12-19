@@ -277,8 +277,9 @@ L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documen
 | Changement de périphérique | Périphérique par défaut comparé toutes les 500 ms, rouvert s'il change. Erreur 0x88890004 : silence, nouvelle tentative toutes les 500 ms, message (REC-10). Débranchement vérifié par P-06 |
 | Webcam | `MediaCapture` et `MediaFrameReader` |
 | Clics et touches | Raw Input, actif seulement si l'option l'est |
-| Découpe | Source Reader vers Sink Writer avec réencodage, précis à l'image |
-| GIF | Encodeur WIC avec délais et boucle ; cadence réduite à 10 ou 15 images/s |
+| Aperçu | `MediaPlayer` de Windows, images copiées dans une texture de la taille de la fenêtre (`VideoPlayer.cs`) ; il montre exactement l'image demandée |
+| Découpe | Source Reader vers Sink Writer avec réencodage, précis à l'image ; son fondu sur 5 ms à chaque coupe (`VideoExport.cs`) |
+| GIF | Écrit par CROW (`GifWriter.cs`) : seuls les pixels changés sont écrits, palette calculée pour chaque image ; 480 ou 800 pixels à 10 images/s, 1 200 à 15. L'encodeur WIC écrit des images entières et sa palette fait des bandes dans les dégradés |
 
 **Arrêt brutal (REC-06).** Écriture en MP4 fragmenté (`MFTranscodeContainerType_FMPEG4`) : après un processus tué à 5 minutes, les 18 000 images sont relues, alors qu'un MP4 classique est illisible (P-05). La durée annoncée par un fichier fragmenté est fausse ; à l'arrêt comme à la récupération, les flux sont recopiés sans réencodage dans un MP4 classique. La copie ne prend le nom final qu'une fois relue, et l'original n'est supprimé qu'ensuite. Si la place manque, l'original bien fermé prend le nom final, avec une durée annoncée environ 1 s trop courte ; mal fermé, il reste en `.part.mp4`.
 

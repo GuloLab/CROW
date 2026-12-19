@@ -28,14 +28,15 @@ sealed unsafe class VideoFile : IDisposable
     /// <param name="width">Pair, comme la hauteur.</param>
     /// <param name="hardware">Chercher d'abord l'encodeur de la carte graphique.</param>
     /// <param name="withSound">Ajouter une piste AAC, 48 kHz stéréo.</param>
-    public VideoFile(string path, ID3D11Device device, int width, int height, int fps, VideoQuality quality, bool hardware, bool withSound = false)
+    /// <param name="fragmented">Lisible même après un arrêt brutal ; inutile si l'original existe encore.</param>
+    public VideoFile(string path, ID3D11Device device, int width, int height, int fps, VideoQuality quality, bool hardware, bool withSound = false, bool fragmented = true)
     {
         (this.width, this.height, this.fps) = (width, height, fps);
         manager = MediaFactory.MFCreateDXGIDeviceManager();
         try
         {
             manager.ResetDevice(device).CheckError();
-            writer = Mf.Writer(path, fragmented: true, hardware, manager);
+            writer = Mf.Writer(path, fragmented, hardware, manager);
             using var output = VideoType(Mf.H264);
             output.Set(Mf.AverageBitrate, Bitrate(width, height, fps, quality));
             output.Set(Mf.Profile, 100u); // High
@@ -65,6 +66,15 @@ sealed unsafe class VideoFile : IDisposable
             })];
         }
         catch { writer?.Dispose(); manager.Dispose(); throw; }
+    }
+
+    /// <summary>Avec l'encodeur de la carte graphique s'il est demandé et disponible, sinon avec celui de Windows.</summary>
+    public static VideoFile Open(string path, ID3D11Device device, int width, int height, int fps, VideoQuality quality, bool hardware, bool withSound, bool fragmented = true)
+    {
+        if (hardware)
+            try { return new(path, device, width, height, fps, quality, hardware: true, withSound, fragmented); }
+            catch (Exception e) { Shell.Log.Error("Encodeur de la carte graphique, repli logiciel", e); }
+        return new(path, device, width, height, fps, quality, hardware: false, withSound, fragmented);
     }
 
     /// <summary>Bits par seconde : texte net et défilement fluide en normal.</summary>
@@ -123,7 +133,8 @@ sealed unsafe class VideoFile : IDisposable
     static int References(ID3D11Texture2D t) { Marshal.AddRef(t.NativePointer); return Marshal.Release(t.NativePointer); }
 
     /// <param name="index">Rang dans la vidéo. Un rang sauté prolonge l'image d'avant.</param>
-    public void Write(VideoFrame frame, long index)
+    /// <param name="count">Nombre de rangs qu'elle couvre.</param>
+    public void Write(VideoFrame frame, long index, int count = 1)
     {
         // Tampon neuf à chaque fois : gardé, il rendrait l'image précédente à l'encodeur logiciel (P-05).
         using var buffer = Mf.BufferOf(frame.Texture, width * height * 3 / 2);
@@ -131,7 +142,7 @@ sealed unsafe class VideoFile : IDisposable
         sample.AddBuffer(buffer);
         long start = index * 10_000_000 / fps;
         sample.SampleTime = start;
-        sample.SampleDuration = (index + 1) * 10_000_000 / fps - start;
+        sample.SampleDuration = (index + count) * 10_000_000 / fps - start;
         writer.WriteSample(0, sample);
     }
 
