@@ -25,6 +25,11 @@ public partial class SettingsWindow : Window
         ThemeBox.SelectedIndex = (int)App.Settings.Theme;
         JpegBox.ItemsSource = new[] { 60, 70, 80, 90, 95, 100 }.Append(App.Settings.JpegQuality).Distinct().Order().ToArray();
         JpegBox.SelectedItem = App.Settings.JpegQuality;
+        FpsBox.ItemsSource = new[] { 30, 60 };
+        FpsBox.SelectedItem = App.Settings.VideoFps;
+        QualityBox.ItemsSource = new[] { Strings.VideoLight, Strings.VideoNormal, Strings.VideoHigh }; // ordre de VideoQuality
+        QualityBox.SelectedIndex = (int)App.Settings.VideoQuality;
+        VideoFolderText.Text = string.Format(Strings.SettingsVideoFolder, App.VideoFolder);
         ShowLogo();
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         foreach (var action in Enum.GetValues<HotkeyAction>()) AddRow(action);
@@ -46,7 +51,14 @@ public partial class SettingsWindow : Window
 
     void OnJpeg(object sender, SelectionChangedEventArgs e) { if (JpegBox.SelectedItem is int quality && quality != App.Settings.JpegQuality) App.Update(App.Settings with { JpegQuality = quality }); }
 
-    public static string NameOf(HotkeyAction action) => action == HotkeyAction.Capture ? Strings.ActionCapture : Strings.ActionLastRegion;
+    void OnVideo(object sender, SelectionChangedEventArgs e)
+    {
+        if (FpsBox.SelectedItem is not int fps || QualityBox.SelectedIndex < 0) return; // pas encore remplies
+        var now = App.Settings with { VideoFps = fps, VideoQuality = (Record.VideoQuality)QualityBox.SelectedIndex };
+        if (now != App.Settings) App.Update(now);
+    }
+
+    public static string NameOf(HotkeyAction action) => action switch { HotkeyAction.Capture => Strings.ActionCapture, HotkeyAction.LastRegion => Strings.ActionLastRegion, _ => Strings.ActionRecord };
 
     void AddRow(HotkeyAction action)
     {

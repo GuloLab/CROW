@@ -110,21 +110,17 @@ Les copies faites ailleurs ne changent pas : presse-papiers, fichiers enregistr�
   <data name="ModeScreen" xml:space="preserve"><value>Écran</value></data>
   <data name="ModeAll" xml:space="preserve"><value>Tous les écrans</value></data>
   <data name="ModeLast" xml:space="preserve"><value>Dernière zone</value></data>
-  <data name="SelectorHint" xml:space="preserve"><value>Tracez une zone, ou cliquez sur une fenêtre. M : loupe. Échap ou clic droit annule.</value></data>
   <data name="SelectorZone" xml:space="preserve"><value>Zone</value></data>
-  <data name="SelectorZoneTip" xml:space="preserve"><value>Tracer un rectangle</value></data>
+  <data name="KeyEscape" xml:space="preserve"><value>Échap</value></data>
+  <data name="SelectorZoneTip" xml:space="preserve"><value>Tracez un rectangle, ou cliquez sur une fenêtre. M : loupe.</value></data>
   <data name="SelectorWindow" xml:space="preserve"><value>Fenêtre</value></data>
-  <data name="SelectorWindowTip" xml:space="preserve"><value>Prendre la fenêtre sous la souris</value></data>
-  <data name="SelectorWindowHint" xml:space="preserve"><value>Cliquez sur la fenêtre à capturer. Z : revenir à la zone. Échap ou clic droit annule.</value></data>
+  <data name="SelectorWindowTip" xml:space="preserve"><value>Cliquez sur la fenêtre à prendre. En vidéo, elle est suivie même déplacée ou recouverte.</value></data>
   <data name="SelectorScreenTip" xml:space="preserve"><value>Prendre l'écran où est la souris</value></data>
   <data name="SelectorAllTip" xml:space="preserve"><value>Prendre tous les écrans en une image</value></data>
   <data name="SelectorLastTip" xml:space="preserve"><value>Reprendre la même zone, à l'identique</value></data>
   <data name="SelectorDelayTip" xml:space="preserve"><value>Fermer, attendre, puis rouvrir le sélecteur</value></data>
-  <data name="SelectorCloseTip" xml:space="preserve"><value>Fermer (Échap)</value></data>
   <data name="Pointer" xml:space="preserve"><value>Pointeur</value></data>
   <data name="PointerTip" xml:space="preserve"><value>Mettre le pointeur de la souris dans l'image</value></data>
-  <data name="PointerIn" xml:space="preserve"><value>Le pointeur sera dans l'image. Il se déplace ou se supprime dans l'éditeur.</value></data>
-  <data name="PointerOut" xml:space="preserve"><value>Le pointeur ne sera pas dans l'image.</value></data>
   <data name="PointerNone" xml:space="preserve"><value>Choix gardé, mais aucun pointeur n'était visible au moment de la demande.</value></data>
   <data name="CopyNow" xml:space="preserve"><value>_Copier dès la capture</value></data>
   <data name="CopyNowTip" xml:space="preserve"><value>L'image est prête à coller, sans passer par l'éditeur</value></data>
@@ -310,4 +306,28 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="HistoryAll" xml:space="preserve"><value>Tout voir</value></data>
   <data name="HistoryAllHint" xml:space="preserve"><value>Ouvrir la fenêtre de CROW</value></data>
   <data name="EditorCapture" xml:space="preserve"><value>Nouvelle capture : CROW s'efface, puis l'image s'ouvre ici</value></data>
+  <data name="ModePhoto" xml:space="preserve"><value>Photo</value></data>
+  <data name="ModeVideo" xml:space="preserve"><value>Vidéo</value></data>
+  <data name="ModeVideoTip" xml:space="preserve"><value>Filmer au lieu de photographier. L'enregistrement commence 3 secondes après le choix.</value></data>
+  <data name="TrayRecord" xml:space="preserve"><value>_Filmer</value></data>
+  <data name="TrayStop" xml:space="preserve"><value>_Arrêter la vidéo</value></data>
+  <data name="TrayRecording" xml:space="preserve"><value>CROW : vidéo en cours</value></data>
+  <data name="RecordingTitle" xml:space="preserve"><value>Vidéo en cours</value></data>
+  <data name="RecordingStop" xml:space="preserve"><value>Arrêter</value></data>
+  <data name="RecordingSaving" xml:space="preserve"><value>Fin de la vidéo…</value></data>
+  <data name="RecordingSoftwareTip" xml:space="preserve"><value>Vidéo encodée par le processeur : l'encodeur de la carte graphique n'est pas disponible. L'ordinateur sera plus sollicité.</value></data>
+  <data name="VideoSavedTitle" xml:space="preserve"><value>Vidéo enregistrée</value></data>
+  <data name="VideoSavedText" xml:space="preserve"><value>{0}, {1}. Cliquez ici pour la voir dans son dossier.</value></data>
+  <data name="VideoLostText" xml:space="preserve"><value>{0} % des images ont été perdues : l'ordinateur n'a pas suivi. Essayez 30 images par seconde.</value></data>
+  <data name="VideoFailedTitle" xml:space="preserve"><value>La vidéo n'a pas pu être enregistrée</value></data>
+  <data name="VideoFailedText" xml:space="preserve"><value>Vérifiez la place libre et l'accès au dossier Vidéos, puis recommencez.</value></data>
+  <data name="ActionRecord" xml:space="preserve"><value>Filmer, ou arrêter la vidéo</value></data>
+  <data name="SettingsVideo" xml:space="preserve"><value>Vidéo</value></data>
+  <data name="SettingsVideoFps" xml:space="preserve"><value>Images par seconde</value></data>
+  <data name="SettingsVideoQuality" xml:space="preserve"><value>Qualité</value></data>
+  <data name="VideoLight" xml:space="preserve"><value>Légère : petits fichiers</value></data>
+  <data name="VideoNormal" xml:space="preserve"><value>Normale</value></data>
+  <data name="VideoHigh" xml:space="preserve"><value>Haute : gros fichiers</value></data>
+  <data name="SettingsVideoFolder" xml:space="preserve"><value>Les vidéos sont rangées dans {0}.</value></data>
+  <data name="SettingsVideoNoSound" xml:space="preserve"><value>Le son n'est pas encore enregistré.</value></data>
 </root>

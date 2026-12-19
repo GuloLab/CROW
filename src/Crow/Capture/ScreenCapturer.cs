@@ -87,11 +87,17 @@ public sealed unsafe class ScreenCapturer : IDisposable
     {
         if (device is not null && device.DeviceRemovedReason.Success) return;
         DropDevice(); // pilote mis à jour ou carte réinitialisée
-        D3D11.D3D11CreateDevice(null, DriverType.Hardware, DeviceCreationFlags.BgraSupport, null!, out device).CheckError();
+        (device, winrtDevice) = NewDevice();
+    }
+
+    /// <summary>Périphérique graphique utilisable de plusieurs fils, et le même pour WGC.</summary>
+    internal static (ID3D11Device, IDirect3DDevice) NewDevice(DeviceCreationFlags more = 0)
+    {
+        D3D11.D3D11CreateDevice(null, DriverType.Hardware, DeviceCreationFlags.BgraSupport | more, null!, out ID3D11Device? device).CheckError();
         using (var threads = device!.QueryInterface<ID3D11Multithread>()) threads.SetMultithreadProtected(true);
         using var dxgi = device.QueryInterface<IDXGIDevice>();
         Marshal.ThrowExceptionForHR(CreateDirect3D11DeviceFromDXGIDevice(dxgi.NativePointer, out nint abi));
-        try { winrtDevice = MarshalInterface<IDirect3DDevice>.FromAbi(abi); } finally { Marshal.Release(abi); }
+        try { return (device, MarshalInterface<IDirect3DDevice>.FromAbi(abi)); } finally { Marshal.Release(abi); }
     }
 
     void DropDevice()
@@ -183,13 +189,15 @@ public sealed unsafe class ScreenCapturer : IDisposable
         }
     }
 
-    static GraphicsCaptureItem ItemFor(nint monitor)
+    /// <param name="window">La poignée est celle d'une fenêtre, et non d'un écran.</param>
+    internal static GraphicsCaptureItem ItemFor(nint handle, bool window = false)
     {
-        nint abi = GraphicsCaptureItem.As<IGraphicsCaptureItemInterop>().CreateForMonitor(monitor, new("79C3F95B-31F7-4EC2-A464-632EF5D30760"));
+        var (interop, iid) = (GraphicsCaptureItem.As<IGraphicsCaptureItemInterop>(), new Guid("79C3F95B-31F7-4EC2-A464-632EF5D30760"));
+        nint abi = window ? interop.CreateForWindow(handle, iid) : interop.CreateForMonitor(handle, iid);
         try { return GraphicsCaptureItem.FromAbi(abi); } finally { Marshal.Release(abi); }
     }
 
-    static ID3D11Texture2D TextureOf(IDirect3DSurface surface) => new(surface.As<IDirect3DDxgiInterfaceAccess>().GetInterface(typeof(ID3D11Texture2D).GUID));
+    internal static ID3D11Texture2D TextureOf(IDirect3DSurface surface) => new(surface.As<IDirect3DDxgiInterfaceAccess>().GetInterface(typeof(ID3D11Texture2D).GUID));
 
     /// <summary>Rend la mémoire graphique et garde le périphérique : le recréer ralentirait la capture suivante d'environ 18 ms.</summary>
     public void Release()

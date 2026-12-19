@@ -1,13 +1,15 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using Crow.Resources;
 using Crow.Shell;
 
 namespace Crow.Overlay;
 
-/// <summary>Barre du sélecteur : que capturer, quand, avec ou sans le pointeur. Chaque bouton rappelle sa touche.</summary>
+/// <summary>Barre du sélecteur : que capturer, quand, avec ou sans le pointeur. Que des icônes : le nom, la touche et l'explication sont dans l'infobulle.</summary>
 sealed partial class SelectionToolbar : UserControl
 {
     readonly SelectionSession session;
@@ -16,27 +18,40 @@ sealed partial class SelectionToolbar : UserControl
     {
         this.session = session;
         InitializeComponent();
+        foreach (var b in new[] { PhotoButton, VideoButton }.Concat(Buttons.Children.OfType<ButtonBase>()))
+        {
+            var (name, tip) = (AutomationProperties.GetName(b), (string)b.ToolTip);
+            b.ToolTip = (b.Tag is string key ? $"{name} ({key})" : name) + (tip == name ? "" : "\n" + tip);
+        }
         foreach (int s in Countdown.Choices)
         {
-            // « Aucun » referme la liste : le sélecteur est déjà ouvert.
-            var choice = new RadioButton { Style = (Style)Resources["Item"], Content = s == 0 ? Strings.DelayNone : string.Format(Strings.DelaySeconds, s), IsChecked = s == 0 };
+            // 0 s referme la liste : le sélecteur est déjà ouvert.
+            var choice = new RadioButton { Style = (Style)Resources["Item"], Content = string.Format(Strings.DelaySeconds, s), IsChecked = s == 0 };
             choice.Click += (_, _) => { if (s == 0) DelayMenu.Visibility = Visibility.Collapsed; else session.Close(delay: s); };
             Delays.Children.Add(choice);
         }
         IsVisibleChanged += (_, _) => (DelayMenu.Visibility, ((RadioButton)Delays.Children[0]).IsChecked) = (Visibility.Collapsed, true);
     }
 
+    /// <param name="hint">Vide, sauf quand une touche reste sans effet visible.</param>
     /// <param name="width">Largeur de l'écran : la barre passe à la ligne sur un écran étroit.</param>
     public void Show(string hint, bool hasLast, bool windowsOnly, double width)
     {
-        (Hint.Text, LastButton.IsEnabled, Visibility, MaxWidth) = (hint, hasLast, Visibility.Visible, width - 32);
+        (Hint.Text, Hint.Visibility, LastButton.IsEnabled, Visibility, MaxWidth) = (hint, hint.Length > 0 ? Visibility.Visible : Visibility.Collapsed, hasLast, Visibility.Visible, width - 32);
         (ZoneButton.IsChecked, WindowButton.IsChecked, PointerButton.IsChecked) = (!windowsOnly, windowsOnly, App.Settings.ShowPointer);
+        bool film = session.Filming;
+        (PhotoButton.IsChecked, VideoButton.IsChecked, VideoButton.IsEnabled) = (!film, film, !App.IsFilming);
+        foreach (var button in new[] { ZoneButton, WindowButton, VideoButton }) // rouge : réservé à la vidéo
+            (button.Resources["Chosen"], button.Resources["OnChosen"]) = film ? (Mark.Red, Brushes.White) : (Resources["Chosen"], Resources["OnChosen"]);
         Measure(new(double.PositiveInfinity, double.PositiveInfinity));
         Canvas.SetLeft(this, Math.Round((width - DesiredSize.Width) / 2));
         Canvas.SetTop(this, 24);
     }
 
     void OnKey(object sender, RoutedEventArgs e) => session.Press(Enum.Parse<Key>((string)((ButtonBase)sender).Tag), 0);
+
+    void OnPhoto(object sender, RoutedEventArgs e) => session.Film(false);
+    void OnVideo(object sender, RoutedEventArgs e) => session.Film(true);
 
     void OnDelay(object sender, RoutedEventArgs e)
     {

@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Crow.Capture;
+using Crow.Record;
 using Crow.Trigger;
 using Crow.Write;
 
@@ -26,6 +27,9 @@ public sealed record Settings
     public bool FirstRunDone { get; init; }
     public Hotkey? CaptureHotkey { get; init; }
     public Hotkey? LastRegionHotkey { get; init; }
+    /// <summary>Filmer, ou arrêter la vidéo.</summary>
+    public Hotkey? RecordHotkey { get; init; } = DefaultRecord;
+    internal static readonly Hotkey DefaultRecord = new(System.Windows.Input.ModifierKeys.Control, System.Windows.Input.Key.Snapshot);
 
     /// <summary>Dernière zone ou fenêtre capturée, en pixels du bureau.</summary>
     public PixelRect? LastRegion { get; init; }
@@ -45,6 +49,10 @@ public sealed record Settings
     /// <summary>Historique par jour affiché dans la fenêtre de CROW.</summary>
     public bool ShowDays { get; init; } = true;
 
+    /// <summary>30 ou 60 images par seconde.</summary>
+    public int VideoFps { get; init; } = 60;
+    public VideoQuality VideoQuality { get; init; } = VideoQuality.Normal;
+
     /// <summary>De 1 à 100.</summary>
     public int JpegQuality { get; init; } = 90;
 
@@ -57,9 +65,18 @@ public sealed record Settings
     public Style Fill { get; init; } = new(System.Windows.Media.Color.FromRgb(0xFF, 0xB0, 0x00), 4);
     public EffectLook EffectLook { get; init; } = new(EffectKind.Blur, 12);
 
-    public Hotkey? HotkeyOf(HotkeyAction action) => action == HotkeyAction.Capture ? CaptureHotkey : LastRegionHotkey;
-    public Settings With(HotkeyAction action, Hotkey? hotkey) =>
-        action == HotkeyAction.Capture ? this with { FirstRunDone = true, CaptureHotkey = hotkey } : this with { FirstRunDone = true, LastRegionHotkey = hotkey };
+    public Hotkey? HotkeyOf(HotkeyAction action) => action switch
+    {
+        HotkeyAction.Capture => CaptureHotkey,
+        HotkeyAction.LastRegion => LastRegionHotkey,
+        _ => FirstRunDone ? RecordHotkey : null, // pas avant l'accord donné au premier lancement
+    };
+    public Settings With(HotkeyAction action, Hotkey? hotkey) => action switch
+    {
+        HotkeyAction.Capture => this with { FirstRunDone = true, CaptureHotkey = hotkey },
+        HotkeyAction.LastRegion => this with { FirstRunDone = true, LastRegionHotkey = hotkey },
+        _ => this with { FirstRunDone = true, RecordHotkey = hotkey },
+    };
 
     /// <summary>Ne lève jamais : un fichier illisible est gardé en .bak et les valeurs par défaut sont rendues.</summary>
     public static (Settings Settings, SettingsState State) Load(string path)

@@ -36,6 +36,9 @@ public static unsafe class Displays
         return all.FirstOrDefault(d => d.Bounds.Contains(mouse.X, mouse.Y)) ?? all[0];
     }
 
+    /// <summary>Poignée de l'écran où se trouve l'essentiel de cette fenêtre.</summary>
+    public static nint Of(nint window) => (nint)PInvoke.MonitorFromWindow(new((void*)window), MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST).Value;
+
     /// <summary>Faux si l'écran a été débranché, déplacé ou redimensionné depuis sa lecture.</summary>
     public static bool IsCurrent(Display d) => Info(new((void*)d.Handle)) is { } info && info.Bounds == d.Bounds;
 

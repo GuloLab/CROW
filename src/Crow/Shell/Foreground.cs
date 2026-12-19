@@ -5,6 +5,7 @@ using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
 using Windows.Win32.UI.Input.KeyboardAndMouse;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Crow.Shell;
 
@@ -22,6 +23,21 @@ static class Foreground
         PInvoke.mouse_event(MOUSE_EVENT_FLAGS.MOUSEEVENTF_MOVE, 0, 0, 0, 0);
         window.Activate();
         if (PInvoke.GetForegroundWindow() != handle) Log.Info($"{window.GetType().Name} : clavier refusé par Windows");
+    }
+
+    /// <summary>Pose une petite fenêtre en haut d'un écran, au centre. Elle ne prend jamais le clavier, même cliquée.</summary>
+    public static void Float(Window window, Display on)
+    {
+        var handle = HandleOf(window);
+        HwndSource.FromHwnd(handle)!.AddHook((nint _, int msg, nint _, nint _, ref bool handled) =>
+        {
+            if (msg != PInvoke.WM_MOUSEACTIVATE) return 0;
+            handled = true;
+            return (nint)PInvoke.MA_NOACTIVATE;
+        });
+        var (b, s) = (on.Bounds, on.Scale);
+        for (int i = 0; i < 2; i++) // changer d'écran peut changer l'échelle, et WPF redimensionne alors la fenêtre
+            PInvoke.SetWindowPos(handle, default, b.X + (int)(b.Width - window.Width * s) / 2, b.Y + (int)(24 * s), (int)(window.Width * s), (int)(window.Height * s), SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOZORDER);
     }
 
     /// <summary>

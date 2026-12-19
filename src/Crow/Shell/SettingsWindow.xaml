@@ -40,6 +40,20 @@
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header="{x:Static r:Strings.SettingsVideo}">
+                <StackPanel Margin="8,16">
+                    <Grid HorizontalAlignment="Left">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                        <Label x:Name="FpsLabel" Content="{x:Static r:Strings.SettingsVideoFps}" Target="{Binding ElementName=FpsBox}" VerticalAlignment="Center" Padding="0" Margin="0,0,16,0" />
+                        <ComboBox x:Name="FpsBox" Grid.Column="1" AutomationProperties.LabeledBy="{Binding ElementName=FpsLabel}" MinWidth="220" SelectionChanged="OnVideo" />
+                        <Label x:Name="QualityLabel" Grid.Row="1" Content="{x:Static r:Strings.SettingsVideoQuality}" Target="{Binding ElementName=QualityBox}" VerticalAlignment="Center" Padding="0" Margin="0,8,16,0" />
+                        <ComboBox x:Name="QualityBox" Grid.Row="1" Grid.Column="1" AutomationProperties.LabeledBy="{Binding ElementName=QualityLabel}" Margin="0,8,0,0" SelectionChanged="OnVideo" />
+                    </Grid>
+                    <TextBlock x:Name="VideoFolderText" TextWrapping="Wrap" Margin="0,24,0,0" />
+                    <TextBlock Text="{x:Static r:Strings.SettingsVideoNoSound}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </TabItem>
             <TabItem x:Name="HotkeysTab" Header="{x:Static r:Strings.SettingsHotkeys}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="8,16">

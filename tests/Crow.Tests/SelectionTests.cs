@@ -53,6 +53,32 @@ public class SelectionTests
         Assert.Equal(Window, c.Selection);
     }
 
+    /// <summary>Une vidéo suit la fenêtre cliquée, mais garde en place une zone tracée, même par-dessus elle.</summary>
+    [Fact]
+    public void Only_a_click_picks_the_window()
+    {
+        var c = At(100, 100);
+        c.Press((100, 100));
+        c.Release((100, 100), adjust: false);
+        Assert.Equal((100, 100), c.Picked);
+        var drawn = At(100, 100);
+        drawn.Press((100, 100));
+        drawn.Release((400, 300), adjust: false);
+        Assert.Null(drawn.Picked);
+        var changed = At(100, 100); // cliquée avec Alt, puis ajustée à la souris : ce n'est plus la fenêtre
+        changed.Press((100, 100));
+        changed.Release((100, 100), adjust: true);
+        changed.Press((840, 650));
+        changed.Release((700, 500), adjust: false);
+        Assert.Null(changed.Picked);
+        var arrows = At(100, 100); // ajustée aux flèches : pas davantage
+        arrows.Press((100, 100));
+        arrows.Release((100, 100), adjust: true);
+        arrows.Move(-10, 0);
+        Assert.True(arrows.Confirm());
+        Assert.Null(arrows.Picked);
+    }
+
     [Fact]
     public void Window_mode_never_draws_a_zone()
     {

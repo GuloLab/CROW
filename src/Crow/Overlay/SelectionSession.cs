@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Crow.Capture;
+using Crow.Record;
 using Crow.Resources;
 using Crow.Shell;
 using Crow.Write;
@@ -15,8 +16,9 @@ namespace Crow.Overlay;
 enum CaptureKind { Zone, Screen, AllScreens, LastZone }
 
 /// <summary>Fige les écrans, affiche le sélecteur sur chacun et rend la zone choisie.</summary>
+/// <param name="film">Ce qu'il faut filmer est choisi.</param>
 /// <param name="delayed">Le rouvrir après ce nombre de secondes.</param>
-sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selected, Action cancelled, Action<int> delayed) : IDisposable
+sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selected, Action<RecordTarget> film, Action cancelled, Action<int> delayed) : IDisposable
 {
     readonly ScreenCapturer capturer = new();
     readonly Dictionary<string, SelectionWindow> windows = []; // par écran, gardées d'une capture à l'autre
@@ -29,6 +31,9 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selec
     string hint = "";
     readonly HashSet<(int X, int Y)> keyed = []; // positions données au pointeur par le clavier, depuis le dernier vrai mouvement
 
+    /// <summary>Choisir ce qu'il faut filmer, et non photographier.</summary>
+    public bool Filming { get; private set; }
+
     /// <summary>Fenêtres créées et périphérique préparé, sans aucune capture.</summary>
     public void Prepare()
     {
@@ -39,10 +44,10 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selec
     /// <summary>Sans effet si le sélecteur est déjà ouvert.</summary>
     /// <param name="mode">Sauf <see cref="CaptureKind.Zone"/>, la capture se fait sans rien afficher ; le sélecteur ne s'ouvre que si la dernière zone n'est plus visible.</param>
     /// <exception cref="System.ComponentModel.Win32Exception">Windows refuse toute capture.</exception>
-    public async Task Open(CaptureKind mode)
+    public async Task Open(CaptureKind mode, bool filming = false)
     {
-        if (busy) return;
-        busy = true;
+        if (busy) { if (filming) Film(true); return; }
+        (busy, Filming) = (true, filming);
         try
         {
             var watch = Stopwatch.StartNew();
@@ -57,7 +62,7 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selec
             PixelRect? direct = mode switch { CaptureKind.Screen => ScreenAt((mouse.X, mouse.Y)), CaptureKind.AllScreens => desktop.Bounds, CaptureKind.LastZone => LastZone, _ => null };
             if (direct is { } zone) { Finish(zone); return; }
             bool last = mode == CaptureKind.LastZone;
-            hint = last ? NoLastZone : Strings.SelectorHint;
+            hint = last ? NoLastZone : "";
             if (last) foreach (var screen in desktop.Screens) screen.PrepareImages();
             foreach (var screen in desktop.Screens) WindowFor(screen.Display.Name).Open(screen, pointer);
             PInvoke.GetCursorPos(out mouse);
@@ -116,12 +121,13 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selec
                 return true;
             case Key.Z or Key.F:
                 cursor.WindowsOnly = key == Key.F;
-                hint = cursor.WindowsOnly ? Strings.SelectorWindowHint : Strings.SelectorHint;
+                hint = "";
                 Refresh();
                 return true;
+            case Key.V: Film(!Filming); return true;
             case Key.P:
                 App.Update(App.Settings with { ShowPointer = !App.Settings.ShowPointer });
-                hint = !App.Settings.ShowPointer ? Strings.PointerOut : pointer is null ? Strings.PointerNone : Strings.PointerIn;
+                hint = App.Settings.ShowPointer && pointer is null ? Strings.PointerNone : "";
                 Refresh();
                 return true;
             case Key.M: App.Update(App.Settings with { ShowMagnifier = !App.Settings.ShowMagnifier }); Refresh(); return true;
@@ -136,6 +142,15 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selec
         PInvoke.SetCursorPos(cursor.At.X, cursor.At.Y); // le pointeur suit : la souris peut reprendre de là
         Refresh();
         return true;
+    }
+
+    /// <summary>Passe de la photo à la vidéo, ou l'inverse. Sans effet pendant une vidéo.</summary>
+    internal void Film(bool on)
+    {
+        if (cursor is null || cursor.Dragging || (on && App.IsFilming)) return;
+        Filming = on;
+        hint = "";
+        Refresh();
     }
 
     void Refresh()
@@ -158,13 +173,15 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selec
     void FinishSelection()
     {
         var zone = cursor!.Selection;
-        Finish(zone);
+        Finish(zone, cursor.Picked is { } at ? WindowSnapshot.At(visible, at) : null);
         if (zone != App.Settings.LastRegion) App.Update(App.Settings with { LastRegion = zone });
     }
 
-    void Finish(PixelRect zone)
+    /// <param name="window">Fenêtre choisie d'un clic : une vidéo la suit.</param>
+    void Finish(PixelRect zone, WindowInfo? window = null)
     {
         Log.Info($"Zone {zone.Width} × {zone.Height}");
+        if (Filming) { Close(chosen: true); film(new(zone, window?.Handle ?? 0)); return; }
         var (image, windows) = (desktop!.Crop(zone), visible);
         var drawn = App.Settings.ShowPointer && pointer is var (p, look) && !p.Intersect(zone).IsEmpty
             ? new Pointer(new(p.X - zone.X, p.Y - zone.Y), new(p.Right - zone.X, p.Bottom - zone.Y), ImageExporter.Png(look)) { Style = new(default, 0) } : null;

@@ -515,7 +515,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 - **Vérification** : rendus à 100, 150 et 200 % et sur un écran étroit ; une capture simple ne demande aucun geste de plus ; délai d'ouverture du sélecteur mesuré.
 - **Terminé** : définition commune.
 - **Résultat** : rendus hors écran relus ([image](maquettes/8-tuiles-barre-pointeur-realise.png)). Tuiles égales au pixel près de 680 à 1 300 de large, dans les cinq thèmes. Sur un écran étroit, la barre passe à la ligne.
-- **Écart** : Zone a aussi sa touche, `Z`, absente de la maquette. Au-dessus de la barre, la loupe et les lignes s'effacent. « Photo ou vidéo » viendra avec M2.
+- **Écart** : Zone a aussi sa touche, `Z`, absente de la maquette. Au-dessus de la barre, la loupe et les lignes s'effacent. « Photo ou vidéo » est venu avec T-202. Depuis, à la demande de l'utilisateur, la barre n'a plus que des icônes : nom, touche et explication sont dans l'infobulle ; une phrase n'apparaît que si une touche reste sans effet visible ([image](maquettes/15-video-realisee.png)).
 - **Reste à faire** : essai à l'écran (clics, infobulles, délai) et mesure de l'ouverture, repoussés pour ne pas gêner l'utilisateur.
 
 ### [ ] T-127 — Pointeur dans l'image
@@ -597,7 +597,26 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 
 Ordre : E-201 → E-202 → E-203 → E-204 ; E-205 et E-206 ensuite, parallélisables.
 
-À lever d'abord, d'après M0 : recopie du MP4 fragmenté vers un MP4 classique (E-204), son du micro relu dans la vidéo et changement de périphérique par défaut (E-202), encodeur Intel (E-201).
+À lever d'abord, d'après M0 : son du micro relu dans la vidéo et changement de périphérique par défaut (E-202). La recopie du MP4 fragmenté est faite (T-201). L'encodeur Intel reste à essayer, sur un autre ordinateur.
+
+### [x] T-201 — E-201 : moteur d'enregistrement
+- **Objectif** : filmer une zone, un écran ou une fenêtre dans un MP4 à cadence constante, sans le son.
+- **Exigences** : REC-01, REC-05, REC-11, NFR-03.
+- **Fichiers** : `src/Crow/Record/`, `VideoFileTests.cs`, `LiveRecordTests.cs`.
+- **Étapes** : composition sur la carte graphique (plusieurs écrans, HDR, bandes) ; écriture en MP4 fragmenté puis recopie ; encodeur matériel et repli ; cadence et qualité ; fenêtre redimensionnée ou fermée.
+- **Vérification** : numéro et couleurs de chaque image relus dans le fichier, avec les deux encodeurs ; vidéo comparée à une image fixe du même instant ; durée et images perdues sur les vrais écrans.
+- **Résultat** : 30,02 s filmées, 30,03 s dans le fichier, 1 802 images, aucune perdue en 3440 × 1440 à 60 images/s ; processeur 0,2 % avec NVIDIA, 2,1 % en logiciel. Sur deux essais, une image de la vidéo a entre 97,8 et 100 % de ses pixels à moins de 5 niveaux sur 255 de l'image fixe, écran HDR, zone à cheval et fenêtre compris ; l'écran n'était pas figé entre les deux prises. Fin de la vidéo en 0,1 à 0,4 s, copie comprise.
+- **Écarts** : CROW convertit lui-même les couleurs en BT.709 : laissée à Windows, la conversion change de norme avec la taille de l'image, et les petites zones sortaient fausses. Windows ne signale pas la fermeture d'une fenêtre filmée : CROW le vérifie à chaque image.
+- **Reste à faire** : dix minutes en continu sur l'application (NFR-03) ; mémoire au repos après une vidéo : elle ne fuit pas, mais se stabilise vers 370 Mo après cinq vidéos dans le programme d'essai, au-dessus de la cible de 150 Mo ; coupure en cours de vidéo (carte graphique réinitialisée, disque plein, écran débranché), codée mais pas essayée ; encodeurs Intel et AMD.
+
+### [ ] T-202 — E-201 : filmer depuis le sélecteur
+- **Objectif** : choisir, démarrer et arrêter une vidéo.
+- **Exigences** : REC-01, REC-05, REC-07, REC-11, OVL-08.
+- **Fichiers** : `src/Crow/Overlay/`, `src/Crow/App.xaml.cs`, `src/Crow/Shell/`.
+- **Étapes** : choix Photo ou Vidéo dans la barre du sélecteur ; `Ctrl+Impr. écran` ; compte à rebours de 3 s ; barre avec durée et arrêt, en icônes, absente de la vidéo comme ses infobulles ; icône rouge ; réglages ; message final.
+- **Résultat** : parcours complet essayé sur un bureau caché : renoncer, filmer 2 s et arrêter, dossier interdit ([image](maquettes/15-video-realisee.png)). Un clic sur une fenêtre la fait suivre ; une zone tracée reste en place. Les vidéos vont dans `Vidéos\CROW`.
+- **Écarts** : le compte à rebours et une première barre, prévus en E-203, sont faits ici : sans eux, rien n'indiquerait le départ ni l'arrêt.
+- **Reste à faire** : essai à l'écran ; un démarrage plus rapide, environ 0,8 s après le compte à rebours ; en E-203, la pause, le cadre de la zone filmée, le choix des sources et la vidéo depuis la fenêtre de CROW.
 
 ## M3 — Overlay et capture complète
 

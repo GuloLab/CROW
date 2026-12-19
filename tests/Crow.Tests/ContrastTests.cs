@@ -37,9 +37,13 @@ public class ContrastTests
         Color[] Colors(string property) => [.. Regex.Matches(xaml, $"""(?:{property}="|Property="{property}" Value=")(#[0-9A-F]+)""").Select(m => (Color)ColorConverter.ConvertFromString(m.Groups[1].Value)).Distinct()];
         var (texts, backs) = (Colors("Foreground"), Colors("Background"));
         var (ink, amber) = (Crow.Overlay.Mark.InkColor, Crow.Overlay.Mark.AmberColor);
-        Assert.Equal((3, 3), (texts.Length, backs.Length));
+        Assert.Equal((1, 2), (texts.Length, backs.Length));
+        Assert.Contains("x:Key=\"Chosen\" Color=\"#FFB000\"", xaml); // choix actif : encre sur ambre, ou blanc sur rouge en vidéo
+        Assert.Contains("x:Key=\"OnChosen\" Color=\"#15181E\"", xaml);
+        Assert.True(Contrast(ink, amber) >= 4.5);
+        Assert.True(Contrast(System.Windows.Media.Colors.White, ((SolidColorBrush)Crow.Overlay.Mark.Red).Color) >= 4.5);
         foreach (var text in texts) foreach (var back in backs)
-            if ((text == ink) == (back == amber)) Assert.True(Contrast(text, back) >= 4.5, $"{text} sur {back}"); // encre sur ambre pour un choix actif, et seulement là
+            Assert.True(Contrast(text, back) >= 4.5, $"{text} sur {back}");
     }
 
     /// <summary>Cœur clair, bord d'encre : quel que soit le fond, l'un des deux s'en détache.</summary>

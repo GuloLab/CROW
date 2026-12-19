@@ -7,7 +7,7 @@ using Windows.Win32.UI.Input.KeyboardAndMouse;
 
 namespace Crow.Trigger;
 
-public enum HotkeyAction { Capture, LastRegion }
+public enum HotkeyAction { Capture, LastRegion, Record }
 
 /// <summary>Raccourci clavier. Enregistré sous la forme « Control+Shift+F11 », affiché en français.</summary>
 [JsonConverter(typeof(Converter))]

@@ -62,7 +62,7 @@ Les dépendances vont dans le sens des flèches, sans cycle. Les appels sont dir
 |---|---|---|---|---|
 | .NET 10, WPF | Exécution, interface | M0 | MIT | Joindre les avis de licence du runtime distribué |
 | [CsWin32](https://github.com/microsoft/CsWin32) | Génération des appels Win32, à la compilation | M0 | MIT | Aucune à l'exécution |
-| [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) | Direct3D 11, DXGI ; Media Foundation en M2 | M0 | MIT | Joindre l'avis |
+| [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) | Direct3D 11, DXGI ; Media Foundation depuis M2 | M0 | MIT | Joindre l'avis |
 | xUnit | Tests | M0 | Apache 2.0 | Non distribué |
 | [NAudio](https://github.com/naudio/NAudio) | Paquet `NAudio.Wasapi` : WASAPI, périphériques (P-06) | M2 | MIT | Joindre l'avis |
 | [SkiaSharp](https://github.com/mono/SkiaSharp) | Export WebP et PDF uniquement | M4 | MIT ; avis de Skia à joindre | Joindre les avis |
@@ -262,7 +262,10 @@ L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documen
 | Encodage matériel | `MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS = TRUE` : le Sink Writer ne l'utilise pas par défaut ([documentation](https://learn.microsoft.com/en-us/windows/win32/medfound/mf-readwrite-enable-hardware-transforms)). En cas d'échec, réouverture à `FALSE` et message. Coût mesuré en 1440p à 60 images/s : 0,6 % du processeur et 0,3 Go avec NVIDIA, 4 % et 1 Go en logiciel |
 | Cadence | Constante. WGC ne livre une image que si l'écran change ; CROW répète la dernière |
 | Horloge | `QueryPerformanceCounter` unique pour image et son |
-| Taille | Figée au départ, dimensions paires. Une fenêtre redimensionnée est ajustée avec bandes. Largeur supérieure à 4096 pixels réduite |
+| Taille | Figée au départ, dimensions paires. Une fenêtre redimensionnée est ajustée avec bandes. Réduite au-delà de 4096 pixels de côté ou de 4096 × 2304 en surface ; au moins 160 × 96, avec des bandes |
+| Couleurs | Composition en RVB, puis conversion en NV12 BT.709 (16 à 235) par les shaders de `Compositor`. Laissée à Windows, la conversion passe en BT.601 pour les petites images, sans le dire. Écran HDR : mêmes règles que pour une image fixe (§ 4.3) |
+| Qualité | 0,05, 0,1 ou 0,2 bit par pixel et par image : environ 11, 22 ou 44 Mbit/s en 1440p à 60 images/s |
+| Fin | Arrêt demandé, fenêtre fermée (`IsWindow` à chaque image : `GraphicsCaptureItem.Closed` n'arrive pas sans fil à messages), ou écran débranché, contrôlé chaque seconde |
 | Son système | WASAPI loopback, mode partagé. Chaque bloc est placé d'après son horodatage QPC, jamais d'après le nombre d'échantillons reçus |
 | Silences | Sans aucun son, le loopback ne livre aucun bloc (P-06) ; le trou reste en silence, selon l'horloge |
 | Dérive | Écart entre position audio et horloge mesuré en continu, corrigé par rééchantillonnage linéaire limité à 0,2 % ; recalage au-delà de 50 ms. Un micro de webcam dérive de 120 ms par heure sans correction (P-06) |
@@ -275,7 +278,7 @@ L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documen
 
 **Arrêt brutal (REC-06).** Écriture en MP4 fragmenté (`MFTranscodeContainerType_FMPEG4`) : après un processus tué à 5 minutes, les 18 000 images sont relues, alors qu'un MP4 classique est illisible (P-05). La durée annoncée par un fichier fragmenté est fausse ; à l'arrêt comme à la récupération, les flux sont recopiés sans réencodage dans un MP4 classique. L'original n'est supprimé qu'après relecture de la copie ; si la place manque, il est gardé tel quel.
 
-**Images.** Un `IMFMediaBuffer` neuf par image, seules les textures sont réutilisées : sinon l'encodeur logiciel reçoit l'image précédente. Aucune image B (`CODECAPI_AVEncMPVDefaultBPictureCount = 0`) : elles retardent la vidéo de 33 ms. `MinUpdateInterval` à 10 ms pour 60 images/s.
+**Images.** Un `IMFMediaBuffer` neuf par image, seules les textures sont réutilisées : sinon l'encodeur logiciel reçoit l'image précédente. Aucune image B (`CODECAPI_AVEncMPVDefaultBPictureCount = 0`) : elles retardent la vidéo de 33 ms. `MinUpdateInterval` à 60 % de la durée d'une image, soit 10 ms pour 60 images/s. L'heure de chaque image vient d'une minuterie de haute précision (`CREATE_WAITABLE_TIMER_HIGH_RESOLUTION`) : les autres se relâchent quand aucune fenêtre de CROW n'est visible.
 
 **Disque plein.** Espace libre contrôlé toutes les 5 s ; arrêt propre sous 500 Mo.
 
@@ -390,6 +393,7 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
 - **Bibliothèque** : les fichiers `.crow` font foi. L'index est en mémoire, avec un cache JSON reconstruisible. Plafond visé : 10 000 éléments ; au-delà, SQLite.
 - **Historique** : `Library/HistoryView` lit le dossier et le suit (`FileSystemWatcher`) tant qu'il est visible. Seules les vignettes à l'écran existent ; chacune vient de `preview.png`, lue hors du fil d'interface. Fermé, il ne garde rien. Dans la fenêtre de CROW, les captures sont mises en rangées par jour : WPF ne sait rendre à la demande que des rangées, pas une grille.
 - **Suppression** : vers la Corbeille de Windows, après confirmation. Un projet ouvert laisse sa place à son voisin et n'est plus enregistré.
+- **Vidéos** : MP4 dans `Vidéos\CROW`, hors de la bibliothèque ; `.part.mp4` pendant l'enregistrement.
 - **Réglages illisibles** : fichier renommé en `.bak`, valeurs par défaut, message.
 
 ## 10. Fils d'exécution et ressources
@@ -456,7 +460,7 @@ CROW/
 │  ├─ Crow.csproj         app.manifest, NativeMethods.txt
 │  ├─ App.xaml(.cs)
 │  ├─ Shell/  Trigger/  Capture/  Overlay/  Write/  Library/
-│  ├─ Record/             à partir de M2
+│  ├─ Record/             vidéo : `Recorder`, `Compositor`, `VideoFile`, `Mf`
 │  └─ Resources/          Strings.resx, thèmes, icônes
 ├─ src/Crow.Relay/        relais administrateur, Native AOT
 └─ tests/Crow.Tests/

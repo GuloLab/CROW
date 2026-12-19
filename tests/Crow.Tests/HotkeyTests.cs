@@ -87,6 +87,10 @@ public class HotkeyTests
         var s = new Settings().With(HotkeyAction.Capture, null);
         Assert.Equal(s, JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(s)));
         Assert.Equal(new Settings(), JsonSerializer.Deserialize<Settings>("{}"));
+        Assert.Null(new Settings().HotkeyOf(HotkeyAction.Record)); // pas avant le premier lancement
+        Assert.Equal("Control+PrintScreen", s.HotkeyOf(HotkeyAction.Record).ToString()); // réglages d'avant la vidéo
+        s = s.With(HotkeyAction.Record, null);
+        Assert.Null(JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(s))!.HotkeyOf(HotkeyAction.Record)); // retiré, il le reste
     }
 
     [Fact]

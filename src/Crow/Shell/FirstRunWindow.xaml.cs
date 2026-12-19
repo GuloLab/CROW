@@ -31,7 +31,7 @@ public partial class FirstRunWindow : Window
         Activated += (_, _) => { if (trying && hotkeys[HotkeyAction.Capture] != tried) Try(); }; // changé dans les réglages
         Closed += (_, _) => timeout.Stop();
         Step(Strings.FirstRunWelcome, Strings.FirstRunOffer,
-            Strings.FirstRunAccept, () => Choose(PrintScreen, new Hotkey(ModifierKeys.Shift, Key.Snapshot)),
+            Strings.FirstRunAccept, () => Choose(PrintScreen, new Hotkey(ModifierKeys.Shift, Key.Snapshot), Settings.DefaultRecord),
             Strings.FirstRunRefuse, () => Choose(Replacement, null));
     }
 
@@ -44,14 +44,14 @@ public partial class FirstRunWindow : Window
         Step(Strings.FirstRunDone, string.Format(Strings.FirstRunDoneText, tried?.Display()), Strings.FirstRunFinish, Close);
     }
 
-    void Choose(Hotkey capture, Hotkey? lastRegion)
+    void Choose(Hotkey capture, Hotkey? lastRegion, Hotkey? record = null)
     {
         // Tout est rendu d'abord : après un refus, Impr. écran ne doit rester prise par aucune action.
-        hotkeys.Set(HotkeyAction.Capture, null);
-        hotkeys.Set(HotkeyAction.LastRegion, null);
+        foreach (var action in Enum.GetValues<HotkeyAction>()) hotkeys.Set(action, null);
         hotkeys.Set(HotkeyAction.Capture, capture);
         hotkeys.Set(HotkeyAction.LastRegion, lastRegion);
-        bool saved = App.Update(App.Settings with { FirstRunDone = true, CaptureHotkey = hotkeys[HotkeyAction.Capture], LastRegionHotkey = hotkeys[HotkeyAction.LastRegion] });
+        hotkeys.Set(HotkeyAction.Record, record);
+        bool saved = App.Update(App.Settings with { FirstRunDone = true, CaptureHotkey = hotkeys[HotkeyAction.Capture], LastRegionHotkey = hotkeys[HotkeyAction.LastRegion], RecordHotkey = hotkeys[HotkeyAction.Record] });
         if (!saved) MessageBox.Show(this, Strings.SettingsSaveError, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
         Try();
     }

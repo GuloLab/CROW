@@ -1,0 +1,285 @@
+using System.Diagnostics;
+using System.IO;
+using Crow.Capture;
+using Crow.Shell;
+using Vortice.Direct3D11;
+using Vortice.DXGI;
+using Vortice.Mathematics;
+using Windows.Graphics;
+using Windows.Graphics.Capture;
+using Windows.Graphics.DirectX;
+using Windows.Graphics.DirectX.Direct3D11;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+
+namespace Crow.Record;
+
+/// <param name="Zone">En pixels du bureau ; pour une fenêtre, sa place au départ.</param>
+/// <param name="Window">Fenêtre à suivre, même déplacée ou recouverte ; 0 pour une zone.</param>
+public readonly record struct RecordTarget(PixelRect Zone, nint Window = 0);
+
+/// <param name="Dropped">Images perdues, l'encodeur étant en retard ; la précédente est alors prolongée.</param>
+/// <param name="Ordinary">Faux si la copie finale a échoué : la vidéo est lisible, mais sa durée est mal annoncée.</param>
+public sealed record Recording(string Path, TimeSpan Length, long Frames, long Dropped, bool Hardware, bool Ordinary);
+
+/// <summary>Filme une zone, un écran ou une fenêtre dans un MP4, à cadence constante (ARCH § 7).</summary>
+sealed class Recorder
+{
+    const int MaxSide = 4096, MaxArea = 4096 * 2304, MinWidth = 160, MinHeight = 96; // limites des encodeurs H.264
+    static readonly TimeSpan FirstImages = TimeSpan.FromSeconds(1);
+    readonly Lock gate = new(); // entre l'arrivée des images et leur dessin
+    readonly ManualResetEventSlim stop = new();
+    readonly TaskCompletionSource<Recording> done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    readonly RecordTarget target;
+    readonly string path;
+    readonly int fps;
+    readonly VideoQuality quality;
+    readonly bool pointer, hardware;
+    List<Display> displays = []; // ceux que touche la zone
+    long started;
+
+    /// <param name="path">Fichier .mp4 final. Pendant l'enregistrement, la vidéo est à côté, en .part.mp4.</param>
+    /// <param name="hardware">Chercher d'abord l'encodeur de la carte graphique.</param>
+    public Recorder(RecordTarget target, string path, int fps, VideoQuality quality, bool pointer, bool hardware = true)
+    {
+        (this.target, this.path, this.fps, this.quality, this.pointer, this.hardware) = (target, path, fps, quality, pointer, hardware);
+        new Thread(Run) { Name = "Vidéo", IsBackground = true, Priority = ThreadPriority.AboveNormal }.Start();
+    }
+
+    /// <summary>Durée filmée jusqu'ici ; zéro tant que la première image n'est pas arrivée.</summary>
+    public TimeSpan Elapsed => Volatile.Read(ref started) is var t and not 0 ? Stopwatch.GetElapsedTime(t) : default;
+
+    /// <summary>Encodeur de la carte graphique ; null tant que le fichier n'est pas ouvert.</summary>
+    public bool? Hardware { get; private set; }
+
+    /// <summary>Vidéo finie : arrêt demandé, fenêtre fermée ou écran débranché. En échec si rien n'a pu être filmé.</summary>
+    public Task<Recording> Done => done.Task;
+
+    public void Stop() => stop.Set();
+
+    public bool IsStopping => stop.IsSet;
+
+    void Run()
+    {
+        string part = System.IO.Path.ChangeExtension(path, ".part.mp4");
+        try
+        {
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+            var (frames, dropped, hard) = Film(part);
+            done.SetResult(new(path, TimeSpan.FromSeconds((double)(frames + dropped) / fps), frames, dropped, hard, Settle(part)));
+        }
+        catch (Exception e)
+        {
+            Log.Error("Enregistrement", e);
+            try { if (new FileInfo(part) is { Exists: true, Length: 0 } empty) empty.Delete(); } catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
+            done.SetException(e);
+        }
+    }
+
+    /// <summary>MP4 ordinaire à la place du fragmenté. Si la copie échoue, l'original prend son nom : rien n'est perdu.</summary>
+    bool Settle(string part)
+    {
+        try { VideoFile.Remux(part, path); }
+        catch (Exception e)
+        {
+            Log.Error("Copie finale de la vidéo", e);
+            File.Move(part, path, overwrite: true);
+            return false;
+        }
+        File.Delete(part);
+        return true;
+    }
+
+    (long Frames, long Dropped, bool Hardware) Film(string part)
+    {
+        var (device, winrt) = ScreenCapturer.NewDevice(DeviceCreationFlags.VideoSupport);
+        using var d = device;
+        using var w = winrt;
+        List<Source> sources = [];
+        VideoFile? file = null;
+        try
+        {
+            foreach (var (item, place, look) in Items()) sources.Add(new(this, device, winrt, item, place, look));
+            var content = target.Window == 0 ? target.Zone : sources[0].Place;
+            var (width, height) = SizeOf(content.Width, content.Height);
+            file = Open(part, device, width, height);
+            Hardware = file.Hardware;
+            using var compositor = new Compositor(device, width, height);
+            using var clock = new FrameClock(fps);
+
+            var patience = Stopwatch.StartNew();
+            while (!sources.TrueForAll(s => s.HasImage) && patience.Elapsed < FirstImages && !stop.IsSet) Thread.Sleep(2);
+
+            Volatile.Write(ref started, Stopwatch.GetTimestamp());
+            var (frames, dropped) = (0L, 0L);
+            try
+            {
+                for (long n = 0; ; n++)
+                {
+                    clock.Wait(Elapsed, n);
+                    if (n > 0 && (stop.IsSet || IsGone(n))) break;
+                    if (target.Window != 0 && n % fps == 0) sources[0].Look = LookOf(target.Window);
+                    if (file.Next() is not { } frame) { dropped++; continue; }
+                    lock (gate)
+                    {
+                        if (target.Window != 0) content = sources[0].Place;
+                        compositor.Draw(frame, sources.Where(s => s.HasImage).Select(s => (s.Image!, PlaceIn(content, s.Place, width, height), s.Look.White)));
+                    }
+                    file.Write(frame, n);
+                    frames++;
+                }
+            }
+            catch (Exception e) when (frames > 0) { Log.Error("Vidéo interrompue, gardée jusque-là", e); } // carte graphique réinitialisée, disque plein
+            foreach (var s in sources) s.Dispose();
+            try { file.Finish(); }
+            catch (Exception e) when (frames > 0) { Log.Error("Fin de la vidéo", e); } // un MP4 fragmenté reste lisible (P-05)
+            return (frames, dropped, file.Hardware);
+        }
+        finally
+        {
+            foreach (var s in sources) s.Dispose();
+            file?.Dispose();
+            device.ImmediateContext.Flush();
+        }
+    }
+
+    VideoFile Open(string part, ID3D11Device device, int width, int height)
+    {
+        if (hardware)
+            try { return new(part, device, width, height, fps, quality, hardware: true); }
+            catch (Exception e) { Log.Error("Encodeur de la carte graphique, repli logiciel", e); }
+        return new(part, device, width, height, fps, quality, hardware: false);
+    }
+
+    /// <param name="Hdr">Images en HDR, à convertir.</param>
+    /// <param name="White">Blanc SDR, ou 0 si l'image est déjà en 8 bits.</param>
+    readonly record struct Look(bool Hdr, float White);
+
+    // GraphicsCaptureItem.Closed n'arrive jamais ici : il lui faudrait un fil à messages.
+    bool IsGone(long n) => target.Window != 0 ? !PInvoke.IsWindow((HWND)target.Window) : n % fps == 0 && !displays.TrueForAll(Displays.IsCurrent);
+
+    IEnumerable<(GraphicsCaptureItem, PixelRect, Look)> Items()
+    {
+        if (target.Window != 0)
+        {
+            var item = ScreenCapturer.ItemFor(target.Window, window: true);
+            return [(item, new(0, 0, item.Size.Width, item.Size.Height), LookOf(target.Window))];
+        }
+        displays = [.. Displays.All().Where(d => !d.Bounds.Intersect(target.Zone).IsEmpty)];
+        return [.. displays.Select(d => (ScreenCapturer.ItemFor(d.Handle), d.Bounds, new Look(d.IsHdr, d.IsHdr ? d.SdrWhite : 0)))];
+    }
+
+    /// <summary>Le blanc dépend de l'écran où se trouve la fenêtre, qui peut en changer en cours de route.</summary>
+    static Look LookOf(nint window)
+    {
+        var all = Displays.All();
+        nint on = Displays.Of(window);
+        return all.Any(d => d.IsHdr) ? new(true, all.FirstOrDefault(d => d.Handle == on) is { IsHdr: true } d ? d.SdrWhite : 1) : default;
+    }
+
+    /// <summary>Taille de la vidéo : paire, réduite si l'encodeur ne la prend pas, agrandie par des bandes noires si elle est minuscule.</summary>
+    internal static (int Width, int Height) SizeOf(int width, int height)
+    {
+        double w = width & ~1, h = height & ~1, scale = Math.Min(1, Math.Min(Math.Min(MaxSide / w, MaxSide / h), Math.Sqrt(MaxArea / (w * h))));
+        static int Even(double v) => (int)v & ~1;
+        return (Math.Max(MinWidth, Even(w * scale)), Math.Max(MinHeight, Even(h * scale)));
+    }
+
+    /// <summary>Place d'une image dans la vidéo. Le contenu filmé y est centré, jamais agrandi ; un pixel impair est coupé plutôt que tout réduire.</summary>
+    internal static Viewport PlaceIn(PixelRect content, PixelRect place, int width, int height)
+    {
+        int w = Math.Max(2, content.Width & ~1), h = Math.Max(2, content.Height & ~1);
+        float scale = Math.Min(1, Math.Min((float)width / w, (float)height / h));
+        float left = MathF.Floor((width - w * scale) / 2), top = MathF.Floor((height - h * scale) / 2);
+        return new(left + (place.X - content.X) * scale, top + (place.Y - content.Y) * scale, place.Width * scale, place.Height * scale);
+    }
+
+    /// <summary>Un écran, ou la fenêtre : sa dernière image.</summary>
+    sealed class Source : IDisposable
+    {
+        readonly Recorder owner;
+        readonly ID3D11Device device;
+        readonly Direct3D11CaptureFramePool pool;
+        readonly GraphicsCaptureSession session;
+        readonly bool window;
+        SizeInt32 size;
+        ID3D11Texture2D? texture;
+        bool closed;
+
+        public ID3D11ShaderResourceView? Image { get; private set; }
+        public bool HasImage => Image is not null;
+        public PixelRect Place { get; private set; }
+        public Look Look { get; set; }
+
+        public Source(Recorder owner, ID3D11Device device, IDirect3DDevice winrt, GraphicsCaptureItem item, PixelRect place, Look look)
+        {
+            (this.owner, this.device, size, Place, Look, window) = (owner, device, item.Size, place, look, owner.target.Window != 0);
+            var format = look.Hdr ? DirectXPixelFormat.R16G16B16A16Float : DirectXPixelFormat.B8G8R8A8UIntNormalized;
+            pool = Direct3D11CaptureFramePool.CreateFreeThreaded(winrt, format, 2, size);
+            session = pool.CreateCaptureSession(item);
+            session.IsCursorCaptureEnabled = owner.pointer;
+            session.IsBorderRequired = false;
+            session.MinUpdateInterval = TimeSpan.FromMilliseconds(600.0 / owner.fps); // au plus juste, une image sur six serait répétée (P-05)
+            pool.FrameArrived += (_, _) =>
+            {
+                lock (owner.gate)
+                {
+                    if (closed) return;
+                    using var frame = pool.TryGetNextFrame();
+                    if (frame is null) return;
+                    Keep(frame);
+                    if (!window || frame.ContentSize == size || frame.ContentSize is not { Width: > 0, Height: > 0 } now) return;
+                    pool.Recreate(winrt, format, 2, size = now); // redimensionnée
+                }
+            };
+            session.StartCapture();
+        }
+
+        void Keep(Direct3D11CaptureFrame frame)
+        {
+            using var from = ScreenCapturer.TextureOf(frame.Surface);
+            var (whole, kept) = (from.Description, texture?.Description);
+            // Après un changement de taille, la fenêtre ne remplit qu'une partie de l'image, ou la dépasse jusqu'à la suivante.
+            uint width = Math.Min(whole.Width, (uint)Math.Max(1, frame.ContentSize.Width)), height = Math.Min(whole.Height, (uint)Math.Max(1, frame.ContentSize.Height));
+            if (width != kept?.Width || height != kept?.Height)
+            {
+                Image?.Dispose();
+                texture?.Dispose();
+                texture = device.CreateTexture2D(new Texture2DDescription { Width = width, Height = height, MipLevels = 1, ArraySize = 1, Format = whole.Format, SampleDescription = new(1, 0), BindFlags = BindFlags.ShaderResource });
+                Image = device.CreateShaderResourceView(texture);
+                if (window) Place = new(0, 0, (int)width, (int)height);
+            }
+            device.ImmediateContext.CopySubresourceRegion(texture!, 0, 0, 0, 0, from, 0, new Box(0, 0, 0, (int)width, (int)height, 1));
+        }
+
+        public void Dispose()
+        {
+            lock (owner.gate)
+            {
+                if (closed) return;
+                closed = true;
+                session.Dispose();
+                pool.Dispose();
+                Image?.Dispose();
+                texture?.Dispose();
+            }
+        }
+    }
+
+    /// <summary>Attend l'heure de chaque image. Minuterie de précision : les autres se relâchent quand CROW n'a aucune fenêtre visible.</summary>
+    sealed unsafe class FrameClock(int fps) : IDisposable
+    {
+        readonly Microsoft.Win32.SafeHandles.SafeFileHandle timer = PInvoke.CreateWaitableTimerEx(null, null, PInvoke.CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, 0x1F0003);
+
+        public void Wait(TimeSpan now, long index)
+        {
+            long left = index * TimeSpan.TicksPerSecond / fps - now.Ticks;
+            if (left <= 0) return;
+            long due = -left; // négatif : à partir de maintenant
+            if (timer.IsInvalid || !PInvoke.SetWaitableTimer(timer, in due, 0, null, null, false)) { Thread.Sleep(TimeSpan.FromTicks(left)); return; }
+            PInvoke.WaitForSingleObject(timer, uint.MaxValue);
+        }
+
+        public void Dispose() => timer.Dispose();
+    }
+}

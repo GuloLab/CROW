@@ -1,0 +1,182 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Crow.Capture;
+using Crow.Record;
+using Vortice.MediaFoundation;
+using Xunit;
+
+namespace Crow.Tests;
+
+/// <summary>Filme vraiment l'écran, sans rien y afficher ; à lancer à la main. Seules des mesures sont gardées, la vidéo est effacée.</summary>
+public class LiveRecordTests(ITestOutputHelper output)
+{
+    /// <summary>REC-01 : durée. NFR-03 : images perdues.</summary>
+    [Theory(Explicit = true)]
+    [InlineData("principal", 60, true, 15)]
+    [InlineData("principal", 60, false, 6)]
+    [InlineData("gauche", 60, true, 5)]
+    [InlineData("fenêtre", 30, true, 4)]
+    [InlineData("tous", 30, true, 4)]
+    [InlineData("minuscule", 60, true, 2)]
+    [InlineData("minuscule", 60, false, 2)]
+    public async Task Recording_has_the_right_length(string what, int fps, bool hardware, int seconds)
+    {
+        var all = Displays.All();
+        var main = all.First(d => d.Bounds is { X: 0, Y: 0 });
+        RecordTarget target = what switch
+        {
+            "principal" => new(main.Bounds),
+            "gauche" => new(all.MinBy(d => d.Bounds.X)!.Bounds),
+            "tous" => new(all.Aggregate(default(PixelRect), (r, d) => r.Union(d.Bounds))),
+            "minuscule" => new(new(100, 100, 21, 13)),
+            _ => WindowSnapshot.Take().First(w => w.Bounds.Width > 600 && !w.Protected) is var w ? new(w.Bounds, w.Handle) : default,
+        };
+        string folder = Directory.CreateTempSubdirectory("crow-film-").FullName, path = Path.Combine(folder, "essai.mp4");
+        try
+        {
+            var process = Process.GetCurrentProcess();
+            var cpu = process.TotalProcessorTime;
+            var recorder = new Recorder(target, path, fps, VideoQuality.Normal, pointer: true, hardware);
+            while (recorder.Elapsed == default && !recorder.Done.IsCompleted) await Task.Delay(1, TestContext.Current.CancellationToken);
+            var watch = Stopwatch.StartNew();
+            await Task.Delay(TimeSpan.FromSeconds(seconds), TestContext.Current.CancellationToken);
+            process.Refresh();
+            var (used, memory) = (process.TotalProcessorTime - cpu, process.PrivateMemorySize64 >> 20);
+            recorder.Stop();
+            double wall = watch.Elapsed.TotalSeconds;
+            var finish = Stopwatch.StartNew();
+            var r = await recorder.Done;
+            var (frames, end) = VideoFile.Length(path);
+            output.WriteLine($"{what} {target.Zone.Width}×{target.Zone.Height}, {fps} images/s, carte graphique {r.Hardware} : filmé {wall:F2} s, vidéo {end / 1e7:F2} s, {frames} images, {r.Dropped} perdues ; processeur {100 * used.TotalSeconds / wall / Environment.ProcessorCount:F1} %, mémoire {memory} Mo ; fin en {finish.ElapsedMilliseconds} ms ; {new FileInfo(path).Length / 1e6:F1} Mo ; MP4 ordinaire {r.Ordinary}");
+            Assert.Equal([path], Directory.GetFiles(folder));
+            Assert.Equal(wall, end / 1e7, 0.2);
+            Assert.True(r.Ordinary);
+            Assert.Equal(hardware, r.Hardware);
+            Assert.InRange(r.Dropped, 0, (r.Frames + r.Dropped) / 100);
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    /// <summary>Mêmes pixels qu'une photo prise au même moment : place, échelle et couleurs, écran HDR compris.</summary>
+    [Theory(Explicit = true)]
+    [InlineData("principal")]
+    [InlineData("gauche")]
+    [InlineData("à cheval")]
+    [InlineData("fenêtre")]
+    public async Task Recording_matches_a_still_image(string what)
+    {
+        var all = Displays.All();
+        var main = all.First(d => d.Bounds is { X: 0, Y: 0 }).Bounds;
+        RecordTarget target = what switch
+        {
+            "principal" => new(main),
+            "gauche" => new(all.MinBy(d => d.Bounds.X)!.Bounds),
+            "à cheval" => new(new(main.X - 501, 300, 1001, 601)),
+            _ => WindowSnapshot.Take().First(w => w.Bounds is { Width: > 600, Height: > 400 } && main.Intersect(w.Bounds) == w.Bounds && !w.Protected) is var w ? new(w.Bounds, w.Handle) : default,
+        };
+        string folder = Directory.CreateTempSubdirectory("crow-film-").FullName, path = Path.Combine(folder, "essai.mp4");
+        try
+        {
+            var recorder = new Recorder(target, path, 30, VideoQuality.High, pointer: false);
+            while (recorder.Elapsed == default) await Task.Delay(1, TestContext.Current.CancellationToken);
+            await Task.Delay(700, TestContext.Current.CancellationToken);
+            using var capturer = new ScreenCapturer();
+            int at = (int)(recorder.Elapsed.TotalSeconds * 30);
+            using var still = capturer.Freeze();
+            await Task.Delay(300, TestContext.Current.CancellationToken);
+            recorder.Stop();
+            await recorder.Done;
+            var (luma, pitch) = Luma(path, at);
+            var image = still.Crop(target.Zone);
+            var pixels = new byte[image.PixelWidth * image.PixelHeight * 4];
+            image.CopyPixels(pixels, image.PixelWidth * 4, 0);
+            var gaps = new int[256];
+            int w = target.Zone.Width & ~1, h = target.Zone.Height & ~1;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int p = (y * image.PixelWidth + x) * 4;
+                    gaps[(int)Math.Abs(luma[y * pitch + x] - (16 + 219 * (0.0722 * pixels[p] + 0.7152 * pixels[p + 1] + 0.2126 * pixels[p + 2]) / 255))]++;
+                }
+            double close = 100.0 * gaps.Take(5).Sum() / gaps.Sum(), far = 100.0 * gaps.Skip(20).Sum() / gaps.Sum();
+            output.WriteLine($"{what} {target.Zone.Width}×{target.Zone.Height} : {close:F1} % des pixels à moins de 5 niveaux sur 255, {far:F2} % à plus de 20");
+            Assert.InRange(close, 90, 100);
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    static unsafe (byte[] Luma, int Pitch) Luma(string path, int index)
+    {
+        using var reader = Mf.Reader(path);
+        using (var type = Mf.Type())
+        {
+            type.Set(Mf.Major, Mf.Video);
+            type.Set(Mf.Sub, Mf.Nv12);
+            reader.SetCurrentMediaType(SourceReaderIndex.FirstVideoStream, type);
+        }
+        for (int n = 0; ; n++)
+        {
+            using var sample = reader.ReadSample(SourceReaderIndex.FirstVideoStream, SourceReaderControlFlag.None, out _, out _, out _);
+            if (n < index) continue;
+            using var current = reader.GetCurrentMediaType(SourceReaderIndex.FirstVideoStream);
+            ulong size = current.GetUInt64(Mf.FrameSize);
+            using var buffer = sample.ConvertToContiguousBuffer();
+            buffer.Lock(out nint data, out _, out _);
+            byte[] luma = new Span<byte>((void*)data, (int)(size >> 32) * (int)(uint)size).ToArray();
+            buffer.Unlock();
+            return (luma, (int)(size >> 32));
+        }
+    }
+
+    /// <summary>La vidéo garde sa taille, la fenêtre y est centrée entre deux bandes ; la fermer termine l'enregistrement. Elle ne dépasse que d'un pixel, dans un coin : à calque, elle est dessinée en entier malgré cela.</summary>
+    [Fact(Explicit = true)]
+    public void Window_can_shrink_then_close() => OnSta(() =>
+    {
+        var corner = Displays.All().MaxBy(d => d.Bounds.Right)!.Bounds;
+        var window = new Window { WindowStyle = WindowStyle.None, AllowsTransparency = true, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = corner.Right - 1, Top = corner.Bottom - 1, Width = 640, Height = 400, Background = Brushes.White };
+        window.Show();
+        string folder = Directory.CreateTempSubdirectory("crow-film-").FullName, path = Path.Combine(folder, "essai.mp4");
+        try
+        {
+            var recorder = new Recorder(new(new(0, 0, 640, 400), new WindowInteropHelper(window).Handle), path, 30, VideoQuality.Normal, pointer: false);
+            Pump(() => recorder.Elapsed > TimeSpan.FromSeconds(0.5));
+            (window.Width, window.Height) = (400, 200);
+            Pump(() => recorder.Elapsed > TimeSpan.FromSeconds(1.2));
+            window.Close();
+            Pump(() => recorder.Done.IsCompleted);
+            output.WriteLine(recorder.Done.Result.ToString());
+            foreach (var (frame, black, white) in new[] { (10, 0, 5), (32, 60, 130) })
+            {
+                var (luma, pitch) = Luma(path, frame);
+                output.WriteLine($"image {frame} : " + string.Join(" ", new[] { 5, 60, 130, 320, 500, 635 }.Select(x => luma[200 * pitch + x])));
+                if (black > 0) Assert.InRange(luma[200 * pitch + black], 14, 20);
+                Assert.InRange(luma[200 * pitch + white], 230, 238);
+                Assert.InRange(luma[200 * pitch + 320], 230, 238);
+            }
+        }
+        finally { window.Close(); Directory.Delete(folder, recursive: true); }
+    });
+
+    static void Pump(Func<bool> until)
+    {
+        for (var patience = Stopwatch.StartNew(); !until(); Thread.Sleep(5))
+        {
+            Assert.InRange(patience.Elapsed.TotalSeconds, 0, 10);
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
+        }
+    }
+
+    static void OnSta(Action run)
+    {
+        Exception? error = null;
+        var thread = new Thread(() => { try { run(); } catch (Exception e) { error = e; } });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (error is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(error);
+    }
+}

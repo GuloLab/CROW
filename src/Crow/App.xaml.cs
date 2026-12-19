@@ -8,6 +8,7 @@ using Crow.Capture;
 using Crow.Library;
 using Crow.Resources;
 using Crow.Overlay;
+using Crow.Record;
 using Crow.Shell;
 using Crow.Trigger;
 using Crow.Write;
@@ -24,6 +25,7 @@ public partial class App : Application
     /// <summary>Fichiers glissés vers une autre application, qui peut les lire bien après le dépôt : vidé au démarrage seulement.</summary>
     internal static readonly string TempFolder = Path.Combine(Folder, "temp");
     internal static readonly string LibraryFolder = Path.Combine(Folder, "Library");
+    internal static readonly string VideoFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos, Environment.SpecialFolderOption.DoNotVerify), "CROW");
     static readonly string SettingsPath = Path.Combine(Folder, "settings.json");
 
     EventWaitHandle? showMain, quit;
@@ -34,8 +36,12 @@ public partial class App : Application
     FirstRunWindow? firstRun;
     SelectionSession? selector;
     (Window From, IReadOnlyCollection<Window> Windows)? hidden; // fenêtres de CROW retirées de l'écran le temps d'une capture
+    const int FilmDelay = 3; // secondes avant de filmer
     Countdown? countdown;
     CaptureKind planned; // à la fin du compte à rebours
+    Recorder? recorder;
+
+    internal static bool IsFilming => Current is App { recorder: not null };
 
     internal static Settings Settings { get; private set; } = new();
 
@@ -82,13 +88,18 @@ public partial class App : Application
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         Palette.Apply(Settings.Theme);
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
-        tray = new TrayIcon(() => Run(CaptureKind.Zone), LibraryFolder, OpenProject, () => ShowMain(), ShowSettings, Shutdown);
-        selector = new SelectionSession(Edit, () => ShowHidden(activate: true), Later);
+        tray = new TrayIcon(() => { if (IsFilming) recorder!.Stop(); else Run(CaptureKind.Zone); }, Record, LibraryFolder, OpenProject, () => ShowMain(), ShowSettings, Shutdown);
+        selector = new SelectionSession(Edit, Film, () => ShowHidden(activate: true), Later);
         selector.Prepare();
         ThreadPool.RegisterWaitForSingleObject(showMain!, (_, _) => Dispatcher.BeginInvoke(() => ShowMain()), null, Timeout.Infinite, executeOnlyOnce: false);
         ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => Dispatcher.BeginInvoke(() => Shutdown()), null, Timeout.Infinite, executeOnlyOnce: true);
         OpenRequests.Listen(path => Dispatcher.BeginInvoke(() => OpenProject(path)));
-        hotkeys = new HotkeyService(action => { if (action == HotkeyAction.Capture) firstRun?.Received(); Run(action == HotkeyAction.Capture ? CaptureKind.Zone : CaptureKind.LastZone); });
+        hotkeys = new HotkeyService(action =>
+        {
+            if (action == HotkeyAction.Record) { Record(); return; }
+            if (action == HotkeyAction.Capture) firstRun?.Received();
+            Run(action == HotkeyAction.Capture ? CaptureKind.Zone : CaptureKind.LastZone);
+        });
         foreach (var action in Enum.GetValues<HotkeyAction>())
             if (Settings.HotkeyOf(action) is { } hotkey && hotkeys.Set(action, hotkey) is var result and not HotkeyResult.Ok)
             {
@@ -123,7 +134,7 @@ public partial class App : Application
     }
 
     /// <summary>Attente demandée dans le sélecteur, qui se rouvre ensuite.</summary>
-    async void Later(int delay) { if (await Wait(CaptureKind.Zone, delay)) Run(planned); }
+    async void Later(int delay) { bool filming = selector!.Filming; if (await Wait(CaptureKind.Zone, delay)) Run(planned, filming); }
 
     /// <returns>Faux si l'utilisateur renonce.</returns>
     async Task<bool> Wait(CaptureKind mode, int delay)
@@ -144,10 +155,38 @@ public partial class App : Application
         if (activate) Foreground.Take(h.From);
     }
 
-    async void Run(CaptureKind mode)
+    /// <summary>Filme, ou arrête la vidéo en cours (REC-01).</summary>
+    void Record() { if (recorder is not null) recorder.Stop(); else Run(CaptureKind.Zone, filming: true); }
+
+    async void Film(RecordTarget target)
+    {
+        if (recorder is not null || !await Wait(CaptureKind.Zone, FilmDelay)) return;
+        var now = DateTime.Now;
+        recorder = new Recorder(target, Path.Combine(VideoFolder, ImageExporter.FileName(now) + ".mp4"), Settings.VideoFps, Settings.VideoQuality, Settings.ShowPointer);
+        tray!.Recording = true;
+        var bar = RecordingBar.Show(recorder, target.Zone);
+        try
+        {
+            var video = await recorder.Done;
+            double lost = 100.0 * video.Dropped / Math.Max(1, video.Frames + video.Dropped);
+            Log.Info($"Vidéo de {video.Length.TotalSeconds:F1} s, {video.Frames} images, {video.Dropped} perdues, {(video.Hardware ? "carte graphique" : "processeur")}");
+            string text = string.Format(Strings.VideoSavedText, Path.GetFileName(video.Path), RecordingBar.Clock(video.Length));
+            tray.Notify(Strings.VideoSavedTitle, lost > 1 ? text + " " + string.Format(Strings.VideoLostText, Math.Ceiling(lost)) : text, () => Reveal(video.Path));
+        }
+        catch (Exception) { tray.Notify(Strings.VideoFailedTitle, Strings.VideoFailedText); } // déjà dans le journal
+        recorder = null;
+        tray.Recording = false;
+        bar.Close();
+        ShowHidden(activate: true);
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeImages);
+    }
+
+    static void Reveal(string path) => System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose();
+
+    async void Run(CaptureKind mode, bool filming = false)
     {
         if (countdown is not null) { planned = mode; countdown.End(capture: true); return; } // un raccourci n'attend pas
-        try { await selector!.Open(mode); }
+        try { await selector!.Open(mode, filming); }
         catch (Exception e)
         {
             Log.Error("Capture", e);
@@ -275,6 +314,7 @@ public partial class App : Application
     internal void ShowMain(bool history = false)
     {
         countdown?.End(capture: false); // elle est peut-être retirée de l'écran
+        ShowHidden(activate: false); // de même, pendant une vidéo
         if (main is null)
         {
             main = new MainWindow();
@@ -291,6 +331,7 @@ public partial class App : Application
     void ShowSettings(bool hotkeysPage)
     {
         countdown?.End(capture: false);
+        ShowHidden(activate: false);
         if (settingsWindow is null)
         {
             settingsWindow = new SettingsWindow(hotkeys!);
@@ -307,6 +348,11 @@ public partial class App : Application
         if (tray is not null) Log.Info("Arrêt");
         SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
         hotkeys?.Dispose();
+        if (recorder is not null) // la vidéo en cours est gardée
+        {
+            recorder.Stop();
+            try { recorder.Done.Wait(TimeSpan.FromSeconds(20)); } catch (AggregateException) { }
+        }
         selector?.Dispose();
         tray?.Dispose();
         base.OnExit(e);

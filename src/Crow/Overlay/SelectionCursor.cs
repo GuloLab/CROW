@@ -23,6 +23,9 @@ public sealed class SelectionCursor(IReadOnlyList<PixelRect> screens, (int X, in
 
     public PixelRect Selection => Drawing ? Zone : under(At);
 
+    /// <summary>Point cliqué, si la zone est une fenêtre ou un écran choisi d'un clic, et non tracée.</summary>
+    public (int X, int Y)? Picked { get; private set; }
+
     PixelRect Zone => anchor is { } a ? Between(a, At) : default;
     bool Clicking => dragging && fresh && (WindowsOnly || Zone is { Width: < ClickSize, Height: < ClickSize });
     bool SinglePixel => Zone is { Width: < 2, Height: < 2 };
@@ -35,11 +38,11 @@ public sealed class SelectionCursor(IReadOnlyList<PixelRect> screens, (int X, in
     public void To((int X, int Y) point) { if (dragging || !adjusting) At = Nearest(screens, point); }
 
     /// <summary>Déplacement au clavier, bloqué au bord des écrans.</summary>
-    public void Move(int dx, int dy) => At = Nearest(screens, (At.X + dx, At.Y + dy));
+    public void Move(int dx, int dy) => (At, Picked) = (Nearest(screens, (At.X + dx, At.Y + dy)), null);
 
     public void Press((int X, int Y) point)
     {
-        (dragging, fresh) = (true, anchor is null);
+        (dragging, fresh, Picked) = (true, anchor is null, null);
         // Ajustement : la souris saisit le coin le plus proche, le coin opposé devient fixe.
         if (adjusting && Zone is var z) anchor = (point.X * 2 < z.X + z.Right ? z.Right - 1 : z.X, point.Y * 2 < z.Y + z.Bottom ? z.Bottom - 1 : z.Y);
         To(point);
@@ -72,6 +75,7 @@ public sealed class SelectionCursor(IReadOnlyList<PixelRect> screens, (int X, in
 
     void TakeUnder()
     {
+        Picked = At;
         var r = under(At);
         (anchor, At) = ((r.X, r.Y), (r.Right - 1, r.Bottom - 1));
     }

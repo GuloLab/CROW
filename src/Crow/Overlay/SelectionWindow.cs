@@ -93,7 +93,7 @@ sealed unsafe class SelectionWindow : Window
     }
 
     /// <param name="adjusting">Le coin au point visé attend les flèches : il est marqué.</param>
-    /// <param name="hint">Texte de la barre de modes ; null pour la cacher, une fois le tracé commencé.</param>
+    /// <param name="hint">Message de la barre, souvent vide ; null pour la cacher, une fois le tracé commencé.</param>
     public void ShowSelection(FrozenDesktop desktop, (int X, int Y) at, PixelRect selection, bool adjusting, string? hint, bool hasLast, bool windowsOnly)
     {
         if (display is null) return;

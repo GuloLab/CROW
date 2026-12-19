@@ -20,11 +20,13 @@ namespace Crow.Shell;
 /// <summary>Icône de la zone de notification et son menu.</summary>
 sealed class TrayIcon : IDisposable
 {
-    const uint Callback = PInvoke.WM_APP + 1;
+    const uint Callback = PInvoke.WM_APP + 1, BalloonClicked = 0x405; // NIN_BALLOONUSERCLICK
     readonly HwndSource window;
     readonly uint taskbarCreated = PInvoke.RegisterWindowMessage("TaskbarCreated");
     readonly ContextMenu menu;
     readonly Action capture;
+    readonly MenuItem record;
+    Action? told; // ce que fait un clic sur la dernière notification
     readonly MenuItem recent = new() { Header = Strings.TrayRecent };
     readonly string library;
     readonly Action<string> open;
@@ -32,12 +34,15 @@ sealed class TrayIcon : IDisposable
 
     /// <param name="library">Dossier des projets.</param>
     /// <param name="open">Ouvre un projet.</param>
-    public TrayIcon(Action capture, string library, Action<string> open, Action openMain, Action openSettings, Action quit)
+    /// <param name="capture">Clic sur l'icône.</param>
+    /// <param name="film">Filme, ou arrête la vidéo.</param>
+    public TrayIcon(Action capture, Action film, string library, Action<string> open, Action openMain, Action openSettings, Action quit)
     {
         (this.capture, this.library, this.open) = (capture, library, open);
         menu = new ContextMenu { Placement = PlacementMode.MousePoint };
         // Après la fermeture du menu, pour qu'il ne figure pas dans l'image.
         menu.Items.Add(Item(Strings.TrayCapture, () => menu.Dispatcher.InvokeAsync(async () => { await Task.Delay(250); capture(); })));
+        menu.Items.Add(record = Item(Strings.TrayRecord, () => menu.Dispatcher.InvokeAsync(async () => { await Task.Delay(250); film(); })));
         menu.Items.Add(recent);
         menu.Items.Add(new Separator());
         menu.Items.Add(Item(Strings.TrayOpen, openMain));
@@ -49,6 +54,9 @@ sealed class TrayIcon : IDisposable
         window.AddHook(OnMessage);
         Add();
     }
+
+    /// <summary>Icône rouge et menu « Arrêter » pendant une vidéo (REC-07).</summary>
+    public bool Recording { get; set { field = value; record.Header = value ? Strings.TrayStop : Strings.TrayRecord; Refresh(); } }
 
     static MenuItem Item(string text, Action? click)
     {
@@ -75,8 +83,10 @@ sealed class TrayIcon : IDisposable
         recent.Items.Add(Item(Strings.TrayOpenFolder, () => Process.Start(new ProcessStartInfo(library) { UseShellExecute = true })?.Dispose()));
     }
 
-    public void Notify(string title, string text)
+    /// <param name="clicked">Action d'un clic sur le message.</param>
+    public void Notify(string title, string text, Action? clicked = null)
     {
+        told = clicked;
         var data = Data(NOTIFY_ICON_DATA_FLAGS.NIF_INFO);
         data.szInfoTitle = title;
         data.szInfo = text;
@@ -96,7 +106,7 @@ sealed class TrayIcon : IDisposable
     void Refresh()
     {
         LoadIcon();
-        PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, Data(NOTIFY_ICON_DATA_FLAGS.NIF_ICON));
+        PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, Data(NOTIFY_ICON_DATA_FLAGS.NIF_ICON | NOTIFY_ICON_DATA_FLAGS.NIF_TIP | NOTIFY_ICON_DATA_FLAGS.NIF_SHOWTIP));
     }
 
     NOTIFYICONDATAW Data(NOTIFY_ICON_DATA_FLAGS flags) => new()
@@ -107,7 +117,7 @@ sealed class TrayIcon : IDisposable
         uFlags = flags,
         uCallbackMessage = Callback,
         hIcon = icon,
-        szTip = Strings.AppName,
+        szTip = Recording ? Strings.TrayRecording : Strings.AppName,
     };
 
     /// <summary>Icône adaptée à la couleur et à l'échelle de la barre des tâches.</summary>
@@ -115,7 +125,7 @@ sealed class TrayIcon : IDisposable
     {
         using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
         string theme = key?.GetValue("SystemUsesLightTheme") is 1 ? "clair" : "sombre";
-        string file = Path.Combine(AppContext.BaseDirectory, "Assets", $"crow-tray-repos-theme-{theme}.ico");
+        string file = Path.Combine(AppContext.BaseDirectory, "Assets", $"crow-tray-{(Recording ? "enregistrement" : "repos")}-theme-{theme}.ico");
         uint dpi = PInvoke.GetDpiForWindow(PInvoke.FindWindow("Shell_TrayWnd", null));
         int size = PInvoke.GetSystemMetricsForDpi(SYSTEM_METRICS_INDEX.SM_CXSMICON, dpi == 0 ? 96 : dpi);
         HICON old = icon;
@@ -135,6 +145,7 @@ sealed class TrayIcon : IDisposable
             switch ((uint)(lParam & 0xFFFF))
             {
                 case PInvoke.NIN_SELECT or PInvoke.NIN_SELECT | PInvoke.NINF_KEY: capture(); break;
+                case BalloonClicked: told?.Invoke(); break;
                 case PInvoke.WM_CONTEXTMENU:
                     PInvoke.SetForegroundWindow((HWND)window.Handle); // sans cela, le menu resterait ouvert après un clic ailleurs
                     FillRecent();
