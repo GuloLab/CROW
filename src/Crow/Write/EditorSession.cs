@@ -576,21 +576,23 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
             history.Add(done);
         }
         if (draft is null) return;
-        history.Add(draft);
+        if (!draft.Items.SequenceEqual(history.Current.Items)) history.Add(draft); // revenu à son point de départ : pas d'étape
         draft = null;
     }
 
     public void SetStyle(Style style) => SetStyle(_ => style);
 
     /// <param name="change">Appliqué à chaque annotation choisie : changer une couleur garde les épaisseurs.</param>
-    public void SetStyle(Func<Style, Style> change)
+    /// <param name="live">Réglage en cours, comme une jauge que l'on glisse : une seule étape d'annulation, à <see cref="Commit"/>.</param>
+    public void SetStyle(Func<Style, Style> change, bool live = false)
     {
         if (pressed) return;
         Style = change(Style);
         if (Typing is not null) { Typing = Typing with { Style = Style }; return; }
-        Commit();
+        if (!live) Commit();
         var done = Each(Document, a => a is Pointer or Picture or Effect ? a : a with { Style = change(a.Style) });
-        if (!done.Items.SequenceEqual(Document.Items)) history.Add(done);
+        if (done.Items.SequenceEqual(Document.Items)) return;
+        if (live) draft = done; else history.Add(done);
     }
 
     public void Delete()

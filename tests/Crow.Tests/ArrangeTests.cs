@@ -67,6 +67,25 @@ public class ArrangeTests
     }
 
     [Fact]
+    public void A_gauge_makes_one_step_however_far_it_slides()
+    {
+        static Func<Style, Style> Alpha(byte a) => s => s with { Color = Color.FromArgb(a, s.Color.R, s.Color.G, s.Color.B) };
+        var s = Session(Box(10, 10), Box(50, 10) with { Style = new(Colors.Blue, 12) });
+        s.SelectAll();
+        for (byte a = 250; a > 100; a -= 10) s.SetStyle(Alpha(a), live: true);
+        Assert.Equal([110, 110], s.Document.Items.Select(i => (int)i.Style.Color.A)); // visible tout de suite
+        s.Commit();
+        s.Undo();
+        Assert.Equal([Red, new(Colors.Blue, 12)], s.Document.Items.Select(i => i.Style));
+        Assert.False(s.CanUndo);
+        s.SelectAll();
+        s.SetStyle(Alpha(50), live: true);
+        s.SetStyle(Alpha(255), live: true);
+        s.Commit();
+        Assert.False(s.CanUndo); // revenue à son point de départ
+    }
+
+    [Fact]
     public void Order_changes_only_for_the_chosen()
     {
         Annotation a = Box(0, 0), b = Box(0, 0), c = Box(0, 0), d = Box(0, 0);

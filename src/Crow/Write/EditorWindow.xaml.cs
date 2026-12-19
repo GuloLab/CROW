@@ -25,7 +25,6 @@ sealed partial class EditorWindow : Window
     static readonly double[] Thicknesses = [2, 4, 6, 8, 12, 16, 24]; // paires : un bord posé sur un pixel entier reste net
     static readonly double[] Strengths = [4, 8, 12, 16, 24, 32, 48];
     static readonly double[] TextSizes = [12, 16, 20, 24, 32, 40, 48, 64, 96, 128];
-    static readonly double[] Opacities = [10, 25, 50, 75, 100];
     sealed record DashChoice(string Name, DoubleCollection? Lengths, PenLineCap Cap) { public override string ToString() => Name; } // lu par les lecteurs d'écran
     static readonly DashChoice[] Dashes = [new(Strings.DashSolid, null, PenLineCap.Flat), new(Strings.DashDashed, DocumentRenderer.Dashes, PenLineCap.Flat), new(Strings.DashDotted, DocumentRenderer.Dots, PenLineCap.Round)]; // ordre de Dash
     static readonly (string Name, Color Color)[] Choices = // une rangée vive, une rangée claire
@@ -271,7 +270,7 @@ sealed partial class EditorWindow : Window
         ThicknessBox.Visibility = Shown(line || kind == Tool.Highlighter);
         DashBox.Visibility = Shown(line);
         ShadowButton.Visibility = Shown(line || text || kind == Tool.Step);
-        OpacityBox.Visibility = Shown(line || text || kind is Tool.Step or Tool.Fill); // un masque est toujours opaque, un surligneur toujours transparent
+        OpacityPanel.Visibility = Shown(line || text || kind is Tool.Step or Tool.Fill); // un masque est toujours opaque, un surligneur toujours transparent
         Offer(ThicknessBox, Thicknesses, session.Style.Thickness);
         DashBox.SelectedIndex = (int)session.Style.Dash;
         ShadowButton.IsChecked = session.Style.Shadow;
@@ -311,8 +310,9 @@ sealed partial class EditorWindow : Window
         foreach (RadioButton swatch in Swatches.Children) swatch.IsChecked = swatch.Tag is Color color && color == shown;
         noneSwatch.IsChecked = enabled && shown is null;
         freeSwatch.IsChecked = shown is not null && !Swatches.Children.Cast<RadioButton>().Any(s => s.IsChecked == true);
-        OpacityBox.IsEnabled = Chosen is not null;
-        Offer(OpacityBox, Opacities, PercentOf(Chosen ?? Colors.White));
+        OpacityPanel.IsEnabled = Chosen is not null;
+        OpacityBar.Value = PercentOf(Chosen ?? Colors.White);
+        OpacityText.Text = string.Format(Strings.OpacityValue, PercentOf(Chosen ?? Colors.White));
     }
 
     static double PercentOf(Color c) => Math.Round(c.A / 2.55);
@@ -393,14 +393,34 @@ sealed partial class EditorWindow : Window
     void ApplyStyle()
     {
         // Seul le réglage changé s'applique : plusieurs annotations choisies gardent chacune le reste.
-        var (now, filling) = (session.Style, Filling);
+        var now = session.Style;
         if (ThicknessBox.SelectedItem is double thickness && thickness != now.Thickness) Restyle(s => s with { Thickness = thickness });
         else if (DashBox.SelectedIndex >= 0 && DashBox.SelectedIndex != (int)now.Dash) { var dash = (Dash)DashBox.SelectedIndex; Restyle(s => s with { Dash = dash }); }
-        else if (OpacityBox.SelectedItem is double percent && Chosen is { } c && PercentOf(c) != percent)
-        {
-            byte alpha = (byte)Math.Round(percent * 2.55);
-            Restyle(s => filling ? s with { Fill = s.Fill is { } f ? Color.FromArgb(alpha, f.R, f.G, f.B) : null } : s with { Color = Color.FromArgb(alpha, s.Color.R, s.Color.G, s.Color.B) });
-        }
+    }
+
+    /// <summary>L'image suit la jauge ; relâcher la souris ou la touche en fait une seule étape d'annulation.</summary>
+    void OnOpacity(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (showing || !IsLoaded) return;
+        var (alpha, filling) = ((byte)Math.Round(e.NewValue * 2.55), Filling);
+        session.SetStyle(s => filling ? s with { Fill = s.Fill is { } f ? Color.FromArgb(alpha, f.R, f.G, f.B) : null } : s with { Color = Color.FromArgb(alpha, s.Color.R, s.Color.G, s.Color.B) }, live: true);
+        Refresh();
+    }
+
+    void OnOpacityUp(object sender, MouseButtonEventArgs e) { KeepOpacity(); Dispatcher.BeginInvoke(() => { if (!StyleGroup.IsOpen) FocusWork(); }); } // une fois la jauge relâchée
+    void OnOpacityKeyUp(object sender, KeyEventArgs e) => KeepOpacity();
+    void KeepOpacity()
+    {
+        if (session.Typing is null) session.Commit(); // sans terminer la saisie d'un texte
+        Remember();
+        Refresh();
+    }
+
+    /// <summary>Cliquer sur la jauge y amène le curseur ; continuer à glisser le déplace, sans avoir à le reprendre.</summary>
+    void OnOpacityMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton == MouseButtonState.Pressed && (OpacityBar.Template.FindName("PART_Track", OpacityBar) as Track)?.Thumb is { IsDragging: false, IsMouseOver: true } thumb)
+            thumb.RaiseEvent(new MouseButtonEventArgs(e.MouseDevice, e.Timestamp, MouseButton.Left) { RoutedEvent = MouseLeftButtonDownEvent });
     }
 
     /// <summary>Change la couleur du contour ou du fond, sans toucher à son opacité.</summary>
@@ -416,6 +436,13 @@ sealed partial class EditorWindow : Window
     void Restyle(Func<Style, Style> change)
     {
         session.SetStyle(change);
+        Remember();
+        Refresh();
+    }
+
+    /// <summary>Le style servira aussi aux prochaines captures.</summary>
+    void Remember()
+    {
         var settings = session.Use switch
         {
             StyleUse.Highlighter => App.Settings with { Highlighter = session.Style },
@@ -425,7 +452,6 @@ sealed partial class EditorWindow : Window
             _ => App.Settings with { Style = session.Style },
         };
         if (App.Settings != settings) App.Update(settings);
-        Refresh();
     }
 
     void OnTarget(object sender, RoutedEventArgs e) { Refresh(); if (!ColorsGroup.IsOpen) FocusWork(); }
