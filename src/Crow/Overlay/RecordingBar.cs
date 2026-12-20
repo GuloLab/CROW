@@ -86,7 +86,7 @@ sealed class RecordingBar : Window
     }
 
     /// <summary>Infobulle absente de la vidéo, elle aussi : c'est une fenêtre à part, exclue avant d'être montrée.</summary>
-    static ToolTip Tip(string text)
+    internal static ToolTip Tip(string text)
     {
         var tip = new ToolTip { Content = text };
         PresentationSource.AddSourceChangedHandler(tip, (_, e) =>

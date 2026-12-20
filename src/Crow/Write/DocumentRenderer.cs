@@ -64,7 +64,8 @@ public static class DocumentRenderer
         return pixel[3] == 0 ? null : Color.FromRgb(pixel[2], pixel[1], pixel[0]);
     }
 
-    static void Draw(DrawingContext dc, CrowDocument document, Annotation item)
+    /// <summary>Une annotation seule, sauf un masque, un effet ou une zone recouverte, qui ont besoin de l'image.</summary>
+    internal static void Draw(DrawingContext dc, CrowDocument document, Annotation item)
     {
         var turn = TurnOf(item);
         if (item.Style.Shadow && item is not (Pointer or Picture or Stroke { Highlighter: true }))

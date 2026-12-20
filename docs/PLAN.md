@@ -703,11 +703,21 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Objectif** : garder une capture sous les yeux pendant que l'on travaille dessous.
 - **Exigences** : OVL-02.
 - **Fichiers** : `src/Crow/Overlay/PinWindow.cs`, `SelectionSession.cs`, `SelectionToolbar.xaml` ; `App.xaml.cs`, `EditorWindow.xaml`, `TrayIcon.cs`, `Hotkey.cs`, `Settings.cs` ; `PinTests.cs`, `HotkeyTests.cs`.
-- **Étapes** : mode Épingler (`A`) du sélecteur, bouton (`Ctrl+E`) de l'éditeur ; zoom sous le pointeur, opacité de 20 à 100 %, déplacement, clavier et menu ; clics traversants, repris par `Ctrl+Maj+Impr. écran` ou le menu de CROW ; projet gardé dans l'historique.
+- **Étapes** : mode Épingler (`A`) du sélecteur, bouton (`Ctrl+E`) de l'éditeur ; zoom sous le pointeur, opacité de 20 à 100 %, déplacement, clavier et menu ; clics traversants, repris par `Ctrl+Maj+F9` (`Ctrl+Maj+Impr. écran` en 0.3.0, rendu depuis au dessin en direct) ou le menu de CROW ; projet gardé dans l'historique.
 - **Vérification** : place et zoom calculés ; parcours sur un bureau caché avec une image fabriquée : place exacte, fenêtre réellement touchée par un clic avant, pendant et après le mode traversant, taille gardée au changement d'échelle, retour après un écran débranché, sélecteur au-dessus des épingles.
 - **Résultat** : conforme ([image](maquettes/22-epingles.png)).
 - **Choix** : une capture d'un écran entier est épinglée réduite, sinon elle cacherait tout. Le bord est ambre, blanc quand les clics passent. Les épingles restent dans les captures et les vidéos, et ne reviennent pas après un redémarrage de CROW.
 - **Reste à faire** : essai à l'écran avec une vraie souris (déplacement, molette, double-clic), épingle sur des écrans d'échelles différentes, mémoire au repos avec une épingle.
+
+### [ ] T-302 — E-302 : dessin en direct à l'écran
+- **Objectif** : montrer quelque chose à l'écran sans passer par une capture.
+- **Exigences** : OVL-03 ; OVL-04 en partie.
+- **Fichiers** : `src/Crow/Overlay/DrawWindow.cs`, `DrawBar.cs` ; `App.xaml`, `App.xaml.cs`, `Foreground.cs`, `WindowSnapshot.cs`, `EditorCanvas.cs`, `TrayIcon.cs`, `Hotkey.cs`, `Settings.cs` ; `DrawTests.cs`, `HotkeyTests.cs`.
+- **Étapes** : fenêtre transparente sur l'écran du pointeur, gestes et rendu de l'éditeur ; crayon, surligneur, flèche, ligne, rectangle, ellipse, étapes, gomme, six couleurs, trois épaisseurs, annulation ; `Ctrl+Maj+Impr. écran` ou le menu de CROW pour commencer, puis pour rendre la souris en gardant les traits ; `Échap` efface tout et rend la main.
+- **Vérification** : parcours sur un bureau caché, sur un écran de 3440 × 1440 : fenêtre réellement touchée par un clic pendant le dessin, en mode traversant et après `Échap` ; barre absente des captures ; dessin jamais proposé comme fenêtre à capturer en mode traversant ; barre de la vidéo devant le dessin. Un mouvement se dessine en 1 ms, 10 ms pour un trait qui couvre tout l'écran (p95).
+- **Résultat** : conforme ([image](maquettes/23-dessin-en-direct.png)).
+- **Choix** : on dessine sur un écran à la fois, les autres restent libres. Une capture garde les traits et rend la souris. Rien n'est enregistré ; l'outil et les couleurs sont repris jusqu'à la fermeture de CROW. Pas de texte : l'éditeur le fait.
+- **Reste à faire** : essai avec une vraie souris et un stylet ; traits dans la vidéo d'un écran, à constater ; traits dans la vidéo d'une fenêtre seule (OVL-04).
 
 ## M4 — Write complet
 

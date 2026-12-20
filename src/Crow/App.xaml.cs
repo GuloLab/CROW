@@ -101,6 +101,7 @@ public partial class App : Application
         hotkeys = new HotkeyService(action =>
         {
             if (action == HotkeyAction.Record) { Record(); return; }
+            if (action == HotkeyAction.Draw) { Draw(); return; }
             if (action == HotkeyAction.Pins) { PinWindow.ToggleThrough(); return; }
             if (action == HotkeyAction.Capture) firstRun?.Received();
             Run(action == HotkeyAction.Capture ? CaptureKind.Zone : CaptureKind.LastZone);
@@ -135,7 +136,7 @@ public partial class App : Application
     internal async void Capture(Window from, CaptureKind mode, int delay = 0, bool filming = false)
     {
         if (hidden is not null || countdown is not null) return;
-        Window[] windows = [.. Windows.Cast<Window>().Where(w => w.IsVisible && w is not (SelectionWindow or PinWindow))];
+        Window[] windows = [.. Windows.Cast<Window>().Where(w => w.IsVisible && w is not (SelectionWindow or PinWindow or DrawWindow or DrawBar))];
         hidden = (from, windows);
         Foreground.Hide(windows, yield: delay > 0);
         if (delay == 0) Run(mode, filming); else if (await Wait(mode, delay)) Run(planned, filming);
@@ -282,6 +283,7 @@ public partial class App : Application
     async void Run(CaptureKind mode, bool filming = false)
     {
         if (countdown is not null) { planned = mode; countdown.End(capture: true); return; } // un raccourci n'attend pas
+        foreach (var w in DrawWindow.All) w.LetThrough(yield: false); // les traits seront dans l'image, la souris est au sélecteur
         try { await selector!.Open(mode, filming); }
         catch (Exception e)
         {
@@ -289,6 +291,25 @@ public partial class App : Application
             while (!CaptureDiagnostics.DesktopIsShown()) await Task.Delay(500); // le message attend le retour au bureau
             tray!.Notify(Strings.CaptureFailedTitle, Strings.CaptureFailedText);
         }
+    }
+
+    /// <summary>Dessine sur l'écran du pointeur (OVL-03) ; sinon rend la souris aux applications en gardant les traits.</summary>
+    internal static void Draw()
+    {
+        if (Current is App { selector.IsOpen: true }) return; // ses images cacheraient le dessin
+        var all = DrawWindow.All.ToList();
+        if (all.Exists(w => !w.Through))
+        {
+            foreach (var w in all) if (w.IsBlank) w.Close(); else w.LetThrough();
+            return;
+        }
+        var here = Displays.UnderPointer();
+        if (all.Find(w => w.Display.Name == here.Name) is not { } window)
+        {
+            window = new DrawWindow(here);
+            window.Closed += (_, _) => Current.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeWindow);
+        }
+        window.Resume();
     }
 
     internal static string PinsHotkey => (Current as App)?.hotkeys?[HotkeyAction.Pins]?.Display() ?? "";

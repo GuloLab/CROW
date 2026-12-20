@@ -33,7 +33,7 @@ public class ContrastTests
     [Fact]
     public void Selector_toolbar_is_readable()
     {
-        string xaml = File.ReadAllText(Path.Combine(Sources(), "Overlay", "SelectionToolbar.xaml"));
+        string xaml = File.ReadAllText(Path.Combine(Sources(), "Overlay", "SelectionToolbar.xaml")) + File.ReadAllText(Path.Combine(Sources(), "App.xaml")); // les styles des barres sont communs
         Color[] Colors(string property) => [.. Regex.Matches(xaml, $"""(?:{property}="|Property="{property}" Value=")(#[0-9A-F]+)""").Select(m => (Color)ColorConverter.ConvertFromString(m.Groups[1].Value)).Distinct()];
         var (texts, backs) = (Colors("Foreground"), Colors("Background"));
         var (ink, amber) = (Crow.Overlay.Mark.InkColor, Crow.Overlay.Mark.AmberColor);

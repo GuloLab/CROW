@@ -2,6 +2,16 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## 0.3.1 — 20/12/2026
+
+Dessin en direct sur l'écran.
+
+- `Ctrl+Maj+Impr. écran`, ou « Dessiner à l'écran » dans le menu de CROW : crayon, surligneur, flèche, formes, étapes et gomme par-dessus toutes les applications.
+- La même touche rend la souris en gardant le dessin ; `Échap` l'efface.
+- Captures épinglées : le raccourci des clics qui passent au travers devient `Ctrl+Maj+F9`.
+- Une épingle traversante rend le clavier à l'application du dessous, et non à la barre des tâches.
+- L'installeur ouvre CROW autrement à la fin : la demande passait parfois inaperçue.
+
 ## 0.3.0 — 20/12/2026
 
 Captures épinglées.

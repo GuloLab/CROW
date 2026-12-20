@@ -31,9 +31,13 @@ public sealed record Settings
     public Hotkey? RecordHotkey { get; init; } = DefaultRecord;
     internal static readonly Hotkey DefaultRecord = new(System.Windows.Input.ModifierKeys.Control, System.Windows.Input.Key.Snapshot);
 
+    /// <summary>Dessiner à l'écran, ou rendre la souris en gardant les traits.</summary>
+    public Hotkey? DrawHotkey { get; init; } = DefaultDraw;
+    internal static readonly Hotkey DefaultDraw = new(System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift, System.Windows.Input.Key.Snapshot);
+
     /// <summary>Laisser passer les clics à travers les captures épinglées, ou les reprendre.</summary>
     public Hotkey? PinsHotkey { get; init; } = DefaultPins;
-    internal static readonly Hotkey DefaultPins = new(System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift, System.Windows.Input.Key.Snapshot);
+    internal static readonly Hotkey DefaultPins = new(System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift, System.Windows.Input.Key.F9);
 
     /// <summary>Dernière zone ou fenêtre capturée, en pixels du bureau.</summary>
     public PixelRect? LastRegion { get; init; }
@@ -92,6 +96,7 @@ public sealed record Settings
     {
         HotkeyAction.Capture => CaptureHotkey,
         HotkeyAction.LastRegion => LastRegionHotkey,
+        HotkeyAction.Draw => FirstRunDone ? DrawHotkey : null,
         HotkeyAction.Pins => FirstRunDone ? PinsHotkey : null,
         _ => FirstRunDone ? RecordHotkey : null, // pas avant l'accord donné au premier lancement
     };
@@ -99,6 +104,7 @@ public sealed record Settings
     {
         HotkeyAction.Capture => this with { FirstRunDone = true, CaptureHotkey = hotkey },
         HotkeyAction.LastRegion => this with { FirstRunDone = true, LastRegionHotkey = hotkey },
+        HotkeyAction.Draw => this with { FirstRunDone = true, DrawHotkey = hotkey },
         HotkeyAction.Pins => this with { FirstRunDone = true, PinsHotkey = hotkey },
         _ => this with { FirstRunDone = true, RecordHotkey = hotkey },
     };

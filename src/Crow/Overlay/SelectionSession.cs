@@ -32,6 +32,8 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue, Pixel
     string hint = "";
     readonly HashSet<(int X, int Y)> keyed = []; // positions données au pointeur par le clavier, depuis le dernier vrai mouvement
 
+    public bool IsOpen => busy;
+
     /// <summary>Choisir ce qu'il faut filmer, et non photographier.</summary>
     public bool Filming { get; private set; }
 

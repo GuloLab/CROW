@@ -40,6 +40,9 @@ public static unsafe class WindowSnapshot
             LAYERED_WINDOW_ATTRIBUTES_FLAGS flags;
             if (PInvoke.GetLayeredWindowAttributes(window, null, &alpha, &flags) && flags.HasFlag(LAYERED_WINDOW_ATTRIBUTES_FLAGS.LWA_ALPHA) && alpha == 0) return false;
         }
+        // Barres de CROW absentes des captures : les choisir donnerait une image de ce qu'elles cachent.
+        uint owner;
+        if (PInvoke.GetWindowDisplayAffinity(window, out uint affinity) && affinity == (uint)WINDOW_DISPLAY_AFFINITY.WDA_EXCLUDEFROMCAPTURE && PInvoke.GetWindowThreadProcessId(window, &owner) != 0 && owner == Environment.ProcessId) return false;
         // Le bureau couvre tous les écrans : sur lui, c'est l'écran visé qui est proposé.
         char* name = stackalloc char[16];
         int length = PInvoke.GetClassName(window, name, 16);

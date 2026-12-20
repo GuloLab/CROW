@@ -45,6 +45,7 @@ GetShellWindow
 GetSystemMetrics
 GetSystemMetricsForDpi
 GetWindowDisplayAffinity
+GetWindowThreadProcessId
 GetWindowLong
 GetWindowRect
 IsIconic

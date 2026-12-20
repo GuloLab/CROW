@@ -246,7 +246,7 @@ flowchart TD
 | Barre de contrôle | Premier plan, ne prend pas le focus | Non |
 | Cadre de la zone filmée | Transparent et traversant, dessiné à l'extérieur de la zone | Non |
 | Épingle | Premier plan ; `WS_EX_TRANSPARENT` en mode traversant | Oui, comme une fenêtre ordinaire |
-| Dessin en direct | Transparente, plein écran ; devient traversante hors dessin | Oui en image ; composée par CROW en vidéo |
+| Dessin en direct | Transparente, plein écran ; devient traversante hors dessin | Oui, en image comme dans la vidéo d'un écran ou d'une zone ; absente d'une fenêtre filmée seule, où CROW devra la composer (OVL-04). Sa barre n'y figure jamais |
 
 **Règle unique en vidéo** : aucune fenêtre de commande de CROW n'est filmée, et les incrustations (webcam, clics, touches, dessin) sont composées par `Record`. Le résultat est ainsi identique pour une zone, un écran ou une fenêtre.
 

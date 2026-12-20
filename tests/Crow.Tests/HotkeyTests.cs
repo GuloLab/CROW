@@ -90,7 +90,9 @@ public class HotkeyTests
         Assert.Null(new Settings().HotkeyOf(HotkeyAction.Record)); // pas avant le premier lancement
         Assert.Equal("Control+PrintScreen", s.HotkeyOf(HotkeyAction.Record).ToString()); // réglages d'avant la vidéo
         Assert.Null(new Settings().HotkeyOf(HotkeyAction.Pins));
-        Assert.Equal("Control+Shift+PrintScreen", s.HotkeyOf(HotkeyAction.Pins).ToString());
+        Assert.Equal("Control+Shift+PrintScreen", s.HotkeyOf(HotkeyAction.Draw).ToString()); // PRD § 7
+        Assert.Equal("Control+Shift+F9", s.HotkeyOf(HotkeyAction.Pins).ToString());
+        Assert.Null(s.With(HotkeyAction.Draw, null).HotkeyOf(HotkeyAction.Draw));
         Assert.Null(s.With(HotkeyAction.Pins, null).HotkeyOf(HotkeyAction.Pins));
         s = s.With(HotkeyAction.Record, null);
         Assert.Null(JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(s))!.HotkeyOf(HotkeyAction.Record)); // retiré, il le reste

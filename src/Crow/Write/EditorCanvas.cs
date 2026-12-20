@@ -123,6 +123,15 @@ public sealed class EditorCanvas : FrameworkElement
         foreach (var h in handles) dc.DrawEllipse(Brushes.White, HandleEdge, FromImage(h), 5, 5); // blanc cerné de noir : visible sur tout fond
     }
 
+    /// <summary>Points parcourus dans cet élément depuis le dernier message : Windows en regroupe plusieurs quand le geste est rapide.</summary>
+    internal static IEnumerable<Point> Passed(UIElement on, MouseEventArgs e)
+    {
+        if (e.StylusDevice is { } pen) return pen.GetStylusPoints(on).Select(p => p.ToPoint());
+        int count = Mouse.GetIntermediatePoints(on, trail); // du plus récent au plus ancien
+        return count > 0 ? trail.Take(count).Reverse() : [e.GetPosition(on)];
+    }
+    static readonly Point[] trail = new Point[64];
+
     protected override void OnRenderSizeChanged(SizeChangedInfo info) { base.OnRenderSizeChanged(info); Place(); }
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi) { base.OnDpiChanged(oldDpi, newDpi); Place(); }
 

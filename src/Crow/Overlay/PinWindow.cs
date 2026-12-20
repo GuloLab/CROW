@@ -65,10 +65,9 @@ sealed class PinWindow : Window
         set
         {
             field = value;
-            var style = (WINDOW_EX_STYLE)PInvoke.GetWindowLong(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
-            PInvoke.SetWindowLong(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, (int)(value ? style | WINDOW_EX_STYLE.WS_EX_TRANSPARENT : style & ~WINDOW_EX_STYLE.WS_EX_TRANSPARENT));
+            Shell.Foreground.Pass(this, value);
             frame.BorderBrush = value ? Mark.Plume : Mark.Amber;
-            if (value && PInvoke.GetForegroundWindow() == handle && WindowSnapshot.Take() is [var next, ..]) PInvoke.SetForegroundWindow((HWND)next.Handle); // le clavier suit les clics
+            if (value) Shell.Foreground.Yield(this); // le clavier suit les clics
         }
     }
 

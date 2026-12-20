@@ -3,6 +3,7 @@
   #error Lancer build.ps1
 #endif
 #define Task "CROW relais"
+#define Opener "CROW ouverture"
 
 [Setup]
 AppId={{6B0F3C52-9E1D-4C7A-8F55-2D6C1E9A7B40}
@@ -37,6 +38,8 @@ WizardSmallImageFile=coin.png
 WizardSmallImageBackColor=#15181E
 Compression=lzma2/max
 SolidCompression=yes
+; Journal dans %TEMP%, « Setup Log… » : il dit notamment si CROW a été lancé à la fin.
+SetupLogging=yes
 OutputDir=out
 OutputBaseFilename=CROW-{#Version}
 
@@ -81,8 +84,9 @@ Root: HKCU; Subkey: Software\Microsoft\Windows\CurrentVersion\Explorer\StartupAp
 Type: dirifempty; Name: {app}
 
 [Run]
-; Par l'Explorateur : runasoriginaluser laisserait à CROW les droits administrateur d'un installeur lancé « en tant qu'administrateur ».
-Filename: {win}\explorer.exe; Parameters: """{app}\Crow.exe"""; Description: {cm:Open}; Flags: postinstall nowait skipifsilent
+; Par une tâche sans droits administrateur, retirée aussitôt : l'Explorateur, demandé par l'installeur, ignorait parfois la demande, et
+; runasoriginaluser laisserait à CROW les droits administrateur d'un installeur lancé « en tant qu'administrateur ».
+Filename: {sys}\schtasks.exe; Parameters: "/Run /TN ""{#Opener}"""; Description: {cm:Open}; Flags: postinstall runhidden skipifsilent; BeforeInstall: AddOpener; AfterInstall: RemoveOpener
 
 [Code]
 const
@@ -145,24 +149,59 @@ begin
   end;
 end;
 
-// À l'ouverture de session, avec les droits administrateur de cet utilisateur, sans limite de durée et à priorité normale.
+// Dans la session de cet utilisateur, sans limite de durée et à priorité normale.
 // ponytail: un seul utilisateur par poste, celui qui installe ; une tâche par compte le jour où il en faudra plusieurs.
-procedure StartRelay;
+function AddTask(Name, Exe, Level: String; AtLogon: Boolean): Variant;
 var
-  User, Xml: String;
+  User, Triggers, Xml: String;
 begin
   User := GetEnv('USERDOMAIN') + '\' + GetUserNameString;
   StringChangeEx(User, '&', '&amp;', True);
   StringChangeEx(User, '<', '&lt;', True); // une variable d'environnement ne doit pas pouvoir ajouter une action à la tâche
   StringChangeEx(User, '>', '&gt;', True);
+  if AtLogon then Triggers := '<Triggers><LogonTrigger><UserId>' + User + '</UserId></LogonTrigger></Triggers>';
   Xml := '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">' +
-    '<Triggers><LogonTrigger><UserId>' + User + '</UserId></LogonTrigger></Triggers>' +
-    '<Principals><Principal id="Author"><UserId>' + User + '</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>' +
+    Triggers +
+    '<Principals><Principal id="Author"><UserId>' + User + '</UserId><LogonType>InteractiveToken</LogonType><RunLevel>' + Level + '</RunLevel></Principal></Principals>' +
     '<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>' +
     '<ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>4</Priority></Settings>' +
-    '<Actions Context="Author"><Exec><Command>"' + ExpandConstant('{app}') + '\Crow.Relay.exe"</Command></Exec></Actions></Task>';
+    '<Actions Context="Author"><Exec><Command>"' + ExpandConstant('{app}') + '\' + Exe + '"</Command></Exec></Actions></Task>';
   // 6 : créer ou remplacer ; 3 : session ouverte de l'utilisateur, sans mot de passe.
-  Tasks.RegisterTask('{#Task}', Xml, 6, '', '', 3).Run('');
+  Result := Tasks.RegisterTask(Name, Xml, 6, '', '', 3);
+end;
+
+// À chaque ouverture de session, avec les droits administrateur.
+procedure StartRelay;
+begin
+  AddTask('{#Task}', 'Crow.Relay.exe', 'HighestAvailable', True).Run('');
+end;
+
+procedure AddOpener;
+begin
+  try
+    AddTask('{#Opener}', 'Crow.exe', 'LeastPrivilege', False);
+  except
+    Log('Ouverture : ' + GetExceptionMessage); // CROW reste à ouvrir à la main
+  end;
+end;
+
+// CROW ouvert, sa tâche ne sert plus ; la retirer ne le ferme pas.
+procedure RemoveOpener;
+var
+  Event: THandle;
+  I: Integer;
+begin
+  for I := 1 to 50 do begin
+    Event := OpenEvent(SYNCHRONIZE, False, 'Local\CROW.ShowSettings');
+    if Event <> 0 then break;
+    Sleep(100);
+  end;
+  if Event <> 0 then CloseHandle(Event) else Log('CROW ne s''est pas ouvert');
+  try
+    Tasks.DeleteTask('{#Opener}', 0);
+  except
+    Log('Ouverture : ' + GetExceptionMessage);
+  end;
 end;
 
 var

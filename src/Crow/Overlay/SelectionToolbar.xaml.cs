@@ -26,7 +26,7 @@ sealed partial class SelectionToolbar : UserControl
         foreach (int s in Countdown.Choices)
         {
             // 0 s referme la liste : le sélecteur est déjà ouvert.
-            var choice = new RadioButton { Style = (Style)Resources["Item"], Content = string.Format(Strings.DelaySeconds, s), IsChecked = s == 0 };
+            var choice = new RadioButton { Style = (Style)FindResource("BarItem"), Content = string.Format(Strings.DelaySeconds, s), IsChecked = s == 0 };
             choice.Click += (_, _) => { if (s == 0) DelayMenu.Visibility = Visibility.Collapsed; else session.Close(delay: s); };
             Delays.Children.Add(choice);
         }
@@ -45,7 +45,7 @@ sealed partial class SelectionToolbar : UserControl
         SoundButton.Visibility = MicrophoneButton.Visibility = WebcamButton.Visibility = ClicksButton.Visibility = KeysButton.Visibility = film ? Visibility.Visible : Visibility.Collapsed;
         (WebcamButton.IsChecked, SoundButton.IsChecked, MicrophoneButton.IsChecked, ClicksButton.IsChecked, KeysButton.IsChecked) = (App.Settings.ShowWebcam, App.Settings.RecordSound, App.Settings.RecordMicrophone, App.Settings.ShowClicks, App.Settings.ShowKeys);
         foreach (var button in new[] { ZoneButton, WindowButton, VideoButton }) // rouge : réservé à la vidéo
-            (button.Resources["Chosen"], button.Resources["OnChosen"]) = film ? (Mark.Red, Brushes.White) : (Resources["Chosen"], Resources["OnChosen"]);
+            (button.Resources["Chosen"], button.Resources["OnChosen"]) = film ? (Mark.Red, Brushes.White) : (FindResource("Chosen"), FindResource("OnChosen"));
         if (before != (Hint.Visibility, SoundButton.Visibility)) UpdateLayout(); // sans cela, la mesure rend l'ancienne largeur
         Measure(new(double.PositiveInfinity, double.PositiveInfinity));
         Canvas.SetLeft(this, Math.Round((width - DesiredSize.Width) / 2));

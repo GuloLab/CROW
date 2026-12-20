@@ -456,4 +456,13 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="TrayPins" xml:space="preserve"><value>Captures _épinglées</value></data>
   <data name="ActionPins" xml:space="preserve"><value>Épingles : laisser passer les clics, ou les reprendre</value></data>
   <data name="PinThroughMenu" xml:space="preserve"><value>Pour reprendre l'épingle : clic droit sur l'icône de CROW, près de l'horloge.</value></data>
+  <data name="DrawName" xml:space="preserve"><value>Dessin en direct</value></data>
+  <data name="ActionDraw" xml:space="preserve"><value>Dessiner à l'écran, ou rendre la souris en gardant le dessin</value></data>
+  <data name="TrayDraw" xml:space="preserve"><value>_Dessiner à l'écran</value></data>
+  <data name="DrawThin" xml:space="preserve"><value>Trait fin</value></data>
+  <data name="DrawMedium" xml:space="preserve"><value>Trait moyen</value></data>
+  <data name="DrawThick" xml:space="preserve"><value>Trait épais</value></data>
+  <data name="DrawClear" xml:space="preserve"><value>Tout effacer</value></data>
+  <data name="DrawThrough" xml:space="preserve"><value>Garder le dessin et cliquer dans les applications</value></data>
+  <data name="DrawClose" xml:space="preserve"><value>Effacer et fermer</value></data>
 </root>

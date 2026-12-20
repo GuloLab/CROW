@@ -219,14 +219,7 @@ sealed partial class EditorWindow : Window
     double Reach => Canvas.ImageLength(HandleReach);
     Point At(MouseEventArgs e) => Canvas.ToImage(e.GetPosition(Canvas));
 
-    /// <summary>Points parcourus depuis le dernier message : Windows en regroupe plusieurs quand le geste est rapide.</summary>
-    IEnumerable<Point> Passed(MouseEventArgs e)
-    {
-        if (e.StylusDevice is { } pen) return pen.GetStylusPoints(Canvas).Select(p => Canvas.ToImage(p.ToPoint()));
-        int count = Mouse.GetIntermediatePoints(Canvas, trail); // du plus récent au plus ancien
-        return count > 0 ? trail.Take(count).Reverse().Select(Canvas.ToImage) : [At(e)];
-    }
-    readonly Point[] trail = new Point[64];
+    IEnumerable<Point> Passed(MouseEventArgs e) => EditorCanvas.Passed(Canvas, e).Select(Canvas.ToImage);
 
     static void Describe(FrameworkElement element, string name, string? keys = null)
     {

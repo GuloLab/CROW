@@ -26,7 +26,8 @@ static class Foreground
     }
 
     /// <summary>Pose une petite fenêtre en haut d'un écran, au centre. Elle ne prend jamais le clavier, même cliquée.</summary>
-    public static void Float(Window window, Display on)
+    /// <param name="top">Distance du haut de l'écran.</param>
+    public static void Float(Window window, Display on, double top = 24)
     {
         var handle = HandleOf(window);
         HwndSource.FromHwnd(handle)!.AddHook((nint _, int msg, nint _, nint _, ref bool handled) =>
@@ -37,7 +38,7 @@ static class Foreground
         });
         var (b, s) = (on.Bounds, on.Scale);
         for (int i = 0; i < 2; i++) // changer d'écran peut changer l'échelle, et WPF redimensionne alors la fenêtre
-            PInvoke.SetWindowPos(handle, default, b.X + (int)(b.Width - window.Width * s) / 2, b.Y + (int)(24 * s), (int)(window.Width * s), (int)(window.Height * s), SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOZORDER);
+            PInvoke.SetWindowPos(handle, default, b.X + (int)(b.Width - window.Width * s) / 2, b.Y + (int)(top * s), (int)(window.Width * s), (int)(window.Height * s), SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOZORDER);
     }
 
     /// <summary>
@@ -60,6 +61,23 @@ static class Foreground
     {
         BOOL value = on;
         PInvoke.DwmSetWindowAttribute(HandleOf(window), DWMWINDOWATTRIBUTE.DWMWA_CLOAK, &value, (uint)sizeof(BOOL)); // échec sans suite si elle a été fermée entre-temps
+    }
+
+    /// <summary>Les clics traversent la fenêtre, ou lui reviennent.</summary>
+    public static void Pass(Window window, bool through)
+    {
+        var handle = HandleOf(window);
+        var style = (WINDOW_EX_STYLE)PInvoke.GetWindowLong(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        PInvoke.SetWindowLong(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, (int)(through ? style | WINDOW_EX_STYLE.WS_EX_TRANSPARENT : style & ~WINDOW_EX_STYLE.WS_EX_TRANSPARENT));
+    }
+
+    /// <summary>Si cette fenêtre a le clavier, le rend à la fenêtre ordinaire la plus haute : ni la barre des tâches, ni une épingle.</summary>
+    public static void Yield(Window window)
+    {
+        var handle = HandleOf(window);
+        if (PInvoke.GetForegroundWindow() != handle) return;
+        var next = WindowSnapshot.Take().FirstOrDefault(w => w.Handle != handle && !((WINDOW_EX_STYLE)PInvoke.GetWindowLong((HWND)w.Handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE)).HasFlag(WINDOW_EX_STYLE.WS_EX_TOPMOST));
+        PInvoke.SetForegroundWindow(next is null ? PInvoke.GetShellWindow() : (HWND)next.Handle);
     }
 
     static HWND HandleOf(Window window) => (HWND)new WindowInteropHelper(window).Handle;

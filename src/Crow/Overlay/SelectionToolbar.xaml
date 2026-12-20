@@ -3,64 +3,34 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:r="clr-namespace:Crow.Resources"
              Cursor="Arrow" UseLayoutRounding="True">
-    <UserControl.Resources>
-        <!-- Posée sur l'image figée : couleurs de la charte, quel que soit le thème. Sans focus : le clavier reste au sélecteur. Tag : touche, rappelée dans l'infobulle. -->
-        <SolidColorBrush x:Key="Chosen" Color="#FFB000" />
-        <SolidColorBrush x:Key="OnChosen" Color="#15181E" />
-        <Style x:Key="Item" TargetType="ButtonBase">
-            <Setter Property="Focusable" Value="False" />
-            <Setter Property="Foreground" Value="#F6F7F9" />
-            <Setter Property="ToolTipService.InitialShowDelay" Value="250" />
-            <Setter Property="ToolTipService.Placement" Value="Bottom" />
-            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ButtonBase">
-                        <Border x:Name="Back" Background="Transparent" CornerRadius="4" Padding="12,10">
-                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="#2E343F" /></Trigger>
-                            <Trigger Property="ToggleButton.IsChecked" Value="True">
-                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Chosen}" />
-                                <Setter Property="Foreground" Value="{DynamicResource OnChosen}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5" /></Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="Line" TargetType="Rectangle"><Setter Property="Width" Value="1" /><Setter Property="Height" Value="20" /><Setter Property="Margin" Value="6,0" /><Setter Property="Fill" Value="#5A6270" /></Style>
-    </UserControl.Resources>
     <StackPanel>
         <Border Background="#15181E" BorderBrush="#5A6270" BorderThickness="1" CornerRadius="8" Padding="6">
             <StackPanel>
                 <WrapPanel x:Name="Buttons" HorizontalAlignment="Center">
                     <Border Background="#2E343F" CornerRadius="6" Padding="1">
                         <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="PhotoButton" Style="{StaticResource Item}" ToolTip="{x:Static r:Strings.ModePhoto}" AutomationProperties.Name="{x:Static r:Strings.ModePhoto}" Click="OnPhoto"><Path Style="{StaticResource Icon}" Data="M1.5 4.5H4.5L6 2.5H10L11.5 4.5H14.5V13H1.5ZM8 6a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5" /></RadioButton>
-                            <RadioButton x:Name="VideoButton" Style="{StaticResource Item}" ToolTip="{x:Static r:Strings.ModeVideoTip}" Tag="V" AutomationProperties.Name="{x:Static r:Strings.ModeVideo}" Click="OnVideo"><Path Style="{StaticResource Icon}" Data="M1.5 4H10.5V12H1.5ZM10.5 7L14.5 4.5V11.5L10.5 9" /></RadioButton>
-                            <RadioButton x:Name="PinButton" Style="{StaticResource Item}" ToolTip="{x:Static r:Strings.ModePinTip}" Tag="A" AutomationProperties.Name="{x:Static r:Strings.ModePin}" Click="OnPin"><Path Style="{StaticResource Icon}" Data="M5.5 2H10.5M6.5 2V7L4 9.5H12L9.5 7V2M8 9.5V14.5" /></RadioButton>
+                            <RadioButton x:Name="PhotoButton" Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.ModePhoto}" AutomationProperties.Name="{x:Static r:Strings.ModePhoto}" Click="OnPhoto"><Path Style="{StaticResource Icon}" Data="M1.5 4.5H4.5L6 2.5H10L11.5 4.5H14.5V13H1.5ZM8 6a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5" /></RadioButton>
+                            <RadioButton x:Name="VideoButton" Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.ModeVideoTip}" Tag="V" AutomationProperties.Name="{x:Static r:Strings.ModeVideo}" Click="OnVideo"><Path Style="{StaticResource Icon}" Data="M1.5 4H10.5V12H1.5ZM10.5 7L14.5 4.5V11.5L10.5 9" /></RadioButton>
+                            <RadioButton x:Name="PinButton" Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.ModePinTip}" Tag="A" AutomationProperties.Name="{x:Static r:Strings.ModePin}" Click="OnPin"><Path Style="{StaticResource Icon}" Data="M5.5 2H10.5M6.5 2V7L4 9.5H12L9.5 7V2M8 9.5V14.5" /></RadioButton>
                         </StackPanel>
                     </Border>
-                    <Rectangle Style="{StaticResource Line}" />
-                    <RadioButton x:Name="ZoneButton" Style="{StaticResource Item}" Tag="Z" ToolTip="{x:Static r:Strings.SelectorZoneTip}" AutomationProperties.Name="{x:Static r:Strings.SelectorZone}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M2 5V2H5M11 2H14V5M14 11V14H11M5 14H2V11" /></RadioButton>
-                    <RadioButton x:Name="WindowButton" Style="{StaticResource Item}" Tag="F" ToolTip="{x:Static r:Strings.SelectorWindowTip}" AutomationProperties.Name="{x:Static r:Strings.SelectorWindow}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M1.5 3H14.5V13H1.5ZM1.5 6H14.5" /></RadioButton>
-                    <Button x:Name="ScreenButton" Style="{StaticResource Item}" Tag="E" ToolTip="{x:Static r:Strings.SelectorScreenTip}" AutomationProperties.Name="{x:Static r:Strings.ModeScreen}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M1.5 3H14.5V11.5H1.5ZM5.5 14H10.5M8 11.5V14" /></Button>
-                    <Button x:Name="AllButton" Style="{StaticResource Item}" Tag="T" ToolTip="{x:Static r:Strings.SelectorAllTip}" AutomationProperties.Name="{x:Static r:Strings.ModeAll}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M1 4H8.5V10H1ZM8.5 6H15V12H8.5ZM3 12.5H6" /></Button>
-                    <Button x:Name="LastButton" Style="{StaticResource Item}" Tag="D" ToolTip="{x:Static r:Strings.SelectorLastTip}" AutomationProperties.Name="{x:Static r:Strings.ModeLast}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M3 8a5 5 0 1 0 1.5-3.6M3 2.5V5.2H5.8M8 5.2V8L10 9.5" /></Button>
-                    <Rectangle Style="{StaticResource Line}" />
-                    <Button x:Name="DelayButton" Style="{StaticResource Item}" ToolTip="{x:Static r:Strings.SelectorDelayTip}" AutomationProperties.Name="{x:Static r:Strings.Delay}" Click="OnDelay"><Path Style="{StaticResource Icon}" Data="M8 2.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12M8 5.5V8.5L10 10M6.5 1H9.5" /></Button>
-                    <ToggleButton x:Name="SoundButton" Style="{StaticResource Item}" Tag="S" ToolTip="{x:Static r:Strings.SoundTip}" AutomationProperties.Name="{x:Static r:Strings.Sound}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M1.5 6H4L7.5 3V13L4 10H1.5ZM10 6a3 3 0 0 1 0 4M12 4a5.7 5.7 0 0 1 0 8" /></ToggleButton>
-                    <ToggleButton x:Name="MicrophoneButton" Style="{StaticResource Item}" Tag="C" ToolTip="{x:Static r:Strings.MicrophoneTip}" AutomationProperties.Name="{x:Static r:Strings.Microphone}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M8 1.5a2 2 0 0 0-2 2V7.5a2 2 0 0 0 4 0V3.5a2 2 0 0 0-2-2M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12V14.5M5.5 14.5H10.5" /></ToggleButton>
-                    <ToggleButton x:Name="WebcamButton" Style="{StaticResource Item}" Tag="W" ToolTip="{x:Static r:Strings.WebcamTip}" AutomationProperties.Name="{x:Static r:Strings.Webcam}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M8 1.5a5 5 0 1 0 0 10a5 5 0 1 0 0-10M8 4.7a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6M5.5 11L4 14.5H12L10.5 11" /></ToggleButton>
-                    <ToggleButton x:Name="PointerButton" Style="{StaticResource Item}" Tag="P" ToolTip="{x:Static r:Strings.PointerTip}" AutomationProperties.Name="{x:Static r:Strings.Pointer}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M4 1.5V12.5L7 9.8L9 14.2L10.9 13.4L9 9.1H13Z" /></ToggleButton>
-                    <ToggleButton x:Name="ClicksButton" Style="{StaticResource Item}" Tag="L" ToolTip="{x:Static r:Strings.ClicksTip}" AutomationProperties.Name="{x:Static r:Strings.Clicks}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M6.5 6.5V14.5L8.7 12.6L10.2 15L11.6 14.3L10.3 12H13ZM6.5 1V3.5M1 6.5H3.5M2.6 2.6L4.4 4.4M10.4 2.6L8.6 4.4" /></ToggleButton>
-                    <ToggleButton x:Name="KeysButton" Style="{StaticResource Item}" Tag="K" ToolTip="{x:Static r:Strings.KeysTip}" AutomationProperties.Name="{x:Static r:Strings.Keys}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M1.5 3.5H14.5V12.5H1.5ZM4 6.5H4.5M7 6.5H7.5M10 6.5H10.5M12 6.5H12.5M5 9.8H11" /></ToggleButton>
-                    <Rectangle Style="{StaticResource Line}" />
-                    <Button Style="{StaticResource Item}" ToolTip="{x:Static r:Strings.SettingsName}" AutomationProperties.Name="{x:Static r:Strings.SettingsName}" Click="OnSettings"><Path Style="{StaticResource Icon}" Data="M1.5 4 H8.5 M12.5 4 H14.5 M1.5 12 H3.5 M7.5 12 H14.5 M8.5 4 A2 2 0 1 0 12.5 4 A2 2 0 1 0 8.5 4 Z M3.5 12 A2 2 0 1 0 7.5 12 A2 2 0 1 0 3.5 12 Z" /></Button>
-                    <Button Style="{StaticResource Item}" Tag="{x:Static r:Strings.KeyEscape}" ToolTip="{x:Static r:Strings.SettingsClose}" AutomationProperties.Name="{x:Static r:Strings.SettingsClose}" Click="OnClose"><Path Style="{StaticResource Icon}" Data="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5" /></Button>
+                    <Rectangle Style="{StaticResource BarLine}" />
+                    <RadioButton x:Name="ZoneButton" Style="{StaticResource BarItem}" Tag="Z" ToolTip="{x:Static r:Strings.SelectorZoneTip}" AutomationProperties.Name="{x:Static r:Strings.SelectorZone}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M2 5V2H5M11 2H14V5M14 11V14H11M5 14H2V11" /></RadioButton>
+                    <RadioButton x:Name="WindowButton" Style="{StaticResource BarItem}" Tag="F" ToolTip="{x:Static r:Strings.SelectorWindowTip}" AutomationProperties.Name="{x:Static r:Strings.SelectorWindow}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M1.5 3H14.5V13H1.5ZM1.5 6H14.5" /></RadioButton>
+                    <Button x:Name="ScreenButton" Style="{StaticResource BarItem}" Tag="E" ToolTip="{x:Static r:Strings.SelectorScreenTip}" AutomationProperties.Name="{x:Static r:Strings.ModeScreen}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M1.5 3H14.5V11.5H1.5ZM5.5 14H10.5M8 11.5V14" /></Button>
+                    <Button x:Name="AllButton" Style="{StaticResource BarItem}" Tag="T" ToolTip="{x:Static r:Strings.SelectorAllTip}" AutomationProperties.Name="{x:Static r:Strings.ModeAll}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M1 4H8.5V10H1ZM8.5 6H15V12H8.5ZM3 12.5H6" /></Button>
+                    <Button x:Name="LastButton" Style="{StaticResource BarItem}" Tag="D" ToolTip="{x:Static r:Strings.SelectorLastTip}" AutomationProperties.Name="{x:Static r:Strings.ModeLast}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M3 8a5 5 0 1 0 1.5-3.6M3 2.5V5.2H5.8M8 5.2V8L10 9.5" /></Button>
+                    <Rectangle Style="{StaticResource BarLine}" />
+                    <Button x:Name="DelayButton" Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.SelectorDelayTip}" AutomationProperties.Name="{x:Static r:Strings.Delay}" Click="OnDelay"><Path Style="{StaticResource Icon}" Data="M8 2.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12M8 5.5V8.5L10 10M6.5 1H9.5" /></Button>
+                    <ToggleButton x:Name="SoundButton" Style="{StaticResource BarItem}" Tag="S" ToolTip="{x:Static r:Strings.SoundTip}" AutomationProperties.Name="{x:Static r:Strings.Sound}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M1.5 6H4L7.5 3V13L4 10H1.5ZM10 6a3 3 0 0 1 0 4M12 4a5.7 5.7 0 0 1 0 8" /></ToggleButton>
+                    <ToggleButton x:Name="MicrophoneButton" Style="{StaticResource BarItem}" Tag="C" ToolTip="{x:Static r:Strings.MicrophoneTip}" AutomationProperties.Name="{x:Static r:Strings.Microphone}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M8 1.5a2 2 0 0 0-2 2V7.5a2 2 0 0 0 4 0V3.5a2 2 0 0 0-2-2M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12V14.5M5.5 14.5H10.5" /></ToggleButton>
+                    <ToggleButton x:Name="WebcamButton" Style="{StaticResource BarItem}" Tag="W" ToolTip="{x:Static r:Strings.WebcamTip}" AutomationProperties.Name="{x:Static r:Strings.Webcam}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M8 1.5a5 5 0 1 0 0 10a5 5 0 1 0 0-10M8 4.7a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6M5.5 11L4 14.5H12L10.5 11" /></ToggleButton>
+                    <ToggleButton x:Name="PointerButton" Style="{StaticResource BarItem}" Tag="P" ToolTip="{x:Static r:Strings.PointerTip}" AutomationProperties.Name="{x:Static r:Strings.Pointer}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M4 1.5V12.5L7 9.8L9 14.2L10.9 13.4L9 9.1H13Z" /></ToggleButton>
+                    <ToggleButton x:Name="ClicksButton" Style="{StaticResource BarItem}" Tag="L" ToolTip="{x:Static r:Strings.ClicksTip}" AutomationProperties.Name="{x:Static r:Strings.Clicks}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M6.5 6.5V14.5L8.7 12.6L10.2 15L11.6 14.3L10.3 12H13ZM6.5 1V3.5M1 6.5H3.5M2.6 2.6L4.4 4.4M10.4 2.6L8.6 4.4" /></ToggleButton>
+                    <ToggleButton x:Name="KeysButton" Style="{StaticResource BarItem}" Tag="K" ToolTip="{x:Static r:Strings.KeysTip}" AutomationProperties.Name="{x:Static r:Strings.Keys}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M1.5 3.5H14.5V12.5H1.5ZM4 6.5H4.5M7 6.5H7.5M10 6.5H10.5M12 6.5H12.5M5 9.8H11" /></ToggleButton>
+                    <Rectangle Style="{StaticResource BarLine}" />
+                    <Button Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.SettingsName}" AutomationProperties.Name="{x:Static r:Strings.SettingsName}" Click="OnSettings"><Path Style="{StaticResource Icon}" Data="M1.5 4 H8.5 M12.5 4 H14.5 M1.5 12 H3.5 M7.5 12 H14.5 M8.5 4 A2 2 0 1 0 12.5 4 A2 2 0 1 0 8.5 4 Z M3.5 12 A2 2 0 1 0 7.5 12 A2 2 0 1 0 3.5 12 Z" /></Button>
+                    <Button Style="{StaticResource BarItem}" Tag="{x:Static r:Strings.KeyEscape}" ToolTip="{x:Static r:Strings.SettingsClose}" AutomationProperties.Name="{x:Static r:Strings.SettingsClose}" Click="OnClose"><Path Style="{StaticResource Icon}" Data="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5" /></Button>
                 </WrapPanel>
                 <TextBlock x:Name="Hint" Foreground="#F6F7F9" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="12,4,12,6" AutomationProperties.LiveSetting="Assertive" />
             </StackPanel>

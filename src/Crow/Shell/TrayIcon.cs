@@ -47,6 +47,7 @@ sealed class TrayIcon : IDisposable
         menu.Items.Add(record = Item(Strings.TrayRecord, () => menu.Dispatcher.InvokeAsync(async () => { await Task.Delay(250); film(); })));
         menu.Items.Add(pause = Item(Strings.TrayPause, hold));
         pause.Visibility = Visibility.Collapsed;
+        menu.Items.Add(Item(Strings.TrayDraw, App.Draw));
         menu.Items.Add(recent);
         menu.Items.Add(pins);
         pins.Items.Add(through = Item(Strings.PinThrough, PinWindow.ToggleThrough));
