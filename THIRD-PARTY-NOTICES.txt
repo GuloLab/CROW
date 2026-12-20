@@ -20,6 +20,10 @@ NAudio (NAudio.Core et NAudio.Wasapi)
   Copyright (c) Mark Heath
   Licence MIT.
 
+SkiaSharp et Skia
+  Copyright (c) 2015-2016 Xamarin, Inc. ; Copyright (c) 2017-2018 Microsoft Corporation ; Copyright (c) 2011 Google Inc.
+  Licence MIT pour SkiaSharp. Avis de Skia et de ses composants : SKIA-THIRD-PARTY-NOTICES.txt.
+
 Inno Setup (programme d'installation)
   Copyright (C) 1997-2026 Jordan Russell. Portions Copyright (C) 2000-2026 Martijn Laan.
   Licence Inno Setup : https://jrsoftware.org/files/is/license.txt

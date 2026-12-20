@@ -22,7 +22,9 @@ flowchart LR
 | M2 | 0.2 | Filmer l'écran avec son, webcam, clics et touches |
 | M3 | 0.3 | Épingler, dessiner à l'écran, capturer une page entière |
 | M4 | 0.4 | Réaliser des schémas reliés, thèmes, exports WebP et PDF |
-| M5 | 1.0 | Classer, rechercher, automatiser, produire des guides |
+| M5 | 0.5, puis 1.0 | Classer, rechercher, automatiser, produire des guides |
+
+La 1.0 sort quand les critères de sortie des cinq jalons sont constatés sur le poste de l'utilisateur ; d'ici là, M5 porte le numéro 0.5.
 
 ## M0 — Prototypes techniques (S)
 

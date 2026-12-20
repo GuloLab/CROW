@@ -41,6 +41,9 @@ sealed class DrawWindow : Window
     readonly HWND handle;
     ImmutableList<Annotation> settled = []; // déjà tracées sur la couche du dessous
 
+    /// <summary>Dessins à l'écran et leur place, lus à chaque image par le fil de la vidéo.</summary>
+    internal static ImmutableArray<(nint Handle, PixelRect Place)> Shown { get; private set; } = [];
+
     public static IEnumerable<DrawWindow> All => Application.Current.Windows.OfType<DrawWindow>();
 
     public Display Display { get; }
@@ -59,6 +62,7 @@ sealed class DrawWindow : Window
         source.AddHook((nint _, int msg, nint _, nint _, ref bool _) => { if (msg == PInvoke.WM_DISPLAYCHANGE) Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { if (!Displays.IsCurrent(Display)) Close(); }); return 0; });
         Show();
         Place();
+        Shown = Shown.Add(((nint)handle, b));
         bar = new DrawBar(this, on);
         ShowTool();
     }
@@ -182,6 +186,8 @@ sealed class DrawWindow : Window
     protected override void OnDpiChanged(DpiScale old, DpiScale now) { base.OnDpiChanged(old, now); Dispatcher.BeginInvoke(Place); }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e) { base.OnClosing(e); Shell.Foreground.Yield(this); }
+
+    protected override void OnClosed(EventArgs e) { Shown = Shown.RemoveAll(s => s.Handle == (nint)handle); base.OnClosed(e); }
 
     /// <summary>Deux couches : les traits finis, et celui en cours.</summary>
     sealed class Board : FrameworkElement

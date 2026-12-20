@@ -245,6 +245,77 @@ public class LiveRecordTests(ITestOutputHelper output)
         finally { window.Close(); Directory.Delete(folder, recursive: true); }
     });
 
+    /// <summary>OVL-04 : un trait tracé en cours de route est dans la vidéo de la fenêtre, à sa place, puis disparaît avec le dessin. Les deux fenêtres ne dépassent que d'un pixel, dans un coin.</summary>
+    [Fact(Explicit = true)]
+    public void Live_drawing_is_in_the_video_of_a_window() => OnSta(() =>
+    {
+        var corner = Displays.All().MaxBy(d => d.Bounds.Right)!;
+        int x = corner.Bounds.Right - 1, y = corner.Bounds.Bottom - 1;
+        var window = new Window { WindowStyle = WindowStyle.None, AllowsTransparency = true, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = x / corner.Scale, Top = y / corner.Scale, Width = 640, Height = 400, Background = Brushes.White };
+        window.Show();
+        string folder = Directory.CreateTempSubdirectory("crow-film-").FullName, path = Path.Combine(folder, "essai.mp4");
+        Overlay.DrawWindow? drawing = null;
+        try
+        {
+            var recorder = new Recorder(new(new(0, 0, 640, 400), new WindowInteropHelper(window).Handle), path, 60, VideoQuality.High, pointer: false);
+            Pump(() => recorder.Elapsed > TimeSpan.FromSeconds(0.5));
+            drawing = new(corner with { Bounds = new(x, y, 1000, 700), Scale = 1 });
+            drawing.Paint(System.Windows.Media.Color.FromRgb(0x15, 0x18, 0x1E), 12);
+            var session = (Write.EditorSession)typeof(Overlay.DrawWindow).GetField("session", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(drawing)!;
+            session.Tool = Write.Tool.Line;
+            session.Press(new(100, 200), 10);
+            session.MoveTo(new(500, 200), false);
+            session.Release();
+            session.Tool = Write.Tool.Highlighter; // ambre, 28 de large
+            session.Press(new(100, 300), 10);
+            session.MoveTo(new(500, 300), false);
+            session.Release();
+            typeof(Overlay.DrawWindow).GetMethod("Refresh", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(drawing, null);
+            Pump(() => recorder.Elapsed > TimeSpan.FromSeconds(2));
+            drawing.Close();
+            Pump(() => recorder.Elapsed > TimeSpan.FromSeconds(3));
+            recorder.Stop();
+            Pump(() => recorder.Done.IsCompleted);
+            var r = recorder.Done.Result;
+            var (during, pitch) = Luma(path, 110);
+            var (after, _) = Luma(path, 170);
+            output.WriteLine($"{r.Frames} images, {r.Dropped} perdues ; colonne 300 : " + string.Join(" ", Enumerable.Range(190, 20).Select(i => during[i * pitch + 300])) + $" ; surligneur {during[300 * pitch + 300]}, hors du trait {during[100 * pitch + 300]}, {during[200 * pitch + 560]} ; ensuite {after[200 * pitch + 300]}");
+            Assert.InRange(during[200 * pitch + 300], 30, 42); // encre : 16 + 219 × 0,093 = 36
+            Assert.InRange(during[192 * pitch + 300], 228, 238);
+            Assert.InRange(during[207 * pitch + 300], 228, 238);
+            Assert.InRange(during[300 * pitch + 300], 205, 214); // ambre à 40 % sur blanc : 209
+            Assert.InRange(during[200 * pitch + 560], 228, 238); // le dessin vide ne voile rien
+            Assert.InRange(after[200 * pitch + 300], 230, 238);
+            Assert.InRange(r.Dropped, 0, 6);
+        }
+        finally { drawing?.Close(); window.Close(); Directory.Delete(folder, recursive: true); }
+    });
+
+    /// <summary>CAP-17 : fenêtre prise en entier alors qu'un seul de ses pixels est à l'écran, et coins restés transparents.</summary>
+    [Fact(Explicit = true)]
+    public void Live_window_is_taken_whole() => OnSta(() =>
+    {
+        var corner = Displays.All().MaxBy(d => d.Bounds.Right)!;
+        var window = new Window { WindowStyle = WindowStyle.None, AllowsTransparency = true, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = (corner.Bounds.Right - 1) / corner.Scale, Top = (corner.Bounds.Bottom - 1) / corner.Scale, Width = 640, Height = 400, Background = Brushes.Transparent, Content = new System.Windows.Controls.Border { Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2B, 0x6C, 0xB0)), CornerRadius = new(20) } };
+        window.Show();
+        try
+        {
+            Pump(() => window.IsLoaded);
+            using var capturer = new ScreenCapturer();
+            nint handle = new WindowInteropHelper(window).Handle;
+            var shot = Task.Run(() => capturer.Shoot(handle));
+            Pump(() => shot.IsCompleted);
+            var image = shot.Result;
+            uint At(int x, int y) { var p = new uint[1]; image.CopyPixels(new Int32Rect(x, y, 1, 1), p, 4, 0); return p[0]; }
+            output.WriteLine($"{image.PixelWidth} × {image.PixelHeight}, centre {At(320, 200):X}, coin {At(0, 0):X}, bord du coin {string.Join(" ", Enumerable.Range(0, 12).Select(i => At(i, 5).ToString("X8")))}");
+            Assert.Equal((640, 400), (image.PixelWidth, image.PixelHeight));
+            for (int c = 0; c < 24; c += 8) Assert.InRange((int)(At(320, 200) >> c & 0xFF) - (int)(0x2B6CB0 >> c & 0xFF), -3, 3);
+            Assert.Equal(0u, At(0, 0) >> 24);
+            Assert.Equal(0u, At(639, 399) >> 24);
+        }
+        finally { window.Close(); }
+    });
+
     static void Pump(Func<bool> until)
     {
         for (var patience = Stopwatch.StartNew(); !until(); Thread.Sleep(5))

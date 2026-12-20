@@ -13,13 +13,13 @@ using Windows.Win32.Foundation;
 
 namespace Crow.Overlay;
 
-enum CaptureKind { Zone, Screen, AllScreens, LastZone }
+/// <summary>Ce que propose un clic : la zone à tracer, une fenêtre, un élément d'interface ou une zone de taille fixe.</summary>
+enum Aim { Zone, Window, Element, Fixed }
 
 /// <summary>Fige les écrans, affiche le sélecteur sur chacun et rend la zone choisie.</summary>
-/// <param name="selected">Image prise, et où l'épingler si c'est demandé.</param>
 /// <param name="film">Ce qu'il faut filmer est choisi.</param>
 /// <param name="delayed">Le rouvrir après ce nombre de secondes.</param>
-sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue, PixelRect?> selected, Action<RecordTarget> film, Action cancelled, Action<int> delayed) : IDisposable
+sealed class SelectionSession(Action<Shot> selected, Action<RecordTarget> film, Action cancelled, Action<int> delayed) : IDisposable
 {
     readonly ScreenCapturer capturer = new();
     readonly Dictionary<string, SelectionWindow> windows = []; // par écran, gardées d'une capture à l'autre
@@ -30,15 +30,20 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue, Pixel
     IReadOnlyList<WindowInfo> visible = []; // fenêtres au moment du gel
     (PixelRect Place, BitmapSource Image)? pointer; // celui de la souris, au moment de la demande
     string hint = "";
+    CaptureRequest request = new(CaptureKind.Zone);
+    (PixelRect Place, (int X, int Y) At, nint Window)? element; // dernier élément trouvé
+    bool searching;
     readonly HashSet<(int X, int Y)> keyed = []; // positions données au pointeur par le clavier, depuis le dernier vrai mouvement
 
     public bool IsOpen => busy;
 
-    /// <summary>Choisir ce qu'il faut filmer, et non photographier.</summary>
-    public bool Filming { get; private set; }
-
-    /// <summary>Épingler l'image au lieu de l'ouvrir dans l'éditeur.</summary>
-    public bool Pinning { get; private set; }
+    public CaptureUse Use { get; private set; }
+    public Aim Aim { get; private set; }
+    /// <summary>Mettre le pointeur dans l'image.</summary>
+    public bool ShowPointer { get; private set; }
+    /// <summary>Proportions ou taille imposées ; null : zone libre.</summary>
+    public ZoneShape? Shape { get; private set; }
+    public bool Filming => Use == CaptureUse.Video;
 
     /// <summary>Fenêtres créées et périphérique préparé, sans aucune capture.</summary>
     public void Prepare()
@@ -48,19 +53,22 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue, Pixel
     }
 
     /// <summary>Sans effet si le sélecteur est déjà ouvert.</summary>
-    /// <param name="mode">Sauf <see cref="CaptureKind.Zone"/>, la capture se fait sans rien afficher ; le sélecteur ne s'ouvre que si la dernière zone n'est plus visible.</param>
+    /// <param name="wanted">Zone et fenêtre se choisissent dans le sélecteur ; le reste se capture sans rien afficher, sauf si la dernière zone n'est plus visible.</param>
     /// <exception cref="System.ComponentModel.Win32Exception">Windows refuse toute capture.</exception>
-    public async Task Open(CaptureKind mode, bool filming = false)
+    public async Task Open(CaptureRequest wanted)
     {
-        if (busy) { if (filming) Film(true); return; }
-        (busy, Filming, Pinning) = (true, filming, false);
+        if (busy) { if (wanted.Use != CaptureUse.Photo) UseFor(wanted.Use); return; }
+        var mode = wanted.Kind;
+        bool choose = mode is CaptureKind.Zone or CaptureKind.Window;
+        (busy, request, Use, Shape, ShowPointer, element) = (true, wanted, wanted.Use, wanted.Shape, wanted.Pointer ?? App.Settings.ShowPointer, null);
+        Aim = mode == CaptureKind.Window ? Aim.Window : Shape is { Fixed: true } ? Aim.Fixed : Aim.Zone;
         try
         {
             var watch = Stopwatch.StartNew();
             var shot = PointerShot.Take(); // avant tout : le sélecteur le remplacerait par sa croix
             previous = PInvoke.GetForegroundWindow();
             var windowsNow = Task.Run(WindowSnapshot.Take);
-            desktop = await Task.Run(() => capturer.Freeze(forDisplay: mode == CaptureKind.Zone));
+            desktop = await Task.Run(() => capturer.Freeze(forDisplay: choose));
             visible = await windowsNow;
             pointer = shot is null ? null : (shot.Place, shot.Over(desktop));
             long frozen = watch.ElapsedMilliseconds;
@@ -73,6 +81,7 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue, Pixel
             foreach (var screen in desktop.Screens) WindowFor(screen.Display.Name).Open(screen, pointer);
             PInvoke.GetCursorPos(out mouse);
             cursor = new SelectionCursor([.. desktop.Screens.Select(s => s.Display.Bounds)], (mouse.X, mouse.Y), Under);
+            Follow();
             Refresh();
             var under = desktop.Screens.First(s => s.Display.Bounds.Contains(cursor.At.X, cursor.At.Y));
             Foreground.Take(windows[under.Display.Name]);
@@ -99,12 +108,35 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue, Pixel
         if (keyed.Contains(at)) return;
         keyed.Clear();
         cursor?.To(at);
+        LookForElement();
         Refresh();
+    }
+
+    /// <summary>Après un changement de visée ou de proportions.</summary>
+    void Follow()
+    {
+        if (cursor is null) return;
+        (cursor.WindowsOnly, cursor.Ratio) = (Aim != Aim.Zone, Aim == Aim.Zone && Shape is { } s ? (double)s.Width / s.Height : null);
+        LookForElement();
+    }
+
+    /// <summary>Cherche l'élément sous le point visé, une recherche à la fois ; d'ici là, la fenêtre est proposée.</summary>
+    async void LookForElement()
+    {
+        if (Aim != Aim.Element || searching || cursor is null) return;
+        searching = true;
+        while (cursor is { } c && Aim == Aim.Element && WindowSnapshot.At(visible, c.At) is { } window && element?.At != c.At)
+        {
+            var at = c.At;
+            element = (await Task.Run(() => ElementFinder.Find(window, at)), at, window.Handle);
+            Refresh();
+        }
+        searching = false;
     }
 
     internal void Release((int X, int Y) at, bool adjust)
     {
-        if (cursor?.Release(at, adjust) == true) FinishSelection(); else Refresh();
+        if (cursor?.Release(at, adjust || Use == CaptureUse.Measure) == true) FinishSelection(); else Refresh();
     }
 
     /// <summary>Touches du sélecteur, quel que soit l'écran qui a le clavier.</summary>
@@ -117,7 +149,7 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue, Pixel
         {
             case Key.Escape: Close(); return true;
             case Key.Enter: if (cursor.Confirm()) FinishSelection(); else Refresh(); return true;
-            case Key.E or Key.T or Key.D or Key.Z or Key.F when cursor.Dragging: return true;
+            case Key.E or Key.T or Key.D or Key.Z or Key.F or Key.I when cursor.Dragging: return true;
             case Key.E: Finish(ScreenAt(cursor.At)); return true;
             case Key.T: Finish(desktop!.Bounds); return true;
             case Key.D:
@@ -125,13 +157,18 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue, Pixel
                 hint = NoLastZone;
                 Refresh();
                 return true;
-            case Key.Z or Key.F:
-                cursor.WindowsOnly = key == Key.F;
+            case Key.Z or Key.F or Key.I:
+                Aim = key switch { Key.F => Aim.Window, Key.I => Aim.Element, _ => Aim.Zone };
+                if (Shape is { Fixed: true }) Shape = null;
                 hint = "";
+                Follow();
                 Refresh();
                 return true;
-            case Key.V: Film(!Filming); return true;
-            case Key.A: Film(false, pin: !Pinning); return true;
+            case Key.V: Toggle(CaptureUse.Video); return true;
+            case Key.A: Toggle(CaptureUse.Pin); return true;
+            case Key.R: Toggle(CaptureUse.Scroll); return true;
+            case Key.X: Toggle(CaptureUse.Text); return true;
+            case Key.G: Toggle(CaptureUse.Measure); return true;
             case Key.W when Filming:
                 App.Update(App.Settings with { ShowWebcam = !App.Settings.ShowWebcam });
                 hint = App.Settings.ShowWebcam && Task.Run(Webcam.All).Result.Count == 0 ? Strings.WebcamNone : "";
@@ -152,8 +189,9 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue, Pixel
                 Refresh();
                 return true;
             case Key.P:
-                App.Update(App.Settings with { ShowPointer = !App.Settings.ShowPointer });
-                hint = App.Settings.ShowPointer && pointer is null ? Strings.PointerNone : "";
+                ShowPointer = !ShowPointer;
+                if (request.Pointer is null) App.Update(App.Settings with { ShowPointer = ShowPointer }); // un préréglage garde son choix
+                hint = ShowPointer && pointer is null ? Strings.PointerNone : "";
                 Refresh();
                 return true;
             case Key.S when Filming:
@@ -176,15 +214,27 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue, Pixel
         }
         keyed.UnionWith([from, cursor.At]);
         PInvoke.SetCursorPos(cursor.At.X, cursor.At.Y); // le pointeur suit : la souris peut reprendre de là
+        LookForElement();
         Refresh();
         return true;
     }
 
-    /// <summary>Passe de la photo à la vidéo ou à l'épingle, ou l'inverse. Une seule vidéo à la fois.</summary>
-    internal void Film(bool on, bool pin = false)
+    /// <param name="shape">null : zone libre.</param>
+    internal void Constrain(ZoneShape? shape)
     {
-        if (cursor is null || cursor.Dragging || (on && App.IsFilming)) return;
-        (Filming, Pinning) = (on, pin);
+        if (cursor is null || cursor.Dragging) return;
+        (Shape, Aim, hint) = (shape, shape is { Fixed: true } ? Aim.Fixed : Aim.Zone, "");
+        Follow();
+        Refresh();
+    }
+
+    void Toggle(CaptureUse use) => UseFor(Use == use ? CaptureUse.Photo : use);
+
+    /// <summary>Change ce que deviendra la zone. Une seule vidéo à la fois.</summary>
+    internal void UseFor(CaptureUse use)
+    {
+        if (cursor is null || cursor.Dragging || (use == CaptureUse.Video && App.IsFilming)) return;
+        Use = use;
         hint = "";
         Refresh();
     }
@@ -204,26 +254,39 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue, Pixel
     PixelRect ScreenAt((int X, int Y) at) => desktop!.Screens.First(s => s.Display.Bounds.Contains(at.X, at.Y)).Display.Bounds;
 
     /// <summary>Fenêtre sous ce point, réduite à sa partie à l'écran ; sur le bureau, l'écran entier.</summary>
-    PixelRect Under((int X, int Y) at) => WindowSnapshot.At(visible, at) is { } w ? w.Bounds.Intersect(desktop!.Bounds) : ScreenAt(at);
+    PixelRect Under((int X, int Y) at)
+    {
+        if (Aim == Aim.Fixed && Shape is { } s)
+        {
+            var b = ScreenAt(at);
+            return new PixelRect(Math.Clamp(at.X - s.Width / 2, b.X, Math.Max(b.X, b.Right - s.Width)), Math.Clamp(at.Y - s.Height / 2, b.Y, Math.Max(b.Y, b.Bottom - s.Height)), s.Width, s.Height).Intersect(b);
+        }
+        if (WindowSnapshot.At(visible, at) is not { } w) return ScreenAt(at);
+        return (Aim == Aim.Element && element is { } e && e.Window == w.Handle && e.Place.Contains(at.X, at.Y) ? e.Place : w.Bounds).Intersect(desktop!.Bounds);
+    }
 
     void FinishSelection()
     {
         var zone = cursor!.Selection;
-        Finish(zone, cursor.Picked is { } at ? WindowSnapshot.At(visible, at) : null);
+        Finish(zone, Aim is Aim.Zone or Aim.Window && cursor.Picked is { } at ? WindowSnapshot.At(visible, at) : null);
         if (zone != App.Settings.LastRegion) App.Update(App.Settings with { LastRegion = zone });
     }
 
     /// <param name="window">Fenêtre choisie d'un clic : une vidéo la suit.</param>
     void Finish(PixelRect zone, WindowInfo? window = null)
     {
+        if (Use == CaptureUse.Measure) { Close(); return; }
         Log.Info($"Zone {zone.Width} × {zone.Height}");
         if (Filming) { Close(chosen: true); film(new(zone, window?.Handle ?? 0)); return; }
-        var (image, windows) = (desktop!.Crop(zone), visible);
-        var drawn = App.Settings.ShowPointer && pointer is var (p, look) && !p.Intersect(zone).IsEmpty
+        var (image, windows, at) = (desktop!.Crop(zone), visible, cursor?.Picked ?? (zone.X + zone.Width / 2, zone.Y + zone.Height / 2));
+        if (Aim == Aim.Window && window is not null && Use is CaptureUse.Photo or CaptureUse.Pin)
+            try { (image, zone) = (Task.Run(() => capturer.Shoot(window.Handle)).Result, window.Bounds); } // en entier, même recouverte ; ses coins arrondis sont transparents
+            catch (Exception e) { Log.Error("Fenêtre seule, partie visible gardée", e); }
+        var drawn = ShowPointer && pointer is var (p, look) && !p.Intersect(zone).IsEmpty
             ? new Pointer(new(p.X - zone.X, p.Y - zone.Y), new(p.Right - zone.X, p.Bottom - zone.Y), ImageExporter.Png(look)) { Style = new(default, 0) } : null;
-        PixelRect? pinAt = Pinning ? zone : null;
-        Close(chosen: !Pinning); // l'éditeur prend la suite ; avec une épingle, l'application d'avant retrouve le clavier
-        selected(image, drawn, CaptureDiagnostics.Check(image, zone, windows), pinAt);
+        var shot = new Shot(image, drawn, CaptureDiagnostics.Check(image, zone, windows), zone, at, request with { Use = Use });
+        Close(chosen: Use == CaptureUse.Scroll || Use == CaptureUse.Photo && request.Target == CaptureTarget.Editor); // l'éditeur prend la suite ; sinon, l'application d'avant retrouve le clavier
+        selected(shot);
     }
 
     /// <param name="chosen">Faux si l'utilisateur renonce : le clavier revient à l'application d'avant.</param>

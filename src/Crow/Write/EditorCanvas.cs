@@ -21,6 +21,7 @@ public sealed class EditorCanvas : FrameworkElement
     Annotation? chosen;
     IReadOnlyList<Rect> marks = [];
     Rect? marquee;
+    IReadOnlyList<(Point From, Point To)> guides = [];
 
     public EditorCanvas() => (ClipToBounds, UseLayoutRounding, Focusable) = (true, true, true);
 
@@ -35,11 +36,13 @@ public sealed class EditorCanvas : FrameworkElement
     /// <param name="chosen">Annotation seule choisie : elle montre sa poignée de rotation.</param>
     /// <param name="marks">Cadres des annotations choisies ensemble.</param>
     /// <param name="marquee">Cadre en cours de tracé.</param>
-    public void Show(CrowDocument document, BitmapSource source, IReadOnlyList<Point>? handles = null, PixelRect? frame = null, Annotation? chosen = null, IReadOnlyList<Rect>? marks = null, Rect? marquee = null)
+    /// <param name="guides">Alignements trouvés pendant le geste.</param>
+    public void Show(CrowDocument document, BitmapSource source, IReadOnlyList<Point>? handles = null, PixelRect? frame = null, Annotation? chosen = null, IReadOnlyList<Rect>? marks = null, Rect? marquee = null, IReadOnlyList<(Point From, Point To)>? guides = null)
     {
-        if (this.document is { } old) origin += new Vector(document.Crop.X - old.Crop.X, document.Crop.Y - old.Crop.Y) * Zoom; // l'image ne bouge pas quand le cadre change
+        var corner = this.document is null ? default(Point?) : Corner;
         (this.document, this.source, this.handles, this.frame) = (document, source, handles ?? [], frame);
-        (this.chosen, this.marks, this.marquee) = (chosen, marks ?? [], marquee);
+        if (corner is { } old) origin += (Corner - old) * Zoom; // l'image ne bouge pas quand le cadre change
+        (this.chosen, this.marks, this.marquee, this.guides) = (chosen, marks ?? [], marquee, guides ?? []);
         Place();
     }
 
@@ -71,18 +74,21 @@ public sealed class EditorCanvas : FrameworkElement
 
     static readonly Brush Shade = (Brush)new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)).GetAsFrozen();
     static readonly Pen FrameEdge = DocumentRenderer.Pen(Brushes.Black, 1), FrameDash = (Pen)new Pen(Brushes.White, 1) { DashStyle = new([4, 4], 0) }.GetAsFrozen(); // visible sur tout fond
+    static readonly Pen GuideEdge = DocumentRenderer.Pen(Overlay.Mark.Ink, 3), GuideLine = DocumentRenderer.Pen(Overlay.Mark.Amber, 1);
     const double KnobDistance = EditorSession.KnobReach * EditorWindow.HandleReach;
     static readonly Pen HandleEdge = DocumentRenderer.Pen(Brushes.Black, 1.5);
     double Dpi => VisualTreeHelper.GetDpi(this).DpiScaleX;
-    Point Corner => document is null ? default : new(document.Crop.X, document.Crop.Y);
+    /// <summary>Place du cadre ajouté autour de l'image.</summary>
+    int Margins => document?.Finish?.Margin ?? 0;
+    Point Corner => document is null ? default : new(document.Crop.X - Margins, document.Crop.Y - Margins);
 
     /// <summary>Centre l'image si elle tient dans la surface, sinon empêche de la faire sortir.</summary>
     void Place()
     {
         if (document is null) return;
-        double width = ActualWidth * Dpi, height = ActualHeight * Dpi;
-        if (fitted) Zoom = Math.Max(MinZoom, Math.Min(1, Math.Min(width / document.Crop.Width, height / document.Crop.Height)));
-        origin = new(Along(origin.X, width, document.Crop.Width * Zoom), Along(origin.Y, height, document.Crop.Height * Zoom));
+        double width = ActualWidth * Dpi, height = ActualHeight * Dpi, across = document.Crop.Width + 2 * Margins, down = document.Crop.Height + 2 * Margins;
+        if (fitted) Zoom = Math.Max(MinZoom, Math.Min(1, Math.Min(width / across, height / down)));
+        origin = new(Along(origin.X, width, across * Zoom), Along(origin.Y, height, down * Zoom));
         // Pixels visibles à 100 % et dès 200 % ; entre les deux, ils seraient de tailles inégales.
         RenderOptions.SetBitmapScalingMode(this, Zoom is 1 or >= 2 ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
         InvalidateVisual();
@@ -96,7 +102,10 @@ public sealed class EditorCanvas : FrameworkElement
         dc.DrawRectangle(Brushes.Transparent, null, new(RenderSize)); // reçoit la souris partout
         if (document is null || source is null) return;
         dc.PushTransform(new MatrixTransform(Zoom / Dpi, 0, 0, Zoom / Dpi, origin.X / Dpi, origin.Y / Dpi));
+        dc.PushTransform(new TranslateTransform(Margins, Margins));
+        DocumentRenderer.DrawFinish(dc, document);
         DocumentRenderer.Draw(dc, document, source);
+        dc.Pop();
         dc.Pop();
         if (frame is { } f)
         {
@@ -110,6 +119,11 @@ public sealed class EditorCanvas : FrameworkElement
             var box = new Rect(FromImage(mark.TopLeft), FromImage(mark.BottomRight));
             dc.DrawRectangle(null, FrameEdge, box);
             dc.DrawRectangle(null, FrameDash, box);
+        }
+        foreach (var (a, b) in guides)
+        {
+            dc.DrawLine(GuideEdge, FromImage(a), FromImage(b));
+            dc.DrawLine(GuideLine, FromImage(a), FromImage(b));
         }
         if (chosen?.Knob(ImageLength(KnobDistance), document.Crop) is { } knob)
         {

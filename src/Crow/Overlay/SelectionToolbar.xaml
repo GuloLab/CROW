@@ -8,15 +8,20 @@
             <StackPanel>
                 <WrapPanel x:Name="Buttons" HorizontalAlignment="Center">
                     <Border Background="#2E343F" CornerRadius="6" Padding="1">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="PhotoButton" Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.ModePhoto}" AutomationProperties.Name="{x:Static r:Strings.ModePhoto}" Click="OnPhoto"><Path Style="{StaticResource Icon}" Data="M1.5 4.5H4.5L6 2.5H10L11.5 4.5H14.5V13H1.5ZM8 6a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5" /></RadioButton>
-                            <RadioButton x:Name="VideoButton" Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.ModeVideoTip}" Tag="V" AutomationProperties.Name="{x:Static r:Strings.ModeVideo}" Click="OnVideo"><Path Style="{StaticResource Icon}" Data="M1.5 4H10.5V12H1.5ZM10.5 7L14.5 4.5V11.5L10.5 9" /></RadioButton>
-                            <RadioButton x:Name="PinButton" Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.ModePinTip}" Tag="A" AutomationProperties.Name="{x:Static r:Strings.ModePin}" Click="OnPin"><Path Style="{StaticResource Icon}" Data="M5.5 2H10.5M6.5 2V7L4 9.5H12L9.5 7V2M8 9.5V14.5" /></RadioButton>
+                        <StackPanel x:Name="Uses" Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.ModePhoto}" AutomationProperties.Name="{x:Static r:Strings.ModePhoto}" Click="OnUse"><Path Style="{StaticResource Icon}" Data="M1.5 4.5H4.5L6 2.5H10L11.5 4.5H14.5V13H1.5ZM8 6a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5" /></RadioButton>
+                            <RadioButton x:Name="VideoButton" Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.ModeVideoTip}" Tag="V" AutomationProperties.Name="{x:Static r:Strings.ModeVideo}" Click="OnUse"><Path Style="{StaticResource Icon}" Data="M1.5 4H10.5V12H1.5ZM10.5 7L14.5 4.5V11.5L10.5 9" /></RadioButton>
+                            <RadioButton Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.ModePinTip}" Tag="A" AutomationProperties.Name="{x:Static r:Strings.ModePin}" Click="OnUse"><Path Style="{StaticResource Icon}" Data="M5.5 2H10.5M6.5 2V7L4 9.5H12L9.5 7V2M8 9.5V14.5" /></RadioButton>
+                            <RadioButton Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.ModeScrollTip}" Tag="R" AutomationProperties.Name="{x:Static r:Strings.ModeScroll}" Click="OnUse"><Path Style="{StaticResource Icon}" Data="M2.5 1.5H13.5V9M2.5 1.5V9M5 4.5H11M5 7H9M8 9.5V15M5.5 12.5L8 15L10.5 12.5" /></RadioButton>
+                            <RadioButton Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.ModeTextTip}" Tag="X" AutomationProperties.Name="{x:Static r:Strings.ModeText}" Click="OnUse"><Path Style="{StaticResource Icon}" Data="M2 5V2H5M11 2H14V5M14 11V14H11M5 14H2V11M5 5.5H11M8 5.5V11.5" /></RadioButton>
+                            <RadioButton Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.ModeMeasureTip}" Tag="G" AutomationProperties.Name="{x:Static r:Strings.ModeMeasure}" Click="OnUse"><Path Style="{StaticResource Icon}" Data="M1 5.5H15V11.5H1ZM4 5.5V8M7 5.5V9M10 5.5V8M13 5.5V9" /></RadioButton>
                         </StackPanel>
                     </Border>
                     <Rectangle Style="{StaticResource BarLine}" />
                     <RadioButton x:Name="ZoneButton" Style="{StaticResource BarItem}" Tag="Z" ToolTip="{x:Static r:Strings.SelectorZoneTip}" AutomationProperties.Name="{x:Static r:Strings.SelectorZone}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M2 5V2H5M11 2H14V5M14 11V14H11M5 14H2V11" /></RadioButton>
                     <RadioButton x:Name="WindowButton" Style="{StaticResource BarItem}" Tag="F" ToolTip="{x:Static r:Strings.SelectorWindowTip}" AutomationProperties.Name="{x:Static r:Strings.SelectorWindow}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M1.5 3H14.5V13H1.5ZM1.5 6H14.5" /></RadioButton>
+                    <RadioButton x:Name="ElementButton" Style="{StaticResource BarItem}" Tag="I" ToolTip="{x:Static r:Strings.SelectorElementTip}" AutomationProperties.Name="{x:Static r:Strings.SelectorElement}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M1.5 2.5H14.5V13.5H1.5ZM4 8.5H9V11H4ZM4 5.5H12" /></RadioButton>
+                    <Button x:Name="ShapeButton" Style="{StaticResource BarItem}" ToolTip="{x:Static r:Strings.ShapeTip}" AutomationProperties.Name="{x:Static r:Strings.Shape}" Click="OnShape"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M4 1V12H15M1 4H12V15" /><TextBlock x:Name="ShapeText" Margin="6,0,0,0" VerticalAlignment="Center" /></StackPanel></Button>
                     <Button x:Name="ScreenButton" Style="{StaticResource BarItem}" Tag="E" ToolTip="{x:Static r:Strings.SelectorScreenTip}" AutomationProperties.Name="{x:Static r:Strings.ModeScreen}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M1.5 3H14.5V11.5H1.5ZM5.5 14H10.5M8 11.5V14" /></Button>
                     <Button x:Name="AllButton" Style="{StaticResource BarItem}" Tag="T" ToolTip="{x:Static r:Strings.SelectorAllTip}" AutomationProperties.Name="{x:Static r:Strings.ModeAll}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M1 4H8.5V10H1ZM8.5 6H15V12H8.5ZM3 12.5H6" /></Button>
                     <Button x:Name="LastButton" Style="{StaticResource BarItem}" Tag="D" ToolTip="{x:Static r:Strings.SelectorLastTip}" AutomationProperties.Name="{x:Static r:Strings.ModeLast}" Click="OnKey"><Path Style="{StaticResource Icon}" Data="M3 8a5 5 0 1 0 1.5-3.6M3 2.5V5.2H5.8M8 5.2V8L10 9.5" /></Button>
@@ -36,5 +41,6 @@
             </StackPanel>
         </Border>
         <Border x:Name="DelayMenu" Visibility="Collapsed" HorizontalAlignment="Left" Background="#15181E" BorderBrush="#5A6270" BorderThickness="1" CornerRadius="8" Padding="6"><StackPanel x:Name="Delays" /></Border>
+        <Border x:Name="ShapeMenu" Visibility="Collapsed" HorizontalAlignment="Left" Background="#15181E" BorderBrush="#5A6270" BorderThickness="1" CornerRadius="8" Padding="6"><StackPanel x:Name="Shapes" /></Border>
     </StackPanel>
 </UserControl>

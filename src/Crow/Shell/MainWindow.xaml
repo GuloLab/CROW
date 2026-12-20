@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:r="clr-namespace:Crow.Resources"
         Title="{x:Static r:Strings.AppName}" Icon="/Resources/crow.ico"
-        Background="{DynamicResource CrowBackground}" Width="840" MinWidth="820" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
+        Background="{DynamicResource CrowBackground}" Width="980" MinWidth="960" Height="420" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
     <Window.Resources>
         <Style x:Key="Mode" TargetType="Button">
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
@@ -76,13 +76,14 @@
     <DockPanel>
         <Grid DockPanel.Dock="Top" Margin="20,16,20,0" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition />
+                <ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition />
             </Grid.ColumnDefinitions>
             <Button x:Name="ZoneButton" Grid.Column="0" Style="{StaticResource Mode}" Background="{DynamicResource AccentFillColorDefaultBrush}" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" AutomationProperties.Name="{x:Static r:Strings.ModeZone}" Click="OnZone"><Path Style="{StaticResource BigIcon}" Data="M2 7 V2 H7 M17 2 H22 V7 M22 17 V22 H17 M7 22 H2 V17" /></Button>
             <Button x:Name="ScreenButton" Grid.Column="2" Style="{StaticResource Mode}" AutomationProperties.Name="{x:Static r:Strings.ModeScreen}" AutomationProperties.HelpText="{x:Static r:Strings.ModeScreenHint}" Click="OnScreen"><Path Style="{StaticResource BigIcon}" Data="M2 4 H22 V17 H2 Z M12 17 V21 M7 21 H17" /></Button>
             <Button x:Name="AllButton" Grid.Column="4" Style="{StaticResource Mode}" AutomationProperties.Name="{x:Static r:Strings.ModeAll}" AutomationProperties.HelpText="{x:Static r:Strings.ModeAllHint}" Click="OnAll"><Path Style="{StaticResource BigIcon}" Data="M1 5 H12 V16 H1 Z M15 8 H23 V16 H15 Z M4 19.5 H9 M17 19.5 H21" /></Button>
-            <Button x:Name="LastButton" Grid.Column="6" Style="{StaticResource Mode}" AutomationProperties.Name="{x:Static r:Strings.ModeLast}" Click="OnLast"><Path Style="{StaticResource BigIcon}" Data="M3 12 A9 9 0 1 0 6 5.3 L3 8 M3 3 V8 H8 M12 7 V12.5 L15.5 14.5" /></Button>
-            <Button x:Name="FilmButton" Grid.Column="8" Style="{StaticResource Mode}" Click="OnFilm"><Path x:Name="FilmIcon" Style="{StaticResource BigIcon}" /></Button>
+            <Button x:Name="ScrollButton" Grid.Column="6" Style="{StaticResource Mode}" AutomationProperties.Name="{x:Static r:Strings.ModeScroll}" AutomationProperties.HelpText="{x:Static r:Strings.ModeScrollHint}" ToolTip="{x:Static r:Strings.ModeScrollTip}" Click="OnScroll"><Path Style="{StaticResource BigIcon}" Data="M4 2.5 H20 V13 M4 2.5 V13 M8 7 H16 M8 11 H12 M12 13.5 V22 M8 18.5 L12 22 L16 18.5" /></Button>
+            <Button x:Name="LastButton" Grid.Column="8" Style="{StaticResource Mode}" AutomationProperties.Name="{x:Static r:Strings.ModeLast}" Click="OnLast"><Path Style="{StaticResource BigIcon}" Data="M3 12 A9 9 0 1 0 6 5.3 L3 8 M3 3 V8 H8 M12 7 V12.5 L15.5 14.5" /></Button>
+            <Button x:Name="FilmButton" Grid.Column="10" Style="{StaticResource Mode}" Click="OnFilm"><Path x:Name="FilmIcon" Style="{StaticResource BigIcon}" /></Button>
         </Grid>
         <DockPanel DockPanel.Dock="Top" Margin="20,14" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2">
             <Button DockPanel.Dock="Right" Background="Transparent" BorderBrush="Transparent" AutomationProperties.Name="{x:Static r:Strings.SettingsName}" Margin="16,0,0,0" KeyboardNavigation.TabIndex="3" Click="OnSettings">
@@ -108,6 +109,19 @@
             <Button x:Name="FolderButton" DockPanel.Dock="Right" Background="Transparent" BorderBrush="Transparent" AutomationProperties.Name="{x:Static r:Strings.TrayOpenFolder}" ToolTip="{x:Static r:Strings.HistoryFolderTip}" KeyboardNavigation.TabIndex="1" Click="OnFolder">
                 <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1.5 13 V3 H6 L7.5 5 H14.5 V13 Z" Margin="0,0,8,0" /><TextBlock Text="{x:Static r:Strings.TrayOpenFolder}" /></StackPanel>
             </Button>
+            <Button x:Name="NewButton" DockPanel.Dock="Right" Background="Transparent" BorderBrush="Transparent" AutomationProperties.Name="{x:Static r:Strings.New}" ToolTip="{x:Static r:Strings.NewTip}" KeyboardNavigation.TabIndex="-1" Click="OnNew">
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="{x:Static r:Strings.NewCanvas}" InputGestureText="Ctrl+N" Click="OnCanvas" />
+                        <MenuItem Header="{x:Static r:Strings.NewPaste}" InputGestureText="Ctrl+V" Click="OnPaste" />
+                        <MenuItem Header="{x:Static r:Strings.NewFile}" Click="OnOpenImage" />
+                        <Separator />
+                        <MenuItem Header="{x:Static r:Strings.NewTemplate}" ToolTip="{x:Static r:Strings.NewTemplateTip}" Click="OnTemplate" />
+                        <MenuItem Header="{x:Static r:Strings.NewGuide}" ToolTip="{x:Static r:Strings.NewGuideTip}" Click="OnGuide" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M8 2.5 V13.5 M2.5 8 H13.5" Margin="0,0,8,0" /><TextBlock Text="{x:Static r:Strings.New}" /></StackPanel>
+            </Button>
             <Button x:Name="VideoButton" DockPanel.Dock="Right" Background="Transparent" BorderBrush="Transparent" AutomationProperties.Name="{x:Static r:Strings.VideoOpen}" ToolTip="{x:Static r:Strings.VideoOpenTip}" KeyboardNavigation.TabIndex="0" Click="OnVideo">
                 <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1.5 4 H10.5 V12 H1.5 Z M10.5 7 L14.5 4.5 V11.5 L10.5 9" Margin="0,0,8,0" /><TextBlock Text="{x:Static r:Strings.VideoOpen}" /></StackPanel>
             </Button>
@@ -115,6 +129,11 @@
             <TextBlock x:Name="CountText" VerticalAlignment="Center" Margin="12,0,0,0" />
             <TextBlock x:Name="Message" VerticalAlignment="Center" Margin="16,0,8,0" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
+        <Grid x:Name="SearchPanel" DockPanel.Dock="Top" Margin="20,0,20,8" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="3">
+            <TextBox x:Name="SearchBox" MaxLength="200" AutomationProperties.Name="{x:Static r:Strings.Search}" AutomationProperties.HelpText="{x:Static r:Strings.SearchHint}" ToolTip="Ctrl+F" TextChanged="OnSearch" KeyDown="OnSearchKey" Padding="32,6,10,6" />
+            <Path Style="{StaticResource Icon}" Data="M7 2 A5 5 0 1 1 6.99 2 M10.6 10.6 L14.5 14.5" HorizontalAlignment="Left" Margin="10,0,0,0" IsHitTestVisible="False" Stroke="{DynamicResource TextFillColorPrimaryBrush}" />
+            <TextBlock x:Name="SearchPrompt" Text="{x:Static r:Strings.SearchHint}" Margin="36,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Opacity="0.75" />
+        </Grid>
         <Border x:Name="Host" Margin="12,0,4,0" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="4" />
     </DockPanel>
 </Window>

@@ -14,6 +14,7 @@ public partial class SettingsWindow : Window
     readonly HotkeyService hotkeys;
     readonly Startup startup = new();
     readonly Dictionary<HotkeyAction, Button> fields = [];
+    readonly PresetsView presets;
     HotkeyAction? recording;
 
     public SettingsWindow(HotkeyService hotkeys)
@@ -36,12 +37,15 @@ public partial class SettingsWindow : Window
         VideoFolderText.Text = string.Format(Strings.SettingsVideoFolder, App.VideoFolder);
         ShowLogo();
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
-        foreach (var action in Enum.GetValues<HotkeyAction>()) AddRow(action);
+        foreach (var action in Enum.GetValues<HotkeyAction>()) if (action < HotkeyAction.Preset1) AddRow(action);
+        PresetsHost.Content = presets = new PresetsView(HotkeyField, ShowPresets);
+        ShowPresets();
         Activated += (_, _) => // ils peuvent changer ailleurs
         {
             StartupBox.IsChecked = startup.Enabled;
             CopyBox.IsChecked = App.Settings.CopyAfterCapture;
             PointerBox.IsChecked = App.Settings.ShowPointer;
+            ReadBox.IsChecked = App.Settings.ReadCaptures;
             (SoundBox.IsChecked, MicrophoneBox.IsChecked) = (App.Settings.RecordSound, App.Settings.RecordMicrophone);
             (ClicksBox.IsChecked, KeysBox.IsChecked) = (App.Settings.ShowClicks, App.Settings.ShowKeys);
             WebcamChoices.IsEnabled = (WebcamBox.IsChecked = App.Settings.ShowWebcam) == true;
@@ -54,6 +58,7 @@ public partial class SettingsWindow : Window
 
     void OnCopy(object sender, RoutedEventArgs e) => App.Update(App.Settings with { CopyAfterCapture = CopyBox.IsChecked == true });
 
+    void OnRead(object sender, RoutedEventArgs e) { App.Update(App.Settings with { ReadCaptures = ReadBox.IsChecked == true }); App.ReadCaptures(); }
     void OnPointer(object sender, RoutedEventArgs e) => App.Update(App.Settings with { ShowPointer = PointerBox.IsChecked == true });
 
     void OnSound(object sender, RoutedEventArgs e) => App.Update(App.Settings with { RecordSound = SoundBox.IsChecked == true, RecordMicrophone = MicrophoneBox.IsChecked == true });
@@ -93,19 +98,21 @@ public partial class SettingsWindow : Window
         if (now != App.Settings) App.Update(now);
     }
 
-    public static string NameOf(HotkeyAction action) => action switch { HotkeyAction.Capture => Strings.ActionCapture, HotkeyAction.LastRegion => Strings.ActionLastRegion, HotkeyAction.Draw => Strings.ActionDraw, HotkeyAction.Pins => Strings.ActionPins, _ => Strings.ActionRecord };
+    void ShowPresets()
+    {
+        StopRecording();
+        foreach (var gone in fields.Keys.Where(a => a >= HotkeyAction.Preset1).ToList()) fields.Remove(gone);
+        presets.Refresh();
+    }
+
+    public static string NameOf(HotkeyAction action) => action switch { >= HotkeyAction.Preset1 => App.Settings.Presets.ElementAtOrDefault(action - HotkeyAction.Preset1)?.Name ?? Strings.SettingsPresets, HotkeyAction.Capture => Strings.ActionCapture, HotkeyAction.LastRegion => Strings.ActionLastRegion, HotkeyAction.Draw => Strings.ActionDraw, HotkeyAction.Pins => Strings.ActionPins, _ => Strings.ActionRecord };
 
     void AddRow(HotkeyAction action)
     {
         int row = HotkeyGrid.RowDefinitions.Count;
         HotkeyGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var field = fields[action] = new Button { MinWidth = 200, Margin = new Thickness(0, 4, 8, 4) };
-        var clear = new Button { Content = Strings.HotkeyClear, Margin = new Thickness(0, 4, 0, 4) };
-        AutomationProperties.SetName(clear, string.Format(Strings.HotkeyClearFor, NameOf(action)));
-        field.Click += (_, _) => StartRecording(action);
-        field.PreviewKeyDown += OnFieldKey;
-        field.LostKeyboardFocus += (_, _) => { if (recording == action) StopRecording(); };
-        clear.Click += (_, _) => Choose(action, null);
+        var (field, clear) = Fields(action);
+        (field.Margin, clear.Margin) = (new(0, 4, 8, 4), new(0, 4, 0, 4));
         UIElement[] cells = [new TextBlock { Text = NameOf(action), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap }, field, clear];
         for (int column = 0; column < cells.Length; column++)
         {
@@ -113,7 +120,26 @@ public partial class SettingsWindow : Window
             Grid.SetColumn(cells[column], column);
             HotkeyGrid.Children.Add(cells[column]);
         }
+    }
+
+    (Button Field, Button Clear) Fields(HotkeyAction action)
+    {
+        var field = fields[action] = new Button { MinWidth = 200 };
+        var clear = new Button { Content = Strings.HotkeyClear };
+        AutomationProperties.SetName(clear, string.Format(Strings.HotkeyClearFor, NameOf(action)));
+        field.Click += (_, _) => StartRecording(action);
+        field.PreviewKeyDown += OnFieldKey;
+        field.LostKeyboardFocus += (_, _) => { if (recording == action) StopRecording(); };
+        clear.Click += (_, _) => Choose(action, null);
         ShowHotkey(action);
+        return (field, clear);
+    }
+
+    StackPanel HotkeyField(HotkeyAction action)
+    {
+        var (field, clear) = Fields(action);
+        clear.Margin = new(8, 0, 0, 0);
+        return new() { Orientation = Orientation.Horizontal, Children = { field, clear } };
     }
 
     void ShowHotkey(HotkeyAction action)

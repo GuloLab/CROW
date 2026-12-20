@@ -1,0 +1,192 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/svg/crow-logo-horizontal-couleur-fond-sombre.svg">
+    <img src="branding/svg/crow-logo-horizontal.svg" alt="CROW" width="340">
+  </picture>
+</p>
+
+<p align="center">
+  <strong>Capturer, filmer, annoter son écran. Sans compte, sans cloud, avec une seule touche.</strong><br>
+  Pour Windows 11, en français.
+</p>
+
+<p align="center">
+  <a href="#installer">Installer</a> ·
+  <a href="#ce-que-crow-sait-faire">Fonctions</a> ·
+  <a href="#les-raccourcis">Raccourcis</a> ·
+  <a href="#compiler-crow">Compiler</a> ·
+  <a href="CHANGELOG.md">Versions</a>
+</p>
+
+![L'éditeur de CROW : un schéma dont les flèches restent accrochées aux formes](docs/images/schema.png)
+
+Expliquer quelque chose à l'écran demande souvent quatre outils : un pour capturer, un pour annoter, un pour filmer, et un dernier pour garder une image sous les yeux. CROW fait les quatre.
+
+Vous appuyez sur `Impr. écran`, l'écran se fige, vous tracez une zone. L'image est déjà dans le presse-papiers, et l'éditeur est ouvert si vous voulez y ajouter une flèche. Si vous fermez sans enregistrer, rien n'est perdu : la capture vous attend dans l'historique, avec ses annotations.
+
+Le nom vient de là : **C**apture, **R**ecord, **O**verlay, **W**rite.
+
+## Ce que CROW sait faire
+
+### Capturer
+
+![Le sélecteur sur trois fonds différents, avec sa loupe et les dimensions de la zone](docs/images/selecteur.png)
+
+- Une zone, une fenêtre, un bouton ou un panneau précis, un écran, tous les écrans, ou la même zone que la dernière fois.
+- Une page plus haute que l'écran : CROW la fait défiler et l'assemble en une seule image.
+- Une fenêtre entière, même si une autre la recouvre.
+- Les menus ouverts et les infobulles, puisque l'écran est figé avant que vous ne touchiez à la souris.
+- Le texte d'une zone, copié comme du texte. Ou juste une mesure en pixels, sans prendre d'image.
+
+### Annoter
+
+![L'éditeur avec une loupe, un projecteur, des tampons et un masque opaque](docs/images/annoter.png)
+
+Flèches, formes, bulles, texte, étapes qui se renumérotent toutes seules, surligneur, tampons, loupe, projecteur. Tout reste modifiable : une flèche posée hier se déplace encore aujourd'hui.
+
+Pour les schémas, les flèches s'accrochent aux formes et les suivent quand vous les bougez. On peut aussi partir d'une page blanche, sans capture.
+
+L'image s'exporte en PNG, JPG, WebP ou PDF, ou se glisse directement dans une autre application.
+
+### Filmer
+
+![La découpe d'une vidéo : les passages retirés sont hachurés](docs/images/decoupe.png)
+
+- Une zone, une fenêtre ou un écran, à 30 ou 60 images par seconde, avec le son de l'ordinateur, le micro et la webcam.
+- Les clics et les raccourcis clavier peuvent s'afficher dans la vidéo, pour qu'on comprenne ce que vous faites.
+- Ensuite, vous coupez le début, la fin ou un passage raté, puis vous enregistrez en MP4 ou en GIF.
+- Si l'ordinateur s'arrête en plein enregistrement, CROW récupère la vidéo au lancement suivant.
+
+### Montrer
+
+![Le dessin en direct : flèche, cadre et surligneur par-dessus l'écran](docs/maquettes/23-dessin-en-direct.png)
+
+Dessinez par-dessus n'importe quelle application, par exemple pendant une démonstration. Ou épinglez une capture : elle reste au premier plan, plus ou moins transparente, et peut laisser passer les clics.
+
+### Documenter et retrouver
+
+![Un guide d'étapes, une capture et une phrase pour chaque clic](docs/images/guide.png)
+
+- **Guide d'étapes** : faites la manipulation une fois. CROW prend une capture à chaque clic et écrit un début de texte. Vous relisez, puis vous exportez en page HTML ou en Markdown.
+- **Recherche** : retrouvez une capture par un mot qui apparaît *dans* l'image, une étiquette ou une date.
+- **Mise à jour** : l'application que vous documentez a changé ? Remplacez l'image, les annotations restent.
+
+## Vos captures restent chez vous
+
+CROW n'ouvre aucune connexion réseau. Il n'y a ni compte, ni statistiques, ni mise à jour automatique. La lecture du texte dans les images se fait sur votre ordinateur, et les images copiées sont exclues de la synchronisation du presse-papiers de Windows.
+
+Trois choses à savoir avant de partager une capture :
+
+- **Pour cacher un mot de passe, utilisez le masque opaque**, pas le flou. Le masque remplace vraiment les pixels dans l'image exportée ; un flou est un effet visuel, qui peut parfois se deviner.
+- **Un projet `.crow` contient l'image d'origine**, masques compris : c'est ce qui permet de revenir en arrière. Partagez plutôt l'export, ou utilisez « Purger » d'abord. La purge est définitive.
+- **La recherche de données sensibles est une aide, pas une garantie.** Elle repère les e-mails, téléphones, IBAN, cartes ou mots de passe que Windows arrive à lire. Il lui arrive d'en manquer : relisez l'image.
+
+## Installer
+
+Il vous faut **Windows 11 24H2 ou plus récent**, en 64 bits (x64).
+
+Il n'y a pas encore de version à télécharger : l'installeur [se compile](#compiler-crow) en une commande. Il contient tout le nécessaire, y compris .NET.
+
+- **Windows demande un accord administrateur.** Il sert à un petit programme séparé, sans lequel `Impr. écran` ne répondrait pas devant un logiciel lancé en administrateur. CROW lui-même tourne avec des droits ordinaires.
+- **SmartScreen peut afficher un avertissement**, car l'installeur n'est pas signé.
+- **Au premier lancement, CROW demande s'il peut utiliser `Impr. écran`.** Si vous refusez, il propose un autre raccourci. Aucun réglage de Windows n'est modifié : CROW fermé, la touche rouvre l'Outil Capture.
+
+À la désinstallation, vous choisissez de garder vos captures ou de les supprimer.
+
+## Les raccourcis
+
+| Touche | Action |
+|---|---|
+| `Impr. écran` | Capturer |
+| `Maj` + `Impr. écran` | Reprendre la dernière zone |
+| `Ctrl` + `Impr. écran` | Filmer, puis arrêter |
+| `Ctrl` + `Maj` + `Impr. écran` | Dessiner à l'écran |
+| `Ctrl` + `Maj` + `F9` | Laisser passer les clics à travers les épingles, ou les reprendre |
+
+Tous se changent dans les réglages. `Win` + `Maj` + `S` et `Alt` + `Impr. écran` restent à Windows.
+
+<details>
+<summary><strong>Les touches du sélecteur</strong></summary>
+
+<br>
+
+| Touche | Action |
+|---|---|
+| `Z` `F` `I` | Choisir une zone, une fenêtre, un élément |
+| `E` `T` `D` | Prendre l'écran, tous les écrans, la dernière zone |
+| `V` `A` `R` | Filmer, épingler, capturer une page qui défile |
+| `X` `G` | Copier le texte, mesurer |
+| `P` `M` | Afficher ou non le pointeur, la loupe |
+| Flèches | Déplacer d'un pixel, de dix avec `Maj` |
+| `Entrée` `Échap` | Valider, annuler |
+
+Pendant le choix d'une vidéo : `S` pour le son, `C` pour le micro, `W` pour la webcam, `L` pour les clics, `K` pour les touches.
+
+</details>
+
+<details>
+<summary><strong>Lancer une capture depuis un script</strong></summary>
+
+<br>
+
+```powershell
+# Tous les écrans, dans un fichier
+Crow.exe --capture all --output C:\Captures\bureau.png
+
+# L'écran où se trouve la souris, dans 5 secondes, vers le presse-papiers
+Crow.exe --capture screen --delay 5 --to clipboard
+
+# Un préréglage créé dans les réglages
+Crow.exe --preset "Image du blog"
+```
+
+`Crow.exe --help` donne la liste complète.
+
+</details>
+
+## Ce que CROW ne fait pas
+
+- Pas de version pour Windows 10, ARM, macOS ou Linux.
+- Pas de partage en ligne ni de montage vidéo à plusieurs pistes.
+- Les contenus protégés, comme certains films en streaming, ne se capturent pas. CROW vous le signale au lieu de vous laisser une image noire.
+- Certains logiciels lisent le clavier directement, comme Steam en jeu : ils réagiront aussi à `Impr. écran`.
+
+## Compiler CROW
+
+Avec le [SDK .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0), sous Windows 11 :
+
+```powershell
+git clone https://github.com/GuloLab/CROW.git
+cd CROW
+dotnet run --project src/Crow
+```
+
+Les tests :
+
+```powershell
+dotnet test --solution Crow.slnx
+```
+
+L'installeur demande en plus [Inno Setup 6](https://jrsoftware.org/isinfo.php) et les outils C++ de Visual Studio. Il est créé dans `installer/out` :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\build.ps1
+```
+
+CROW est écrit en C# avec WPF, dans un seul programme. Chaque lettre du nom a son dossier dans [`src/Crow`](src/Crow) : `Capture`, `Record`, `Overlay` et `Write`.
+
+| Pour savoir… | Lire |
+|---|---|
+| ce que le logiciel doit faire, et pourquoi | [PRD](docs/PRD.md) |
+| comment il est construit | [Architecture](docs/ARCHITECTURE.md) |
+| ce qui a été mesuré avant d'écrire la première ligne | [Prototypes](docs/SPIKES.md) |
+| où en est le projet | [Feuille de route](docs/ROADMAP.md) |
+| ce qui change à chaque version | [Journal des versions](CHANGELOG.md) |
+
+## Un problème, une idée ?
+
+[Ouvrez un ticket](https://github.com/GuloLab/CROW/issues) en indiquant votre version de Windows, le nombre d'écrans et leur mise à l'échelle : avec les captures d'écran, c'est souvent là que tout se joue. Pensez à vérifier qu'aucune image jointe ne montre une information privée.
+
+## Licence
+
+CROW est un projet de [GuloLab](https://github.com/GuloLab). Aucune licence n'a encore été choisie : tous droits réservés pour l'instant. Les composants tiers et leurs licences sont listés dans [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

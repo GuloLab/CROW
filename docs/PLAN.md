@@ -709,15 +709,50 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Choix** : une capture d'un écran entier est épinglée réduite, sinon elle cacherait tout. Le bord est ambre, blanc quand les clics passent. Les épingles restent dans les captures et les vidéos, et ne reviennent pas après un redémarrage de CROW.
 - **Reste à faire** : essai à l'écran avec une vraie souris (déplacement, molette, double-clic), épingle sur des écrans d'échelles différentes, mémoire au repos avec une épingle.
 
-### [ ] T-302 — E-302 : dessin en direct à l'écran
+### [ ] T-302 — E-302 : dessin en direct, à l'écran puis en vidéo
 - **Objectif** : montrer quelque chose à l'écran sans passer par une capture.
-- **Exigences** : OVL-03 ; OVL-04 en partie.
-- **Fichiers** : `src/Crow/Overlay/DrawWindow.cs`, `DrawBar.cs` ; `App.xaml`, `App.xaml.cs`, `Foreground.cs`, `WindowSnapshot.cs`, `EditorCanvas.cs`, `TrayIcon.cs`, `Hotkey.cs`, `Settings.cs` ; `DrawTests.cs`, `HotkeyTests.cs`.
+- **Exigences** : OVL-03, OVL-04.
+- **Fichiers** : `src/Crow/Overlay/DrawWindow.cs`, `DrawBar.cs` ; `App.xaml`, `App.xaml.cs`, `Foreground.cs`, `WindowSnapshot.cs`, `EditorCanvas.cs`, `TrayIcon.cs`, `Hotkey.cs`, `Settings.cs`, `Recorder.cs` ; `DrawTests.cs`, `HotkeyTests.cs`, `LiveRecordTests.cs`.
 - **Étapes** : fenêtre transparente sur l'écran du pointeur, gestes et rendu de l'éditeur ; crayon, surligneur, flèche, ligne, rectangle, ellipse, étapes, gomme, six couleurs, trois épaisseurs, annulation ; `Ctrl+Maj+Impr. écran` ou le menu de CROW pour commencer, puis pour rendre la souris en gardant les traits ; `Échap` efface tout et rend la main.
-- **Vérification** : parcours sur un bureau caché, sur un écran de 3440 × 1440 : fenêtre réellement touchée par un clic pendant le dessin, en mode traversant et après `Échap` ; barre absente des captures ; dessin jamais proposé comme fenêtre à capturer en mode traversant ; barre de la vidéo devant le dessin. Un mouvement se dessine en 1 ms, 10 ms pour un trait qui couvre tout l'écran (p95).
+- **Vérification** : parcours sur un bureau caché, sur un écran de 3440 × 1440 : fenêtre réellement touchée par un clic pendant le dessin, en mode traversant et après `Échap` ; barre absente des captures ; dessin jamais proposé comme fenêtre à capturer en mode traversant ; barre de la vidéo devant le dessin. Un mouvement se dessine en 1 ms, 10 ms pour un trait qui couvre tout l'écran (p95). Vidéo d'un écran : flèche retrouvée, constaté à l'écran le 20/12/2026 (critère de sortie M3). Vidéo d'une fenêtre : trait et surligneur commencés en cours de route, à leur place et à la bonne teinte, 181 images sans perte, puis disparus avec le dessin.
 - **Résultat** : conforme ([image](maquettes/23-dessin-en-direct.png)).
 - **Choix** : on dessine sur un écran à la fois, les autres restent libres. Une capture garde les traits et rend la souris. Rien n'est enregistré ; l'outil et les couleurs sont repris jusqu'à la fermeture de CROW. Pas de texte : l'éditeur le fait.
-- **Reste à faire** : essai avec une vraie souris et un stylet ; traits dans la vidéo d'un écran, à constater ; traits dans la vidéo d'une fenêtre seule (OVL-04).
+- **Reste à faire** : essai avec une vraie souris et un stylet.
+
+### [ ] T-303 — E-303 : capture avec défilement
+- **Objectif** : une page plus haute que l'écran, en une seule image.
+- **Exigences** : CAP-12.
+- **Fichiers** : `src/Crow/Capture/Stitcher.cs`, `ScrollCapture.cs`, `ScreenCapturer.cs` ; `src/Crow/Overlay/ScrollBar.cs`, `CaptureRequest.cs`, `SelectionSession.cs` ; `App.xaml.cs`, `MainWindow.xaml` ; `StitcherTests.cs`.
+- **Étapes** : mode « Page qui défile » (`R`) du sélecteur et tuile de la fenêtre de CROW ; molette envoyée à la zone, attente de la fin de l'animation, raccord ligne à ligne ; en-tête et pied fixes gardés une fois ; barre avec la hauteur atteinte, terminer et abandonner.
+- **Vérification** : pages fabriquées de plus de cinq hauteurs, avec en-tête, pied, barre de défilement, grands blancs, curseur qui clignote et animation : chaque ligne présente une fois, pour trois vitesses de molette ; raccord perdu : partie réussie gardée ; défilement à la main avec retour en arrière ; fenêtre qui ne bouge pas : main rendue.
+- **Résultat** : conforme sur pages fabriquées.
+- **Choix** : molette seule, sans `ScrollPattern` : une seule voie, valable partout. `Échap` et la touche de capture terminent en gardant l'image ; seul le bouton « Abandonner » la jette.
+- **Reste à faire** : essai sur une vraie page web, car il faut piloter la vraie souris (critère de sortie M3).
+
+### [x] T-304 — E-304 : élément d'interface et fenêtre complète
+- **Objectif** : capturer exactement un bouton, un panneau ou une fenêtre recouverte.
+- **Exigences** : CAP-11, CAP-17.
+- **Fichiers** : `src/Crow/Capture/ElementFinder.cs`, `ScreenCapturer.cs` ; `SelectionSession.cs` ; `LiveRecordTests.cs`.
+- **Étapes** : touche `I`, recherche hors du fil d'interface en 200 ms au plus, la fenêtre étant proposée d'ici là ; touche `F`, fenêtre prise seule par Windows.
+- **Vérification** : bouton, panneau et fenêtre retrouvés au pixel près en 2 à 6 ms ; fenêtre dont un seul pixel est à l'écran prise en entier, couleur exacte, coins transparents.
+- **Résultat** : conforme.
+- **Choix** : en mode Zone, un clic garde l'image figée, menus compris ; seul le mode Fenêtre prend la fenêtre entière.
+
+### [x] T-305 — E-305 : proportions et préréglages
+- **Objectif** : refaire la même capture, à la même taille, d'une touche.
+- **Exigences** : CAP-15, CAP-16.
+- **Fichiers** : `src/Crow/Overlay/ZoneShape.cs`, `CaptureRequest.cs`, `SelectionCursor.cs`, `SelectionToolbar.xaml` ; `src/Crow/Shell/PresetsView.cs`, `Settings.cs`, `SettingsWindow.xaml`, `TrayIcon.cs` ; `SelectorTests.cs`.
+- **Vérification** : proportions tenues dans les quatre sens sans quitter l'écran ; taille exacte arrêtée au bord ; préréglages relus du fichier, raccourcis décalés quand l'un d'eux est supprimé.
+- **Résultat** : conforme ([image](maquettes/24-captures-completes.png)).
+- **Choix** : cinq préréglages au plus. Les proportions ne durent que le temps d'une capture ; un préréglage les garde. Toute capture reste dans l'historique, même envoyée ailleurs.
+
+### [x] T-306 — E-306 : texte et mesure
+- **Objectif** : copier le texte d'une image, mesurer à l'écran.
+- **Exigences** : CAP-18, CAP-19.
+- **Fichiers** : `src/Crow/Capture/ScreenText.cs` ; `SelectionSession.cs`, `SelectionWindow.cs`, `ClipboardWriter.cs` ; `SelectorTests.cs`.
+- **Étapes** : touche `X`, texte lu par Windows sur l'image agrandie deux fois, par bandes pour une longue page ; touche `G`, largeur, hauteur et diagonale, sans image.
+- **Vérification** : quatre lignes d'une page de 5 000 pixels lues une fois, dans l'ordre, dont deux à la jonction des bandes ; mesure sur un bureau caché.
+- **Résultat** : conforme. Le texte copié ne part pas dans le presse-papiers en ligne de Windows.
 
 ## M4 — Write complet
 
@@ -730,6 +765,53 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 | E-405 | Styles et thèmes | WRT-22 |
 | E-406 | Export WebP et PDF ; migration du format de projet | WRT-23 |
 
+### [x] T-401 — E-401 : liens, aimantation, canevas vierge
+- **Objectif** : dessiner un schéma qui se tient quand on le déplace.
+- **Exigences** : WRT-16, WRT-17, WRT-25.
+- **Fichiers** : `src/Crow/Write/Connectors.cs`, `Annotations.cs`, `History.cs`, `EditorSession.cs`, `EditorCanvas.cs` ; `MainWindow.xaml`, `App.xaml.cs` ; `ConnectorTests.cs`.
+- **Étapes** : bout posé sur une forme : relié ; « Relier » (`Ctrl+L`) entre deux formes choisies ; repères d'alignement sur les bords et les milieux ; `Ctrl` maintenu suspend les deux ; canevas blanc par « Nouveau » (`Ctrl+N`).
+- **Vérification** : schéma de cinq formes et quatre flèches, groupe déplacé : les huit bouts restent reliés et suivent à l'écran ; rotation, redimensionnement, suppression, annulation.
+- **Résultat** : conforme ([image](maquettes/25-schemas-et-mise-en-forme.png)).
+- **Choix** : une flèche vise le centre de la forme ; pas de points d'ancrage à choisir, ni de ligne coudée.
+
+### [x] T-402 — E-402 : calques
+- **Objectif** : retrouver et protéger chaque annotation d'une image chargée.
+- **Exigences** : WRT-18.
+- **Fichiers** : `src/Crow/Write/EditorWindow.Panels.cs`, `EditorSession.cs`, `DocumentRenderer.cs` ; `SchemaTests.cs`.
+- **Vérification** : une annotation cachée est absente de la copie, des exports et de la vignette ; verrouillée, aucun geste ne l'atteint ; essai clavier et clair ou sombre sur un bureau caché.
+- **Résultat** : conforme.
+- **Choix** : un masque caché ne masque plus : il est montré barré dans la liste.
+
+### [x] T-403 — E-403 : tampons, loupe, projecteur
+- **Objectif** : attirer l'œil sans quitter CROW.
+- **Exigences** : WRT-15.
+- **Fichiers** : `src/Crow/Write/Annotations.cs`, `DocumentRenderer.cs`, `PixelEffects.cs`, `EditorWindow.xaml` ; `SchemaTests.cs`.
+- **Vérification** : huit signes dessinés par CROW ; loupe posée sur un masque : aucun pixel caché n'y réapparaît ; projecteur à l'assombrissement réglable.
+- **Résultat** : conforme.
+
+### [x] T-404 — E-404 : taille, cadre, bande retirée, presse-papiers
+- **Objectif** : mettre l'image en forme pour un document.
+- **Exigences** : WRT-19, WRT-20, WRT-21.
+- **Fichiers** : `src/Crow/Write/CrowDocument.cs`, `AnnotationEditing.cs`, `PatchMask.cs`, `PictureImport.cs`, `EditorWindow.Panels.cs` ; `SchemaTests.cs`.
+- **Vérification** : bande retirée en lignes et en colonnes, sur une image tournée, avec des zones remplies ; taille finale égale à celle annoncée ; image collée devenue capture.
+- **Résultat** : conforme.
+- **Choix** : rien n'est perdu avant la purge ; une bande ne se recolle que par l'annulation.
+
+### [x] T-405 — E-405 : thèmes
+- **Objectif** : la même allure d'une capture à l'autre.
+- **Exigences** : WRT-22.
+- **Fichiers** : `src/Crow/Write/StyleTheme.cs`, `EditorWindow.Panels.cs`, `Settings.cs` ; `SchemaTests.cs`.
+- **Vérification** : thème appliqué à la sélection, ou à tout, d'un seul geste annulable ; thèmes de l'utilisateur relus du fichier de réglages.
+- **Résultat** : conforme. Dix thèmes personnels au plus.
+
+### [x] T-406 — E-406 : exports et format
+- **Objectif** : sortir en WebP et en PDF, rouvrir les anciens projets.
+- **Exigences** : WRT-23.
+- **Fichiers** : `src/Crow/Write/ImageExporter.cs`, `DocumentJson.cs` ; `SchemaTests.cs`, `DocumentJsonTests.cs`.
+- **Vérification** : WebP relu au pixel près ; PDF d'une page à la taille de l'image ; projet au format 1 relu sans perte et réécrit au format 1 s'il n'utilise rien de récent.
+- **Résultat** : conforme. Le schéma d'essai sort en PNG, JPG, WebP et PDF.
+- **Choix** : WebP sans perte, refusé au-delà de 16 383 pixels par côté, limite du format.
+
 ## M5 — Bibliothèque et automatisation
 
 | Épopée | Contenu | Exigences |
@@ -739,3 +821,44 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 | E-503 | Recapture et modèles | CAP-21, WRT-26 |
 | E-504 | Détection des données sensibles | WRT-24 |
 | E-505 | Ligne de commande | TRG-07 |
+
+### [x] T-501 — E-501 : recherche et étiquettes
+- **Objectif** : retrouver une capture ancienne par un mot qu'elle contient.
+- **Exigences** : LIB-04, LIB-05.
+- **Fichiers** : `src/Crow/Library/CaptureIndex.cs`, `TagsDialog.cs`, `HistoryView.xaml` ; `MainWindow.xaml`, `SettingsWindow.xaml`, `App.xaml.cs` ; `CaptureIndexTests.cs`.
+- **Étapes** : champ de recherche (`Ctrl+F`) au-dessus de l'historique, sans accents ni majuscules, tous les mots à la fois ; étiquettes par clic droit ; textes lus en arrière-plan.
+- **Vérification** : mot unique trouvé parmi 1 000 captures en moins de 3 s, index relu du disque compris ; seules les captures nouvelles ou modifiées sont relues ; index abîmé refait ; texte masqué absent ; lecture refusée : textes effacés du disque.
+- **Résultat** : conforme ([image](maquettes/26-bibliotheque-et-guides.png)).
+
+### [ ] T-502 — E-502 : guide d'étapes
+- **Objectif** : documenter une manipulation en la faisant.
+- **Exigences** : CAP-20.
+- **Fichiers** : `src/Crow/Capture/StepRecorder.cs`, `ElementFinder.cs` ; `src/Crow/Library/Guides.cs`, `GuideWindow.cs` ; `src/Crow/Overlay/StepBar.cs` ; `AutomationTests.cs`.
+- **Étapes** : « Nouveau », « Guide d'étapes » ; une capture par clic, clic entouré, texte tiré du nom du bouton ; barre avec le nombre d'étapes, retirer la dernière, terminer ; titre, textes, ordre ; export HTML ou Markdown ; reprise d'un guide.
+- **Vérification** : guide de huit étapes exporté ; textes piégés échappés ; fenêtre d'une autre application reconnue sur un bureau caché, bouton nommé, clic dans CROW ignoré ; ordre et titre relus des fichiers.
+- **Résultat** : conforme, clics simulés.
+- **Reste à faire** : essai avec une vraie souris dans une application courante, menus compris.
+
+### [ ] T-503 — E-503 : reprise d'une image et assemblage
+- **Objectif** : mettre une documentation à jour sans tout redessiner ; réunir plusieurs captures.
+- **Exigences** : CAP-21, WRT-26.
+- **Fichiers** : `src/Crow/Write/AnnotationEditing.cs`, `Templates.cs`, `TemplateWindow.cs`, `EditorWindow.xaml.cs` ; `App.xaml.cs` ; `AutomationTests.cs`.
+- **Vérification** : image de même taille : annotations, cadre et bandes gardés ; plus petite : annotations ramenées à l'intérieur ; cinq modèles, images jamais agrandies, jamais superposées ; projet assemblé relu du fichier.
+- **Résultat** : conforme.
+- **Choix** : les captures sont assemblées aplaties : ce qu'un masque cache reste dans la capture d'origine.
+- **Reste à faire** : reprise avec le vrai sélecteur.
+
+### [x] T-504 — E-504 : données sensibles
+- **Objectif** : ne pas oublier un numéro avant de partager.
+- **Exigences** : WRT-24.
+- **Fichiers** : `src/Crow/Write/SensitiveText.cs`, `EditorWindow.xaml.cs` ; `AutomationTests.cs`.
+- **Vérification** : douze formes reconnues, cinq textes ordinaires laissés ; sur une fiche fabriquée lue par Windows, cinq données sur six masquées. La sixième, une carte `4111 1111 1111 1111`, n'est pas lue du tout par Windows.
+- **Résultat** : conforme à l'exigence, qui n'est pas une garantie ; l'interface le dit à chaque fois.
+
+### [x] T-505 — E-505 : ligne de commande
+- **Objectif** : capturer depuis un script.
+- **Exigences** : TRG-07.
+- **Fichiers** : `src/Crow/Shell/CommandLine.cs`, `OpenRequests.cs`, `App.xaml.cs` ; `AutomationTests.cs`.
+- **Vérification** : aide et refus essayés avec le vrai programme (codes 0 et 2) ; arguments contrôlés des deux côtés du canal.
+- **Résultat** : conforme.
+- **Choix** : le code de sortie dit que l'ordre est transmis, pas que l'image est prise. Pas de vidéo en ligne de commande.

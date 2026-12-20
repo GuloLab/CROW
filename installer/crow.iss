@@ -56,6 +56,7 @@ fr.FinishedLabelNoIcons=CROW se place près de l'horloge, dans la barre des tâc
 fr.ClickFinish=
 
 [CustomMessages]
+fr.Open=Ouvrir CROW maintenant
 fr.StillRunning=CROW est encore ouvert. Fermez-le depuis son icône, près de l'horloge, puis réessayez.
 fr.DeleteData=Supprimer aussi vos captures enregistrées et vos réglages ?%n%nNon : ils restent dans votre profil et seront repris si vous réinstallez CROW.
 fr.Project=Projet CROW
@@ -170,7 +171,6 @@ begin
   AddTask('{#Task}', 'Crow.Relay.exe', 'HighestAvailable', True).Run('');
 end;
 
-// Toujours, sans case à cocher : déjà cochée, un clic de trop la décochait et CROW restait fermé.
 // Par une tâche, retirée aussitôt : lancé d'ici, CROW aurait les droits administrateur. La retirer ne le ferme pas.
 procedure OpenCrow;
 var
@@ -197,6 +197,7 @@ end;
 
 var
   Bar, Back: TBitmapImage;
+  OpenBox: TNewCheckBox;
 
 function Band(Gauge: TNewProgressBar; Width: Integer; Color: TColor): TBitmapImage;
 var
@@ -232,6 +233,11 @@ procedure InitializeWizard;
 begin
   Amber(WizardForm.ProgressGauge);
   WizardForm.FilenameLabel.Visible := False;
+  // Pas par [Run] : sa case se bascule d'un clic n'importe où sur sa ligne.
+  OpenBox := TNewCheckBox.Create(WizardForm);
+  OpenBox.Parent := WizardForm.FinishedPage;
+  OpenBox.Caption := CustomMessage('Open');
+  OpenBox.Checked := True;
 end;
 
 procedure InitializeUninstallProgressForm;
@@ -242,6 +248,8 @@ end;
 procedure CurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = wpWelcome then WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
+  if CurPageID = wpFinished then
+    OpenBox.SetBounds(WizardForm.FinishedLabel.Left, WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(16), ScaleX(190), ScaleY(20));
 end;
 
 procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
@@ -258,7 +266,8 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then StartRelay;
-  if (CurStep = ssDone) and not WizardSilent then OpenCrow;
+  if (CurStep = ssDone) and not WizardSilent then
+    if OpenBox.Checked then OpenCrow else Log('CROW reste fermé : case décochée');
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

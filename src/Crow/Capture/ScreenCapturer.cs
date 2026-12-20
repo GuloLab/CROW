@@ -67,6 +67,47 @@ public sealed unsafe class ScreenCapturer : IDisposable
         }
     }
 
+    /// <summary>Une fenêtre seule et entière, même recouverte (CAP-17). Ses coins arrondis restent transparents.</summary>
+    public System.Windows.Media.Imaging.BitmapSource Shoot(nint window)
+    {
+        lock (gate)
+        {
+            EnsureDevice();
+            var item = ItemFor(window, window: true);
+            // 8 bits même sur un écran HDR : seul un contenu HDR dans la fenêtre y perdrait ses hautes lumières.
+            using var pool = Direct3D11CaptureFramePool.CreateFreeThreaded(winrtDevice!, DirectXPixelFormat.B8G8R8A8UIntNormalized, 1, item.Size);
+            using var session = pool.CreateCaptureSession(item);
+            (session.IsCursorCaptureEnabled, session.IsBorderRequired) = (false, false);
+            using var arrived = new SemaphoreSlim(0);
+            pool.FrameArrived += (_, _) => { try { arrived.Release(); } catch (ObjectDisposedException) { } };
+            session.StartCapture();
+            if (!arrived.Wait(FirstFrame)) throw new TimeoutException();
+            using var frame = pool.TryGetNextFrame() ?? throw new TimeoutException();
+            using var texture = TextureOf(frame.Surface);
+            var copy = texture.Description;
+            (copy.Usage, copy.BindFlags, copy.CPUAccessFlags, copy.MiscFlags) = (ResourceUsage.Staging, BindFlags.None, CpuAccessFlags.Read, ResourceOptionFlags.None);
+            using var staging = device!.CreateTexture2D(copy);
+            device.ImmediateContext.CopyResource(staging, texture);
+            var map = device.ImmediateContext.Map(staging, 0, MapMode.Read);
+            try
+            {
+                int width = Math.Min(frame.ContentSize.Width, (int)copy.Width), height = Math.Min(frame.ContentSize.Height, (int)copy.Height);
+                var image = System.Windows.Media.Imaging.BitmapSource.Create(width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32, null, map.DataPointer, checked((int)map.RowPitch * height), (int)map.RowPitch);
+                var straight = new System.Windows.Media.Imaging.FormatConvertedBitmap(image, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+                straight.Freeze();
+                return straight;
+            }
+            finally { device.ImmediateContext.Unmap(staging, 0); }
+        }
+    }
+
+    /// <summary>Cette zone telle qu'elle est maintenant.</summary>
+    public System.Windows.Media.Imaging.BitmapSource Shoot(PixelRect zone)
+    {
+        using var now = Freeze([.. Displays.All().Where(d => !d.Bounds.Intersect(zone).IsEmpty)]);
+        return now.Crop(zone);
+    }
+
     /// <returns>null si l'écran a été débranché ou modifié entre-temps.</returns>
     FrozenScreen? Freeze(Display display, bool useWgc)
     {

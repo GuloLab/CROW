@@ -24,6 +24,8 @@ public sealed record Style(Color Color, double Thickness, Color? Fill = null, [p
 [JsonDerivedType(typeof(Pointer), "pointer")]
 [JsonDerivedType(typeof(Patch), "patch")]
 [JsonDerivedType(typeof(Picture), "picture")]
+[JsonDerivedType(typeof(Stamp), "stamp")]
+[JsonDerivedType(typeof(Lens), "lens")]
 public abstract record Annotation
 {
     public Guid Id { get; init; } = Guid.NewGuid();
@@ -32,13 +34,26 @@ public abstract record Annotation
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double Angle { get; init; }
     /// <summary>Commun aux annotations qui se choisissent et se déplacent ensemble.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid? Group { get; init; }
+    /// <summary>Retirée de l'image sans être supprimée, copie et export compris.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Hidden { get; init; }
+    /// <summary>Visible, mais aucun geste ne l'atteint.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Locked { get; init; }
+    /// <summary>Peut être choisie et changée.</summary>
+    [JsonIgnore] public bool IsFree => !Hidden && !Locked;
 }
 
 /// <summary>Annotation définie par deux points : extrémités d'un trait, ou coins opposés d'un cadre, dans n'importe quel ordre.</summary>
-public abstract record Span(Point From, Point To) : Annotation;
+public abstract record Span(Point From, Point To) : Annotation
+{
+    /// <summary>Forme à laquelle <see cref="From"/> est relié. Seulement pour une flèche ou une ligne (<see cref="Connectors"/>).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid? Start { get; init; }
+    /// <summary>Forme à laquelle <see cref="To"/> est relié.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid? End { get; init; }
+}
 
 public enum ShapeKind { Line, Rectangle, Ellipse, RoundedRectangle, Triangle, Diamond, Hexagon, Star }
-public enum EffectKind { Blur, Pixelate }
+public enum EffectKind { Blur, Pixelate, Spotlight }
+public enum StampKind { Check, Cross, Warning, Question, Info, Star, Heart, Bolt }
 
 /// <param name="To">Pointe.</param>
 /// <param name="Both">Une pointe à chaque bout.</param>
@@ -88,5 +103,25 @@ public sealed record Picture(Point From, Point To, string Sha256, [property: Jso
 }
 
 /// <summary>Effet visuel, sous les annotations : ne protège pas un secret.</summary>
-/// <param name="Strength">Rayon du flou ou côté d'un carreau, en pixels de l'image.</param>
+/// <param name="Strength">Rayon du flou ou côté d'un carreau, en pixels de l'image. Pour un projecteur, part de noir autour de lui, en pour cent.</param>
 public sealed record Effect(EffectKind Kind, Point From, Point To, double Strength) : Span(From, To);
+
+/// <summary>Signe prêt à poser, dessiné par CROW.</summary>
+public sealed record Stamp(StampKind Kind, Point From, Point To) : Span(From, To);
+
+/// <summary>Loupe : montre agrandie une partie de l'image, avec ce qui est posé dessus.</summary>
+/// <param name="Focus">Milieu de ce qu'elle montre. Il ne bouge pas avec elle.</param>
+public sealed record Lens(Point From, Point To, Point Focus, double Zoom) : Span(From, To)
+{
+    /// <summary>À côté de ce qu'elle montre, qu'elle désigne alors par un petit cercle.</summary>
+    [JsonIgnore] public bool IsAway => (Focus - (From + (To - From) / 2)).Length > (Math.Abs(To.X - From.X) + Math.Abs(To.Y - From.Y)) / 4;
+
+    /// <summary>Loupe posée juste sur le carré tracé, qu'elle recouvre en l'agrandissant.</summary>
+    public static Lens Over(Point from, Point to, double zoom, Style style)
+    {
+        double half = Math.Round(Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)) / 2);
+        var focus = from + new Vector(to.X < from.X ? -half : half, to.Y < from.Y ? -half : half);
+        var reach = new Vector(half, half) * zoom;
+        return new(focus - reach, focus + reach, focus, zoom) { Style = style };
+    }
+}

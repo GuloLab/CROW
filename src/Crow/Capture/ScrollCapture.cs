@@ -1,0 +1,96 @@
+using System.Windows.Media.Imaging;
+
+namespace Crow.Capture;
+
+public enum ScrollEnd
+{
+    /// <summary>Bas de la page atteint.</summary>
+    Bottom,
+    /// <summary>Arrêté par l'utilisateur.</summary>
+    Stopped,
+    /// <summary>Suite introuvable : seule la partie assemblée est rendue.</summary>
+    Lost,
+    /// <summary>Image la plus haute que CROW sait garder.</summary>
+    Full,
+}
+
+/// <summary>Fait défiler une page et l'assemble (CAP-12). Dès que l'utilisateur reprend la souris, ou si rien ne bouge, c'est lui qui fait défiler.</summary>
+/// <param name="see">Image de la zone à cet instant.</param>
+/// <param name="wheel">Tourne la molette de ce nombre de crans vers le bas, ou vers le haut ; faux si l'utilisateur a repris la souris.</param>
+public sealed class ScrollCapture(BitmapSource first, Func<BitmapSource> see, Func<int, bool> wheel)
+{
+    readonly Stitcher stitcher = new(new(first));
+    readonly int view = first.PixelHeight; // lu ici : l'image peut n'accepter que son fil
+    volatile bool stopping, auto = true, astray;
+
+    public int Height => stitcher.Height;
+    /// <summary>CROW fait défiler ; sinon, c'est à l'utilisateur.</summary>
+    public bool Auto => auto;
+    /// <summary>Défilement à la main : l'image actuelle ne se raccorde pas, il faut revenir un peu en arrière.</summary>
+    public bool Astray => astray;
+
+    /// <summary>Temps laissé à la page pour réagir à la molette. Raccourci par les essais.</summary>
+    internal int Pause { get; init; } = 120;
+
+    public void Stop() => stopping = true;
+
+    /// <summary>Bloque jusqu'à la fin : à lancer hors du fil d'interface.</summary>
+    public (BitmapSource Image, ScrollEnd End) Run()
+    {
+        var end = Scroll();
+        return (stitcher.Result(), end);
+    }
+
+    ScrollEnd Scroll()
+    {
+        int notches = 1, still = 0, lost = 0;
+        while (!stopping)
+        {
+            if (stitcher.IsFull) return ScrollEnd.Full;
+            if (!auto)
+            {
+                astray = stitcher.Add(new(see())) is null;
+                Thread.Sleep(Pause / 4);
+                continue;
+            }
+            if (still == 0 && !wheel(notches)) { auto = false; continue; }
+            switch (stitcher.Add(Settled()))
+            {
+                case null when notches > 1: // trop loin d'un coup, ou un grand blanc : on revient, puis cran par cran
+                    if (!wheel(-notches)) { auto = false; break; }
+                    Settled();
+                    lost = -notches; // remonter a pu dépasser le point de départ
+                    notches = 1;
+                    break;
+                case null:
+                    if (++lost > 2) return ScrollEnd.Lost;
+                    break;
+                case 0:
+                    if (++still < 3) break; // page lente à répondre
+                    if (stitcher.Height > view) return ScrollEnd.Bottom;
+                    auto = false; // rien n'a bougé : fenêtre d'administrateur, ou qui ignore la molette
+                    break;
+                case int rows:
+                    (still, lost) = (0, 0);
+                    notches = Math.Clamp((int)(view * 0.35 * notches / rows), 1, 10); // un bon recouvrement reste visible
+                    break;
+            }
+        }
+        return ScrollEnd.Stopped;
+    }
+
+    /// <summary>Attend la fin de l'animation : deux images de suite identiques. Une page toujours animée est prise telle quelle.</summary>
+    Stitcher.Frame Settled()
+    {
+        Thread.Sleep(Pause);
+        var last = new Stitcher.Frame(see());
+        for (int i = 0; i < 8 && !stopping; i++)
+        {
+            Thread.Sleep(Pause / 3);
+            var next = new Stitcher.Frame(see());
+            if (next.SameAs(last)) break;
+            last = next;
+        }
+        return last;
+    }
+}

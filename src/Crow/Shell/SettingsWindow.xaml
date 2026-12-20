@@ -8,6 +8,7 @@
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button x:Name="CloseButton" Content="{x:Static r:Strings.SettingsClose}" IsCancel="True" MinWidth="96" Style="{DynamicResource AccentButtonStyle}" Click="OnClose" />
         </StackPanel>
+        <TextBlock x:Name="HotkeyMessage" DockPanel.Dock="Bottom" TextWrapping="Wrap" Margin="8,8,8,0" AutomationProperties.LiveSetting="Assertive" />
         <TabControl x:Name="Tabs">
             <TabItem Header="{x:Static r:Strings.SettingsGeneral}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -31,6 +32,7 @@
                     <CheckBox x:Name="StartupBox" Content="{x:Static r:Strings.SettingsStartup}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnStartup" />
                     <CheckBox x:Name="CopyBox" Content="{x:Static r:Strings.SettingsCopy}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnCopy" />
                     <CheckBox x:Name="PointerBox" Content="{x:Static r:Strings.SettingsPointer}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnPointer" />
+                    <CheckBox x:Name="ReadBox" Content="{x:Static r:Strings.SettingsRead}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnRead" />
                     <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
                         <Label x:Name="JpegLabel" Content="{x:Static r:Strings.SettingsJpeg}" Target="{Binding ElementName=JpegBox}" VerticalAlignment="Center" Padding="0" Margin="0,0,16,0" />
                         <ComboBox x:Name="JpegBox" AutomationProperties.LabeledBy="{Binding ElementName=JpegLabel}" MinWidth="96" ItemStringFormat="{}{0} %" SelectionChanged="OnJpeg" />
@@ -80,9 +82,11 @@
                             </Grid.ColumnDefinitions>
                         </Grid>
                         <TextBlock x:Name="RelayText" TextWrapping="Wrap" Margin="0,16,0,0" />
-                        <TextBlock x:Name="HotkeyMessage" TextWrapping="Wrap" Margin="0,16,0,0" AutomationProperties.LiveSetting="Assertive" />
                     </StackPanel>
                 </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="PresetsTab" Header="{x:Static r:Strings.SettingsPresets}">
+                <ScrollViewer x:Name="PresetsHost" VerticalScrollBarVisibility="Auto" Padding="8,16" />
             </TabItem>
         </TabControl>
     </DockPanel>

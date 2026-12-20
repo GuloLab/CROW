@@ -13,6 +13,7 @@ public sealed class History(CrowDocument start)
     /// <summary>Nouvel état ; ceux qui avaient été annulés sont perdus. Un geste de l'utilisateur n'en ajoute qu'un.</summary>
     public void Add(CrowDocument document)
     {
+        document = document.Relinked();
         if (ReferenceEquals(document, Current)) return;
         states.RemoveRange(at + 1, states.Count - at - 1);
         states.Add(document);

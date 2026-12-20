@@ -205,7 +205,7 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
                 images = 0;
                 player.Play();
                 for (int i = 0; i < 5; i++) { await Task.Delay(300); output.WriteLine($"lecture : image {seen}, position {player.Frame}, {images} montrées"); }
-                player.Pause(); await Task.Delay(200);
+                player.Pause(); await Wait(() => Math.Abs(player.Frame - seen) <= 1); // le poste peut être chargé
                 output.WriteLine($"pause : image {seen}, position {player.Frame}");
                 Assert.InRange(player.Frame - seen, -1, 1);
             }

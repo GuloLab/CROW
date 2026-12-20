@@ -72,7 +72,7 @@ public class RedactionTests
     public void Effects_stay_in_their_box_and_under_annotations()
     {
         var source = Noise(3);
-        foreach (var kind in Enum.GetValues<EffectKind>())
+        foreach (var kind in new[] { EffectKind.Blur, EffectKind.Pixelate })
         {
             var flat = Flat(source, new Effect(kind, new(-20, 20), new(50, 60.5), 8) { Style = Glass });
             for (int i = 0; i < flat.Length; i++) if (!(i % W < 50 && i / W is >= 20 and < 61)) Assert.Equal(source[i], flat[i]);

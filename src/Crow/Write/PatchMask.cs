@@ -42,6 +42,25 @@ sealed record PatchMask(int Width, int Height, byte[] Bits)
         return now.Png();
     }
 
+    /// <summary>Les mêmes pixels, sans ceux d'une bande retirée de l'image.</summary>
+    public static byte[] Without(Patch patch, bool rows, int at, int size)
+    {
+        var old = Of(patch);
+        var box = new Rect(patch.From, patch.To);
+        int Scaled(double v) => (int)Math.Round(rows ? Math.Clamp((v - box.Y) / box.Height, 0, 1) * old.Height : Math.Clamp((v - box.X) / box.Width, 0, 1) * old.Width); // elle a pu être redimensionnée
+        int from = Scaled(at), gone = Scaled(at + size) - from;
+        if (gone <= 0) return patch.Png;
+        var now = new PatchMask(Math.Max(1, old.Width - (rows ? 0 : gone)), Math.Max(1, old.Height - (rows ? gone : 0)), []);
+        now = now with { Bits = new byte[now.Stride * now.Height] };
+        for (int y = 0; y < now.Height; y++)
+            for (int x = 0; x < now.Width; x++)
+            {
+                var (i, j) = (rows || x < from ? x : x + gone, !rows || y < from ? y : y + gone);
+                if (i < old.Width && j < old.Height && old[i, j]) now.Bits[y * now.Stride + x / 8] |= (byte)(0x80 >> x % 8);
+            }
+        return now.Png();
+    }
+
     /// <summary>Un bit par pixel jusqu'au dessin : une grande zone pèse moins d'un mégaoctet.</summary>
     public static BitmapSource ImageOf(Patch patch) => images.GetValue(patch, static p =>
     {

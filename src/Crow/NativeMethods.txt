@@ -1,4 +1,6 @@
 AllowSetForegroundWindow
+ATTACH_PARENT_PROCESS
+AttachConsole
 ASFW_ANY
 BitBlt
 BITMAP
@@ -40,6 +42,7 @@ GetLayeredWindowAttributes
 GetMessage
 GetModuleHandle
 GetMonitorInfo
+IsWindowArranged
 GetObject
 GetShellWindow
 GetSystemMetrics
@@ -86,6 +89,8 @@ WINDOW_EX_STYLE
 WM_APP
 WM_CONTEXTMENU
 WM_DISPLAYCHANGE
+WM_ENTERSIZEMOVE
+WM_EXITSIZEMOVE
 WM_HOTKEY
 WM_KEYDOWN
 WM_MOUSEACTIVATE

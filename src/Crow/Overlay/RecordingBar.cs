@@ -71,7 +71,7 @@ sealed class RecordingBar : Window
     /// <summary>À rappeler après une pause ou une reprise, pour ne pas attendre le prochain relevé.</summary>
     public void Refresh() => refresh();
 
-    static Border Button(UIElement symbol, Brush back, Thickness margin, Action click)
+    internal static Border Button(UIElement symbol, Brush back, Thickness margin, Action click)
     {
         var b = new Border { Background = back, CornerRadius = new(5), Padding = new(14, 10, 14, 10), Margin = margin, Cursor = Cursors.Hand, ToolTip = Tip(""), Child = symbol };
         b.MouseLeftButtonDown += (_, e) => e.Handled = true; // ne déplace pas la barre
@@ -79,7 +79,7 @@ sealed class RecordingBar : Window
         return b;
     }
 
-    static void Label(Border button, string name)
+    internal static void Label(Border button, string name)
     {
         ((ToolTip)button.ToolTip).Content = name;
         AutomationProperties.SetName(button, name);

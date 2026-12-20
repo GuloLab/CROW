@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using SkiaSharp;
 
 namespace Crow.Write;
 
@@ -10,11 +11,57 @@ public static class ImageExporter
 {
     public static string FileName(DateTime captured) => $"CROW_{captured:yyyy-MM-dd_HHmmss}";
     public static bool IsJpeg(string path) => Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".jpeg";
-    public static bool IsSupported(string path) => IsJpeg(path) || Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase);
+    public static readonly string[] Formats = [".png", ".jpg", ".webp", ".pdf"]; // ordre du filtre de « Enregistrer »
+    public static bool IsSupported(string path) => IsJpeg(path) || Formats.Contains(Path.GetExtension(path).ToLowerInvariant());
+
+    /// <summary>Au format que demande l'extension.</summary>
+    /// <param name="quality">Pour un JPG, de 1 à 100.</param>
+    public static byte[] For(string path, BitmapSource image, int quality) => Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".jpg" or ".jpeg" => Jpeg(image, quality), ".webp" => Webp(image), ".pdf" => Pdf([image]), _ => Png(image),
+    };
 
     /// <param name="image">Image figée (<see cref="Freezable.Freeze()"/>) : utilisable hors du fil d'interface.</param>
     public static byte[] Png(BitmapSource image) => Encode(new PngBitmapEncoder(), image);
     public static byte[] Jpeg(BitmapSource image, int quality) => Encode(new JpegBitmapEncoder { QualityLevel = Math.Clamp(quality, 1, 100) }, OnWhite(image));
+
+    /// <summary>Sans perte : les images qui en admettent ont le JPG.</summary>
+    /// <exception cref="InvalidDataException">Plus de 16 383 pixels de côté, limite du format.</exception>
+    public static byte[] Webp(BitmapSource image)
+    {
+        using var skia = Skia(image);
+        using var pixels = skia.PeekPixels();
+        using var data = pixels.Encode(new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossless, 60)) ?? throw new InvalidDataException("Image trop grande pour le WebP.");
+        return data.ToArray();
+    }
+
+    /// <summary>Une page par image, à sa taille, sans perte.</summary>
+    public static byte[] Pdf(IEnumerable<BitmapSource> images)
+    {
+        using var stream = new MemoryStream();
+        using (var document = SKDocument.CreatePdf(stream))
+        {
+            foreach (var image in images)
+            {
+                float scale = Math.Min(0.75f, 14400f / Math.Max(image.PixelWidth, image.PixelHeight)); // 96 pixels par pouce ; une page ne dépasse pas 200 pouces
+                using var skia = Skia(OnWhite(image));
+                using var page = document.BeginPage(image.PixelWidth * scale, image.PixelHeight * scale);
+                page.Scale(scale);
+                page.DrawImage(skia, 0, 0, SKSamplingOptions.Default);
+                document.EndPage();
+            }
+            document.Close();
+        }
+        return stream.ToArray();
+    }
+
+    static SKImage Skia(BitmapSource image)
+    {
+        int stride = image.PixelWidth * 4;
+        var pixels = new byte[stride * image.PixelHeight];
+        new FormatConvertedBitmap(image, PixelFormats.Pbgra32, null, 0).CopyPixels(pixels, stride, 0);
+        return SKImage.FromPixelCopy(new SKImageInfo(image.PixelWidth, image.PixelHeight, SKColorType.Bgra8888, SKAlphaType.Premul), pixels, stride);
+    }
 
     internal static byte[] Encode(BitmapEncoder encoder, BitmapSource image)
     {

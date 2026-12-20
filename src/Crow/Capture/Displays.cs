@@ -39,6 +39,14 @@ public static unsafe class Displays
     /// <summary>Poignée de l'écran où se trouve l'essentiel de cette fenêtre.</summary>
     public static nint Of(nint window) => (nint)PInvoke.MonitorFromWindow(new((void*)window), MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST).Value;
 
+    /// <summary>Écran de cette fenêtre sans la barre des tâches, ou null s'il vient d'être débranché.</summary>
+    public static PixelRect? WorkArea(nint window)
+    {
+        MONITORINFO info = new() { cbSize = (uint)sizeof(MONITORINFO) };
+        if (!PInvoke.GetMonitorInfo(new HMONITOR((void*)Of(window)), &info)) return null;
+        return PixelRect.FromEdges(info.rcWork.left, info.rcWork.top, info.rcWork.right, info.rcWork.bottom);
+    }
+
     /// <summary>Faux si l'écran a été débranché, déplacé ou redimensionné depuis sa lecture.</summary>
     public static bool IsCurrent(Display d) => Info(new((void*)d.Handle)) is { } info && info.Bounds == d.Bounds;
 

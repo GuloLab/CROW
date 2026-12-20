@@ -1,14 +1,16 @@
+using System.Collections.Immutable;
 using System.Windows;
+using System.Windows.Media;
 using Crow.Capture;
 
 namespace Crow.Write;
 
-public enum Tool { Select, Arrow, Line, Rectangle, Ellipse, Text, Step, Pen, Highlighter, Redact, Effect, Crop, DoubleArrow, RoundedRectangle, Triangle, Diamond, Hexagon, Star, Bubble, OvalBubble, Eraser, Fill, Piece }
+public enum Tool { Select, Arrow, Line, Rectangle, Ellipse, Text, Step, Pen, Highlighter, Redact, Effect, Crop, DoubleArrow, RoundedRectangle, Triangle, Diamond, Hexagon, Star, Bubble, OvalBubble, Eraser, Fill, Piece, Stamp, Lens, Strip }
 
 public enum Edge { Left, Center, Right, Top, Middle, Bottom }
 
 /// <summary>Outils au style distinct : un surligneur est large et clair, un masque est sombre, une bulle a un fond.</summary>
-public enum StyleUse { Common, Highlighter, Mask, Bubble, Fill }
+public enum StyleUse { Common, Highlighter, Mask, Bubble, Fill, Stamp }
 
 public sealed record TextLook(string Font, double Size, bool Bold = false, bool Italic = false, TextAlign Align = TextAlign.Left)
 {
@@ -21,7 +23,7 @@ public sealed record EffectLook(EffectKind Kind, double Strength);
 public sealed class EditorSession(CrowDocument start, Style style, TextLook? look = null, Style? marker = null, Style? mask = null, EffectLook? effect = null, Style? bubble = null, Style? fill = null)
 {
     readonly History history = new(start);
-    CrowDocument? draft; // geste en cours
+    CrowDocument? draft { get; set => field = value?.Relinked(); } // geste en cours
     Guid[] selected = [], selectedBefore = []; // en tête, l'annotation désignée ; les autres sont de son groupe ou ajoutées
     Annotation? held; // annotation saisie, dans son état du début du geste
     int handle; // -1 : l'annotation entière
@@ -43,21 +45,32 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         }
     }
 
-    readonly Style[] styles = [style, marker ?? style, mask ?? style, bubble ?? style, fill ?? style]; // ordre de StyleUse
+    readonly Style[] styles = [style, marker ?? style, mask ?? style, bubble ?? style, fill ?? style, new(ColorOf(StampKind.Check), 0)]; // ordre de StyleUse
     public StyleUse Use => Selected switch
     {
-        null => Tool switch { Tool.Highlighter => StyleUse.Highlighter, Tool.Redact => StyleUse.Mask, Tool.Bubble or Tool.OvalBubble => StyleUse.Bubble, Tool.Fill => StyleUse.Fill, _ => StyleUse.Common },
+        null => Tool switch { Tool.Highlighter => StyleUse.Highlighter, Tool.Redact => StyleUse.Mask, Tool.Bubble or Tool.OvalBubble => StyleUse.Bubble, Tool.Fill => StyleUse.Fill, Tool.Stamp => StyleUse.Stamp, _ => StyleUse.Common },
         Stroke { Highlighter: true } => StyleUse.Highlighter,
         Redaction => StyleUse.Mask,
         TextNote { Balloon: not null } => StyleUse.Bubble,
         Patch => StyleUse.Fill,
+        Stamp => StyleUse.Stamp,
         _ => StyleUse.Common,
     };
     /// <summary>Style de la prochaine annotation ; aussi celui de l'annotation choisie.</summary>
     public Style Style { get => styles[(int)Use]; private set => styles[(int)Use] = value; }
     public TextLook Look { get; private set; } = look ?? new(DocumentRenderer.DefaultFont, 24);
     public EffectLook EffectLook { get; private set; } = effect ?? new(EffectKind.Blur, 12);
-    double stepSize = 36;
+    double stepSize = 36, stampSize = 48;
+    public StampKind StampKind { get; private set; }
+    /// <summary>Grossissement de la prochaine loupe ; aussi celui de la loupe choisie.</summary>
+    public double LensZoom { get; private set; } = 2;
+
+    /// <summary>Couleur attendue pour ce signe.</summary>
+    internal static Color ColorOf(StampKind kind) => kind switch
+    {
+        StampKind.Check => Color.FromRgb(0x2E, 0x9E, 0x44), StampKind.Question => Color.FromRgb(0x8E, 0x44, 0xC9), StampKind.Info => Color.FromRgb(0x1E, 0x73, 0xE8),
+        StampKind.Warning or StampKind.Star => Color.FromRgb(0xFF, 0xB0, 0x00), StampKind.Bolt => Color.FromRgb(0xF2, 0x71, 0x1C), _ => Color.FromRgb(0xE5, 0x39, 0x35),
+    };
     /// <summary>Texte en cours de saisie. Il n'entre dans le document qu'à <see cref="Commit"/> : la saisie entière est une seule étape.</summary>
     public TextNote? Typing { get; private set; }
     public CrowDocument Document => draft ?? history.Current;
@@ -90,14 +103,20 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     {
         get
         {
-            if (Frame is not null) return Document with { Crop = Document.Whole };
+            if (Frame is not null) return Document with { Crop = Document.Whole, Finish = null };
             if (Typing is not { } note) return Document;
             int i = Document.Items.FindIndex(a => a.Id == note.Id);
             return Document with { Items = note.Balloon is null ? i < 0 ? Document.Items : Document.Items.RemoveAt(i) : i < 0 ? Document.Items.Add(note) : Document.Items.SetItem(i, note) };
         }
     }
+    /// <summary>Ce qui bouge s'aligne sur ses voisins, et un bout de flèche se relie à la forme qu'il touche.</summary>
+    public bool Magnetic { get; set; }
+    /// <summary>Alignements trouvés pendant le geste, à montrer.</summary>
+    public IReadOnlyList<(Point From, Point To)> Guides { get; private set; } = [];
+    /// <summary>Formes auxquelles la flèche choisie est reliée.</summary>
+    public IReadOnlyList<Annotation> Linked => Selected is Span { } line && (line.Start ?? line.End) is not null ? [.. Document.Items.Where(a => a.Id == line.Start || a.Id == line.End)] : [];
     /// <summary>Annotations choisies, de la plus basse à la plus haute.</summary>
-    public IReadOnlyList<Annotation> Selection => Typing is { } note ? [note] : selected.Length == 0 ? [] : [.. Document.Items.Where(a => selected.Contains(a.Id))];
+    public IReadOnlyList<Annotation> Selection => Typing is { } note ? [note] : selected.Length == 0 ? [] : [.. Document.Items.Where(a => a.IsFree && selected.Contains(a.Id))];
     /// <summary>L'annotation choisie, si elle est seule.</summary>
     public Annotation? Selected => Selection is [var only] ? only : null;
     /// <summary>Cadre tracé à la souris pour choisir, ou pour prendre un morceau d'image.</summary>
@@ -134,7 +153,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
             return;
         }
         (handle, held) = (-1, null);
-        if (Tool == Tool.Piece) { Box(); return; }
+        if (Tool is Tool.Piece or Tool.Strip) { Box(); return; }
         if (OnKnob(at, tolerance))
         {
             (turning, held) = (true, Selected!);
@@ -153,15 +172,15 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         }
         // Quel que soit l'outil : on ajuste souvent ce qu'on vient de poser. Mais un texte ou une étape se pose aussi sur une forme choisie.
         var grip = handle >= 0 ? Selected : Selection.LastOrDefault(a => a.Touches(at, tolerance));
-        if (handle >= 0 || (grip is not null && Tool switch { Tool.Text or Tool.Bubble or Tool.OvalBubble => grip is TextNote, Tool.Step => grip is Step, _ => true })) { held = grip; return; }
-        if (Tool is Tool.Text or Tool.Step or Tool.Bubble or Tool.OvalBubble)
+        if (handle >= 0 || (grip is not null && Tool switch { Tool.Text or Tool.Bubble or Tool.OvalBubble => grip is TextNote, Tool.Step => grip is Step, Tool.Stamp => grip is Stamp, _ => true })) { held = grip; return; }
+        if (Tool is Tool.Text or Tool.Step or Tool.Stamp or Tool.Bubble or Tool.OvalBubble)
         {
-            var same = Document.Items.FindLast(a => (Tool == Tool.Step ? a is Step : a is TextNote) && a.Touches(at, tolerance));
+            var same = Document.Items.FindLast(a => (Tool == Tool.Step ? a is Step : Tool == Tool.Stamp ? a is Stamp : a is TextNote) && a.IsFree && a.Touches(at, tolerance));
             Select(same);
             held = same;
             if (Tool == Tool.Text || same is not null) return;
-            if (Tool != Tool.Step) { held = NewBubble(Rounded(at), new(Look.Size, -3 * Look.Size)); creating = true; return; }
-            held = new Step(Rounded(at), stepSize) { Style = Style };
+            if (Tool is not (Tool.Step or Tool.Stamp)) { held = NewBubble(Rounded(at), new(Look.Size, -3 * Look.Size)); creating = true; return; }
+            held = NewMark(Rounded(at));
             creating = true;
             draft = Document with { Items = Document.Items.Add(held) }; // posée dès l'appui, ajustable jusqu'au relâchement
             selected = [held.Id];
@@ -177,7 +196,24 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         var p = Rounded(at);
         selected = []; // le style est celui de l'outil
         held = Drawn(p, p);
+        if (held is Span line && line.IsLine()) held = line with { Start = LinkAt(at) };
         (creating, handle) = (true, held.Handles().Count - 1);
+    }
+
+    /// <summary>Bande d'un bord à l'autre de l'image visible, en travers du geste.</summary>
+    Rect Band(Point at)
+    {
+        var c = Document.Crop;
+        Point a = Rounded(from), b = Rounded(at);
+        return Math.Abs(b.Y - a.Y) >= Math.Abs(b.X - a.X) ? Rect.Intersect(new(new Point(c.X, a.Y), new Point(c.Right, b.Y)), new(c.X, c.Y, c.Width, c.Height)) : Rect.Intersect(new(new Point(a.X, c.Y), new Point(b.X, c.Bottom)), new(c.X, c.Y, c.Width, c.Height));
+    }
+
+    /// <summary>Retire cette bande de l'image.</summary>
+    void TakeStrip(Rect band)
+    {
+        if (band.IsEmpty) return;
+        bool rows = band.Width == Document.Crop.Width;
+        history.Add(rows ? Document.Without(true, (int)band.Y, (int)band.Height) : Document.Without(false, (int)band.X, (int)band.Width));
     }
 
     void Box() => (boxing, selectedBefore) = (true, selected);
@@ -193,6 +229,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     {
         Tool.Arrow => new Arrow(p, to) { Style = Style },
         Tool.DoubleArrow => new Arrow(p, to, Both: true) { Style = Style },
+        Tool.Lens => Lens.Over(p, to, LensZoom, Style with { Fill = null }),
         Tool.Redact => new Redaction(p, to) { Style = Style },
         Tool.Effect => new Effect(EffectLook.Kind, p, to, EffectLook.Strength) { Style = Style },
         _ => new Shape(ShapeOf(Tool) ?? throw new NotSupportedException(), p, to) { Style = Style },
@@ -204,6 +241,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         Tool.Triangle => ShapeKind.Triangle, Tool.Diamond => ShapeKind.Diamond, Tool.Hexagon => ShapeKind.Hexagon, Tool.Star => ShapeKind.Star, _ => null,
     };
 
+    Annotation NewMark(Point at) => Tool == Tool.Step ? new Step(at, stepSize) { Style = Style } : new Stamp(StampKind, at - new Vector(stampSize, stampSize) / 2, at + new Vector(stampSize, stampSize) / 2) { Style = Style };
     TextNote NewText(Point at) => Look.On(new(at, "", Look.Font, Look.Size) { Style = Style });
     /// <param name="by">De ce que désigne la bulle à son texte.</param>
     TextNote NewBubble(Point tail, Vector by) => NewText(Rounded(tail + by)) with { Balloon = new(tail, Tool == Tool.OvalBubble) };
@@ -217,9 +255,9 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         if (pressed && boxing)
         {
             if (Marquee is null && (at - from).Length < tolerance / 2) return;
-            var box = new Rect(from, at);
+            var box = Tool == Tool.Strip ? Band(at) : new Rect(from, at);
             Marquee = box;
-            if (Tool == Tool.Select) selected = [.. selectedBefore.Concat(Document.Items.Where(a => box.Contains(DocumentRenderer.Outline(a).Bounds)).SelectMany(Unit)).Distinct()];
+            if (Tool == Tool.Select) selected = [.. selectedBefore.Concat(Document.Items.Where(a => a.IsFree && box.Contains(DocumentRenderer.Outline(a).Bounds)).SelectMany(Unit)).Distinct()];
             return;
         }
         if (pressed && creating && held is Stroke s)
@@ -229,14 +267,44 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
             return;
         }
         if (!pressed || held is null || (draft is null && (at - from).Length < tolerance / 2)) return; // une main tremble en cliquant
-        var now = creating && held is TextNote { Balloon: not null } bubble ? bubble with { At = Rounded(at - new Vector(0, Look.Size * 0.66)) } // la pointe reste sur ce qu'elle désigne
-            : turning ? held.TurnTo(Steady(turnedBy + Bearing(held.Center(), at), constrain))
-            : handle >= 0 ? held.Resize(handle, Rounded(at), constrain) : held.Move((Vector)Rounded((Point)(at - from)));
         var current = history.Current;
-        if (!creating && !turning && handle < 0) { draft = Each(current, a => a.Move((Vector)Rounded((Point)(at - from)))); return; } // avec tout ce qui est choisi
+        var by = (Vector)Rounded((Point)(at - from));
+        Guides = [];
+        bool moving = !creating && !turning && handle < 0;
+        if (moving)
+        {
+            var box = Selection.Where(IsBox).Aggregate(Rect.Empty, (r, a) => Rect.Union(r, DocumentRenderer.Outline(current.Items.Find(i => i.Id == a.Id) ?? a).Bounds));
+            if (!box.IsEmpty) by += Pull(Rect.Offset(box, by));
+            draft = Each(current, a => Moved(a, by)); // avec tout ce qui est choisi
+            return;
+        }
+        if (handle >= 0 && !constrain && held is Span { Angle: 0 } and not (Pointer or Picture) && !held.IsLine()) at += Pull(new(Rounded(at), Rounded(at)), AnnotationEditing.Sides(handle));
+        var now = creating && held is TextNote { Balloon: not null } bubble ? bubble with { At = Rounded(at - new Vector(0, Look.Size * 0.66)) } // la pointe reste sur ce qu'elle désigne
+            : creating && Tool == Tool.Lens ? Lens.Over(Rounded(from), Rounded(at), LensZoom, held.Style) with { Id = held.Id }
+            : turning ? held.TurnTo(Steady(turnedBy + Bearing(held.Center(), at), constrain))
+            : handle >= 0 ? held.Resize(handle, Rounded(at), constrain) : held.Move(by);
+        if (handle >= 0 && now is Span end && end.IsLine()) now = handle == 0 ? end with { Start = LinkAt(at, end.End) } : end with { End = LinkAt(at, end.Start) };
         draft = current with { Items = creating ? current.Items.Add(now) : current.Items.SetItem(current.Items.FindIndex(a => a.Id == now.Id), now) };
         selected = [now.Id];
     }
+
+    /// <param name="other">Forme de l'autre bout : un trait ne relie pas une forme à elle-même.</param>
+    Guid? LinkAt(Point at, Guid? other = null) => Magnetic && history.Current.LinkAt(at, tolerance) is { } item && item.Id != other ? item.Id : null;
+
+    /// <summary>Ce qui a des bords à aligner ; un dessin ou une zone remplie n'en a pas de voulus.</summary>
+    static bool IsBox(Annotation a) => !a.IsLine() && a is not (Stroke or Patch or Pointer);
+
+    Vector Pull(Rect box, (bool Across, bool Down)? sides = null)
+    {
+        if (!Magnetic) return default;
+        var crop = Document.Crop;
+        Rect[] others = [.. history.Current.Items.Where(a => IsBox(a) && !selected.Contains(a.Id) && a.Id != held?.Id).Select(a => DocumentRenderer.Outline(a).Bounds), new(crop.X, crop.Y, crop.Width, crop.Height)];
+        (var by, Guides) = Magnet.Pull(box, others, tolerance * 0.75, sides?.Across ?? true, sides?.Down ?? true);
+        return by;
+    }
+
+    /// <summary>Une flèche déplacée sans aucune de ses formes s'en détache : elle y reviendrait aussitôt.</summary>
+    Annotation Moved(Annotation a, Vector by) => a.Move(by) is Span s && (s.Start ?? s.End) is not null && !selected.Contains(s.Start ?? default) && !selected.Contains(s.End ?? default) ? s with { Start = null, End = null } : a.Move(by);
 
     /// <summary>Au degré près ; tous les 15° avec Maj, et bien droite si elle l'est presque.</summary>
     static double Steady(double angle, bool constrain)
@@ -249,13 +317,13 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     {
         if (!pressed) return;
         bool turned = turning;
-        (pressed, erasing, turning) = (false, false, false);
+        (pressed, erasing, turning, Guides) = (false, false, false, []);
         if (boxing)
         {
             var box = Marquee;
             (boxing, Marquee) = (false, null);
             if (Tool == Tool.Select) TakeStyle();
-            else if (box is { } b) TakePiece(b);
+            else if (box is { } b) { if (Tool == Tool.Strip) TakeStrip(b); else TakePiece(b); }
             return;
         }
         if (Tool == Tool.Crop) return; // le cadre reste à valider
@@ -282,7 +350,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         if (pressed)
         {
             if (boxing) selected = selectedBefore;
-            (pressed, erasing, turning, boxing, Marquee, draft, frame) = (false, false, false, false, null, null, frameBefore);
+            (pressed, erasing, turning, boxing, Marquee, Guides, draft, frame) = (false, false, false, false, null, [], null, frameBefore);
         }
         else if (Tool == Tool.Crop) { frame = null; Tool = Tool.Select; }
         else { Commit(); selected = []; }
@@ -297,7 +365,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
             int steps = Math.Max(1, (int)Math.Ceiling((at - from).Length / (tolerance / 2)));
             var start = from;
             for (int i = 1; i <= steps; i++)
-                foreach (var s in Document.Items.OfType<Stroke>().ToList())
+                foreach (var s in Document.Items.OfType<Stroke>().Where(s => s.IsFree).ToList())
                     if (s.Erase(start + (at - start) * ((double)i / steps), tolerance) is { } rest)
                     {
                         int index = Document.Items.IndexOf(s);
@@ -314,7 +382,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         if (pressed || Tool != Tool.Fill) return;
         Commit();
         selected = [];
-        var item = Document.Stacked().LastOrDefault(a => a.Touches(at, tolerance) || (a is Shape or TextNote && DocumentRenderer.Outline(a).FillContains(at)));
+        var item = Document.Stacked().LastOrDefault(a => a.IsFree && (a.Touches(at, tolerance) || (a is Shape or TextNote && DocumentRenderer.Outline(a).FillContains(at))));
         var color = Style.Color;
         switch (item)
         {
@@ -392,11 +460,91 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         if (Selected is Effect e && (e.Kind, e.Strength) != (look.Kind, look.Strength)) history.Add(With(e with { Kind = look.Kind, Strength = look.Strength }));
     }
 
+    /// <summary>Signe du tampon choisi, ou du prochain ; il prend sa couleur habituelle.</summary>
+    public void SetStamp(StampKind kind)
+    {
+        if (pressed) return;
+        Commit();
+        StampKind = kind;
+        styles[(int)StyleUse.Stamp] = styles[(int)StyleUse.Stamp] with { Color = ColorOf(kind) };
+        if (Selected is Stamp s && s.Kind != kind) history.Add(With(s with { Kind = kind, Style = s.Style with { Color = ColorOf(kind) } }));
+    }
+
+    /// <summary>Grossissement de la loupe choisie, ou de la prochaine.</summary>
+    public void SetZoom(double zoom)
+    {
+        if (pressed) return;
+        Commit();
+        LensZoom = zoom;
+        if (Selected is Lens l && l.Zoom != zoom) history.Add(With(l with { Zoom = zoom }));
+    }
+
+    /// <summary>Cadre, ombre et taille de l'image en sortie.</summary>
+    public void SetFinish(Finish finish)
+    {
+        if (pressed) return;
+        Commit();
+        var now = finish with { Color = finish.Border == 0 ? Finish.None.Color : finish.Color };
+        history.Add(Document with { Finish = now == Finish.None ? null : now });
+    }
+
+    /// <summary>Étiquettes de la capture.</summary>
+    public void Note(Func<CrowDocument, CrowDocument> change)
+    {
+        Commit();
+        if (!pressed && change(Document) is var next && next != Document) history.Add(next);
+    }
+
+    /// <summary>Cache ces zones sous des masques, d'un seul geste à annuler, et les choisit.</summary>
+    public void Mask(IEnumerable<Rect> zones)
+    {
+        Commit();
+        if (pressed) return;
+        List<Annotation> masks = [.. zones.Select(z => new Redaction(z.TopLeft, z.BottomRight) { Style = styles[(int)StyleUse.Mask] })];
+        if (masks.Count == 0) return;
+        history.Add(Document with { Items = Document.Items.AddRange(masks) });
+        selected = [.. masks.Select(m => m.Id)];
+        Tool = Tool.Select;
+        selected = [.. masks.Select(m => m.Id)];
+    }
+
+    /// <summary>Applique un thème aux annotations choisies, ou à toutes, et aux prochaines.</summary>
+    public void Apply(StyleTheme theme)
+    {
+        Commit();
+        if (pressed) return;
+        bool all = selected.Length == 0;
+        styles[(int)StyleUse.Common] = theme.OnShapes(styles[(int)StyleUse.Common]);
+        styles[(int)StyleUse.Bubble] = theme.OnBubbles(styles[(int)StyleUse.Bubble]);
+        styles[(int)StyleUse.Highlighter] = styles[(int)StyleUse.Highlighter] with { Color = theme.Accent };
+        Look = Look with { Font = theme.Font };
+        var items = Document.Items.Select(a => !a.Locked && (all || selected.Contains(a.Id)) ? theme.On(a) : a).ToImmutableList();
+        if (!items.SequenceEqual(Document.Items)) history.Add(Document with { Items = items });
+    }
+
+    /// <summary>Masque ou verrouille une annotation ; elle cesse alors d'être choisie.</summary>
+    public void SetLayer(Guid id, bool hidden, bool locked)
+    {
+        Commit();
+        if (pressed || Document.Items.Find(a => a.Id == id) is not { } item || (item.Hidden, item.Locked) == (hidden, locked)) return;
+        history.Add(With(item with { Hidden = hidden, Locked = locked }));
+    }
+
+    /// <summary>Choisit ces annotations, depuis la liste des calques.</summary>
+    public void Choose(IEnumerable<Guid> ids)
+    {
+        if (pressed) return;
+        Tool = Tool.Select;
+        Commit();
+        selected = [.. ids.Select(id => Document.Items.Find(a => a.Id == id)).OfType<Annotation>().Where(a => a.IsFree).SelectMany(Unit).Distinct()];
+        TakeStyle();
+    }
+
     /// <summary>Pose une annotation sans souris, au centre de ce qui est visible et prête à être déplacée.</summary>
     /// <param name="length">Sa longueur, en pixels de l'image.</param>
     public void Place(Point center, double length)
     {
-        if (pressed || Tool is Tool.Select or Tool.Crop or Tool.Eraser or Tool.Fill) return;
+        if (pressed || Tool is Tool.Select or Tool.Crop or Tool.Eraser or Tool.Fill or Tool.Strip) return;
         Commit();
         selected = []; // le style est celui de l'outil
         var crop = Document.Crop;
@@ -407,7 +555,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         if (Tool is Tool.Bubble or Tool.OvalBubble) { Type(NewBubble(at, new(Look.Size, -3 * Look.Size))); return; }
         Annotation item = Tool switch
         {
-            Tool.Step => new Step(at, stepSize) { Style = Style },
+            Tool.Step or Tool.Stamp => NewMark(at),
             Tool.Pen or Tool.Highlighter => new Stroke(Tool == Tool.Highlighter, [at - across, at + across]) { Style = Style },
             _ => Drawn(at - half, at + half),
         };
@@ -458,7 +606,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         if (!pressed && Selected is { } item && item.CanTurn()) history.Add(With(item.TurnTo(item.Angle + by)));
     }
 
-    public void SelectAll() { if (pressed) return; Tool = Tool.Select; Commit(); selected = [.. Document.Items.Select(a => a.Id)]; TakeStyle(); }
+    public void SelectAll() { if (pressed) return; Tool = Tool.Select; Commit(); selected = [.. Document.Items.Where(a => a.IsFree).Select(a => a.Id)]; TakeStyle(); }
 
     /// <summary>Au-dessus ou au-dessous de tout le reste. Les masques restent devant, les effets et les zones remplies derrière (<see cref="DocumentRenderer.Stacked"/>).</summary>
     public void Reorder(bool front)
@@ -515,7 +663,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     void Shift(Dictionary<Guid, Vector> by)
     {
         by = by.ToDictionary(u => u.Key, u => (Vector)Rounded((Point)u.Value));
-        if (by.Values.Any(v => v.Length > 0)) history.Add(Each(Document, a => by.TryGetValue(a.Group ?? a.Id, out var v) ? a.Move(v) : a));
+        if (by.Values.Any(v => v.Length > 0)) history.Add(Each(Document, a => by.TryGetValue(a.Group ?? a.Id, out var v) ? Moved(a, v) : a));
     }
 
     /// <summary>Un groupe est choisi, et lui seul.</summary>
@@ -531,14 +679,33 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         history.Add(Each(Document, a => a with { Group = group }));
     }
 
+    /// <summary>Formes à relier, dans l'ordre où elles ont été choisies : la plus grande de chaque groupe.</summary>
+    List<Guid> Linkable => [.. selected.Select(id => Document.Items.Find(a => a.Id == id)).OfType<Annotation>().GroupBy(a => a.Group ?? a.Id)
+        .Select(g => g.Where(a => a.CanLink()).MaxBy(a => DocumentRenderer.Outline(a).Bounds is { IsEmpty: false } b ? b.Width * b.Height : 0)).OfType<Annotation>().Select(a => a.Id)];
+    public bool CanConnect => Typing is null && Linkable.Count > 1;
+
+    /// <summary>Relie les formes choisies par des flèches, de l'une à la suivante.</summary>
+    public void Connect()
+    {
+        Commit();
+        if (pressed || !CanConnect) return;
+        var forms = Linkable;
+        var style = styles[(int)StyleUse.Common] with { Fill = null };
+        List<Annotation> arrows = [.. forms.Zip(forms.Skip(1), (a, b) => new Arrow(default, default) { Start = a, End = b, Style = style })];
+        history.Add(Document with { Items = Document.Items.AddRange(arrows) });
+        selected = [.. arrows.Select(a => a.Id)];
+        TakeStyle();
+    }
+
     /// <summary>Choisit l'annotation suivante, ou la précédente, dans l'ordre où elles ont été posées.</summary>
     public void SelectNext(int by)
     {
         if (pressed || Tool == Tool.Crop) return;
         Tool = Tool.Select;
         Commit();
-        int count = Document.Items.Count, i = selected.Length == 0 ? -1 : Document.Items.FindIndex(a => a.Id == selected[0]);
-        if (count > 0) Select(Document.Items[i < 0 ? (by > 0 ? 0 : count - 1) : (i + by + count) % count]);
+        var free = Document.Items.FindAll(a => a.IsFree);
+        int count = free.Count, i = selected.Length == 0 ? -1 : free.FindIndex(a => a.Id == selected[0]);
+        if (count > 0) Select(free[i < 0 ? (by > 0 ? 0 : count - 1) : (i + by + count) % count]);
     }
 
     /// <summary>Redimensionnement au clavier, comme <see cref="Nudge"/>.</summary>
@@ -557,7 +724,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     public void Nudge(Vector by)
     {
         if (!pressed && Frame is { } f) ShiftFrame(f, by);
-        else if (!pressed && Typing is null && selected.Length > 0) draft = Each(Document, a => a.Move(by));
+        else if (!pressed && Typing is null && selected.Length > 0) draft = Each(Document, a => Moved(a, by));
     }
 
     /// <summary>Fin d'un geste au clavier, d'une saisie ou d'un recadrage. Un texte vide disparaît.</summary>
@@ -599,15 +766,17 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     {
         Commit();
         if (pressed || Selection.Count == 0) return;
-        history.Add(Document with { Items = Document.Items.RemoveAll(a => selected.Contains(a.Id)) });
+        history.Add(Document with { Items = Document.Items.RemoveAll(a => a.IsFree && selected.Contains(a.Id)) });
     }
 
     public void Duplicate()
     {
         Commit();
         if (pressed || Selection.Count == 0) return;
-        var groups = new Dictionary<Guid, Guid>(); // les copies d'un groupe forment le leur
-        var copies = Selection.Select(a => a.Move(new(16, 16)) with { Id = Guid.NewGuid(), Group = a.Group is not { } g ? null : groups.TryGetValue(g, out var copy) ? copy : groups[g] = Guid.NewGuid() }).ToList();
+        var news = new Dictionary<Guid, Guid>(); // les copies d'un groupe forment le leur, et leurs flèches les relient entre elles
+        Guid New(Guid id) => news.TryGetValue(id, out var copy) ? copy : news[id] = Guid.NewGuid();
+        Guid? Link(Guid? id) => id is { } g && selected.Contains(g) ? New(g) : null;
+        var copies = Selection.Select(a => a.Move(new(16, 16)) with { Id = New(a.Id), Group = a.Group is { } g ? New(g) : null }).Select(a => a is Span s ? s with { Start = Link(s.Start), End = Link(s.End) } : a).ToList();
         history.Add(Document with { Items = Document.Items.AddRange(copies) });
         selected = [.. copies.Select(a => a.Id)];
     }
@@ -628,7 +797,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
 
     void Select(Annotation? item) { selected = item is null ? [] : Unit(item); TakeStyle(); }
     /// <summary>L'annotation, puis le reste de son groupe.</summary>
-    Guid[] Unit(Annotation item) => item.Group is not { } g ? [item.Id] : [item.Id, .. Document.Items.Where(a => a.Group == g && a.Id != item.Id).Select(a => a.Id)];
+    Guid[] Unit(Annotation item) => item.Group is not { } g ? [item.Id] : [item.Id, .. Document.Items.Where(a => a.Group == g && a.Id != item.Id && a.IsFree).Select(a => a.Id)];
     void TakeStyle()
     {
         if (Selected is not { } item) return;
@@ -637,13 +806,15 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         Style = item.Style;
         if (item is TextNote t) Look = TextLook.Of(t);
         if (item is Step s) stepSize = s.Size;
+        if (item is Stamp m) (StampKind, stampSize) = (m.Kind, Math.Max(16, Math.Abs(m.To.X - m.From.X)));
+        if (item is Lens l) LensZoom = l.Zoom;
     }
     /// <summary>Le document où chaque annotation choisie est changée.</summary>
     CrowDocument Each(CrowDocument document, Func<Annotation, Annotation> change)
     {
         var items = document.Items.ToBuilder();
         for (int i = 0; i < items.Count; i++)
-            if (selected.Contains(items[i].Id)) items[i] = change(items[i]);
+            if (items[i].IsFree && selected.Contains(items[i].Id)) items[i] = change(items[i]);
         return document with { Items = items.ToImmutable() };
     }
     CrowDocument With(Annotation item) => Document with { Items = Document.Items.SetItem(Document.Items.FindIndex(a => a.Id == item.Id), item) };

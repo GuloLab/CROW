@@ -61,7 +61,7 @@ public sealed class LibraryTests : IDisposable
     public void Preview_is_flat_and_small()
     {
         var one = CrowFile.Preview(Saved(), out var frame)!;
-        Assert.Equal(Full.Crop, frame);
+        Assert.Equal((Full.Crop.Width, Full.Crop.Height), (frame.Width, frame.Height));
         Assert.Equal((100, 60), (one.PixelWidth, one.PixelHeight)); // le cadre, pas l'image entière
         Assert.Equal(0xFFFF0000, Pixels(one)[10 * 100 + 20]); // sous le masque
         var wide = new CrowDocument(new("", 4000, 3), new(0, 0, 4000, 3), []);

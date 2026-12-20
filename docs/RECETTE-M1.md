@@ -1,6 +1,6 @@
 # CROW — Recette de M1
 
-Critères [Must du PRD](PRD.md#62-critères-dacceptation-des-must) pour la version 0.1. Commencée le 19/12/2026 sur la version `b2f4d6b`, compilée en Release.
+Critères [Must du PRD](PRD.md#62-critères-dacceptation-des-must) pour la version 0.1. Commencée le 19/12/2026 sur la version `5772f7c`, compilée en Release.
 
 **Poste** : Windows 11 26H2 (26300), trois écrans à 100 % : 2560 × 1440 à gauche (x = −2560), 3440 × 1440 principal en HDR, 2560 × 1440 à droite.
 

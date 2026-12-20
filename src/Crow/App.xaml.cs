@@ -26,6 +26,7 @@ public partial class App : Application
     internal static readonly string TempFolder = Path.Combine(Folder, "temp");
     internal static readonly string LibraryFolder = Path.Combine(Folder, "Library");
     internal static readonly string VideoFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos, Environment.SpecialFolderOption.DoNotVerify), "CROW");
+    internal static readonly string ImageFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures, Environment.SpecialFolderOption.DoNotVerify), "CROW");
     static readonly string SettingsPath = Path.Combine(Folder, "settings.json");
 
     EventWaitHandle? showMain, quit;
@@ -36,12 +37,42 @@ public partial class App : Application
     FirstRunWindow? firstRun;
     SelectionSession? selector;
     (Window From, IReadOnlyCollection<Window> Windows)? hidden; // fenêtres de CROW retirées de l'écran le temps d'une capture
+    EditorWindow? renewed; // son image sera remplacée par la capture en cours
     const int FilmDelay = 3; // secondes avant de filmer
     Countdown? countdown;
-    CaptureKind planned; // à la fin du compte à rebours
+    ScrollCapture? scroll; // page en cours d'assemblage
+    StepBar? stepBar; // guide en cours
+    Action? endSteps;
+    CaptureRequest? planned; // à la fin du compte à rebours
     bool filmNext; // une vidéo commence à la fin du compte à rebours
     Recorder? recorder;
     RecordingBar? recordingBar;
+
+    /// <summary>Ce que contiennent les captures, pour les retrouver.</summary>
+    internal static readonly CaptureIndex Index = new(LibraryFolder, Path.Combine(Folder, "index.json"));
+
+    /// <summary>Lit en arrière-plan les captures nouvelles ou modifiées.</summary>
+    internal static async void ReadCaptures()
+    {
+        if (Current is not App app) return;
+        try { await Task.Run(() => Index.Refresh(() => app.recorder is not null || app.selector?.IsOpen == true || app.scroll is not null, Settings.ReadCaptures)); }
+        catch (Exception e) { Log.Error("Lecture des captures", e); }
+    }
+
+    /// <summary>Document d'une capture, tel qu'il est dans l'éditeur s'il y est ouvert.</summary>
+    internal static async Task<CrowDocument> Document(string path) => EditorOf(path)?.Document ?? await Task.Run(() => CrowFile.Document(path));
+
+    /// <summary>Change ce qui accompagne une capture, ouverte ou non.</summary>
+    /// <exception cref="IOException">Ou celles de <see cref="CrowFile.Read"/>.</exception>
+    internal static async Task Note(string path, Func<CrowDocument, CrowDocument> change)
+    {
+        if (EditorOf(path) is { } editor) { editor.Note(change); return; }
+        await Task.Run(() =>
+        {
+            var project = CrowFile.Read(path);
+            if (change(project.Document) is var next && next != project.Document) CrowFile.Write(path, next, project.Image, project.Png!);
+        });
+    }
 
     internal static bool IsFilming => Current is App { recorder: not null };
 
@@ -54,14 +85,19 @@ public partial class App : Application
         // Un seul objet, propre à la session Windows : son existence désigne l'instance active, son signal lui demande d'ouvrir sa fenêtre. Son nom date d'avant cette fenêtre : le changer laisserait deux versions tourner ensemble.
         bool first;
         bool atStartup = e.Args is [Shell.Startup.Argument];
-        string? file = !atStartup && e.Args is [{ Length: > 0 } given] ? Path.GetFullPath(given) : null; // double-clic sur un projet
+        string? order = CommandLine.Is(e.Args) ? CommandLine.Pack(e.Args, Environment.CurrentDirectory) : null;
+        if (e.Args is ["--help"]) { CommandLine.Tell(Strings.CommandHelp); Shutdown(); return; }
+        if (order is not null)
+            try { CommandLine.Unpack(order); }
+            catch (FormatException x) { CommandLine.Tell($"{x.Message}\n\n{Strings.CommandHelp}"); Shutdown(2); return; }
+        string? file = order is null && !atStartup && e.Args is [{ Length: > 0 } given] ? Path.GetFullPath(given) : null; // double-clic sur un projet
         Environment.CurrentDirectory = AppContext.BaseDirectory; // c'était celui du projet ouvert : Windows y chercherait des programmes
         try { showMain = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\CROW.ShowSettings", out first); }
         catch (UnauthorizedAccessException) { first = false; } // instance existante lancée en administrateur
         if (!first)
         {
             PInvoke.AllowSetForegroundWindow(PInvoke.ASFW_ANY);
-            if (file is not null) OpenRequests.Send(file);
+            if ((order ?? file) is { } message) OpenRequests.Send(message);
             else if (!atStartup) showMain?.Set();
             Shutdown();
             return;
@@ -92,19 +128,20 @@ public partial class App : Application
         Palette.Apply(Settings.Theme);
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
         SystemEvents.SessionSwitch += OnSessionSwitch;
-        tray = new TrayIcon(() => { if (IsFilming) recorder!.Stop(); else Run(CaptureKind.Zone); }, Record, () => Pause(recorder?.IsPaused == false), LibraryFolder, OpenProject, () => ShowMain(), ShowSettings, Shutdown);
-        selector = new SelectionSession(Edit, Film, () => ShowHidden(activate: true), Later);
+        tray = new TrayIcon(Start, () => { if (IsFilming) recorder!.Stop(); else Run(new(CaptureKind.Zone)); }, Record, () => Pause(recorder?.IsPaused == false), LibraryFolder, OpenProject, () => ShowMain(), ShowSettings, Shutdown);
+        selector = new SelectionSession(Use, Film, () => ShowHidden(activate: true), Later);
         selector.Prepare();
         ThreadPool.RegisterWaitForSingleObject(showMain!, (_, _) => Dispatcher.BeginInvoke(() => ShowMain()), null, Timeout.Infinite, executeOnlyOnce: false);
         ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => Dispatcher.BeginInvoke(() => Shutdown()), null, Timeout.Infinite, executeOnlyOnce: true);
-        OpenRequests.Listen(path => Dispatcher.BeginInvoke(() => OpenProject(path)));
+        OpenRequests.Listen(message => Dispatcher.BeginInvoke(() => { if (CommandLine.Is(message)) Obey(message); else OpenProject(message); }));
         hotkeys = new HotkeyService(action =>
         {
             if (action == HotkeyAction.Record) { Record(); return; }
             if (action == HotkeyAction.Draw) { Draw(); return; }
             if (action == HotkeyAction.Pins) { PinWindow.ToggleThrough(); return; }
+            if (action >= HotkeyAction.Preset1) { Start(Settings.Presets[action - HotkeyAction.Preset1]); return; }
             if (action == HotkeyAction.Capture) firstRun?.Received();
-            Run(action == HotkeyAction.Capture ? CaptureKind.Zone : CaptureKind.LastZone);
+            Run(new(action == HotkeyAction.Capture ? CaptureKind.Zone : CaptureKind.LastZone));
         });
         foreach (var action in Enum.GetValues<HotkeyAction>())
             if (Settings.HotkeyOf(action) is { } hotkey && hotkeys.Set(action, hotkey) is var result and not HotkeyResult.Ok)
@@ -116,8 +153,10 @@ public partial class App : Application
         if (state != SettingsState.Ok) tray.Notify(Strings.SettingsResetTitle, state == SettingsState.Reset ? Strings.SettingsResetText : Strings.SettingsLockedText);
         if (RecentCaptures.Interrupted(LibraryFolder) is { Count: > 0 } lost) Dispatcher.BeginInvoke(() => Recover(lost));
         RecoverVideos();
+        _ = Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => Dispatcher.BeginInvoke(ReadCaptures), TaskScheduler.Default); // une fois Windows démarré
+        if (order is not null) Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Obey(order));
         if (file is not null) OpenProject(file);
-        else if (!atStartup && Settings.FirstRunDone) ShowMain();
+        else if (order is null && !atStartup && Settings.FirstRunDone) ShowMain();
         if (Settings.FirstRunDone) return;
         firstRun = new FirstRunWindow(hotkeys, () => ShowSettings(hotkeysPage: true));
         firstRun.Closed += (_, _) => firstRun = null;
@@ -132,23 +171,22 @@ public partial class App : Application
     }
 
     /// <summary>Capture demandée dans une fenêtre de CROW : elles quittent toutes l'écran d'ici là. Pour les capturer elles-mêmes, il reste le raccourci.</summary>
-    /// <param name="filming">Choisir ce qu'il faut filmer.</param>
-    internal async void Capture(Window from, CaptureKind mode, int delay = 0, bool filming = false)
+    internal async void Capture(Window from, CaptureKind mode, int delay = 0, CaptureUse use = CaptureUse.Photo)
     {
         if (hidden is not null || countdown is not null) return;
         Window[] windows = [.. Windows.Cast<Window>().Where(w => w.IsVisible && w is not (SelectionWindow or PinWindow or DrawWindow or DrawBar))];
         hidden = (from, windows);
         Foreground.Hide(windows, yield: delay > 0);
-        if (delay == 0) Run(mode, filming); else if (await Wait(mode, delay)) Run(planned, filming);
+        if (delay == 0) Run(new(mode, use)); else if (await Wait(new(mode, use), delay)) Run(planned!);
     }
 
     /// <summary>Attente demandée dans le sélecteur, qui se rouvre ensuite.</summary>
-    async void Later(int delay) { bool filming = selector!.Filming; if (await Wait(CaptureKind.Zone, delay)) Run(planned, filming); }
+    async void Later(int delay) { var use = selector!.Use; if (await Wait(new(CaptureKind.Zone, use), delay)) Run(planned!); }
 
     /// <returns>Faux si l'utilisateur renonce.</returns>
-    async Task<bool> Wait(CaptureKind mode, int delay)
+    async Task<bool> Wait(CaptureRequest request, int delay)
     {
-        planned = mode;
+        planned = request;
         countdown = Countdown.Start(delay);
         bool capture = await countdown.Done;
         countdown = null;
@@ -159,13 +197,49 @@ public partial class App : Application
     void ShowHidden(bool activate)
     {
         if (hidden is not { } h) return;
-        hidden = null;
+        (hidden, renewed) = (null, null);
         Foreground.Show(h.Windows);
         if (activate) Foreground.Take(h.From);
     }
 
+    /// <summary>Exécute une ligne de commande (TRG-07).</summary>
+    async void Obey(string message)
+    {
+        try
+        {
+            var command = CommandLine.Unpack(message);
+            if (command.Preset is { } name)
+            {
+                var preset = Settings.Presets.Find(p => p.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase)) ?? (int.TryParse(name, out int rank) ? Settings.Presets.ElementAtOrDefault(rank - 1) : null);
+                if (preset is null) tray!.Notify(Strings.CommandFailed, string.Format(Strings.CommandNoPreset, name)); else Start(preset);
+            }
+            else if (command.Delay == 0) Run(command.Request!);
+            else if (countdown is null && await Wait(command.Request!, command.Delay)) Run(planned!);
+        }
+        catch (FormatException e) { Log.Error("Ligne de commande", e); tray!.Notify(Strings.CommandFailed, e.Message); }
+    }
+
+    /// <summary>Reprend l'image d'une capture ouverte, en gardant ses annotations (CAP-21).</summary>
+    internal void Renew(EditorWindow editor)
+    {
+        if (hidden is not null || countdown is not null) return;
+        renewed = editor;
+        Capture(editor, CaptureKind.Zone);
+    }
+
     /// <summary>Filme, ou arrête la vidéo en cours (REC-01).</summary>
-    internal void Record() { if (recorder is not null) recorder.Stop(); else Run(CaptureKind.Zone, filming: true); }
+    internal void Record() { if (recorder is not null) recorder.Stop(); else Run(new(CaptureKind.Zone, CaptureUse.Video)); }
+
+    /// <summary>Lance une capture préparée (CAP-16). Une vidéo en cours s'arrête, comme avec son raccourci.</summary>
+    internal void Start(Preset preset) { if (preset.Use == CaptureUse.Video && recorder is not null) recorder.Stop(); else Run(preset.Request); }
+
+    /// <summary>Retire un préréglage ; les raccourcis des suivants changent de place avec eux.</summary>
+    internal void RemovePreset(int index)
+    {
+        for (int i = index; i < Settings.Presets.Count; i++) hotkeys!.Set(HotkeyAction.Preset1 + i, null);
+        Update(Settings with { Presets = [.. Settings.Presets.Where((_, i) => i != index)] });
+        for (int i = index; i < Settings.Presets.Count; i++) hotkeys!.Set(HotkeyAction.Preset1 + i, Settings.Presets[i].Hotkey);
+    }
 
     void Pause(bool on)
     {
@@ -192,7 +266,7 @@ public partial class App : Application
         using var camera = Settings.ShowWebcam ? new Webcam(Settings.WebcamId) : null; // dès le compte à rebours : elle met une ou deux secondes à s'allumer
         using var preview = camera is null ? null : new WebcamPreview(camera, Settings.Webcam, target);
         filmNext = true;
-        bool go = await Wait(CaptureKind.Zone, FilmDelay);
+        bool go = await Wait(new(CaptureKind.Zone), FilmDelay);
         filmNext = false;
         if (!go) return;
         var now = DateTime.Now;
@@ -280,11 +354,13 @@ public partial class App : Application
 
     internal static void Reveal(string path) => System.Diagnostics.Process.Start(Explorer, $"/select,\"{path}\"")?.Dispose();
 
-    async void Run(CaptureKind mode, bool filming = false)
+    async void Run(CaptureRequest request)
     {
-        if (countdown is not null) { planned = mode; countdown.End(capture: true); return; } // un raccourci n'attend pas
+        if (endSteps is not null) { endSteps(); return; } // elle termine aussi un guide
+        if (scroll is not null) { scroll.Stop(); return; } // la touche de capture termine le défilement
+        if (countdown is not null) { planned = request; countdown.End(capture: true); return; } // un raccourci n'attend pas
         foreach (var w in DrawWindow.All) w.LetThrough(yield: false); // les traits seront dans l'image, la souris est au sélecteur
-        try { await selector!.Open(mode, filming); }
+        try { await selector!.Open(request); }
         catch (Exception e)
         {
             Log.Error("Capture", e);
@@ -322,6 +398,13 @@ public partial class App : Application
         pin.Closed += (_, _) => Current.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeWindow);
     }
 
+    async void Export(System.Windows.Media.Imaging.BitmapSource flat, string path)
+    {
+        try { await Task.Run(() => { Directory.CreateDirectory(Path.GetDirectoryName(path)!); ImageExporter.Write(path, ImageExporter.For(path, flat, Settings.JpegQuality)); }); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { Log.Error("Image enregistrée", e); tray!.Notify(Strings.PresetFileFailed, Strings.PresetFileFailedText); return; }
+        Tell(Strings.PresetFiled, Path.GetFileName(path), path);
+    }
+
     /// <summary>Une épingle n'a pas d'éditeur pour enregistrer sa capture.</summary>
     async void Keep(CrowDocument document, System.Windows.Media.Imaging.BitmapSource image, string path)
     {
@@ -329,17 +412,173 @@ public partial class App : Application
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Capture épinglée", e); tray!.Notify(Strings.PinName, Strings.PinSaveFailed); }
     }
 
-    /// <param name="pinAt">Épingler à cet endroit au lieu d'ouvrir l'éditeur.</param>
-    void Edit(System.Windows.Media.Imaging.BitmapSource image, Pointer? pointer, CaptureIssue issue, PixelRect? pinAt)
+    /// <summary>Enregistre un guide : une capture à chaque clic, jusqu'à ce que l'utilisateur termine (CAP-20).</summary>
+    /// <param name="from">Fenêtre de CROW qui le demande ; elles quittent toutes l'écran.</param>
+    /// <param name="last">Dernière étape d'un guide à continuer ; null : un nouveau.</param>
+    internal async void RecordSteps(Window from, GuideStep? last = null)
     {
-        var editor = hidden?.From as EditorWindow;
+        if (hidden is not null || countdown is not null || stepBar is not null || selector!.IsOpen) return;
+        var guide = last ?? new(Guid.NewGuid(), string.Format(Strings.GuideName, DateTime.Now.ToString("g")), 0, "");
+        Window[] windows = [.. Windows.Cast<Window>().Where(w => w.IsVisible && w is not (SelectionWindow or PinWindow or DrawWindow or DrawBar))];
+        var done = new TaskCompletionSource();
+        var paths = new Stack<string>();
+        int number = guide.Number;
+        var writing = Task.CompletedTask; // une étape après l'autre, sans retarder le clic suivant
+        void Then(Action act) => writing = writing.ContinueWith(_ => act(), TaskScheduler.Default);
+        stepBar = new StepBar(undo: () => Then(() => Dispatcher.Invoke(() =>
+        {
+            if (!paths.TryPop(out string? path)) return;
+            Recycle(path);
+            stepBar!.Count = --number - guide.Number;
+        })), done: () => done.TrySetResult());
+        hidden = (from, windows);
+        Foreground.Hide(windows, yield: true);
+        if (!stepBar.Open())
+        {
+            stepBar = null;
+            ShowHidden(activate: true);
+            tray!.Notify(Strings.CaptureFailedTitle, Strings.CaptureFailedText);
+            return;
+        }
+        endSteps = () => done.TrySetResult();
+        using var capturer = new ScreenCapturer();
+        using (var steps = new StepRecorder(shot => Dispatcher.BeginInvoke(() => Then(() => Keep(shot))), capturer.Shoot))
+        {
+            steps.Start();
+            await done.Task;
+        }
+        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background); // une dernière étape est peut-être en chemin
+        await writing;
+        stepBar.Close();
+        (stepBar, endSteps) = (null, null);
+        Log.Info($"Guide : {paths.Count} étapes");
+        ShowHidden(activate: paths.Count == 0);
+        if (paths.Count > 0) OpenGuide(guide.Id);
+
+        void Keep(StepShot shot)
+        {
+            if (number >= GuideStep.MaxSteps) { done.TrySetResult(); return; }
+            try
+            {
+                var now = DateTime.Now;
+                string path = RecentCaptures.NewPath(LibraryFolder, now);
+                Directory.CreateDirectory(LibraryFolder);
+                CrowFile.Write(path, Guides.Document(shot, now, guide with { Number = number + 1 }), shot.Image, ImageExporter.Png(shot.Image));
+                Dispatcher.Invoke(() => { paths.Push(path); stepBar!.Count = ++number - guide.Number; });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Error("Étape non enregistrée", e);
+                Dispatcher.Invoke(() => tray!.Notify(Strings.Guide, Strings.PinSaveFailed));
+                done.TrySetResult();
+            }
+        }
+    }
+
+    /// <summary>Montre un guide, relu dans les captures.</summary>
+    internal async void OpenGuide(Guid id)
+    {
+        if (Windows.OfType<GuideWindow>().FirstOrDefault(w => w.Id == id) is { } open)
+        {
+            var closed = new TaskCompletionSource(); // elle enregistre, et laisse place à sa version à jour
+            open.Closed += (_, _) => closed.TrySetResult();
+            open.Close();
+            await closed.Task;
+        }
+        var steps = await Task.Run(() => Guides.Find(LibraryFolder, id));
+        if (steps.Count == 0) return;
+        var window = new GuideWindow(id, steps);
+        window.Closed += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeWindow);
+        window.Show();
+        Foreground.Take(window);
+    }
+
+    void Use(Shot shot)
+    {
+        switch (shot.Request.Use)
+        {
+            case CaptureUse.Scroll: Scroll(shot); break;
+            case CaptureUse.Text: ReadText(shot.Image); break;
+            default: Edit(shot); break;
+        }
+    }
+
+    /// <summary>Assemble une page qui défile, puis l'ouvre dans l'éditeur (CAP-12).</summary>
+    async void Scroll(Shot shot)
+    {
+        var zone = shot.Zone;
+        (int X, int Y) at = (shot.At.X, zone.Y + zone.Height / 3); // assez haut pour qu'un survol ne marque que ce qui est déjà pris
+        PInvoke.SetCursorPos(at.X, at.Y);
+        bool Wheel(int notches)
+        {
+            PInvoke.GetCursorPos(out var mouse);
+            if (Math.Abs(mouse.X - at.X) + Math.Abs(mouse.Y - at.Y) > 60) return false; // la main tremble ; au-delà, elle reprend la souris
+            PInvoke.SetCursorPos(at.X, at.Y);
+            PInvoke.mouse_event(global::Windows.Win32.UI.Input.KeyboardAndMouse.MOUSE_EVENT_FLAGS.MOUSEEVENTF_WHEEL, 0, 0, -120 * notches, 0);
+            return true;
+        }
+        using var capturer = new ScreenCapturer();
+        using var frame = new RecordingFrame(zone);
+        bool dropped = false;
+        scroll = new ScrollCapture(shot.Image, () => capturer.Shoot(zone), Wheel);
+        var bar = ScrollBar.Show(scroll, zone, () => { dropped = true; scroll?.Stop(); });
+        var (image, end) = (shot.Image, ScrollEnd.Lost);
+        try { (image, end) = await Task.Run(scroll.Run); }
+        catch (Exception e) { Log.Error("Défilement", e); }
+        scroll = null;
+        bar.Close();
+        if (dropped) { ShowHidden(activate: true); return; }
+        Log.Info($"Défilement : {image.PixelHeight} lignes, {end}");
+        Edit(shot with { Image = image, Pointer = null });
+        if (end == ScrollEnd.Lost) tray!.Notify(Strings.ScrollLostTitle, Strings.ScrollLostText);
+        else if (end == ScrollEnd.Full) tray!.Notify(Strings.ScrollFullTitle, Strings.ScrollFullText);
+    }
+
+    /// <summary>Copie le texte d'une image, lu sur ce poste (CAP-19).</summary>
+    async void ReadText(System.Windows.Media.Imaging.BitmapSource image)
+    {
+        string? text = null;
+        try { text = await ScreenText.Read(image); }
+        catch (Exception e) { Log.Error("Lecture du texte", e); }
+        if (text is null) tray!.Notify(Strings.TextFailedTitle, Strings.TextFailedText);
+        else if (text == "") tray!.Notify(Strings.TextNoneTitle, Strings.TextNoneText);
+        else if (ClipboardWriter.CopyText(text)) tray!.Notify(Strings.TextCopied, text.Length > 120 ? text[..120] + "…" : text);
+        else tray!.Notify(Strings.CopyFailedTitle, Strings.ClipboardBusyText);
+    }
+
+    /// <summary>Canevas blanc pour un schéma sans capture (WRT-25).</summary>
+    internal static System.Windows.Media.Imaging.BitmapSource Blank(int width = 1600, int height = 900)
+    {
+        var pixels = new byte[width * height * 4];
+        Array.Fill(pixels, (byte)255);
+        var image = System.Windows.Media.Imaging.BitmapSource.Create(width, height, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, pixels, width * 4);
+        image.Freeze();
+        return image;
+    }
+
+    /// <summary>Ouvre comme une capture une image venue d'ailleurs.</summary>
+    internal void New(System.Windows.Media.Imaging.BitmapSource image) => New(new Project(CrowDocument.Of(image, DateTime.Now), image, null));
+    internal void New(Project project) => ShowAccelerated(new EditorWindow(project, RecentCaptures.NewPath(LibraryFolder, project.Document.Captured)));
+
+    /// <summary>Ouvre l'image dans l'éditeur, ou l'envoie où la demande le dit.</summary>
+    void Edit(Shot shot)
+    {
+        var (image, pointer, issue, target, pinned) = (shot.Image, shot.Pointer, shot.Issue, shot.Request.Target, shot.Request.Use == CaptureUse.Pin);
+        var (editor, again) = (hidden?.From as EditorWindow, renewed);
         ShowHidden(activate: false);
+        if (again is { IsGone: false, IsLoaded: true } && !pinned) { again.Renew(image, pointer); Foreground.Take(again); return; }
         var now = DateTime.Now;
         var document = CrowDocument.Of(image, now, pointer);
         var flat = pointer is null ? image : DocumentRenderer.Flatten(document, image);
-        if (Settings.CopyAfterCapture) CopyCapture(flat);
+        if (Settings.CopyAfterCapture && target != CaptureTarget.File || target == CaptureTarget.Clipboard) CopyCapture(flat);
         var (project, path) = (new Project(document, image, null), RecentCaptures.NewPath(LibraryFolder, now));
-        if (pinAt is not null) { Pin(flat, path, pinAt); Keep(document, image, path); }
+        if (pinned) { Pin(flat, path, shot.Zone); Keep(document, image, path); }
+        else if (target != CaptureTarget.Editor)
+        {
+            Keep(document, image, path);
+            if (target == CaptureTarget.Clipboard) tray!.Notify(Strings.PresetCopied, string.Format(Strings.PresetCopiedText, image.PixelWidth, image.PixelHeight), () => OpenProject(path));
+            else Export(flat, shot.Request.Output ?? Path.Combine(ImageFolder, Path.GetFileNameWithoutExtension(path) + ".png"));
+        }
         else if (editor?.TryReplace(project, path) == true) Foreground.Take(editor); // « Capturer » dans l'éditeur : la même fenêtre sert à la suite
         else ShowAccelerated(new EditorWindow(project, path));
         if (issue == CaptureIssue.None) return;

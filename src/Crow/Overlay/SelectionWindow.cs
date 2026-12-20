@@ -99,12 +99,12 @@ sealed unsafe class SelectionWindow : Window
         if (display is null) return;
         var (b, s) = (display.Bounds, display.Scale);
         bool here = b.Contains(at.X, at.Y);
-        pointer.Visibility = App.Settings.ShowPointer ? Visibility.Visible : Visibility.Collapsed;
+        pointer.Visibility = session.ShowPointer ? Visibility.Visible : Visibility.Collapsed;
         bool aiming = here && !toolbar.IsMouseOver; // la loupe et les lignes gêneraient le choix d'un bouton
         if (aiming && App.Settings.ShowMagnifier) magnifier.Show(desktop, display, at); else magnifier.Visibility = Visibility.Collapsed;
         if (here && hint is not null)
         {
-            toolbar.Show(hint, hasLast, windowsOnly, b.Width / s);
+            toolbar.Show(hint, hasLast, b.Width / s);
         }
         else toolbar.Visibility = Visibility.Collapsed;
         if (aiming && hint is not null && !windowsOnly)
@@ -122,7 +122,7 @@ sealed unsafe class SelectionWindow : Window
         frame.Show(part.IsEmpty ? Rect.Empty : Local(selection), 1 / s, adjusting ? (at.X > selection.X, at.Y > selection.Y) : null);
         sizeBox.Visibility = here && !part.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
         if (sizeBox.Visibility != Visibility.Visible) return;
-        size.Text = string.Format(Strings.SelectorSize, selection.Width, selection.Height);
+        size.Text = string.Format(session.Use == CaptureUse.Measure ? Strings.SelectorMeasure : Strings.SelectorSize, selection.Width, selection.Height, Math.Round(Math.Sqrt(Math.Pow(selection.Width, 2) + Math.Pow(selection.Height, 2))));
         sizeBox.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
         var place = PlaceSize(Local(part), sizeBox.DesiredSize, new(b.Width / s, b.Height / s));
         Canvas.SetLeft(sizeBox, place.X);

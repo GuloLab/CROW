@@ -55,8 +55,8 @@
   <data name="EditorSave" xml:space="preserve"><value>Enregistrer l'image</value></data>
   <data name="EditorSaved" xml:space="preserve"><value>Image enregistrée : {0}</value></data>
   <data name="EditorSaveFailed" xml:space="preserve"><value>Image non enregistrée. Le dossier est protégé, le disque est plein ou le fichier est ouvert ailleurs.</value></data>
-  <data name="EditorSaveFilter" xml:space="preserve"><value>Image PNG, sans perte|*.png|Image JPG, plus légère|*.jpg;*.jpeg</value></data>
-  <data name="EditorSaveFormat" xml:space="preserve"><value>Choisissez un nom qui finit par .png ou .jpg.</value></data>
+  <data name="EditorSaveFilter" xml:space="preserve"><value>Image PNG, sans perte|*.png|Image JPG, plus légère|*.jpg;*.jpeg|Image WebP, sans perte et plus légère|*.webp|Document PDF, une page|*.pdf</value></data>
+  <data name="EditorSaveFormat" xml:space="preserve"><value>Choisissez un nom qui finit par .png, .jpg, .webp ou .pdf.</value></data>
   <data name="EditorDrag" xml:space="preserve"><value>Glisser l'image vers une autre application</value></data>
   <data name="TrayOpenFolder" xml:space="preserve"><value>Ouvrir le dossier</value></data>
   <data name="OpenFailedTitle" xml:space="preserve"><value>Capture non ouverte</value></data>
@@ -259,7 +259,7 @@ L'image d'origine reste intacte.</value></data>
   <data name="ToolPen" xml:space="preserve"><value>Dessin libre</value></data>
   <data name="ToolHighlighter" xml:space="preserve"><value>Surligneur</value></data>
   <data name="ToolRedact" xml:space="preserve"><value>Masque opaque, cache vraiment</value></data>
-  <data name="ToolEffect" xml:space="preserve"><value>Flou ou pixellisation, effet visuel seulement</value></data>
+  <data name="ToolEffect" xml:space="preserve"><value>Flou, pixellisation ou projecteur, effets visuels seulement</value></data>
   <data name="ToolCrop" xml:space="preserve"><value>Recadrer</value></data>
   <data name="CropApply" xml:space="preserve"><value>Valider le cadre</value></data>
   <data name="CropReset" xml:space="preserve"><value>Rétablir le cadre</value></data>
@@ -465,4 +465,192 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="DrawClear" xml:space="preserve"><value>Tout effacer</value></data>
   <data name="DrawThrough" xml:space="preserve"><value>Garder le dessin et cliquer dans les applications</value></data>
   <data name="DrawClose" xml:space="preserve"><value>Effacer et fermer</value></data>
+  <data name="ScrollTitle" xml:space="preserve"><value>CROW : capture avec défilement</value></data>
+  <data name="ScrollHeight" xml:space="preserve"><value>{0} px</value></data>
+  <data name="ScrollDone" xml:space="preserve"><value>Terminer et ouvrir l'image (Échap)</value></data>
+  <data name="ScrollCancel" xml:space="preserve"><value>Abandonner</value></data>
+  <data name="ScrollAuto" xml:space="preserve"><value>CROW fait défiler la page. Bougez la souris pour prendre la main.</value></data>
+  <data name="ScrollManual" xml:space="preserve"><value>Faites défiler doucement vers le bas, puis terminez</value></data>
+  <data name="ScrollAstray" xml:space="preserve"><value>La suite ne se raccorde pas : remontez un peu</value></data>
+  <data name="ScrollLostTitle" xml:space="preserve"><value>Défilement interrompu</value></data>
+  <data name="ScrollLostText" xml:space="preserve"><value>La suite de la page n'a pas pu être raccordée. L'image contient tout ce qui précède.</value></data>
+  <data name="ScrollFullTitle" xml:space="preserve"><value>Page très longue</value></data>
+  <data name="ScrollFullText" xml:space="preserve"><value>L'image a atteint la hauteur maximale. Elle contient tout ce qui précède.</value></data>
+  <data name="ModeScroll" xml:space="preserve"><value>Page qui défile</value></data>
+  <data name="ModeScrollTip" xml:space="preserve"><value>Faire défiler la page et l'assembler en une seule image. Cliquez sur la fenêtre, ou tracez la partie qui défile.</value></data>
+  <data name="ModeText" xml:space="preserve"><value>Copier le texte</value></data>
+  <data name="ModeTextTip" xml:space="preserve"><value>Lire le texte de la zone et le copier. Rien ne quitte cet ordinateur.</value></data>
+  <data name="ModeMeasure" xml:space="preserve"><value>Mesurer</value></data>
+  <data name="ModeMeasureTip" xml:space="preserve"><value>Tracer pour connaître une largeur, une hauteur ou une distance en pixels. Aucune image n'est prise.</value></data>
+  <data name="TextCopied" xml:space="preserve"><value>Texte copié</value></data>
+  <data name="TextNoneTitle" xml:space="preserve"><value>Aucun texte</value></data>
+  <data name="TextNoneText" xml:space="preserve"><value>Aucun texte n'a été reconnu dans cette zone.</value></data>
+  <data name="TextFailedTitle" xml:space="preserve"><value>Texte non lu</value></data>
+  <data name="TextFailedText" xml:space="preserve"><value>Windows n'a aucune langue installée pour lire le texte, ou la lecture a échoué. Ajoutez-en une dans les réglages de langue de Windows.</value></data>
+  <data name="SelectorElement" xml:space="preserve"><value>Élément</value></data>
+  <data name="SelectorElementTip" xml:space="preserve"><value>Choisir un bouton, une image ou un panneau dans une fenêtre</value></data>
+  <data name="Shape" xml:space="preserve"><value>Proportions</value></data>
+  <data name="ShapeTip" xml:space="preserve"><value>Imposer des proportions ou une taille exacte</value></data>
+  <data name="ShapeFree" xml:space="preserve"><value>Libre</value></data>
+  <data name="SelectorMeasure" xml:space="preserve"><value>{0} × {1}, diagonale {2}</value></data>
+  <data name="TrayPresets" xml:space="preserve"><value>_Préréglages</value></data>
+  <data name="SettingsPresets" xml:space="preserve"><value>Préréglages</value></data>
+  <data name="PresetHint" xml:space="preserve"><value>Une capture préparée d'avance : ce qu'elle prend, ce qu'elle devient, et son propre raccourci. Cinq au plus, aussi dans le menu de l'icône de CROW.</value></data>
+  <data name="PresetAdd" xml:space="preserve"><value>_Ajouter un préréglage</value></data>
+  <data name="PresetRemove" xml:space="preserve"><value>Supprimer</value></data>
+  <data name="PresetName" xml:space="preserve"><value>Préréglage {0}</value></data>
+  <data name="PresetNameLabel" xml:space="preserve"><value>Nom du préréglage</value></data>
+  <data name="PresetKind" xml:space="preserve"><value>Capturer</value></data>
+  <data name="PresetUse" xml:space="preserve"><value>En faire</value></data>
+  <data name="PresetTarget" xml:space="preserve"><value>Envoyer vers</value></data>
+  <data name="PresetEditor" xml:space="preserve"><value>L'éditeur</value></data>
+  <data name="PresetCopy" xml:space="preserve"><value>Le presse-papiers</value></data>
+  <data name="PresetFile" xml:space="preserve"><value>Un fichier PNG</value></data>
+  <data name="PresetHotkey" xml:space="preserve"><value>Raccourci</value></data>
+  <data name="PresetCopied" xml:space="preserve"><value>Image copiée</value></data>
+  <data name="PresetCopiedText" xml:space="preserve"><value>{0} × {1} pixels. Cliquez ici pour l'annoter.</value></data>
+  <data name="PresetFiled" xml:space="preserve"><value>Image enregistrée</value></data>
+  <data name="PresetFileFailed" xml:space="preserve"><value>Image non enregistrée</value></data>
+  <data name="PresetFileFailedText" xml:space="preserve"><value>Le dossier des images est inaccessible ou plein. La capture reste dans l'historique.</value></data>
+  <data name="ModeScrollHint" xml:space="preserve"><value>Page entière</value></data>
+  <data name="ArrangeConnect" xml:space="preserve"><value>Relier</value></data>
+  <data name="ArrangeConnectHint" xml:space="preserve"><value>Trace une flèche de chaque forme choisie à la suivante. Une flèche dont un bout touche une forme s’y relie aussi, et la suit. Ctrl maintenu : sans lien ni aimantation.</value></data>
+  <data name="ThemeCrow" xml:space="preserve"><value>CROW</value></data>
+  <data name="ThemeRed" xml:space="preserve"><value>Rouge</value></data>
+  <data name="ThemeBlue" xml:space="preserve"><value>Bleu</value></data>
+  <data name="ThemeGreen" xml:space="preserve"><value>Vert</value></data>
+  <data name="ThemeNight" xml:space="preserve"><value>Nuit</value></data>
+  <data name="EditorSaveTooBig" xml:space="preserve"><value>Trop grande pour ce format : 16 383 pixels de côté au plus. Choisissez PNG ou PDF.</value></data>
+  <data name="ToolStamp" xml:space="preserve"><value>Tampon</value></data>
+  <data name="ToolLens" xml:space="preserve"><value>Loupe</value></data>
+  <data name="LensHint" xml:space="preserve"><value>Tracez un carré autour du détail à agrandir. La loupe se déplace ensuite ; ce qu’elle montre reste le même.</value></data>
+  <data name="ToolStrip" xml:space="preserve"><value>Retirer une bande</value></data>
+  <data name="StripHint" xml:space="preserve"><value>Glissez de haut en bas pour retirer des lignes, de gauche à droite pour des colonnes. Le reste se rapproche.</value></data>
+  <data name="StampCheck" xml:space="preserve"><value>Validé</value></data>
+  <data name="StampCross" xml:space="preserve"><value>Refusé</value></data>
+  <data name="StampWarning" xml:space="preserve"><value>Attention</value></data>
+  <data name="StampQuestion" xml:space="preserve"><value>Question</value></data>
+  <data name="StampInfo" xml:space="preserve"><value>Information</value></data>
+  <data name="StampStar" xml:space="preserve"><value>Étoile</value></data>
+  <data name="StampHeart" xml:space="preserve"><value>Cœur</value></data>
+  <data name="StampBolt" xml:space="preserve"><value>Éclair</value></data>
+  <data name="LensZoom" xml:space="preserve"><value>Grossissement</value></data>
+  <data name="EffectSpotlight" xml:space="preserve"><value>Projecteur</value></data>
+  <data name="FinishName" xml:space="preserve"><value>Taille, cadre et ombre de l’image</value></data>
+  <data name="FinishSize" xml:space="preserve"><value>Taille</value></data>
+  <data name="FinishWidth" xml:space="preserve"><value>Largeur en sortie, en pixels</value></data>
+  <data name="FinishHeight" xml:space="preserve"><value>× {0} px</value></data>
+  <data name="FinishScale" xml:space="preserve"><value>Échelle</value></data>
+  <data name="FinishBorder" xml:space="preserve"><value>Cadre</value></data>
+  <data name="FinishShadow" xml:space="preserve"><value>Ombre autour de l’image</value></data>
+  <data name="Themes" xml:space="preserve"><value>Thèmes</value></data>
+  <data name="ThemesHint" xml:space="preserve"><value>Donne les mêmes couleurs et le même trait aux annotations choisies, ou à toutes si aucune ne l’est.</value></data>
+  <data name="ThemeKeep" xml:space="preserve"><value>Enregistrer mes réglages comme thème</value></data>
+  <data name="ThemeKeepHint" xml:space="preserve"><value>Couleurs, épaisseur, ombre et police actuelles.</value></data>
+  <data name="ThemeMine" xml:space="preserve"><value>Mon thème {0}</value></data>
+  <data name="ThemeRemove" xml:space="preserve"><value>Retirer « {0} »</value></data>
+  <data name="ThemeDone" xml:space="preserve"><value>Thème « {0} » appliqué.</value></data>
+  <data name="Layers" xml:space="preserve"><value>Calques</value></data>
+  <data name="LayersHint" xml:space="preserve"><value>Liste de ce qui est posé sur l’image : masquer, verrouiller, choisir.</value></data>
+  <data name="LayersEmpty" xml:space="preserve"><value>Rien n’est posé sur l’image.</value></data>
+  <data name="LayerLock" xml:space="preserve"><value>Verrouiller</value></data>
+  <data name="LayerHide" xml:space="preserve"><value>Masquer, aussi dans l’image copiée ou enregistrée</value></data>
+  <data name="New" xml:space="preserve"><value>Nouveau</value></data>
+  <data name="NewTip" xml:space="preserve"><value>Commencer sans capture</value></data>
+  <data name="NewCanvas" xml:space="preserve"><value>Canevas vierge</value></data>
+  <data name="NewPaste" xml:space="preserve"><value>Depuis le presse-papiers</value></data>
+  <data name="NewFile" xml:space="preserve"><value>Depuis une image…</value></data>
+  <data name="Search" xml:space="preserve"><value>Rechercher</value></data>
+  <data name="SearchHint" xml:space="preserve"><value>Rechercher un mot, une étiquette, une date</value></data>
+  <data name="SearchNone" xml:space="preserve"><value>Aucune capture ne contient ces mots.</value></data>
+  <data name="Tags" xml:space="preserve"><value>Étiquettes</value></data>
+  <data name="TagsMenu" xml:space="preserve"><value>Étiquettes…</value></data>
+  <data name="TagNew" xml:space="preserve"><value>Nouvelle étiquette</value></data>
+  <data name="TagHint" xml:space="preserve"><value>Plusieurs à la fois : séparez-les par des virgules.</value></data>
+  <data name="TagSave" xml:space="preserve"><value>Enregistrer</value></data>
+  <data name="TagCancel" xml:space="preserve"><value>Annuler</value></data>
+  <data name="SettingsRead" xml:space="preserve"><value>Lire le texte des captures pour les retrouver par un mot (sur ce poste, rien n’est envoyé)</value></data>
+  <data name="Guide" xml:space="preserve"><value>Guide</value></data>
+  <data name="GuideName" xml:space="preserve"><value>Guide du {0}</value></data>
+  <data name="NewGuide" xml:space="preserve"><value>Guide d’étapes</value></data>
+  <data name="NewGuideTip" xml:space="preserve"><value>Une capture à chaque clic, puis un guide à exporter.</value></data>
+  <data name="GuideOpen" xml:space="preserve"><value>Ouvrir le guide</value></data>
+  <data name="GuideBar" xml:space="preserve"><value>Guide en cours</value></data>
+  <data name="GuideBarHint" xml:space="preserve"><value>Chaque clic ajoute une étape</value></data>
+  <data name="GuideUndo" xml:space="preserve"><value>Retirer la dernière étape</value></data>
+  <data name="GuideDone" xml:space="preserve"><value>Terminer le guide</value></data>
+  <data name="GuideClick" xml:space="preserve"><value>Cliquez sur « {0} ».</value></data>
+  <data name="GuideRight" xml:space="preserve"><value>Cliquez avec le bouton droit sur « {0} ».</value></data>
+  <data name="GuideClickHere" xml:space="preserve"><value>Cliquez à l’endroit indiqué.</value></data>
+  <data name="GuideRightHere" xml:space="preserve"><value>Cliquez avec le bouton droit à l’endroit indiqué.</value></data>
+  <data name="GuideStepName" xml:space="preserve"><value>Étape {0}</value></data>
+  <data name="GuideTitle" xml:space="preserve"><value>Titre du guide</value></data>
+  <data name="GuideText" xml:space="preserve"><value>texte</value></data>
+  <data name="GuideEdit" xml:space="preserve"><value>Ouvrir dans l’éditeur</value></data>
+  <data name="GuideUp" xml:space="preserve"><value>Monter</value></data>
+  <data name="GuideDown" xml:space="preserve"><value>Descendre</value></data>
+  <data name="GuideRemove" xml:space="preserve"><value>Retirer du guide (la capture reste dans l’historique)</value></data>
+  <data name="GuideRemoved" xml:space="preserve"><value>Étape retirée : sa capture reste dans l’historique.</value></data>
+  <data name="GuideEmpty" xml:space="preserve"><value>Ce guide n’a plus d’étape.</value></data>
+  <data name="GuideAdd" xml:space="preserve"><value>Ajouter des étapes</value></data>
+  <data name="GuideHtml" xml:space="preserve"><value>Exporter en HTML…</value></data>
+  <data name="GuideMarkdown" xml:space="preserve"><value>Exporter en Markdown…</value></data>
+  <data name="GuideHtmlFilter" xml:space="preserve"><value>Page web</value></data>
+  <data name="GuideMarkdownFilter" xml:space="preserve"><value>Markdown</value></data>
+  <data name="GuideExporting" xml:space="preserve"><value>Export en cours…</value></data>
+  <data name="GuideExported" xml:space="preserve"><value>Guide exporté : {0}</value></data>
+  <data name="GuideExportFailed" xml:space="preserve"><value>Le guide n’a pas pu être exporté.</value></data>
+  <data name="Renew" xml:space="preserve"><value>Reprendre l’image</value></data>
+  <data name="RenewHint" xml:space="preserve"><value>Capture à nouveau et garde vos annotations.</value></data>
+  <data name="RenewConfirm" xml:space="preserve"><value>Remplacer l’image de cette capture ?
+
+Vos annotations restent en place. L’ancienne image ne pourra pas être retrouvée.</value></data>
+  <data name="RenewDone" xml:space="preserve"><value>Image remplacée, annotations gardées. Vérifiez la place des masques.</value></data>
+  <data name="RenewMoved" xml:space="preserve"><value>Image remplacée, d’une autre taille : vérifiez la place des annotations et des masques.</value></data>
+  <data name="Suggest" xml:space="preserve"><value>Chercher les données sensibles</value></data>
+  <data name="SuggestHint" xml:space="preserve"><value>Cache les adresses e-mail, téléphones, cartes, IBAN, adresses IP et mots de passe lus dans l’image. Sur ce poste, rien n’est envoyé.</value></data>
+  <data name="SuggestReading" xml:space="preserve"><value>Lecture de l’image…</value></data>
+  <data name="SuggestNone" xml:space="preserve"><value>Aucune donnée sensible reconnue. La lecture peut en manquer : vérifiez l’image.</value></data>
+  <data name="SuggestDone" xml:space="preserve"><value>Masqué : {0}. Vérifiez l’image : la lecture peut en manquer.</value></data>
+  <data name="SensitiveEmail" xml:space="preserve"><value>e-mail</value></data>
+  <data name="SensitivePhone" xml:space="preserve"><value>téléphone</value></data>
+  <data name="SensitiveCard" xml:space="preserve"><value>carte</value></data>
+  <data name="SensitiveIban" xml:space="preserve"><value>IBAN</value></data>
+  <data name="SensitiveSocial" xml:space="preserve"><value>sécurité sociale</value></data>
+  <data name="SensitiveAddress" xml:space="preserve"><value>adresse IP</value></data>
+  <data name="SensitiveSecret" xml:space="preserve"><value>mot de passe ou clé</value></data>
+  <data name="NewTemplate" xml:space="preserve"><value>Assembler des captures…</value></data>
+  <data name="NewTemplateTip" xml:space="preserve"><value>Côte à côte, en grille, avant et après.</value></data>
+  <data name="TemplateTitle" xml:space="preserve"><value>Assembler des captures</value></data>
+  <data name="TemplateRow" xml:space="preserve"><value>Côte à côte</value></data>
+  <data name="TemplateColumn" xml:space="preserve"><value>L’une sous l’autre</value></data>
+  <data name="TemplateGrid" xml:space="preserve"><value>Grille</value></data>
+  <data name="TemplateBeforeAfter" xml:space="preserve"><value>Avant et après</value></data>
+  <data name="TemplateSteps" xml:space="preserve"><value>Grille numérotée</value></data>
+  <data name="TemplateBefore" xml:space="preserve"><value>Avant</value></data>
+  <data name="TemplateAfter" xml:space="preserve"><value>Après</value></data>
+  <data name="TemplateCreate" xml:space="preserve"><value>Assembler</value></data>
+  <data name="TemplateHint" xml:space="preserve"><value>Choisissez au moins deux captures, dans l’ordre voulu.</value></data>
+  <data name="TemplateCount" xml:space="preserve"><value>{0} captures choisies.</value></data>
+  <data name="TemplateTooMany" xml:space="preserve"><value>Ce modèle prend {0} captures au plus : retirez-en.</value></data>
+  <data name="CommandFailed" xml:space="preserve"><value>Commande non exécutée</value></data>
+  <data name="CommandNoPreset" xml:space="preserve"><value>Aucun préréglage « {0} ».</value></data>
+  <data name="CommandValue" xml:space="preserve"><value>{0} attend une valeur.</value></data>
+  <data name="CommandChoice" xml:space="preserve"><value>{0} attend l’une de ces valeurs : {1}.</value></data>
+  <data name="CommandOutput" xml:space="preserve"><value>--output attend un chemin de fichier qui finit par l’une de ces extensions : {0}.</value></data>
+  <data name="CommandDelay" xml:space="preserve"><value>--delay attend un nombre de secondes, de 0 à {0}.</value></data>
+  <data name="CommandUnknown" xml:space="preserve"><value>Option inconnue : {0}</value></data>
+  <data name="CommandNothing" xml:space="preserve"><value>Indiquez --capture, ou --preset seul.</value></data>
+  <data name="CommandHelp" xml:space="preserve"><value>Utilisation :
+  Crow.exe --capture zone|window|screen|all|last [options]
+  Crow.exe --preset NOM
+
+Options :
+  --to editor|clipboard|file|pin   où va l’image (editor si rien n’est dit)
+  --output CHEMIN                  fichier .png, .jpg, .webp ou .pdf, remplacé s’il existe
+  --pointer yes|no                 avec ou sans le pointeur de la souris
+  --delay SECONDES                 attendre avant de capturer, 60 au plus
+
+screen : l’écran où est la souris ; all : tous les écrans ; last : la dernière zone.
+zone et window se choisissent à l’écran.</value></data>
 </root>

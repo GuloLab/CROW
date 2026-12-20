@@ -21,6 +21,9 @@ if ($LASTEXITCODE) { throw 'Le relais ne compile pas.' }
 Copy-Item "$out\relay\Crow.Relay.exe" $app
 $net = ((Get-Content "$app\Crow.runtimeconfig.json" -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks | Where-Object name -eq 'Microsoft.NETCore.App').version
 Copy-Item "$env:USERPROFILE\.nuget\packages\microsoft.netcore.app.runtime.win-x64\$net\THIRD-PARTY-NOTICES.TXT" "$app\DOTNET-THIRD-PARTY-NOTICES.txt"
+$skia = ([xml](Get-Content "$root\src\Crow\Crow.csproj" -Raw -Encoding utf8)).SelectSingleNode("//PackageReference[@Include='SkiaSharp']").Version
+Copy-Item "$env:USERPROFILE\.nuget\packages\skiasharp.nativeassets.win32\$skia\THIRD-PARTY-NOTICES.txt" "$app\SKIA-THIRD-PARTY-NOTICES.txt"
+Remove-Item "$app\libSkiaSharp.pdb" # 97 Mo, pour les seuls auteurs de Skia
 
 & $iscc /Q "/DVersion=$version" "$PSScriptRoot\crow.iss"
 if ($LASTEXITCODE) { throw 'Inno Setup a échoué.' }

@@ -26,21 +26,23 @@ sealed class TrayIcon : IDisposable
     readonly uint taskbarCreated = PInvoke.RegisterWindowMessage("TaskbarCreated");
     readonly ContextMenu menu;
     readonly Action capture;
+    readonly Action<Preset> start;
     readonly MenuItem record, pause, through;
     Action? told; // ce que fait un clic sur la dernière notification
-    readonly MenuItem recent = new() { Header = Strings.TrayRecent }, pins = new() { Header = Strings.TrayPins };
+    readonly MenuItem recent = new() { Header = Strings.TrayRecent }, presets = new() { Header = Strings.TrayPresets }, pins = new() { Header = Strings.TrayPins };
     readonly string library;
     readonly Action<string> open;
     HICON icon;
 
+    /// <param name="start">Lance un préréglage.</param>
     /// <param name="library">Dossier des projets.</param>
     /// <param name="open">Ouvre un projet.</param>
     /// <param name="capture">Clic sur l'icône.</param>
     /// <param name="film">Filme, ou arrête la vidéo.</param>
     /// <param name="hold">Met la vidéo en pause, ou la reprend.</param>
-    public TrayIcon(Action capture, Action film, Action hold, string library, Action<string> open, Action openMain, Action openSettings, Action quit)
+    public TrayIcon(Action<Preset> start, Action capture, Action film, Action hold, string library, Action<string> open, Action openMain, Action openSettings, Action quit)
     {
-        (this.capture, this.library, this.open) = (capture, library, open);
+        (this.start, this.capture, this.library, this.open) = (start, capture, library, open);
         menu = new ContextMenu { Placement = PlacementMode.MousePoint };
         // Après la fermeture du menu, pour qu'il ne figure pas dans l'image.
         menu.Items.Add(Item(Strings.TrayCapture, () => menu.Dispatcher.InvokeAsync(async () => { await Task.Delay(250); capture(); })));
@@ -48,6 +50,7 @@ sealed class TrayIcon : IDisposable
         menu.Items.Add(pause = Item(Strings.TrayPause, hold));
         pause.Visibility = Visibility.Collapsed;
         menu.Items.Add(Item(Strings.TrayDraw, App.Draw));
+        menu.Items.Add(presets);
         menu.Items.Add(recent);
         menu.Items.Add(pins);
         pins.Items.Add(through = Item(Strings.PinThrough, PinWindow.ToggleThrough));
@@ -92,6 +95,18 @@ sealed class TrayIcon : IDisposable
         if (recent.Items.Count == 0) { recent.Items.Add(Item(Strings.TrayNoRecent, null)); return; }
         recent.Items.Add(new Separator());
         recent.Items.Add(Item(Strings.TrayOpenFolder, () => Process.Start(new ProcessStartInfo(library) { UseShellExecute = true })?.Dispose()));
+    }
+
+    void FillPresets()
+    {
+        presets.Items.Clear();
+        presets.Visibility = App.Settings.Presets.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var p in App.Settings.Presets)
+        {
+            var item = Item(p.Name.Replace("_", "__"), () => menu.Dispatcher.InvokeAsync(async () => { await Task.Delay(250); start(p); }));
+            item.InputGestureText = p.Hotkey?.Display() ?? "";
+            presets.Items.Add(item);
+        }
     }
 
     /// <param name="clicked">Action d'un clic sur le message.</param>
@@ -160,6 +175,7 @@ sealed class TrayIcon : IDisposable
                 case PInvoke.WM_CONTEXTMENU:
                     PInvoke.SetForegroundWindow((HWND)window.Handle); // sans cela, le menu resterait ouvert après un clic ailleurs
                     FillRecent();
+                    FillPresets();
                     (pins.Visibility, through.IsChecked) = (PinWindow.All.Any() ? Visibility.Visible : Visibility.Collapsed, PinWindow.All.Any(p => p.Through));
                     menu.IsOpen = true;
                     break;

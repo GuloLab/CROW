@@ -28,7 +28,7 @@ static class PixelEffects
     internal static BitmapSource Image(Effect effect, Int32Rect box, CrowDocument document, BitmapSource source)
     {
         // Masques d'abord : sans quoi le flou étalerait autour d'un masque la couleur de ce qu'il cache.
-        var masks = document.Items.OfType<Redaction>()
+        var masks = document.Items.OfType<Redaction>().Where(m => !m.Hidden)
             .Select(m => (Box: Pixels(m, new(box.X, box.Y, box.Width, box.Height)), DocumentRenderer.Opaque(m.Style.Color)))
             .Where(m => m.Box is not null)
             .Select(m => (m.Box!.Value, 0xFF000000 | (uint)(m.Item2.R << 16 | m.Item2.G << 8 | m.Item2.B))).ToArray();

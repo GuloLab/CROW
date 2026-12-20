@@ -10,16 +10,21 @@ namespace Crow.Write;
 public static class DocumentRenderer
 {
     /// <summary>Image et annotations, réduites au cadre ; le coin du cadre est en (0, 0).</summary>
-    public static void Draw(DrawingContext dc, CrowDocument document, BitmapSource source)
+    public static void Draw(DrawingContext dc, CrowDocument document, BitmapSource source) => DrawOriented(dc, document, Oriented(source, document.Source));
+
+    static void DrawOriented(DrawingContext dc, CrowDocument document, BitmapSource source)
     {
         var crop = document.Crop;
-        source = Oriented(source, document.Source);
         dc.PushClip(Frozen(new RectangleGeometry(new(0, 0, crop.Width, crop.Height))));
         dc.PushTransform(Frozen(new TranslateTransform(-crop.X, -crop.Y)));
         dc.DrawImage(source, new(0, 0, document.Source.Width, document.Source.Height)); // en pixels, quels que soient les ppp du fichier
         var image = new Rect(0, 0, document.Source.Width, document.Source.Height);
+        bool lit = false;
         foreach (var item in document.Stacked())
-            if (item is Redaction r) dc.DrawRectangle(Brush(Opaque(r.Style.Color)), null, Rect.Intersect(PixelBox(r), image));
+            if (item.Hidden) continue;
+            else if (item is Effect { Kind: EffectKind.Spotlight } s) { if (!lit) DrawSpotlights(dc, document, s, image); lit = true; }
+            else if (item is Lens l) DrawLens(dc, document, l, source);
+            else if (item is Redaction r) dc.DrawRectangle(Brush(Opaque(r.Style.Color)), null, Rect.Intersect(PixelBox(r), image));
             else if (item is Effect e) PixelEffects.Draw(dc, e, document, source);
             else if (item is Patch p) dc.DrawImage(PatchMask.ImageOf(p), new(p.From, p.To));
             else Draw(dc, document, item);
@@ -28,7 +33,59 @@ public static class DocumentRenderer
     }
 
     /// <summary>Annotations de bas en haut : les effets et les zones recouvertes ne touchent que l'image, et rien ne passe au-dessus d'un masque.</summary>
-    public static IEnumerable<Annotation> Stacked(this CrowDocument document) => document.Items.OrderBy(a => a switch { Effect or Patch => 0, Redaction => 2, _ => 1 });
+    public static IEnumerable<Annotation> Stacked(this CrowDocument document) => document.Items.OrderBy(a => a switch { Effect { Kind: EffectKind.Spotlight } => 1, Effect or Patch => 0, Redaction => 3, _ => 2 });
+
+    /// <summary>Assombrit l'image partout sauf dans les projecteurs, réunis.</summary>
+    static void DrawSpotlights(DrawingContext dc, CrowDocument document, Effect first, Rect image)
+    {
+        Geometry dark = new RectangleGeometry(image);
+        foreach (var s in document.Items.OfType<Effect>().Where(e => e is { Kind: EffectKind.Spotlight, Hidden: false }))
+        {
+            var box = PixelBox(s);
+            double corner = Math.Min(12, Math.Min(box.Width, box.Height) / 4);
+            dark = Geometry.Combine(dark, new RectangleGeometry(box, corner, corner), GeometryCombineMode.Exclude, null, 0.1, ToleranceType.Absolute);
+        }
+        dc.DrawGeometry(Brush(Color.FromArgb((byte)Math.Round(Math.Clamp(first.Strength, 0, 100) * 2.55), 0, 0, 0)), null, Frozen(dark));
+    }
+
+    static readonly ConditionalWeakTable<Lens, Tuple<CrowDocument, BitmapSource, Int32Rect>> seen = new();
+
+    /// <summary>Ce que la loupe montre est d'abord fondu pixel par pixel, masques compris : l'agrandir ne laisse rien filtrer à leur bord.</summary>
+    static void DrawLens(DrawingContext dc, CrowDocument document, Lens l, BitmapSource source)
+    {
+        var box = new Rect(l.From, l.To);
+        if (box.Width < 1 || box.Height < 1) return;
+        var center = l.Center();
+        Vector half = new(box.Width / 2 / l.Zoom, box.Height / 2 / l.Zoom);
+        var edge = Pen(Brush(l.Style.Color), l.Style.Thickness);
+        var small = new EllipseGeometry(l.Focus, half.X, half.Y);
+        DrawShadow(dc, l);
+        if (l.IsAway)
+        {
+            var along = center - l.Focus;
+            dc.DrawLine(edge, l.Focus + along * Reach(along, half), center - along * Reach(along, half * l.Zoom));
+            dc.DrawGeometry(null, edge, Frozen(small));
+        }
+        var lens = Frozen(new EllipseGeometry(box));
+        dc.PushClip(lens);
+        dc.DrawRectangle(Brushes.White, null, box);
+        var bare = document with { Items = document.Items.RemoveAll(a => a is Lens), Crop = document.Whole, Finish = null };
+        var part = Rect.Intersect(new(l.Focus - half - new Vector(2, 2), l.Focus + half + new Vector(2, 2)), new(0, 0, document.Source.Width, document.Source.Height));
+        if (!part.IsEmpty && part.Width >= 1 && part.Height >= 1)
+        {
+            var r = new Int32Rect((int)part.X, (int)part.Y, (int)Math.Ceiling(part.Right) - (int)part.X, (int)Math.Ceiling(part.Bottom) - (int)part.Y);
+            if (!seen.TryGetValue(l, out var known) || known.Item3 != r || known.Item1.Source != bare.Source || !known.Item1.Items.SequenceEqual(bare.Items))
+                seen.AddOrUpdate(l, known = new(bare, Render(bare with { Crop = new(r.X, r.Y, r.Width, r.Height) }, source), r));
+            var group = new DrawingGroup { Children = { new ImageDrawing(known.Item2, new(center + (new Point(r.X, r.Y) - l.Focus) * l.Zoom, new Size(r.Width * l.Zoom, r.Height * l.Zoom))) } };
+            RenderOptions.SetBitmapScalingMode(group, BitmapScalingMode.HighQuality);
+            dc.DrawDrawing(Frozen(group));
+        }
+        dc.Pop();
+        dc.DrawGeometry(null, edge, lens);
+
+        // Part du trajet passée dans l'ellipse.
+        static double Reach(Vector v, Vector radius) => 1 / Math.Sqrt(v.X * v.X / (radius.X * radius.X) + v.Y * v.Y / (radius.Y * radius.Y));
+    }
 
     /// <summary>Pixels entiers touchés par ce cadre : un masque couvre aussi ceux qu'il n'atteint qu'en partie, sans bord lissé.</summary>
     internal static Rect PixelBox(Span s)
@@ -43,15 +100,58 @@ public static class DocumentRenderer
     internal static Color Opaque(Color c) => Color.FromRgb(c.R, c.G, c.B);
 
     /// <summary>Image finale, indépendante du document et utilisable sur tout fil.</summary>
-    public static BitmapSource Flatten(CrowDocument document, BitmapSource source)
+    public static BitmapSource Flatten(CrowDocument document, BitmapSource source) => Render(document, Oriented(source, document.Source));
+
+    /// <param name="source">Déjà dans le sens du document.</param>
+    static BitmapSource Render(CrowDocument document, BitmapSource source)
     {
         var visual = new DrawingVisual();
         RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.NearestNeighbor);
-        using (var dc = visual.RenderOpen()) Draw(dc, document, source);
+        using (var dc = visual.RenderOpen()) DrawOriented(dc, document, source);
         var image = new RenderTargetBitmap(document.Crop.Width, document.Crop.Height, 96, 96, PixelFormats.Pbgra32);
         image.Render(visual);
         image.Freeze();
         return image;
+    }
+
+    /// <summary>Image qui sort de CROW : aplatie, puis encadrée et mise à la taille voulue.</summary>
+    public static BitmapSource Final(CrowDocument document, BitmapSource source)
+    {
+        var flat = Flatten(document, source);
+        if (document.Finish is not { } f) return flat;
+        var (width, height) = SizeOf(document);
+        var visual = new DrawingVisual();
+        RenderOptions.SetBitmapScalingMode(visual, f.Scale == 1 ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
+        using (var dc = visual.RenderOpen())
+        {
+            dc.PushTransform(Frozen(new ScaleTransform(width / (document.Crop.Width + 2.0 * f.Margin), height / (document.Crop.Height + 2.0 * f.Margin))));
+            dc.PushTransform(Frozen(new TranslateTransform(f.Margin, f.Margin)));
+            DrawFinish(dc, document);
+            dc.DrawImage(flat, new(0, 0, document.Crop.Width, document.Crop.Height));
+        }
+        var image = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        image.Render(visual);
+        image.Freeze();
+        return image;
+    }
+
+    /// <summary>Taille de l'image qui sort de CROW.</summary>
+    public static (int Width, int Height) SizeOf(CrowDocument document)
+    {
+        var f = document.Finish ?? Finish.None;
+        return (Side(document.Crop.Width), Side(document.Crop.Height));
+        int Side(int length) => (int)Math.Clamp(Math.Round((length + 2 * f.Margin) * f.Scale), 1, 32768);
+    }
+
+    /// <summary>Cadre et ombre autour de l'image visible, dont le coin est en (0, 0).</summary>
+    internal static void DrawFinish(DrawingContext dc, CrowDocument document)
+    {
+        if (document.Finish is not { } f) return;
+        var box = new Rect(-f.Border, -f.Border, document.Crop.Width + 2 * f.Border, document.Crop.Height + 2 * f.Border);
+        if (f.Shadow)
+            for (int i = 0; i < 9; i++) // de plus en plus large et toujours aussi pâle, comme l'ombre d'une annotation
+                dc.DrawRoundedRectangle(Brush(Color.FromArgb(13, 0, 0, 0)), null, Rect.Inflate(Rect.Offset(box, 0, 4), 2 * i, 2 * i), 2 * i, 2 * i);
+        if (f.Border > 0) dc.DrawRectangle(Brush(f.Color), null, box);
     }
 
     /// <summary>Couleur montrée à cet endroit, annotations et masques compris : jamais celle qu'un masque cache. Null hors du cadre.</summary>
@@ -67,23 +167,21 @@ public static class DocumentRenderer
     /// <summary>Une annotation seule, sauf un masque, un effet ou une zone recouverte, qui ont besoin de l'image.</summary>
     internal static void Draw(DrawingContext dc, CrowDocument document, Annotation item)
     {
-        var turn = TurnOf(item);
-        if (item.Style.Shadow && item is not (Pointer or Picture or Stroke { Highlighter: true }))
-            foreach (double spread in (double[])[0, 2, 4, 6]) // de plus en plus large et toujours aussi pâle : un bord doux, sans calcul de flou
-            {
-                dc.PushOpacity(0.09); // pour l'ensemble : pas plus foncé où le trait recouvre le fond
-                dc.PushTransform(ShadowOffset); // dehors : l'ombre tombe du même côté quel que soit l'angle
-                dc.PushTransform(turn);
-                Silhouette(dc, item, spread);
-                dc.Pop();
-                dc.Pop();
-                dc.Pop();
-            }
-        dc.PushTransform(turn);
+        DrawShadow(dc, item);
+        dc.PushTransform(TurnOf(item));
         var color = Brush(item.Style.Color);
         var fill = item.Style.Fill is { } f ? Brush(f) : null;
         switch (item)
         {
+            case Stamp s:
+                dc.DrawGeometry(color, null, Upright(s));
+                if (Sign(s.Kind).Glyph is { } glyph)
+                {
+                    dc.PushTransform(InBox(s));
+                    dc.DrawGeometry(null, Pen(Brush(Readable(s.Style.Color)), 2, PenLineJoin.Round), glyph);
+                    dc.Pop();
+                }
+                break;
             case Arrow a:
                 DrawArrow(dc, a, color, 0);
                 break;
@@ -127,23 +225,57 @@ public static class DocumentRenderer
         dc.Pop();
     }
 
+    static void DrawShadow(DrawingContext dc, Annotation item)
+    {
+        var turn = TurnOf(item);
+        if (item.Style.Shadow && item is not (Pointer or Picture or Stroke { Highlighter: true }))
+            foreach (double spread in (double[])[0, 2, 4, 6]) // de plus en plus large et toujours aussi pâle : un bord doux, sans calcul de flou
+            {
+                dc.PushOpacity(0.09); // pour l'ensemble : pas plus foncé où le trait recouvre le fond
+                dc.PushTransform(ShadowOffset); // dehors : l'ombre tombe du même côté quel que soit l'angle
+                dc.PushTransform(turn);
+                Silhouette(dc, item, spread);
+                dc.Pop();
+                dc.Pop();
+                dc.Pop();
+            }
+    }
+
     static Transform TurnOf(Annotation item) => item.Angle == 0 ? Transform.Identity : Frozen(new RotateTransform(item.Angle, item.Center().X, item.Center().Y));
 
-    static readonly ConditionalWeakTable<BitmapSource, Tuple<int, bool, BitmapSource>> oriented = new(); // la dernière orientation montrée
+    static readonly ConditionalWeakTable<BitmapSource, Tuple<ImageRef, BitmapSource>> oriented = new(); // la dernière orientation montrée
 
     /// <summary>Image d'origine dans le sens du document.</summary>
     internal static BitmapSource Oriented(BitmapSource source, ImageRef of)
     {
-        if (of is { Turns: 0, Mirrored: false }) return source;
-        if (oriented.TryGetValue(source, out var known) && (known.Item1, known.Item2) == (of.Turns, of.Mirrored)) return known.Item3;
-        var image = Turned(source, of.Turns, of.Mirrored);
-        oriented.AddOrUpdate(source, new(of.Turns, of.Mirrored, image));
+        if (of is { Turns: 0, Mirrored: false, Cuts: null }) return source;
+        if (oriented.TryGetValue(source, out var known) && (known.Item1.Turns, known.Item1.Mirrored) == (of.Turns, of.Mirrored) && (known.Item1.Cuts ?? []).SequenceEqual(of.Cuts ?? [])) return known.Item2;
+        var image = Shortened(of is { Turns: 0, Mirrored: false } ? source : Turned(source, of.Turns, of.Mirrored), of.Cuts ?? []);
+        oriented.AddOrUpdate(source, new(of, image));
         return image;
     }
 
     /// <summary>Retourne, puis tourne vers la droite, sans perte.</summary>
     internal static BitmapSource Turned(BitmapSource source, int turns, bool mirrored) => Frozen(new CachedBitmap(
         new TransformedBitmap(source, new TransformGroup { Children = { new ScaleTransform(mirrored ? -1 : 1, 1), new RotateTransform(90 * turns) } }), BitmapCreateOptions.None, BitmapCacheOption.OnLoad));
+
+    /// <summary>Sans les bandes retirées.</summary>
+    static BitmapSource Shortened(BitmapSource image, IReadOnlyList<Cut> cuts)
+    {
+        if (cuts.Count == 0) return image;
+        if (image.Format.BitsPerPixel < 32) image = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
+        int size = image.Format.BitsPerPixel / 8, width = image.PixelWidth, height = image.PixelHeight;
+        int[] xs = [.. Enumerable.Range(0, width)], ys = [.. Enumerable.Range(0, height)];
+        foreach (var c in cuts) if (c.Rows) ys = [.. ys[..c.At], .. ys[(c.At + c.Size)..]]; else xs = [.. xs[..c.At], .. xs[(c.At + c.Size)..]];
+        var row = new byte[width * size];
+        var pixels = new byte[xs.Length * size * ys.Length];
+        for (int y = 0; y < ys.Length; y++)
+        {
+            image.CopyPixels(new(0, ys[y], width, 1), row, row.Length, 0);
+            for (int x = 0; x < xs.Length; x++) row.AsSpan(xs[x] * size, size).CopyTo(pixels.AsSpan((y * xs.Length + x) * size));
+        }
+        return Frozen(BitmapSource.Create(xs.Length, ys.Length, 96, 96, image.Format, image.Palette, pixels, xs.Length * size));
+    }
 
     static readonly TranslateTransform ShadowOffset = Frozen(new TranslateTransform(3, 3));
 
@@ -155,7 +287,7 @@ public static class DocumentRenderer
         switch (item)
         {
             case Arrow a: DrawArrow(dc, a, black, spread); break;
-            case Step s: dc.DrawGeometry(black, Pen(black, spread), Outline(s)); break;
+            case Step or Stamp or Lens: dc.DrawGeometry(black, Pen(black, spread), Upright(item)); break;
             case TextNote t:
                 if (solid || t.Balloon is not null) dc.DrawGeometry(solid ? black : null, Pen(black, (t.Balloon is null ? 0 : BorderOf(t)) + spread), Upright(t));
                 if (!solid) dc.DrawGeometry(black, Pen(black, spread / 2), Layout(t).Ink); // lettres fines : un bord plus serré
@@ -267,6 +399,20 @@ public static class DocumentRenderer
         double left = points.Min(p => p.X), top = points.Min(p => p.Y), width = points.Max(p => p.X) - left, height = points.Max(p => p.Y) - top;
         return [.. points.Select(p => new Point((p.X - left) / width, (p.Y - top) / height))];
     }
+    // Dans un carré de 16. Un corps, et un signe tracé par-dessus.
+    static readonly Geometry disc = Geometry.Parse("M8 0 A8 8 0 1 1 8 16 A8 8 0 1 1 8 0 Z");
+    static readonly (Geometry Body, Geometry? Glyph)[] signs = // ordre de StampKind
+    [
+        (disc, Geometry.Parse("M4.3 8.4 L7 11 L11.8 5.4")), (disc, Geometry.Parse("M5.2 5.2 L10.8 10.8 M10.8 5.2 L5.2 10.8")),
+        (Geometry.Parse("M7 1.1 C7.5 0.3 8.5 0.3 9 1.1 L15.7 13.2 C16.2 14.1 15.7 15 14.7 15 H1.3 C0.3 15 -0.2 14.1 0.3 13.2 Z"), Geometry.Parse("M8 5.4 V9.4 M8 12.2 V12.21")),
+        (disc, Geometry.Parse("M5.7 6.1 A2.35 2.35 0 1 1 9.1 8.2 C8.3 8.6 8 9 8 9.7 M8 12.3 V12.31")), (disc, Geometry.Parse("M8 7.4 V11.9 M8 4.2 V4.21")),
+        (Polygon([.. star.Select(p => new Point(p.X * 16, p.Y * 16))]), null),
+        (Geometry.Parse("M8 15 C2 10.6 0.4 7.6 0.4 5 C0.4 2.6 2.2 1 4.3 1 C5.9 1 7.3 1.9 8 3.3 C8.7 1.9 10.1 1 11.7 1 C13.8 1 15.6 2.6 15.6 5 C15.6 7.6 14 10.6 8 15 Z"), null),
+        (Geometry.Parse("M9.8 0 L2.5 9.2 H7.2 L6 16 L13.5 6.2 H8.8 Z"), null),
+    ];
+    internal static (Geometry Body, Geometry? Glyph) Sign(StampKind kind) => signs[(int)kind];
+    static Transform InBox(Stamp s) => new Rect(s.From, s.To) is var b ? Frozen(new MatrixTransform(b.Width / 16, 0, 0, b.Height / 16, b.X, b.Y)) : Transform.Identity;
+
     static Geometry InBox(Point[] points, Shape s)
     {
         var box = new Rect(s.From, s.To);
@@ -295,6 +441,8 @@ public static class DocumentRenderer
         Shape { Kind: ShapeKind.Diamond } s => InBox(diamond, s),
         Shape { Kind: ShapeKind.Hexagon } s => InBox(hexagon, s),
         Shape { Kind: ShapeKind.Star } s => InBox(star, s),
+        Stamp s => Frozen(new GeometryGroup { Children = { Sign(s.Kind).Body }, Transform = InBox(s), FillRule = FillRule.Nonzero }),
+        Lens l => Frozen(new EllipseGeometry(new(l.From, l.To))),
         Step s => Frozen(new EllipseGeometry(s.At, s.Size / 2, s.Size / 2)),
         TextNote t => Layout(t).Outline,
         Stroke s => Outline(s),

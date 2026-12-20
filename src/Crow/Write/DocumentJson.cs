@@ -44,8 +44,17 @@ public static class DocumentJson
     static CrowDocument Checked(CrowDocument? d)
     {
         if (d is null || d.Source.Width <= 0 || d.Source.Height <= 0 || d.Source.Turns is < 0 or > 3 || d.Crop.IsEmpty || d.Crop.Intersect(new(0, 0, d.Source.Width, d.Source.Height)) != d.Crop) throw new JsonException("Image ou cadre invalide.");
+        long w = d.Source.Width, h = d.Source.Height;
+        foreach (var c in (d.Source.Cuts ?? []).Reverse()) // de la dernière à la première : la taille grandit
+        {
+            if (c is null || c.Size is <= 0 or > 100_000 || c.At < 0 || c.At > (c.Rows ? h : w) || (w += c.Rows ? 0 : c.Size) > 1_000_000 || (h += c.Rows ? c.Size : 0) > 1_000_000) throw new JsonException("Bande invalide.");
+        }
+        if (d.Finish is { } f && (f.Border is < 0 or > Finish.MaxBorder || f.Scale is < Finish.MinScale or > Finish.MaxScale || DocumentRenderer.SizeOf(d) is var size && (long)size.Width * size.Height > Library.CrowFile.MaxPixels)) throw new JsonException("Cadre invalide.");
+        if (d.Tags is { } tags && (tags.Count is 0 or > CrowDocument.MaxTags || tags.Exists(t => string.IsNullOrWhiteSpace(t) || t.Length > CrowDocument.MaxTag))) throw new JsonException("Étiquette invalide.");
+        if (d.Guide is { } step && (step.Title is null || step.Text is null || step.Title.Length > GuideStep.MaxTitle || step.Text.Length > GuideStep.MaxText || step.Number is < 1 or > GuideStep.MaxSteps)) throw new JsonException("Étape de guide invalide.");
         foreach (var item in d.Items)
-            if (item is null || item.Style.Thickness < 0 || Math.Abs(item.Angle) > 360 || (item.Angle != 0 && (!item.CanTurn() || item is Stroke)) || item is TextNote { Size: <= 0 or > 10_000 } or Step { Size: <= 0 } or Effect { Strength: <= 0 } or Stroke { Points.IsEmpty: true }
+            if (item is null || item.Style.Thickness < 0 || Math.Abs(item.Angle) > 360 || (item.Angle != 0 && (!item.CanTurn() || item is Stroke)) || (item is Span { Start: not null } or Span { End: not null } && !item.IsLine()) || item is TextNote { Size: <= 0 or > 10_000 } or Step { Size: <= 0 } or Effect { Strength: <= 0 } or Lens { Zoom: < 1 or > 20 } or Stroke { Points.IsEmpty: true }
+                || item is Lens l && new[] { l.From.X, l.From.Y, l.To.X, l.To.Y, l.Focus.X, l.Focus.Y }.Any(v => Math.Abs(v) > 1e6)
                 || item is TextNote { Balloon: { } b } t && new[] { t.At.X, t.At.Y, b.Tail.X, b.Tail.Y }.Any(v => Math.Abs(v) > 1e6)) throw new JsonException("Annotation invalide.");
         if (d.Items.OfType<Pointer>().Count() > 1000) throw new JsonException("Trop de pointeurs."); // chacun peut occuper 1 Mo une fois décodé
         foreach (var pointer in d.Items.OfType<Pointer>()) DocumentRenderer.ImageOf(pointer);

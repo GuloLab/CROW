@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using Crow.Capture;
+using Crow.Overlay;
 using Crow.Shell;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
@@ -132,6 +133,7 @@ sealed class Recorder
         using var d = device;
         using var w = winrt;
         List<Source> sources = [];
+        Dictionary<nint, Source?> drawings = []; // dessins en direct posés sur la fenêtre filmée ; sur un écran, ils sont déjà dans l'image
         VideoFile? file = null;
         // D'abord : un micro met parfois une demi-seconde à s'ouvrir.
         Volatile.Write(ref sounds, [.. inputs.Select(i => new SoundSource(i, clock.At))]);
@@ -166,12 +168,13 @@ sealed class Recorder
                     if (n > 0 && (stop.IsSet || IsGone(n))) break;
                     if (target.Window != 0 && n % fps == 0) sources[0].Look = LookOf(target.Window);
                     WriteSound(file, (long)((Elapsed - SoundDelay).TotalSeconds * SoundTrack.Rate));
+                    if (target.Window != 0) Follow(drawings, device, winrt);
                     if (file.Next() is not { } frame) { dropped++; continue; }
                     lock (gate)
                     {
                         if (target.Window != 0) content = sources[0].Place;
                         compositor.Draw(frame, sources.Where(s => s.HasImage).Select(s => (s.Image!, PlaceIn(content, s.Place, width, height), s.Look.White)),
-                            painter is null ? null : Mark(painter, sources, TimeSpan.FromSeconds((double)n / fps), content, width, height, resumed),
+                            Drawn(drawings, content, width, height).Concat(painter is null ? [] : Mark(painter, sources, TimeSpan.FromSeconds((double)n / fps), content, width, height, resumed)),
                             layer?.Now() is var (face, shape) ? (face, PlaceIn(content, look.PlaceIn(content), width, height), shape) : null);
                     }
                     resumed = false;
@@ -183,7 +186,7 @@ sealed class Recorder
                 WriteSound(file, end);
             }
             catch (Exception e) when (frames > 0) { Log.Error("Vidéo interrompue, gardée jusque-là", e); Cut(e); } // carte graphique réinitialisée, disque plein
-            foreach (var s in sources) s.Dispose();
+            foreach (var s in sources.Concat(drawings.Values)) s?.Dispose();
             bool finished = false;
             try { file.Finish(); finished = true; }
             catch (Exception e) when (frames > 0) { Log.Error("Fin de la vidéo", e); Cut(e); } // un MP4 fragmenté reste lisible (P-05)
@@ -192,10 +195,27 @@ sealed class Recorder
         finally
         {
             foreach (var s in sounds) s.Dispose();
-            foreach (var s in sources) s.Dispose();
+            foreach (var s in sources.Concat(drawings.Values)) s?.Dispose();
             file?.Dispose();
             device.ImmediateContext.Flush();
         }
+    }
+
+    /// <summary>Ajoute les dessins ouverts depuis l'image précédente, retire ceux qui sont fermés.</summary>
+    void Follow(Dictionary<nint, Source?> drawings, ID3D11Device device, IDirect3DDevice winrt)
+    {
+        var shown = DrawWindow.Shown;
+        foreach (nint gone in drawings.Keys.Where(h => !shown.Any(s => s.Handle == h)).ToList()) { drawings[gone]?.Dispose(); drawings.Remove(gone); }
+        foreach (var (handle, place) in shown.Where(s => !drawings.ContainsKey(s.Handle)))
+            try { drawings[handle] = new(this, device, winrt, ScreenCapturer.ItemFor(handle, window: true), place, default, drawing: true); } // 8 bits même en HDR : rien n'y dépasse le blanc SDR (P-03)
+            catch (Exception e) { Log.Error("Dessin absent de la vidéo", e); drawings[handle] = null; } // fermé entre-temps
+    }
+
+    IEnumerable<(ID3D11ShaderResourceView, Viewport, float)> Drawn(Dictionary<nint, Source?> drawings, PixelRect content, int width, int height)
+    {
+        if (drawings.Count == 0) return [];
+        var b = WindowSnapshot.Bounds((HWND)target.Window);
+        return drawings.Values.OfType<Source>().Where(s => s.HasImage).Select(s => (s.Image!, PlaceIn(content, s.Place with { X = s.Place.X - b.X, Y = s.Place.Y - b.Y }, width, height), 1f));
     }
 
     /// <summary>Marques de cette image. Une fenêtre filmée ne montre que ce qui lui est destiné : ni clic sur ce qui la recouvre, ni raccourci tapé ailleurs.</summary>
@@ -278,7 +298,7 @@ sealed class Recorder
         return new(left + (place.X - content.X) * scale, top + (place.Y - content.Y) * scale, place.Width * scale, place.Height * scale);
     }
 
-    /// <summary>Un écran, ou la fenêtre : sa dernière image.</summary>
+    /// <summary>Un écran, la fenêtre, ou un dessin en direct : sa dernière image.</summary>
     sealed class Source : IDisposable
     {
         readonly Recorder owner;
@@ -297,13 +317,13 @@ sealed class Recorder
         public long Taken { get; private set; }
         public Look Look { get; set; }
 
-        public Source(Recorder owner, ID3D11Device device, IDirect3DDevice winrt, GraphicsCaptureItem item, PixelRect place, Look look)
+        public Source(Recorder owner, ID3D11Device device, IDirect3DDevice winrt, GraphicsCaptureItem item, PixelRect place, Look look, bool drawing = false)
         {
-            (this.owner, this.device, size, Place, Look, window) = (owner, device, item.Size, place, look, owner.target.Window != 0);
+            (this.owner, this.device, size, Place, Look, window) = (owner, device, item.Size, place, look, owner.target.Window != 0 && !drawing);
             var format = look.Hdr ? DirectXPixelFormat.R16G16B16A16Float : DirectXPixelFormat.B8G8R8A8UIntNormalized;
             pool = Direct3D11CaptureFramePool.CreateFreeThreaded(winrt, format, 2, size);
             session = pool.CreateCaptureSession(item);
-            session.IsCursorCaptureEnabled = owner.pointer;
+            session.IsCursorCaptureEnabled = owner.pointer && !drawing; // la fenêtre filmée montre déjà le pointeur
             session.IsBorderRequired = window; // cadre dessiné par Windows : il suit la fenêtre et n'est pas dans l'image
             session.MinUpdateInterval = TimeSpan.FromMilliseconds(600.0 / owner.fps); // au plus juste, une image sur six serait répétée (P-05)
             pool.FrameArrived += (_, _) =>

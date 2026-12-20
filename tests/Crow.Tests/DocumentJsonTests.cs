@@ -25,6 +25,10 @@ public class DocumentJsonTests
         new TextNote(new(5, 6), "à droite", "Segoe UI", 24, Align: TextAlign.Right) { Style = Style },
         new TextNote(new(5, 6), "bulle", "Segoe UI", 24, Balloon: new(new(-7, 8), Oval: true)) { Style = Style },
         new Stroke(true, [new(0, 0), new(0.1, 1e-9), new(1 / 3.0, 12345.678)]) { Style = Style },
+        new Arrow(new(1, 2), new(3, 4)) { Style = Style, Start = Guid.NewGuid(), End = Guid.NewGuid(), Hidden = true },
+        new Stamp(StampKind.Bolt, new(1, 2), new(3, 4)) { Style = Style, Locked = true },
+        new Lens(new(1, 2), new(3, 4), new(-5, 6), 2.5) { Style = Style },
+        new Effect(EffectKind.Spotlight, new(1, 2), new(3, 4), 60) { Style = Style },
         new Redaction(new(9, 10), new(11, 12)) { Style = Style },
         new Effect(EffectKind.Blur, new(1, 2), new(3, 4), 8) { Style = Style },
         new Effect(EffectKind.Pixelate, new(1, 2), new(3, 4), 12) { Style = Style },
@@ -79,7 +83,7 @@ public class DocumentJsonTests
 
     /// <summary>Sans ce qui est nouveau, un projet reste lisible par un CROW plus ancien.</summary>
     [Fact]
-    public void Version_is_the_oldest_that_can_read_it() => Assert.Equal([1, 2, 3, 5, 6, 6, 6, 4, 4, 4, 4, 4, 4, 4], new Annotation[][] { [All[1]], [All[1], All[^1]], [All[0], All[^1]], [All[1], All[^2]], [All[^3]], [All[^4] with { Group = null }], [All[^4] with { Angle = 0 }] }.Concat(All[5..12].Select(a => new[] { All[1], a })).Select(items => DocumentJson.Read(DocumentJson.Write(Full with { Source = Plain, Items = [.. items] })).FormatVersion));
+    public void Version_is_the_oldest_that_can_read_it() => Assert.Equal([1, 2, 3, 5, 6, 6, 6, 4, 4, 4, 4, 4, 4, 4, 7, 7, 7, 7], new Annotation[][] { [All[1]], [All[1], All[^1]], [All[0], All[^1]], [All[1], All[^2]], [All[^3]], [All[^4] with { Group = null }], [All[^4] with { Angle = 0 }] }.Concat(All[5..12].Concat(All[13..17]).Select(a => new[] { All[1], a })).Select(items => DocumentJson.Read(DocumentJson.Write(Full with { Source = Plain, Items = [.. items] })).FormatVersion));
 
     [Fact]
     public void A_turned_image_needs_the_new_version() => Assert.Equal((6, 6), ((Full with { Items = [], Source = Plain with { Turns = 1 } }).FormatVersion, (Full with { Items = [], Source = Plain with { Mirrored = true } }).FormatVersion));
@@ -131,5 +135,5 @@ public class DocumentJsonTests
     public void Duplicate_ids_are_refused() => Assert.Throws<InvalidDataException>(() => Read(Text(Full with { Items = [All[0], All[0]] })));
 
     [Fact]
-    public void Newer_version_is_told_apart_from_damage() => Assert.Throws<NotSupportedException>(() => Read("""{"formatVersion":7,"items":"autre chose"}"""));
+    public void Newer_version_is_told_apart_from_damage() => Assert.Throws<NotSupportedException>(() => Read("""{"formatVersion":99,"items":"autre chose"}"""));
 }

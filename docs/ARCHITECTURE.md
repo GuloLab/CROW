@@ -65,7 +65,7 @@ Les dépendances vont dans le sens des flèches, sans cycle. Les appels sont dir
 | [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) | Direct3D 11, DXGI ; Media Foundation depuis M2 | M0 | MIT | Joindre l'avis |
 | xUnit | Tests | M0 | Apache 2.0 | Non distribué |
 | [NAudio](https://github.com/naudio/NAudio) | Paquet `NAudio.Wasapi` : WASAPI, périphériques (P-06) | M2 | MIT | Joindre l'avis |
-| [SkiaSharp](https://github.com/mono/SkiaSharp) | Export WebP et PDF uniquement | M4 | MIT ; avis de Skia à joindre | Joindre les avis |
+| [SkiaSharp](https://github.com/mono/SkiaSharp) | Export WebP et PDF uniquement : Windows lit le WebP sans l'écrire, et n'écrit un PDF que par une imprimante | M4 | MIT ; avis de Skia à joindre | Joindre les avis |
 | [Inno Setup](https://jrsoftware.org/files/is/license.txt) | Installeur | M1 | Licence Inno Setup, usage commercial permis | Conserver les mentions |
 
 Les encodeurs H.264 et AAC sont ceux de Windows ou du pilote graphique, appelés par Media Foundation : CROW ne redistribue aucun codec. FFmpeg n'est pas utilisé. L'OCR est celui de Windows.
@@ -187,14 +187,30 @@ Mesures P-04 ([SPIKES](SPIKES.md)) : `GetWindowDisplayAffinity` rend la bonne va
 
 ### 4.5 Défilement (CAP-12)
 
-- **Automatique** : `ScrollPattern` de UI Automation si disponible, sinon molette simulée par `SendInput`.
-- **Manuel** : l'utilisateur fait défiler, CROW assemble. Même algorithme.
-- Assemblage : recherche du décalage vertical par comparaison de lignes entre deux images ; les bandes identiques en haut et en bas sont traitées comme fixes. Sans recouvrement sûr, arrêt et conservation du résultat partiel.
-- Fonction pure `(image, image) → décalage?`, testée sur des images enregistrées.
+- **Automatique** (`Capture/ScrollCapture`) : molette simulée au tiers supérieur de la zone, là où un survol ne marque que ce qui est déjà pris. Le nombre de crans est réglé sur le premier déplacement mesuré, pour garder les deux tiers de l'image en commun.
+- **Manuel** : dès que la souris s'éloigne, ou si rien ne bouge (programme administrateur), l'utilisateur fait défiler et CROW assemble. Même algorithme.
+- Chaque image attend deux vues identiques de suite, un tiers de seconde au plus : la page finit son animation.
+- Assemblage (`Capture/Stitcher`) : chaque ligne est découpée en 16 cellules résumées par une empreinte. Seules les cellules qui ont changé votent pour un déplacement ; ce qui est fixe ne compte donc pas. Les lignes du bas restées en place forment le pied, gardé une fois.
+- Sans recouvrement sûr : retour en arrière, puis cran par cran ; sinon arrêt et résultat partiel. Deux vues identiques trois fois de suite : bas de la page.
+- L'assemblage ne dépend pas de Windows ; il est testé sur des pages fabriquées. Hauteur limitée à 30 000 pixels.
 
-### 4.6 Élément d'interface (CAP-11)
+### 4.6 Élément d'interface et fenêtre entière (CAP-11, CAP-17)
 
-`ElementFromPoint` renverrait l'overlay de CROW. La recherche part donc de la fenêtre mémorisée au moment du gel (`AutomationElement.FromHandle`), puis descend vers l'enfant contenant le point, hors du fil d'interface et avec un délai maximal de 200 ms. Au-delà, la fenêtre entière est proposée.
+`ElementFromPoint` renverrait l'overlay de CROW. `Capture/ElementFinder` part donc de la fenêtre mémorisée au moment du gel (`AutomationElement.FromHandle`), puis descend vers le plus petit enfant contenant le point, hors du fil d'interface et pendant 200 ms au plus. D'ici là, la fenêtre entière est proposée.
+
+En mode Fenêtre, l'image vient de WGC sur la fenêtre seule (`ScreenCapturer.Shoot`) : entière même recouverte, coins transparents. Elle est prise à la validation, et non au gel. En cas de refus, la partie visible de l'image figée est gardée.
+
+### 4.7 Demande de capture
+
+`CaptureRequest` réunit ce qu'il faut capturer, ce qu'il faut en faire (photo, vidéo, épingle, défilement, texte, mesure), la contrainte de taille, le pointeur et la destination. Les boutons, les raccourcis et les préréglages produisent tous cette demande ; le sélecteur rend un `Shot`, que `App.Use` distribue.
+
+**Ligne de commande (TRG-07)** : `Shell/CommandLine` traduit les arguments en la même demande. L'instance lancée les contrôle et les transmet à celle qui tourne par le canal nommé de `OpenRequests`, réservé au même utilisateur ; celle-ci les contrôle de nouveau. Code de sortie : 0 si l'ordre est transmis, 2 s'il est mal écrit.
+
+### 4.8 Guide d'étapes (CAP-20)
+
+`Capture/StepRecorder` relève les boutons de la souris toutes les 8 ms, comme pour les clics d'une vidéo : ni hook, ni lecture du clavier. À l'appui, il demande à UI Automation le nom de l'élément, capture la fenêtre cliquée (avec la fenêtre active de la même application, d'où vient un menu) ou l'écran pour le bureau et la barre des tâches, puis rend la main. Un double-clic compte pour une étape, un clic dans CROW pour aucune.
+
+Chaque étape est une capture ordinaire qui porte `GuideStep` : identifiant du guide, titre, numéro, texte. Un guide n'a donc pas de fichier à lui ; `Library/Guides` le retrouve dans la bibliothèque, et une étape retirée reste une capture. L'export HTML tient en une page, images comprises, textes échappés, sans script.
 
 ## 5. Trigger : la touche `Impr. écran`
 
@@ -246,7 +262,7 @@ flowchart TD
 | Barre de contrôle | Premier plan, ne prend pas le focus | Non |
 | Cadre de la zone filmée | Transparent et traversant, dessiné à l'extérieur de la zone | Non |
 | Épingle | Premier plan ; `WS_EX_TRANSPARENT` en mode traversant | Oui, comme une fenêtre ordinaire |
-| Dessin en direct | Transparente, plein écran ; devient traversante hors dessin | Oui, en image comme dans la vidéo d'un écran ou d'une zone ; absente d'une fenêtre filmée seule, où CROW devra la composer (OVL-04). Sa barre n'y figure jamais |
+| Dessin en direct | Transparente, plein écran ; devient traversante hors dessin | Oui, en image comme en vidéo. Sur une fenêtre filmée seule, `Record` la capture à part et la pose par-dessus, à sa place. Sa barre n'y figure jamais |
 
 **Règle unique en vidéo** : aucune fenêtre de commande de CROW n'est filmée, et les incrustations (webcam, clics, touches, dessin) sont composées par `Record`. Le résultat est ainsi identique pour une zone, un écran ou une fenêtre.
 
@@ -302,6 +318,9 @@ classDiagram
         ImageRef Source
         PixelRect Crop
         ImmutableList~Annotation~ Items
+        Finish Finish
+        Tags
+        GuideStep Guide
     }
     class Annotation {
         <<abstract>>
@@ -317,10 +336,8 @@ classDiagram
     class Effect
     class Patch
     class Picture
-    class Connector {
-        Guid? From
-        Guid? To
-    }
+    class Stamp
+    class Lens
     CrowDocument *-- Annotation
     Annotation <|-- Arrow
     Annotation <|-- Shape
@@ -331,12 +348,15 @@ classDiagram
     Annotation <|-- Effect
     Annotation <|-- Patch
     Annotation <|-- Picture
-    Annotation <|-- Connector
+    Annotation <|-- Stamp
+    Annotation <|-- Lens
 ```
 
 - Enregistrements (`record`) **immuables**. Coordonnées en pixels de l'image source, en `double`.
 - L'ordre de la liste est l'ordre d'affichage. Le numéro d'une étape est calculé depuis cet ordre, jamais stocké.
-- Les types de M4 (`Connector`, tampon) sont ajoutés en M4, pas avant.
+- **Lien** : pas de type à part. Une flèche ou une ligne garde l'identifiant de la forme reliée à chaque bout (`Span.Start`, `Span.End`). `History.Add` recalcule les bouts à chaque modification (`Connectors.Relinked`) : il vise le centre de la forme et s'arrête à son contour. Forme supprimée : bout libre, sur place.
+- **Bande retirée** : `ImageRef.Cuts` note les lignes ou colonnes enlevées ; l'image d'origine reste entière dans le fichier, jusqu'à la purge.
+- **Cadre, ombre, taille** : `Finish`, appliqué seulement en sortie par `DocumentRenderer.Final`.
 - **Image pivotée** : `ImageRef` garde le sens (quarts de tour, retournement) ; le fichier d'origine ne change pas et les coordonnées du document sont celles de l'image tournée.
 - **Image ajoutée** : `Picture` ne garde que l'empreinte ; ses pixels, réencodés sans métadonnées, sont une entrée `images/` du projet.
 
@@ -344,7 +364,7 @@ classDiagram
 
 L'historique est une liste de `CrowDocument`. Les versions partagent leurs éléments inchangés : une étape coûte quelques références. Un glisser ne produit qu'une étape, au relâchement. Pas de classe de commande par action.
 
-Les opérations qui créent une nouvelle image (WRT-20) ajoutent un fichier d'image temporaire plutôt que de garder chaque version en mémoire.
+Retirer une bande ou changer la taille (WRT-19, WRT-20) ne crée pas d'image : le document note l'opération, le rendu l'applique. Deux actions remplacent vraiment l'image d'origine et vident l'historique, après confirmation : la purge et la reprise de l'image (CAP-21), qui garde les annotations, le cadre et les bandes si la taille est la même, et ramène au bord ce qui tomberait dehors.
 
 ### 8.3 Rendu unique
 
@@ -352,9 +372,9 @@ Les opérations qui créent une nouvelle image (WRT-20) ajoutent un fichier d'im
 
 À l'écran, la carte graphique lisse les bords des formes un peu autrement que le processeur à l'export : environ 1,5 % des pixels du test, 47 niveaux d'écart au plus, aucun sur l'image elle-même (T-110). Un type d'annotation sans rendu lève une exception au lieu d'être omis : un masque oublié livrerait le secret.
 
-Ordre : image source, effets (flou, pixellisation) et zones remplies, annotations, **masques opaques en dernier**. Un masque ne peut donc pas être recouvert par un contenu situé en dessous de lui, et son rectangle est aligné sur des pixels entiers, sans lissage des bords.
+Ordre : image source, effets (flou, pixellisation) et zones remplies, projecteurs, annotations, **masques opaques en dernier**. Un masque ne peut donc pas être recouvert par un contenu situé en dessous de lui, et son rectangle est aligné sur des pixels entiers, sans lissage des bords.
 
-Les effets sont calculés une fois par zone puis mis en cache. Les masques sont posés avant ce calcul : un flou voisin ne laisse donc rien ressortir de ce qu'ils cachent (T-114).
+Les effets sont calculés une fois par zone puis mis en cache. Les masques sont posés avant ce calcul : un flou voisin ne laisse donc rien ressortir de ce qu'ils cachent (T-114). Une loupe agrandit de même l'image déjà masquée, pixel par pixel.
 
 ### 8.4 Export et masquage
 
@@ -366,6 +386,8 @@ Garanties de WRT-06 : l'original n'est jamais transmis à l'encodeur. Le flou et
 
 **Purge (WRT-27)** : remplace l'image source par l'image aplatie et vide l'historique ; il ne reste ni pixel masqué ou hors du cadre, ni texte d'annotation, ni ancienne image. Les annotations ne sont plus modifiables. Action confirmée, irréversible. Elle vise les fichiers de CROW, pas les sauvegardes ni les copies faites ailleurs.
 
+**Données sensibles (WRT-24)** : `SensitiveText` cherche dans le texte lu par Windows, sur l'image entière déjà masquée, des formes connues : e-mail, téléphone, carte (clé de Luhn ou quatre groupes de quatre), IBAN, sécurité sociale, adresse IP, jeton, « mot de passe : … ». Les lettres lues pour des chiffres sont acceptées. Chaque donnée reçoit un vrai masque, annulable d'un geste. L'interface dit que la lecture peut en manquer : un numéro que Windows ne lit pas n'est pas masqué.
+
 **Presse-papiers** : formats image standard et PNG, avec nouvelles tentatives si le presse-papiers est occupé. `CanUploadToCloudClipboard = 0` évite la synchronisation entre appareils sans retirer l'image de l'historique local ([documentation](https://learn.microsoft.com/en-us/windows/win32/dataxchg/clipboard-formats)).
 
 ## 9. Format de projet et stockage
@@ -376,12 +398,12 @@ Archive ZIP lue et écrite avec `System.IO.Compression` et `System.Text.Json` :
 
 | Entrée | Contenu |
 |---|---|
-| `document.json` | `formatVersion`, date, annotations, recadrage, étiquettes |
+| `document.json` | `formatVersion`, date, annotations, recadrage, étiquettes, place dans un guide |
 | `images/<sha256>.png` | Image source et images ajoutées, une fois chacune |
 | `preview.png` | Vignette **aplatie**, masques compris |
 
-- **Version** : entier, 1 au départ ; 2 pour un projet qui contient un pointeur, 3 s'il contient des tirets ou des pointillés, 4 avec une ombre, une bulle, un texte mis en forme ou une forme ajoutée depuis, 5 avec une zone remplie, 6 avec une image ajoutée ou pivotée, une annotation tournée ou un groupe. Le fichier porte la plus ancienne version qui sait le lire. Une version plus récente que celle de l'application est refusée avec un message, sans écriture.
-- **Migration** : une fonction `JsonNode → JsonNode` par version, appliquées en chaîne à l'ouverture. L'ancien fichier n'est remplacé qu'à l'enregistrement.
+- **Version** : entier, 1 au départ ; 2 pour un projet qui contient un pointeur, 3 s'il contient des tirets ou des pointillés, 4 avec une ombre, une bulle, un texte mis en forme ou une forme ajoutée depuis, 5 avec une zone remplie, 6 avec une image ajoutée ou pivotée, une annotation tournée ou un groupe, 7 avec un lien, un tampon, une loupe, un projecteur, un calque caché ou verrouillé, une bande retirée, un cadre, une étiquette ou une étape de guide. Le fichier porte la plus ancienne version qui sait le lire. Une version plus récente que celle de l'application est refusée avec un message, sans écriture.
+- **Migration** : aucune à faire jusqu'ici. Chaque version ne fait qu'ajouter des champs, dont l'absence a un sens ; les versions 1 à 7 se lisent avec le même code. Le premier changement qui casserait cette règle ajoutera une conversion à l'ouverture.
 - **Contrôles à la lecture** : seules les entrées attendues sont lues, sans extraction sur disque ; document limité à 50 Mo, image à 32 768 pixels par côté et 200 mégapixels ; une zone remplie ne dépasse pas l'image qu'elle recouvre ; images ajoutées limitées à 200 mégapixels en tout.
 
 ### 9.2 Emplacements
@@ -397,8 +419,9 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
 
 - **Sauvegarde automatique** : 2 s après la dernière modification, dans un fichier temporaire, qui remplace ensuite le projet. Nouvel essai pendant 0,2 s si un autre programme, ou l'historique, lit le fichier à cet instant.
 - **Récupération** : un fichier `.open` à côté de chaque projet ouvert ; présent au démarrage, il déclenche la proposition de reprise.
-- **Bibliothèque** : les fichiers `.crow` font foi. L'index est en mémoire, avec un cache JSON reconstruisible. Plafond visé : 10 000 éléments ; au-delà, SQLite.
-- **Historique** : `Library/HistoryView` lit les dossiers des captures et des vidéos et les suit (`FileSystemWatcher`) tant qu'il est visible. Seules les vignettes à l'écran existent ; celle d'une capture vient de `preview.png`, lue hors du fil d'interface ; celle d'une vidéo, avec sa taille et sa durée, est demandée à Windows, qui la garde comme pour l'Explorateur. Fermé, il ne garde rien. Dans la fenêtre de CROW, les captures sont mises en rangées par jour : WPF ne sait rendre à la demande que des rangées, pas une grille.
+- **Bibliothèque** : les fichiers `.crow` font foi. L'index (`CaptureIndex`) est en mémoire, avec un cache JSON reconstruisible, `%LOCALAPPDATA%\CROW\index.json`. Plafond visé : 10 000 éléments ; au-delà, SQLite.
+- **Texte des captures (LIB-05)** : lu par Windows hors du fil d'interface, une capture à la fois, les plus récentes d'abord, jamais pendant une vidéo ou une capture ; relu seulement si le fichier change. C'est l'image finale qui est lue : ce qu'un masque cache n'entre pas dans l'index. Un réglage arrête cette lecture et efface les textes déjà lus. Une recherche parmi 1 000 captures prend moins de 3 s, chargement de l'index compris.
+- **Historique** : `Library/HistoryView` lit les dossiers des captures et des vidéos et les suit (`FileSystemWatcher`) tant qu'il est visible. Seules les vignettes à l'écran existent ; celle d'une capture vient de `preview.png`, lue hors du fil d'interface ; celle d'une vidéo, avec sa taille et sa durée, est demandée à Windows, qui la garde comme pour l'Explorateur. Fermé, il ne garde rien. Dans la fenêtre de CROW, les captures sont mises en rangées par jour : WPF ne sait rendre à la demande que des rangées, pas une grille. La fenêtre calcule sa hauteur d'après elles (`MainWindow.Fit`), sans `SizeToContent`, qui déferait l'ancrage aux bords de Windows.
 - **Suppression** : vers la Corbeille de Windows, après confirmation. Un projet ouvert laisse sa place à son voisin et n'est plus enregistré ; la fenêtre d'une vidéo se ferme, sauf pendant un export, où la suppression est refusée.
 - **Vidéos** : MP4 dans `Vidéos\CROW`, hors de la bibliothèque ; `.part.mp4` pendant l'enregistrement.
 - **Réglages illisibles** : fichier renommé en `.bak`, valeurs par défaut, message.
@@ -454,6 +477,9 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
 | Enregistrement à l'insu de l'utilisateur | Indicateur permanent, pas de démarrage sans action ; verrouiller la session annule le compte à rebours ou met la vidéo en pause ; webcam fermée dès la dernière image |
 | Fichier `.crow` piégé | Contrôles du § 9.1, aucun code ni chemin dans le format |
 | Faux programme posé à côté d'un projet | L'Explorateur est lancé par son chemin complet ; CROW quitte le dossier du projet dès son démarrage |
+| Texte d'une capture relu dans l'index | Même dossier et mêmes droits que les captures ; masques respectés ; lecture désactivable, textes effacés avec elle |
+| Ordre piégé sur le canal de CROW | Canal réservé au même utilisateur, arguments contrôlés à la réception, fichier de sortie limité aux extensions d'images |
+| Nom de bouton piégé dans un guide | Textes échappés en HTML et en Markdown, aucun script dans la page |
 | Vidéo piégée, aux images plus petites qu'annoncé | Taille réelle contrôlée avant toute lecture |
 | Fuite réseau | Aucun code réseau (NFR-08) |
 

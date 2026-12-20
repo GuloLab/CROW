@@ -23,6 +23,8 @@
     <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
     <PackageReference Include="Vortice.MediaFoundation" Version="3.9.0" />
     <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+    <!-- Windows lit le WebP mais ne l'écrit pas. -->
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
   </ItemGroup>
 
   <ItemGroup>

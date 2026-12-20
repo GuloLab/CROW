@@ -13,6 +13,9 @@ public sealed class SelectionCursor(IReadOnlyList<PixelRect> screens, (int X, in
     /// <summary>Ne choisir que des fenêtres : appuyer puis glisser ne trace rien. Une zone déjà commencée est abandonnée.</summary>
     public bool WindowsOnly { get; set { if (dragging) return; (field, anchor, adjusting) = (value, null, false); } }
 
+    /// <summary>Largeur divisée par hauteur, imposée à la zone tracée ; null : libre.</summary>
+    public double? Ratio { get; set; }
+
     /// <summary>Point visé, toujours sur un écran. C'est aussi le coin que déplacent les flèches.</summary>
     public (int X, int Y) At { get; private set; } = Nearest(screens, start);
 
@@ -26,7 +29,19 @@ public sealed class SelectionCursor(IReadOnlyList<PixelRect> screens, (int X, in
     /// <summary>Point cliqué, si la zone est une fenêtre ou un écran choisi d'un clic, et non tracée.</summary>
     public (int X, int Y)? Picked { get; private set; }
 
-    PixelRect Zone => anchor is { } a ? Between(a, At) : default;
+    PixelRect Zone => anchor is { } a ? Between(a, Far(a)) : default;
+
+    /// <summary>Coin opposé au coin fixe : le point visé, ramené aux proportions imposées sans quitter l'écran.</summary>
+    (int X, int Y) Far((int X, int Y) a)
+    {
+        if (Ratio is not { } ratio) return At;
+        var screen = screens.First(s => s.Contains(a.X, a.Y));
+        var (right, down) = (At.X >= a.X, At.Y >= a.Y);
+        double width = Math.Max(Math.Abs(At.X - a.X) + 1, (Math.Abs(At.Y - a.Y) + 1) * ratio);
+        width = Math.Min(width, Math.Min(right ? screen.Right - a.X : a.X - screen.X + 1, (down ? screen.Bottom - a.Y : a.Y - screen.Y + 1) * ratio));
+        int w = Math.Max(1, (int)Math.Round(width)), h = Math.Max(1, (int)Math.Round(width / ratio));
+        return (right ? a.X + w - 1 : a.X - w + 1, down ? a.Y + h - 1 : a.Y - h + 1);
+    }
     bool Clicking => dragging && fresh && (WindowsOnly || Zone is { Width: < ClickSize, Height: < ClickSize });
     bool SinglePixel => Zone is { Width: < 2, Height: < 2 };
 
@@ -81,7 +96,7 @@ public sealed class SelectionCursor(IReadOnlyList<PixelRect> screens, (int X, in
     }
 
     /// <summary>Touche Tab : les flèches déplacent l'autre coin.</summary>
-    public void SwapCorners() { if (!dragging && anchor is { } a) (anchor, At) = (At, a); }
+    public void SwapCorners() { if (!dragging && anchor is { } a) (anchor, At) = (Far(a), a); }
 
     /// <summary>Les écrans ne forment pas toujours un rectangle : le point est ramené sur le plus proche.</summary>
     static (int X, int Y) Nearest(IReadOnlyList<PixelRect> screens, (int X, int Y) p) => screens

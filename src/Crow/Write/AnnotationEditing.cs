@@ -10,18 +10,16 @@ public static class AnnotationEditing
 {
     /// <summary>Annotation la plus haute sous ce point.</summary>
     /// <param name="tolerance">Marge autour du trait, en pixels de l'image : une ligne fine reste facile à saisir.</param>
-    public static Annotation? Hit(this CrowDocument document, Point at, double tolerance) => document.Stacked().LastOrDefault(a => Touches(a, at, tolerance));
+    public static Annotation? Hit(this CrowDocument document, Point at, double tolerance) => document.Stacked().LastOrDefault(a => a.IsFree && Touches(a, at, tolerance));
 
     public static bool Touches(this Annotation a, Point at, double tolerance)
     {
         if (a is Patch patch) return PatchMask.Covers(patch, at); // ses trous laissent passer
         var outline = DocumentRenderer.Outline(a);
-        bool solid = a is Arrow or Step or TextNote or Redaction or Effect or Pointer or Picture; // déjà un contour plein
+        bool solid = a is Arrow or Step or TextNote or Redaction or Effect or Pointer or Picture or Stamp or Lens; // déjà un contour plein
         double stroke = solid ? 0 : a.Style.Thickness;
         return outline.StrokeContains(DocumentRenderer.Pen(Brushes.Black, stroke + 2 * tolerance, a is Stroke ? PenLineJoin.Round : PenLineJoin.Miter), at) || ((solid || a.Style.Fill is not null) && outline.FillContains(at));
     }
-
-    static bool IsLine(Annotation a) => a is Arrow or Shape { Kind: ShapeKind.Line };
 
     public static Annotation Move(this Annotation item, Vector by) => item switch
     {
@@ -33,7 +31,7 @@ public static class AnnotationEditing
     };
 
     /// <summary>Le reste a un sens, comme une flèche, ou n'en a qu'un, comme un masque.</summary>
-    public static bool CanTurn(this Annotation a) => a is Shape { Kind: not ShapeKind.Line } or TextNote { Balloon: null } or Picture or Stroke { Points.Length: > 2 };
+    public static bool CanTurn(this Annotation a) => a is Shape { Kind: not ShapeKind.Line } or TextNote { Balloon: null } or Picture or Stamp or Stroke { Points.Length: > 2 };
 
     /// <summary>Point autour duquel elle tourne.</summary>
     public static Point Center(this Annotation a) => a switch
@@ -80,7 +78,7 @@ public static class AnnotationEditing
         var c = d.Crop;
         return d with
         {
-            Source = flip ? d.Source with { Turns = (4 - d.Source.Turns) % 4, Mirrored = !d.Source.Mirrored } : d.Source with { Width = height, Height = width, Turns = (d.Source.Turns + 1) % 4 },
+            Source = (flip ? d.Source with { Turns = (4 - d.Source.Turns) % 4, Mirrored = !d.Source.Mirrored } : d.Source with { Width = height, Height = width, Turns = (d.Source.Turns + 1) % 4 }) with { Cuts = Turned(d.Source, flip) },
             Crop = flip ? c with { X = width - c.Right } : new(height - c.Bottom, c.X, c.Height, c.Width),
             Items = [.. d.Items.Select(Turn)],
         };
@@ -100,7 +98,8 @@ public static class AnnotationEditing
             Patch p => p with { From = Map(p.From), To = Map(p.To), Png = PatchMask.Turned(p, flip) },
             TextNote { Balloon: { } b } t => ((TextNote)Kept(Follow(t with { Balloon = b with { Tail = t.Center() } }))) with { Balloon = b with { Tail = Map(b.Tail) } },
             TextNote t => Kept(Follow(t with { Angle = flip ? -t.Angle : t.Angle })),
-            Pointer or Step => Follow(a),
+            Lens l => ((Lens)Follow(l)) with { Focus = Map(l.Focus) },
+            Pointer or Step or Stamp => Follow(a),
             // Toutes les formes sont les mêmes vues de droite à gauche ; celles-ci le sont aussi couchées.
             Shape { Angle: 0 } s when !flip && s.Kind is ShapeKind.Triangle or ShapeKind.Hexagon or ShapeKind.Star => Follow(s) with { Angle = 90 },
             Shape { Angle: not 0 } s => Follow(s) with { Angle = Angle(s) },
@@ -110,13 +109,85 @@ public static class AnnotationEditing
         };
     }
 
+    /// <summary>Les mêmes annotations sur une nouvelle image (CAP-21). De la même taille, elle garde aussi le cadre et les bandes retirées ; sinon, ce qui tomberait dehors est ramené au bord.</summary>
+    /// <param name="pointer">Celui de la nouvelle capture ; l'ancien part avec son image.</param>
+    public static CrowDocument On(this CrowDocument d, int width, int height, Pointer? pointer = null)
+    {
+        bool whole = (width, height) == d.Source.Uncut, same = whole || (width, height) == (d.Source.Width, d.Source.Height);
+        var image = new Rect(0, 0, width, height);
+        IEnumerable<Annotation> items = d.Items.Where(a => a is not Pointer && (same || a is not Patch p || image.Contains(new Rect(p.From, p.To))));
+        if (!same) items = items.Select(Inside);
+        return d with
+        {
+            Source = same ? new("", d.Source.Width, d.Source.Height) { Cuts = whole ? d.Source.Cuts : null } : new("", width, height),
+            Crop = same ? d.Crop : new(0, 0, width, height),
+            Items = pointer is null ? [.. items] : [pointer, .. items],
+        };
+
+        Annotation Inside(Annotation a)
+        {
+            var b = a is Stroke s ? new Rect(Bounds(s).From, Bounds(s).To) : DocumentRenderer.Outline(a).Bounds;
+            if (b.IsEmpty || b.IntersectsWith(image)) return a;
+            static double Back(double from, double to, double size) => from >= size ? Math.Floor(size - Math.Min(to - from, size) - from) : to <= 0 ? Math.Ceiling(-from) : 0;
+            return a.Move(new(Back(b.Left, b.Right, width), Back(b.Top, b.Bottom, height)));
+        }
+    }
+
+    /// <summary>Retire une bande de l'image et rapproche ce qui l'entoure. Ce qui tient tout entier dans la bande part avec elle.</summary>
+    public static CrowDocument Without(this CrowDocument d, bool rows, int at, int size)
+    {
+        int length = rows ? d.Source.Height : d.Source.Width;
+        (at, int end) = (Math.Clamp(at, 0, length), Math.Clamp(at + size, 0, length));
+        size = end - at;
+        if (size <= 0 || size >= length) return d;
+        var c = d.Crop;
+        var (from, to) = rows ? (c.Y, c.Bottom) : (c.X, c.Right);
+        if (from >= at && to <= end) return d; // il ne resterait rien à voir
+        (from, to) = ((int)Map(from), (int)Map(to));
+        return d with
+        {
+            Source = d.Source with { Width = d.Source.Width - (rows ? 0 : size), Height = d.Source.Height - (rows ? size : 0), Cuts = (d.Source.Cuts ?? []).Add(new(rows, at, size)) },
+            Crop = rows ? c with { Y = from, Height = to - from } : c with { X = from, Width = to - from },
+            Items = [.. d.Items.Where(a => !Inside(a)).Select(Close)],
+        };
+
+        double Map(double v) => v < at ? v : v < end ? at : v - size;
+        Point Near(Point p) => rows ? new(p.X, Map(p.Y)) : new(Map(p.X), p.Y);
+        bool Inside(Annotation a) => (a is Stroke s ? new Rect(Bounds(s).From, Bounds(s).To) : DocumentRenderer.Outline(a).Bounds) is { IsEmpty: false } b && (rows ? b.Top >= at && b.Bottom <= end : b.Left >= at && b.Right <= end);
+        Annotation Close(Annotation a) => a switch
+        {
+            Patch p => p with { From = Near(p.From), To = Near(p.To), Png = PatchMask.Without(p, rows, at, size) },
+            TextNote { Balloon: { } b } t => ((TextNote)t.Move(Near(t.Center()) - t.Center())) with { Balloon = b with { Tail = Near(b.Tail) } },
+            Lens l => ((Lens)l.Move(Near(l.Center()) - l.Center())) with { Focus = Near(l.Focus) },
+            Stroke s => s with { Points = [.. s.Points.Select(Near)] },
+            { Angle: not 0 } or Picture or Pointer or Stamp or Step or TextNote => a.Move(Near(a.Center()) - a.Center()), // ni coupé, ni écrasé
+            Span s => s with { From = Near(s.From), To = Near(s.To) },
+            _ => throw new NotSupportedException(),
+        };
+    }
+
+    /// <summary>Les bandes, dans le sens de l'image retournée ou tournée.</summary>
+    static ImmutableList<Cut>? Turned(ImageRef image, bool flip)
+    {
+        if (image.Cuts is null) return null;
+        var (width, height) = image.Uncut;
+        var cuts = ImmutableList.CreateBuilder<Cut>();
+        foreach (var c in image.Cuts)
+        {
+            cuts.Add(c.Rows ? flip ? c : new(false, height - c.At - c.Size, c.Size) : flip ? c with { At = width - c.At - c.Size } : c with { Rows = true });
+            if (c.Rows) height -= c.Size; else width -= c.Size;
+        }
+        return cuts.ToImmutable();
+    }
+
     /// <summary>Poignées : les deux extrémités d'un trait, ou les coins et milieux d'un cadre. Pour les deux, la dernière est <see cref="Span.To"/>.</summary>
     public static IReadOnlyList<Point> Handles(this Annotation item) => item.Angle == 0 ? Upright(item) : [.. Upright(item).Select(h => Turned(h, item.Center(), item.Angle))];
 
     static IReadOnlyList<Point> Upright(Annotation item) => item switch
     {
         Pointer p => [p.To], // si petit que huit poignées le cacheraient
-        Span s when IsLine(s) => [s.From, s.To],
+        Span s when s.IsLine() => [s.From, s.To],
+        Lens { IsAway: true } l => [.. Around(l.From, l.To), l.Focus],
         Span s => Around(s.From, s.To),
         TextNote { Balloon: { } b } t => [DocumentRenderer.BoxOf(t).BottomRight, b.Tail],
         TextNote t => [DocumentRenderer.BoxOf(t).BottomRight],
@@ -132,6 +203,9 @@ public static class AnnotationEditing
 
     static readonly Vector Diagonal = new(Math.Sqrt(0.5), Math.Sqrt(0.5));
     const double SmallestStep = 16, SmallestText = 8;
+
+    /// <summary>Côtés que cette poignée d'un cadre déplace.</summary>
+    internal static (bool Across, bool Down) Sides(int handle) => handle >= Box.Length ? default : (Box[handle].X != 0, Box[handle].Y != 0);
 
     // Position de chaque poignée d'un cadre : -1 du côté de From, 1 du côté de To, 0 au milieu.
     static readonly (int X, int Y)[] Box = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)];
@@ -161,14 +235,15 @@ public static class AnnotationEditing
         }
         if (item is Stroke stroke) return Stretch(stroke, handle, to, constrain);
         if (item is not Span s) throw new NotSupportedException();
-        if (IsLine(s))
+        if (s.IsLine())
         {
             var other = handle == 0 ? s.To : s.From;
             if (constrain) to = Snap(other, to);
             return handle == 0 ? s with { From = to } : s with { To = to };
         }
+        if (s is Lens lens && handle == Box.Length) return lens with { Focus = to };
         var (x, y) = Box[handle];
-        if (s is Picture && x != 0 && y != 0)
+        if (s is Picture or Stamp or Lens && x != 0 && y != 0)
         {
             var other = new Point(At(-x, s.From.X, s.To.X), At(-y, s.From.Y, s.To.Y));
             var d = new Point(At(x, s.From.X, s.To.X), At(y, s.From.Y, s.To.Y)) - other;
@@ -193,6 +268,7 @@ public static class AnnotationEditing
     {
         TextNote t => t with { Size = Math.Clamp(t.Size + by.X + by.Y, SmallestText, 1000) },
         Step s => s with { Size = Math.Clamp(s.Size + by.X + by.Y, SmallestStep, 1000) },
+        Lens => item.Resize(Box.Length - 1, item.Handles()[Box.Length - 1] + by, constrain: false),
         _ => item.Resize(item.Handles().Count - 1, item.Handles()[^1] + by, constrain: false),
     };
 

@@ -2,6 +2,47 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## 0.5.0 — 20/12/2026
+
+Retrouver, documenter, automatiser.
+
+- Recherche (`Ctrl+F`) dans l'historique : un mot lu dans l'image, une étiquette, un nom ou une date. La lecture se fait sur l'ordinateur et se coupe dans les réglages ; un texte masqué n'y entre jamais.
+- Étiquettes sur les captures, par clic droit.
+- Guide d'étapes, dans « Nouveau » : une capture à chaque clic, le texte déjà écrit, puis un export en page HTML unique ou en Markdown.
+- Assembler des captures : côte à côte, l'une sous l'autre, en grille, avant et après, grille numérotée.
+- Reprendre l'image d'une capture annotée en gardant ses annotations.
+- Chercher les données sensibles : e-mails, téléphones, cartes, IBAN, numéros de sécurité sociale, adresses IP, mots de passe et clés sont cachés d'un clic. C'est une aide, pas une garantie.
+- Ligne de commande : `Crow.exe --help`.
+- La fenêtre de CROW prend la hauteur de son historique, jusqu'aux quatre cinquièmes de l'écran ; au-delà, il défile. Une hauteur réglée à la main est gardée.
+- L'installeur demande de nouveau s'il faut ouvrir CROW à la fin : case « Ouvrir CROW maintenant », cochée d'avance.
+
+## 0.4.0 — 20/12/2026
+
+Schémas et mise en forme. Version sortie avec la 0.5.0.
+
+- Flèches et lignes reliées aux formes : elles suivent quand une forme bouge. Aimantation avec repères ; `Ctrl` la suspend.
+- Calques : choisir, cacher ou verrouiller chaque annotation.
+- Tampons, loupe et projecteur.
+- Retirer une bande de l'image, la redimensionner, l'entourer d'un cadre ou d'une ombre.
+- Thèmes : cinq fournis, et les vôtres.
+- Export WebP et PDF.
+- « Nouveau » dans la fenêtre de CROW : canevas vierge (`Ctrl+N`), image du presse-papiers (`Ctrl+V`) ou d'un fichier.
+
+## 0.3.4 — 20/12/2026
+
+Fin de la capture complète.
+
+- Page qui défile (`R`) : CROW fait défiler la page et l'assemble en une seule image, en-tête et pied fixes une seule fois. Reprendre la souris laisse défiler à la main.
+- Élément (`I`) : choisir un bouton, une image ou un panneau dans une fenêtre.
+- Fenêtre (`F`) : elle est prise en entier, même recouverte, avec ses coins arrondis transparents.
+- Proportions ou taille exacte, de 1:1 à 1920 × 1080.
+- Copier le texte (`X`) d'une zone, lu sur l'ordinateur ; mesurer (`G`) une largeur, une hauteur ou une distance.
+- Préréglages : jusqu'à cinq captures préparées, chacune avec son raccourci, envoyées vers l'éditeur, le presse-papiers ou un fichier.
+
+## 0.3.3 — 20/12/2026
+
+- Le dessin en direct apparaît aussi dans la vidéo d'une seule fenêtre.
+
 ## 0.3.2 — 20/12/2026
 
 - L'installeur ouvre toujours CROW à la fin : la case « Ouvrir CROW », déjà cochée, se décochait d'un clic.

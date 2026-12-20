@@ -61,8 +61,8 @@ sealed partial class EditorWindow : Window
         SizeToImage();
 
         toolNames = [Strings.ToolSelect, Strings.ToolArrow, Strings.ToolLine, Strings.ToolRectangle, Strings.ToolEllipse, Strings.ToolText, Strings.ToolStep, Strings.ToolPen, Strings.ToolHighlighter, Strings.ToolRedact, Strings.ToolEffect, Strings.ToolCrop,
-            Strings.ToolDoubleArrow, Strings.ToolRoundedRectangle, Strings.ToolTriangle, Strings.ToolDiamond, Strings.ToolHexagon, Strings.ToolStar, Strings.ToolBubble, Strings.ToolOvalBubble, Strings.ToolEraser, Strings.ToolFill, Strings.ToolPiece]; // ordre de Tool
-        tools = [SelectTool, ArrowTool, LineTool, RectangleTool, EllipseTool, TextTool, StepTool, PenTool, HighlighterTool, RedactTool, EffectTool, CropTool, DoubleArrowTool, RoundedRectangleTool, TriangleTool, DiamondTool, HexagonTool, StarTool, BubbleTool, OvalBubbleTool, EraserTool, FillTool, PieceTool];
+            Strings.ToolDoubleArrow, Strings.ToolRoundedRectangle, Strings.ToolTriangle, Strings.ToolDiamond, Strings.ToolHexagon, Strings.ToolStar, Strings.ToolBubble, Strings.ToolOvalBubble, Strings.ToolEraser, Strings.ToolFill, Strings.ToolPiece, Strings.ToolStamp, Strings.ToolLens, Strings.ToolStrip]; // ordre de Tool
+        tools = [SelectTool, ArrowTool, LineTool, RectangleTool, EllipseTool, TextTool, StepTool, PenTool, HighlighterTool, RedactTool, EffectTool, CropTool, DoubleArrowTool, RoundedRectangleTool, TriangleTool, DiamondTool, HexagonTool, StarTool, BubbleTool, OvalBubbleTool, EraserTool, FillTool, PieceTool, StampTool, LensTool, StripTool];
         groups = [ImageGroup, ToolsGroup, ShapesGroup, StyleGroup, ColorsGroup, ArrangeGroup];
         foreach (var (i, button) in tools.Index())
         {
@@ -75,9 +75,16 @@ sealed partial class EditorWindow : Window
         EraserTool.ToolTip += "\n" + Strings.EraserHint;
         FillTool.ToolTip += "\n" + Strings.FillHint;
         PieceTool.ToolTip += "\n" + Strings.PieceHint;
+        LensTool.ToolTip += "\n" + Strings.LensHint;
+        StripTool.ToolTip += "\n" + Strings.StripHint;
+        PreparePanels();
         Describe(PictureButton, Strings.PictureAdd);
         PictureButton.ToolTip += "\n" + Strings.PictureAddHint;
         Describe(PasteButton, Strings.PicturePaste, "Ctrl+V");
+        Describe(RenewButton, Strings.Renew);
+        RenewButton.ToolTip += "\n" + Strings.RenewHint;
+        Describe(SuggestButton, Strings.Suggest);
+        SuggestButton.ToolTip += "\n" + Strings.SuggestHint;
         Describe(TurnButton, Strings.ImageTurn, "Ctrl+R");
         Describe(FlipButton, Strings.ImageFlip);
         Describe(FrontButton, Strings.ArrangeFront, Strings.KeyPageUp);
@@ -86,6 +93,8 @@ sealed partial class EditorWindow : Window
         BackButton.ToolTip += "\n" + Strings.ArrangeStepHint;
         Describe(AlignButton, Strings.ArrangeAlign);
         AlignButton.ToolTip += "\n" + Strings.ArrangeAlignHint;
+        Describe(ConnectButton, Strings.ArrangeConnect, "Ctrl+L");
+        ConnectButton.ToolTip += "\n" + Strings.ArrangeConnectHint;
         (string Name, Action Act)[] edges = // ordre des boutons du menu
         [
             (Strings.EdgeLeft, () => session.Align(Edge.Left)), (Strings.EdgeCenter, () => session.Align(Edge.Center)), (Strings.EdgeRight, () => session.Align(Edge.Right)), (Strings.SpreadAcross, () => session.Spread(across: true)),
@@ -106,7 +115,7 @@ sealed partial class EditorWindow : Window
         noneSwatch = Swatch(Strings.FillNone, (Brush)Resources["NoColor"], () => Do(() => Paint(null)));
         ThicknessBox.ItemsSource = Thicknesses;
         DashBox.ItemsSource = Dashes;
-        EffectBox.ItemsSource = new[] { Strings.EffectBlur, Strings.EffectPixelate }; // ordre d'EffectKind
+        EffectBox.ItemsSource = new[] { Strings.EffectBlur, Strings.EffectPixelate, Strings.EffectSpotlight }; // ordre d'EffectKind
         Describe(BoldButton, Strings.TextBold, "Ctrl+B");
         Describe(ItalicButton, Strings.TextItalic, "Ctrl+I");
         Describe(LeftButton, Strings.AlignLeft);
@@ -128,12 +137,12 @@ sealed partial class EditorWindow : Window
             if (session.Typing is not null) session.Commit(); // cliquer ailleurs termine la saisie, rien de plus
             else if (e.ClickCount == 2 && session.Tool != Tool.Crop && session.Document.Hit(At(e), Reach) is TextNote note) session.Type(note);
             else if (session.Tool == Tool.Fill) session.FillAt(At(e), Reach, style => PatchMask.Around(DocumentRenderer.Oriented(source, session.Document.Source), At(e), style));
-            else if (Canvas.CaptureMouse()) session.Press(At(e), Reach, add: (Keyboard.Modifiers & (ModifierKeys.Shift | ModifierKeys.Control)) != 0);
+            else if (Canvas.CaptureMouse()) { session.Magnetic = !Control; session.Press(At(e), Reach, add: (Keyboard.Modifiers & (ModifierKeys.Shift | ModifierKeys.Control)) != 0); }
             Refresh();
             if (session.Typing is null) Canvas.Focus();
             e.Handled = true; // sans quoi la fenêtre reprendrait le clavier à la zone de saisie
         };
-        Canvas.MouseMove += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed) { session.MoveTo(At(e), Shift, Passed(e)); Refresh(); } else ShowCursor(At(e)); ShowPointer(At(e)); if (picking) Preview(At(e)); };
+        Canvas.MouseMove += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed) { session.Magnetic = !Control; session.MoveTo(At(e), Shift, Passed(e)); Refresh(); } else ShowCursor(At(e)); ShowPointer(At(e)); if (picking) Preview(At(e)); };
         Canvas.MouseLeave += (_, _) => { PointerPanel.Opacity = 0; if (picking) Refresh(); }; // la couleur montrée n'est pas encore prise
         Canvas.MouseLeftButtonUp += (_, _) => Canvas.ReleaseMouseCapture();
         Canvas.LostMouseCapture += (_, _) => { session.Release(); Refresh(); }; // aussi quand une autre fenêtre prend la souris
@@ -163,6 +172,7 @@ sealed partial class EditorWindow : Window
         (source, ProjectPath, IsGone) = (project.Image, path, false);
         static Style Usable(Style s) => s with { Thickness = Math.Clamp(s.Thickness, 1, 100) };
         session = new(project.Document, Usable(App.Settings.Style), App.Settings.TextLook with { Size = Math.Clamp(App.Settings.TextLook.Size, 8, 1000) }, Usable(App.Settings.Highlighter), App.Settings.Mask, App.Settings.EffectLook with { Strength = Math.Clamp(App.Settings.EffectLook.Strength, 2, 200) }, App.Settings.Bubble, App.Settings.Fill) { Tool = tool, Cut = Piece };
+        session.SetStamp(App.Settings.Stamp);
         autoSave = new(path, project, () => session.Latest, ok => { if (!ok) Say(session.Document, Strings.AutoSaveFailed); });
         Captures.Current = path;
     }
@@ -216,6 +226,7 @@ sealed partial class EditorWindow : Window
     }
 
     static bool Shift => Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+    static bool Control => Keyboard.Modifiers.HasFlag(ModifierKeys.Control); // suspend l'aimantation et les liens
     double Reach => Canvas.ImageLength(HandleReach);
     Point At(MouseEventArgs e) => Canvas.ToImage(e.GetPosition(Canvas));
 
@@ -232,7 +243,7 @@ sealed partial class EditorWindow : Window
     {
         var display = Displays.UnderPointer();
         double width = display.Bounds.Width / display.Scale * 0.9, height = display.Bounds.Height / display.Scale * 0.85;
-        Width = Math.Min(Math.Max(session.Document.Source.Width / display.Scale + 48, 1420), width);
+        Width = Math.Min(Math.Max(session.Document.Source.Width / display.Scale + 48, 1600), width);
         Height = Math.Min(Math.Max(session.Document.Source.Height / display.Scale + (App.Settings.ShowHistory ? 460 : 280), 560), height);
     }
 
@@ -240,8 +251,8 @@ sealed partial class EditorWindow : Window
     {
         var chosen = session.Selection;
         List<Rect> boxes = [.. chosen.Select(a => DocumentRenderer.Outline(a).Bounds).Where(b => !b.IsEmpty)];
-        Canvas.Show(session.Shown, source, session.Handles, session.Frame, session.Typing is null && session.Frame is null ? session.Selected : null, chosen.Count > 1 ? boxes : null, session.Marquee);
-        var size = session.Frame ?? session.Document.Crop;
+        Canvas.Show(session.Shown, source, session.Handles, session.Frame, session.Typing is null && session.Frame is null ? session.Selected : null, chosen.Count > 1 ? boxes : [.. session.Linked.Select(a => DocumentRenderer.Outline(a).Bounds)], session.Marquee, session.Guides);
+        var size = session.Frame is { } f ? (f.Width, f.Height) : DocumentRenderer.SizeOf(session.Document);
         SizeText.Text = string.Format(Strings.SelectorSize, size.Width, size.Height);
         var box = boxes.Aggregate(Rect.Empty, Rect.Union);
         SelectionText.Text = box.IsEmpty ? "" : string.Format(Strings.SelectorSize, Math.Round(box.Width), Math.Round(box.Height));
@@ -249,22 +260,24 @@ sealed partial class EditorWindow : Window
         ShowTextEditor();
         if (session.Document != reported || (session.Frame is { } pending && pending != session.Document.Crop)) Message.Text = "";
         autoSave.Changed();
-        PurgeButton.IsEnabled = session.Document.Crop != session.Document.Whole || session.Document.Items.Exists(a => a is Redaction);
+        PurgeButton.IsEnabled = session.Document.Crop != session.Document.Whole || session.Document.Source.Cuts is not null || session.Document.Items.Exists(a => a is Redaction);
         showing = true;
         foreach (var (i, tool) in tools.Index()) tool.IsChecked = i == (int)session.Tool;
         // Réglages de l'annotation choisie, sinon de l'outil.
         var kind = session.Selected is { } selected ? KindOf(selected) : session.Tool;
-        bool bubble = kind is Tool.Bubble or Tool.OvalBubble, text = bubble || kind == Tool.Text, effect = kind == Tool.Effect, crop = kind == Tool.Crop, bare = session.Selected is Pointer or Picture || kind == Tool.Piece;
-        bool line = !(bare || text || kind is Tool.Step or Tool.Highlighter or Tool.Redact or Tool.Effect or Tool.Crop or Tool.Eraser or Tool.Fill), fill = text || (line && kind is not (Tool.Arrow or Tool.DoubleArrow or Tool.Line or Tool.Pen));
-        StyleGroup.Header = text ? Strings.ToolText : effect ? Strings.EditorEffect : crop ? Strings.GroupCrop : Strings.GroupStyle;
+        bool bubble = kind is Tool.Bubble or Tool.OvalBubble, text = bubble || kind == Tool.Text, effect = kind == Tool.Effect, crop = kind == Tool.Crop, bare = session.Selected is Pointer or Picture || kind is Tool.Piece or Tool.Strip, stamp = kind == Tool.Stamp, lens = kind == Tool.Lens, spot = effect && session.EffectLook.Kind == EffectKind.Spotlight;
+        bool line = !(bare || text || stamp || kind is Tool.Step or Tool.Highlighter or Tool.Redact or Tool.Effect or Tool.Crop or Tool.Eraser or Tool.Fill), fill = text || (line && kind is not (Tool.Lens or Tool.Arrow or Tool.DoubleArrow or Tool.Line or Tool.Pen));
+        StyleGroup.Header = text ? Strings.ToolText : effect ? Strings.EditorEffect : crop ? Strings.GroupCrop : stamp ? Strings.ToolStamp : lens ? Strings.ToolLens : Strings.GroupStyle;
         CropApplyButton.Visibility = CropResetButton.Visibility = Shown(crop);
         CropResetButton.IsEnabled = session.Frame != session.Document.Whole;
         FontBox.Visibility = TextSizeBox.Visibility = LookPanel.Visibility = Shown(text);
         EffectBox.Visibility = StrengthBox.Visibility = EffectNote.Visibility = Shown(effect);
         ThicknessBox.Visibility = Shown(line || kind == Tool.Highlighter);
-        DashBox.Visibility = Shown(line);
-        ShadowButton.Visibility = Shown(line || text || kind == Tool.Step);
-        OpacityPanel.Visibility = Shown(line || text || kind is Tool.Step or Tool.Fill); // un masque est toujours opaque, un surligneur toujours transparent
+        DashBox.Visibility = Shown(line && !lens);
+        StampBox.Visibility = Shown(stamp);
+        LensBox.Visibility = Shown(lens);
+        ShadowButton.Visibility = Shown(line || text || stamp || kind == Tool.Step);
+        OpacityPanel.Visibility = Shown(line || text || stamp || kind is Tool.Step or Tool.Fill); // un masque est toujours opaque, un surligneur toujours transparent
         Offer(ThicknessBox, Thicknesses, session.Style.Thickness);
         DashBox.SelectedIndex = (int)session.Style.Dash;
         ShadowButton.IsChecked = session.Style.Shadow;
@@ -278,11 +291,17 @@ sealed partial class EditorWindow : Window
             (LeftButton.IsChecked, CenterButton.IsChecked, RightButton.IsChecked) = (session.Look.Align == TextAlign.Left, session.Look.Align == TextAlign.Center, session.Look.Align == TextAlign.Right);
         }
         EffectBox.SelectedIndex = (int)session.EffectLook.Kind;
-        Offer(StrengthBox, Strengths, session.EffectLook.Strength);
+        StrengthBox.ItemStringFormat = spot ? "{0} %" : "{0} px";
+        Offer(StrengthBox, spot ? Darkness : Strengths, session.EffectLook.Strength);
+        StampBox.SelectedIndex = (int)session.StampKind;
+        Offer(LensBox, Zooms, session.LensZoom);
+        ShowFinish();
+        ShowLayerList();
         showing = false;
         (UndoButton.IsEnabled, RedoButton.IsEnabled) = (session.CanUndo, session.CanRedo);
         DuplicateButton.IsEnabled = DeleteButton.IsEnabled = FrontButton.IsEnabled = BackButton.IsEnabled = AlignButton.IsEnabled = chosen.Count > 0;
         GroupButton.IsEnabled = session.CanGroup;
+        ConnectButton.IsEnabled = session.CanConnect;
         Describe(GroupButton, session.IsGroup ? Strings.ArrangeUngroup : Strings.ArrangeGroup, "Ctrl+G");
         if (!session.CanGroup) GroupButton.ToolTip += "\n" + Strings.ArrangeGroupHint;
 
@@ -379,7 +398,9 @@ sealed partial class EditorWindow : Window
     void OnEffect(object sender, SelectionChangedEventArgs e)
     {
         if (showing) return;
-        session.SetEffect(new((EffectKind)EffectBox.SelectedIndex, StrengthBox.SelectedItem as double? ?? session.EffectLook.Strength));
+        var kind = (EffectKind)EffectBox.SelectedIndex;
+        bool other = (kind == EffectKind.Spotlight) != (session.EffectLook.Kind == EffectKind.Spotlight); // l'un en pour cent, l'autre en pixels
+        session.SetEffect(new(kind, other ? kind == EffectKind.Spotlight ? 60 : 12 : StrengthBox.SelectedItem as double? ?? session.EffectLook.Strength));
         if (App.Settings.EffectLook != session.EffectLook) App.Update(App.Settings with { EffectLook = session.EffectLook });
         Refresh();
     }
@@ -443,6 +464,7 @@ sealed partial class EditorWindow : Window
             StyleUse.Mask => App.Settings with { Mask = session.Style },
             StyleUse.Bubble => App.Settings with { Bubble = session.Style },
             StyleUse.Fill => App.Settings with { Fill = session.Style },
+            StyleUse.Stamp => App.Settings, // sa couleur vient de son signe
             _ => App.Settings with { Style = session.Style },
         };
         if (App.Settings != settings) App.Update(settings);
@@ -518,7 +540,7 @@ sealed partial class EditorWindow : Window
     void Do(Action action)
     {
         foreach (var group in groups) group.IsOpen = false;
-        AlignMenu.IsOpen = false;
+        AlignMenu.IsOpen = FinishMenu.IsOpen = ThemeMenu.IsOpen = false;
         if (picking) SetPicking(false);
         action();
         Refresh();
@@ -531,6 +553,7 @@ sealed partial class EditorWindow : Window
     void OnFront(object sender, RoutedEventArgs e) => Do(() => session.Reorder(front: true));
     void OnBack(object sender, RoutedEventArgs e) => Do(() => session.Reorder(front: false));
     void OnGroup(object sender, RoutedEventArgs e) => Do(session.ToggleGroup);
+    void OnConnect(object sender, RoutedEventArgs e) => Do(session.Connect);
     void OnTurnImage(object sender, RoutedEventArgs e) => Do(() => TurnImage(flip: false));
     void OnFlipImage(object sender, RoutedEventArgs e) => Do(() => TurnImage(flip: true));
     void TurnImage(bool flip) { session.TurnImage(flip); Refresh(); if (!flip) Canvas.Fit(); }
@@ -538,15 +561,12 @@ sealed partial class EditorWindow : Window
     void OnAlign(object sender, RoutedEventArgs e)
     {
         AlignPanel.Children[3].IsEnabled = AlignPanel.Children[7].IsEnabled = session.CanSpread;
-        AlignMenu.IsOpen = true;
-        AlignButton.IsHitTestVisible = false; // sans cela, le clic qui referme le menu le rouvrirait aussitôt
+        Open(AlignMenu);
         AlignPanel.Children[0].Focus();
     }
-    void OnAlignClosed(object? sender, EventArgs e) => AlignButton.IsHitTestVisible = true;
-    void OnAlignKey(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) { AlignMenu.IsOpen = false; AlignButton.Focus(); e.Handled = true; } }
 
     /// <summary>Pixels pour un objet : sans les annotations, mais avec les masques. Le morceau ne doit pas livrer ce qu'ils cachent.</summary>
-    byte[] Piece(PixelRect r) => ImageExporter.Png(DocumentRenderer.Flatten(session.Document with { Crop = r, Items = session.Document.Items.FindAll(a => a is Crow.Write.Effect or Patch or Redaction or Picture) }, source));
+    byte[] Piece(PixelRect r) => ImageExporter.Png(DocumentRenderer.Flatten(session.Document with { Crop = r, Items = session.Document.Items.FindAll(a => a is Crow.Write.Effect { Kind: not EffectKind.Spotlight } or Patch or Redaction or Picture) }, source));
 
     void OnAddPicture(object sender, RoutedEventArgs e) => Do(() =>
     {
@@ -604,11 +624,12 @@ sealed partial class EditorWindow : Window
     {
         reported = about;
         Message.Text = text;
+        Message.ToolTip = text; // coupé dans une fenêtre étroite
         Refresh(); // l'efface si le document a changé entre-temps
         UIElementAutomationPeer.CreatePeerForElement(Message).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged); // lecteur d'écran
     }
 
-    BitmapSource Flat() { session.Commit(); return DocumentRenderer.Flatten(session.Document, source); }
+    BitmapSource Flat() { session.Commit(); return DocumentRenderer.Final(session.Document, source); }
 
     void Pin() => App.Pin(Flat(), ProjectPath);
 
@@ -623,8 +644,9 @@ sealed partial class EditorWindow : Window
     void OnPurge(object sender, RoutedEventArgs e)
     {
         if (MessageBox.Show(this, Strings.PurgeConfirm, Strings.Purge, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        var image = Flat();
-        var purged = CrowDocument.Of(image, session.Document.Captured);
+        session.Commit();
+        var image = DocumentRenderer.Flatten(session.Document, source);
+        var purged = CrowDocument.Of(image, session.Document.Captured) with { Finish = session.Document.Finish, Tags = session.Document.Tags, Guide = session.Document.Guide };
         if (!autoSave.Replace(purged, image)) { Say(session.Document, Strings.PurgeFailed); return; }
         source = image;
         session.Restart(purged);
@@ -632,6 +654,51 @@ sealed partial class EditorWindow : Window
         Say(purged, Strings.PurgeDone);
         FocusWork();
     }
+
+    void OnRenew(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(this, Strings.RenewConfirm, Strings.Renew, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes) ((App)Application.Current).Renew(this);
+    }
+
+    /// <summary>Met cette image à la place de l'ancienne, sous les mêmes annotations (CAP-21).</summary>
+    internal void Renew(BitmapSource image, Pointer? pointer)
+    {
+        session.Commit();
+        bool same = (image.PixelWidth, image.PixelHeight) == session.Document.Source.Uncut || (image.PixelWidth, image.PixelHeight) == (session.Document.Source.Width, session.Document.Source.Height);
+        var renewed = session.Document.On(image.PixelWidth, image.PixelHeight, pointer);
+        if (!autoSave.Replace(renewed, image)) { Say(session.Document, Strings.PurgeFailed); return; }
+        source = image;
+        session.Restart(renewed);
+        Canvas.Fit();
+        Say(session.Document, same ? Strings.RenewDone : Strings.RenewMoved);
+        FocusWork();
+    }
+
+    /// <summary>Cherche les données sensibles de l'image et les cache ; à l'utilisateur de retirer un masque de trop (WRT-24).</summary>
+    async void OnSuggest(object sender, RoutedEventArgs e)
+    {
+        session.Commit();
+        var (asked, document) = (session, session.Document);
+        var seen = DocumentRenderer.Flatten(document with { Crop = document.Whole }, source); // le hors-cadre aussi ; ce qui est déjà masqué n'est plus lu
+        Say(document, Strings.SuggestReading);
+        SuggestButton.IsEnabled = false;
+        List<List<Capture.TextWord>>? lines = null;
+        try { lines = await Capture.ScreenText.Lines(seen); }
+        catch (Exception x) { Log.Error("Données sensibles", x); }
+        SuggestButton.IsEnabled = true;
+        if (asked != session || IsGone) return; // une autre capture est ouverte depuis
+        if (lines is null) { Say(session.Document, Strings.TextFailedText); return; }
+        var found = SensitiveText.Find(lines);
+        session.Mask(found.Select(f => f.Place));
+        string[] names = [Strings.SensitiveEmail, Strings.SensitivePhone, Strings.SensitiveCard, Strings.SensitiveIban, Strings.SensitiveSocial, Strings.SensitiveAddress, Strings.SensitiveSecret]; // ordre de SensitiveKind
+        Say(session.Document, found.Count == 0 ? Strings.SuggestNone : string.Format(Strings.SuggestDone, string.Join(", ", found.GroupBy(f => f.Kind).OrderBy(g => g.Key).Select(g => $"{names[(int)g.Key]} ({g.Count()})"))));
+        FocusWork();
+    }
+
+    internal CrowDocument Document => session.Latest;
+
+    /// <summary>Change ce qui accompagne l'image : étiquettes, place dans un guide.</summary>
+    internal void Note(Func<CrowDocument, CrowDocument> change) { session.Note(change); Refresh(); autoSave.Changed(); }
 
     /// <summary>Dernière chance avant un arrêt imprévu.</summary>
     public void Rescue() => autoSave.SaveNow();
@@ -675,9 +742,10 @@ sealed partial class EditorWindow : Window
         int quality = App.Settings.JpegQuality;
         try
         {
-            await Task.Run(() => ImageExporter.Write(path, ImageExporter.IsJpeg(path) ? ImageExporter.Jpeg(image, quality) : ImageExporter.Png(image)));
+            await Task.Run(() => ImageExporter.Write(path, ImageExporter.For(path, image, quality)));
             Say(document, string.Format(Strings.EditorSaved, Path.GetFileName(path)));
         }
+        catch (InvalidDataException e) { Log.Error("Enregistrement de l'image", e); Say(document, Strings.EditorSaveTooBig); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Enregistrement de l'image", e); Say(document, Strings.EditorSaveFailed); }
     }
 
@@ -726,7 +794,7 @@ sealed partial class EditorWindow : Window
     {
         if (session.Selection is { Count: > 1 } several) Say(session.Document, string.Format(Strings.SelectionCount, several.Count));
         if (session.Selected is not { } item) return;
-        Say(session.Document, string.Format(Strings.EditorSelected, item is Pointer ? Strings.Pointer : item is Picture ? Strings.Picture : toolNames[(int)KindOf(item)], session.Document.Items.IndexOf(item) + 1, session.Document.Items.Count));
+        Say(session.Document, string.Format(Strings.EditorSelected, NameOf(item), session.Document.Items.IndexOf(item) + 1, session.Document.Items.Count));
         var bounds = DocumentRenderer.Outline(item).Bounds;
         var at = Canvas.FromImage(bounds.TopLeft + (bounds.BottomRight - bounds.TopLeft) / 2);
         if (!new Rect(Canvas.RenderSize).Contains(at)) Canvas.Pan(Middle - at);
@@ -738,6 +806,7 @@ sealed partial class EditorWindow : Window
         Arrow a => a.Both ? Tool.DoubleArrow : Tool.Arrow,
         TextNote { Balloon: { } b } => b.Oval ? Tool.OvalBubble : Tool.Bubble,
         Shape s => Enum.GetValues<Tool>().First(t => EditorSession.ShapeOf(t) == s.Kind),
+        Stamp => Tool.Stamp, Lens => Tool.Lens,
         Patch => Tool.Fill, TextNote => Tool.Text, Step => Tool.Step, Redaction => Tool.Redact, Crow.Write.Effect => Tool.Effect,
         Stroke s => s.Highlighter ? Tool.Highlighter : Tool.Pen,
         _ => Tool.Select,
@@ -771,6 +840,7 @@ sealed partial class EditorWindow : Window
             (ModifierKeys.Control, Key.D) => session.Duplicate,
             (ModifierKeys.Control, Key.A) => session.SelectAll,
             (ModifierKeys.Control, Key.G) => session.ToggleGroup,
+            (ModifierKeys.Control, Key.L) => session.Connect,
             (ModifierKeys.Control, Key.R) => () => TurnImage(flip: false),
             (ModifierKeys.Control, Key.V) => Paste,
             (ModifierKeys.Control, Key.C) => Copy,

@@ -30,7 +30,7 @@ public static class CrowFile
             Add(zip, $"images/{hash}.png", png, CompressionLevel.NoCompression);
             foreach (var picture in document.Items.OfType<Picture>().DistinctBy(p => p.Sha256).Where(p => p.Sha256 != hash)) Add(zip, $"images/{picture.Sha256}.png", picture.Png, CompressionLevel.NoCompression);
             // Aplatie en taille réelle avant d'être réduite : rien ne filtre au bord d'un masque.
-            Add(zip, "preview.png", ImageExporter.Png(Reduced(DocumentRenderer.Flatten(document, image))), CompressionLevel.NoCompression);
+            Add(zip, "preview.png", ImageExporter.Png(Reduced(DocumentRenderer.Final(document, image))), CompressionLevel.NoCompression);
         }
         ImageExporter.Write(path, stream.ToArray());
     }
@@ -59,8 +59,8 @@ public static class CrowFile
         var document = DocumentJson.Read(Entry(zip, "document.json", MaxDocument));
         byte[] png = ImageEntry(zip, document.Source.Sha256);
         var image = Decode(png, 32768, MaxPixels);
-        bool lying = document.Source.Turns % 2 == 1;
-        if ((image.PixelWidth, image.PixelHeight) != (lying ? document.Source.Height : document.Source.Width, lying ? document.Source.Width : document.Source.Height)) throw new InvalidDataException("Dimensions incohérentes.");
+        var (width, height) = document.Source.Uncut;
+        if ((image.PixelWidth, image.PixelHeight) != (document.Source.Turns % 2 == 1 ? (height, width) : (width, height))) throw new InvalidDataException("Dimensions incohérentes.");
 
         var pictures = new Dictionary<string, byte[]> { [document.Source.Sha256] = png }; // une même image ajoutée dix fois n'est lue qu'une
         long pixels = 0;
@@ -75,6 +75,14 @@ public static class CrowFile
         return new(document with { Items = items }, image, png);
     }
 
+    /// <summary>Document seul, sans ses images. Lève les mêmes exceptions que <see cref="Read"/>.</summary>
+    internal static CrowDocument Document(string path)
+    {
+        using var file = File.OpenRead(path);
+        using var zip = new ZipArchive(file, ZipArchiveMode.Read);
+        return DocumentJson.Read(Entry(zip, "document.json", MaxDocument));
+    }
+
     internal static long PixelsOf(Picture p) => DocumentRenderer.ImageOf(p) is var image ? (long)image.PixelWidth * image.PixelHeight : 0;
 
     static byte[] ImageEntry(ZipArchive zip, string hash)
@@ -87,7 +95,7 @@ public static class CrowFile
     /// <summary>Vignette, ou null si elle est illisible.</summary>
     public static BitmapSource? Preview(string path) => Preview(path, out _);
 
-    /// <param name="size">Cadre de l'image finale ; vide s'il est illisible.</param>
+    /// <param name="size">Taille de l'image finale ; vide s'il est illisible.</param>
     public static BitmapSource? Preview(string path, out PixelRect size)
     {
         size = default;
@@ -98,7 +106,7 @@ public static class CrowFile
             using (var zip = new ZipArchive(file, ZipArchiveMode.Read))
                 (preview, document) = (Entry(zip, "preview.png", MaxPreview), Entry(zip, "document.json", MaxDocument));
             var image = Decode(preview, PreviewSide, PreviewSide * PreviewSide);
-            try { size = DocumentJson.Read(document).Crop; }
+            try { var (width, height) = DocumentRenderer.SizeOf(DocumentJson.Read(document)); size = new(0, 0, width, height); }
             catch (Exception e) when (e is InvalidDataException or NotSupportedException) { } // la vignette, elle, est bonne
             return image;
         }

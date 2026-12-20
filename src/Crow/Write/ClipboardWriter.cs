@@ -29,6 +29,16 @@ public static class ClipboardWriter
         catch (COMException e) { Log.Error("Presse-papiers", e); return false; }
     }
 
+    /// <summary>Texte lu dans une image.</summary>
+    public static bool CopyText(string text)
+    {
+        last++;
+        var data = new DataObject(DataFormats.UnicodeText, text);
+        data.SetData("CanUploadToCloudClipboard", new MemoryStream(new byte[4])); // comme les images : reste sur ce PC
+        try { Clipboard.SetDataObject(data, copy: true); return true; }
+        catch (COMException e) { Log.Error("Presse-papiers", e); return false; }
+    }
+
     internal static DataObject File(string path) => new(DataFormats.FileDrop, new[] { path });
 
     /// <summary>Un fichier BMP sans ses 14 premiers octets, sur fond blanc.</summary>

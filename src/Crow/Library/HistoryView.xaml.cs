@@ -34,6 +34,11 @@ sealed class HistoryItem(SavedCapture file) : INotifyPropertyChanged
     public string? Length { get; set { if (field == value) return; field = value; PropertyChanged?.Invoke(this, new(null)); } }
     public string Spoken => IsVideo ? $"{Strings.ModeVideo}, {Title}{(Length is null ? "" : ", " + Length)}" : IsCurrent ? string.Format(Strings.HistoryCurrent, Title) : Title;
 
+    /// <summary>Nom et étiquettes.</summary>
+    public string About => App.Index[file.Path]?.Tags is { Length: > 0 } tags ? $"{Title}\n{string.Join(", ", tags)}" : Title;
+    public Visibility ForGuide => App.Index[file.Path]?.Guide is null ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility ForCapture => IsVideo ? Visibility.Collapsed : Visibility.Visible;
+
     /// <summary>Ouverte dans la fenêtre qui montre l'historique.</summary>
     public bool IsCurrent { get; set { if (field == value) return; field = value; PropertyChanged?.Invoke(this, new(null)); } }
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -115,6 +120,9 @@ sealed partial class HistoryView : UserControl
     /// <summary>Capture ouverte dans la fenêtre.</summary>
     public string? Current { get; set { field = value; Mark(); } }
 
+    /// <summary>Mots cherchés ; vide : tout l'historique (LIB-04).</summary>
+    public string Query { get; set { if (field == value) return; field = value; settle.Stop(); settle.Start(); } } = "";
+
     void Mark()
     {
         foreach (var item in items) item.IsCurrent = item.Path == Current;
@@ -180,7 +188,8 @@ sealed partial class HistoryView : UserControl
         Watch(App.LibraryFolder, RecentCaptures.Extension);
         Watch(App.VideoFolder, LostVideos.Extension);
         int mine = ++turn;
-        var found = await Task.Run(() => RecentCaptures.All(App.LibraryFolder, App.VideoFolder));
+        string query = Query;
+        var found = await Task.Run(() => App.Index.Find(RecentCaptures.All(App.LibraryFolder, App.VideoFolder), query));
         if (mine != turn) return;
         bool first = items.Count == 0;
         int at = List.IsKeyboardFocusWithin && Focused is { } focused ? items.IndexOf(focused) : -1;
@@ -189,8 +198,10 @@ sealed partial class HistoryView : UserControl
         if (first) Mark();
         else foreach (var item in items) item.IsCurrent = item.Path == Current; // sans ramener en arrière qui fait défiler
         if (Days && at >= 0 && items.Count > 0 && Focused is null) Focus(items[Math.Min(at, items.Count - 1)]); // sa rangée a été refaite
-        Empty.Visibility = Days && items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Nothing.Visibility = query != "" && items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Empty.Visibility = Days && query == "" && items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Changed?.Invoke();
+        App.ReadCaptures();
     }
 
     static HistoryItem? Focused => (Keyboard.FocusedElement as FrameworkElement)?.DataContext as HistoryItem;
@@ -285,6 +296,24 @@ sealed partial class HistoryView : UserControl
     void OnDelete(object sender, RoutedEventArgs e) => Delete(Of(sender));
     void OnFolder(object sender, RoutedEventArgs e) => App.Reveal(Of(sender).Path);
 
+    async void OnGuide(object sender, RoutedEventArgs e)
+    {
+        try { if ((await App.Document(Of(sender).Path)).Guide is { } step) ((App)Application.Current).OpenGuide(step.Id); }
+        catch (Exception x) when (App.WhyUnreadable(x) is { } problem) { Log.Error("Guide", x); Reported?.Invoke(problem); }
+    }
+
+    async void OnTags(object sender, RoutedEventArgs e)
+    {
+        string path = Of(sender).Path;
+        try
+        {
+            var now = await App.Document(path);
+            var dialog = new TagsDialog(now.Tags ?? [], App.Index.Tags()) { Owner = Window.GetWindow(this) };
+            if (dialog.ShowDialog() == true) await App.Note(path, d => d.Tagged(dialog.Chosen));
+        }
+        catch (Exception x) when (App.WhyUnreadable(x) is { } problem) { Log.Error("Étiquettes", x); Reported?.Invoke(problem); }
+    }
+
     void Open(HistoryItem item) { if (item.IsVideo) ((App)Application.Current).OpenVideo(item.Path); else Opened?.Invoke(item.Path); }
 
     void OnKey(object sender, KeyEventArgs e)
@@ -303,7 +332,7 @@ sealed partial class HistoryView : UserControl
     static (BitmapSource Image, DateTime Taken) Flat(string path)
     {
         var project = CrowFile.Read(path);
-        return (DocumentRenderer.Flatten(project.Document, project.Image), project.Document.Captured);
+        return (DocumentRenderer.Final(project.Document, project.Image), project.Document.Captured);
     }
 
     async void Copy(string path)
