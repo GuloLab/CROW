@@ -31,6 +31,7 @@ sealed partial class VideoWindow : Window
     static App App => (App)Application.Current;
 
     public string VideoPath => path;
+    public bool IsExporting => writing is not null;
 
     public VideoWindow(string path)
     {

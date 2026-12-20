@@ -21,6 +21,16 @@ public static class ClipboardWriter
         catch (COMException e) { Log.Error("Presse-papiers", e); return false; }
     }
 
+    /// <summary>Le fichier lui-même, à coller dans un dossier, un message ou une conversation.</summary>
+    public static bool CopyFile(string path)
+    {
+        last++; // une image encore en préparation ne la remplacera pas
+        try { Clipboard.SetDataObject(File(path), copy: true); return true; }
+        catch (COMException e) { Log.Error("Presse-papiers", e); return false; }
+    }
+
+    internal static DataObject File(string path) => new(DataFormats.FileDrop, new[] { path });
+
     /// <summary>Un fichier BMP sans ses 14 premiers octets, sur fond blanc.</summary>
     internal static byte[] Dib(BitmapSource image)
     {

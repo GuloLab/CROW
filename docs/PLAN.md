@@ -616,7 +616,7 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Étapes** : choix Photo ou Vidéo dans la barre du sélecteur ; `Ctrl+Impr. écran` ; compte à rebours de 3 s ; barre avec durée et arrêt, en icônes, absente de la vidéo comme ses infobulles ; icône rouge ; réglages ; message final.
 - **Résultat** : parcours complet essayé sur un bureau caché : renoncer, filmer 2 s et arrêter, dossier interdit ([image](maquettes/15-video-realisee.png)). Un clic sur une fenêtre la fait suivre ; une zone tracée reste en place. Les vidéos vont dans `Vidéos\CROW`.
 - **Écarts** : le compte à rebours et une première barre, prévus en E-203, sont faits ici : sans eux, rien n'indiquerait le départ ni l'arrêt.
-- **Reste à faire** : essai à l'écran ; un démarrage plus rapide, environ 0,8 s après le compte à rebours ; la vidéo depuis la fenêtre de CROW (E-203).
+- **Reste à faire** : essai à l'écran ; un démarrage plus rapide, environ 0,8 s après le compte à rebours.
 
 ### [ ] T-203 — E-202 : son de l'ordinateur et du micro
 - **Objectif** : entendre dans la vidéo ce que fait l'ordinateur, la voix, les deux ou rien.
@@ -656,7 +656,17 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Vérification** : images numérotées et bips relus après découpe, avec les deux encodeurs et deux cadences ; GIF relu par le décodeur de Windows ; image montrée comparée à l'image demandée ; fenêtre maniée sur un bureau caché.
 - **Résultat** : chaque image gardée est à sa place, aucune en trop ; son à 0,04 ms de sa place ; original inchangé au bit près. Lecture d'une vidéo de 3440 × 1440 : 59 images/s, environ 1 % du processeur. Export de 353 images de cette taille : 1,4 s en MP4, 1,2 s en GIF ([image](maquettes/18-decoupe-realisee.png)).
 - **Écarts** : la découpe réencode toute la vidéo, avec la qualité choisie dans les réglages : sans cela, elle ne pourrait commencer que toutes les 2 s. Le message « Vidéo enregistrée » ne s'affiche plus qu'en cas de problème, la fenêtre le remplace.
-- **Reste à faire** : essai à l'écran, souris comprise ; les vidéos ne sont pas dans l'historique ; mémoire après fermeture stable, entre 350 et 430 Mo dans le programme d'essai, au-dessus de la cible de 150 Mo.
+- **Reste à faire** : essai à l'écran, souris comprise ; mémoire après fermeture stable, entre 350 et 430 Mo dans le programme d'essai, au-dessus de la cible de 150 Mo.
+
+### [ ] T-207 — E-206 : vidéos dans la fenêtre de CROW
+- **Objectif** : filmer et retrouver ses vidéos sans passer par le raccourci ni par l'Explorateur.
+- **Exigences** : REC-08 ; prolonge la fenêtre et l'historique livrés en M1.
+- **Fichiers** : `MainWindow.xaml`, `HistoryView.xaml`, `RecentCaptures.cs`, `VideoPreview.cs`, `ClipboardWriter.cs`, `App.xaml.cs` ; `LibraryTests.cs`, `VideoExportTests.cs`.
+- **Étapes** : tuile « Filmer », qui respecte le délai et devient « Arrêter la vidéo » ; vidéos mêlées aux captures par date, avec image, durée et taille ; ouvrir, copier le fichier, le glisser, voir son dossier, le mettre à la Corbeille.
+- **Vérification** : tri et fichiers de travail écartés ; vignette comparée à la vidéo, vidéo abîmée ou absente ; parcours de la tuile à la fenêtre de découpe sur un bureau caché, première vidéo et dossier créé en route ; cinq thèmes, deux largeurs.
+- **Résultat** : la vidéo paraît dans l'historique dès son arrêt ; une découpe se range à côté de l'originale, avec la mention « coupée » ([image](maquettes/19-videos-historique.png)).
+- **Écarts** : largeur minimale de la fenêtre portée de 680 à 820, pour cinq tuiles lisibles. Les GIF ne figurent pas dans l'historique.
+- **Reste à faire** : essai à l'écran, dont copier, glisser et supprimer.
 
 ## M3 — Overlay et capture complète
 

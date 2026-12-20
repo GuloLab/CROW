@@ -88,7 +88,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 | TRG-05 | Lancement au démarrage de Windows, en option, désactivé par défaut | Should | M1 |
 | TRG-06 | Une seule instance par session | Must | M1 |
 | TRG-07 | Ligne de commande pour automatiser les captures | Could | M5 |
-| TRG-08 | Fenêtre de CROW : modes de capture, délai, historique, réglages | Must | M1 |
+| TRG-08 | Fenêtre de CROW : modes de capture, vidéo, délai, historique, réglages | Must | M1 |
 | CAP-01 | Zone libre | Must | M1 |
 | CAP-02 | Fenêtre, avec surbrillance au survol | Must | M1 |
 | CAP-03 | Un écran au choix | Must | M1 |
@@ -223,7 +223,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 
 - **LIB-01** — Étant donné une capture réalisée, quand je ferme l'éditeur sans enregistrer, alors elle figure dans « Récentes » et se rouvre avec ses annotations.
 - **LIB-02** — Étant donné une annotation posée depuis plus de 3 s, quand le processus est tué puis relancé, alors CROW propose de rouvrir le projet avec cette annotation.
-- **LIB-03** — Étant donné 500 captures, quand j'affiche l'historique, alors il défile sans à-coup. Je peux rouvrir une capture avec ses annotations, la copier, la glisser dans une autre application, ouvrir son dossier ou la supprimer après confirmation. Masqué, il le reste au lancement suivant.
+- **LIB-03** — Étant donné 500 captures, quand j'affiche l'historique, alors il défile sans à-coup. Je peux rouvrir une capture avec ses annotations, la copier, la glisser dans une autre application, ouvrir son dossier ou la supprimer après confirmation. Masqué, il le reste au lancement suivant. Les vidéos y figurent avec leur durée et les mêmes actions.
 
 ## 7. Parcours clés
 

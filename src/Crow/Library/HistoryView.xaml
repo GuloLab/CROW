@@ -43,6 +43,12 @@
                     <Grid Width="{StaticResource CellWidth}" Height="{StaticResource CellHeight}" Background="{DynamicResource CrowBackground}" Clip="{StaticResource CellShape}">
                         <l:Thumbnail StretchDirection="DownOnly" RenderOptions.BitmapScalingMode="HighQuality" />
                         <Border BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="1" CornerRadius="4" Opacity="0.25" />
+                        <Border x:Name="Film" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4" CornerRadius="4" Padding="5,2,6,2" Background="{DynamicResource CrowBackground}" BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="1">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M0 0 L7 4.5 L0 9 Z" Fill="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="Length" Text="{Binding Length}" FontSize="12" Margin="5,0,0,0" />
+                            </StackPanel>
+                        </Border>
                         <Border x:Name="Actions" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4" CornerRadius="4" Background="{DynamicResource CrowBackground}" BorderBrush="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="1">
                             <StackPanel Orientation="Horizontal">
                                 <Button Style="{StaticResource Action}" ToolTip="{x:Static r:Strings.EditorCopy}" AutomationProperties.Name="{x:Static r:Strings.EditorCopy}" Click="OnCopy"><Path Style="{StaticResource Icon}" Data="M2 2 H10 V10 H2 Z M6 10 V14 H14 V6 H10" /></Button>
@@ -59,6 +65,8 @@
             </StackPanel>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"><Setter TargetName="Actions" Property="Visibility" Value="Visible" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsVideo}" Value="True"><Setter TargetName="Film" Property="Visibility" Value="Visible" /></DataTrigger>
+                <DataTrigger Binding="{Binding Length}" Value="{x:Null}"><Setter TargetName="Length" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource CrowMark}" /></DataTrigger>
                 <DataTrigger Binding="{Binding Days, RelativeSource={RelativeSource AncestorType=l:HistoryView}}" Value="True">
                     <Setter TargetName="Size" Property="Visibility" Value="Visible" />

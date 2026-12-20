@@ -227,6 +227,21 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Fact]
+    public void History_shows_videos_with_the_captures()
+    {
+        string films = At("films");
+        File.WriteAllBytes(At("CROW_2026-12-19_080000.crow"), []);
+        Assert.Single(RecentCaptures.All(folder, films)); // dossier des vidéos pas encore créé
+        Directory.CreateDirectory(films);
+        foreach (string name in new[] { "CROW_2026-12-19_090000.mp4", "CROW_2026-12-19_090000_coupée.mp4", "CROW_2026-12-19_070000.MP4", "CROW_2026-12-19_100000.part.mp4", "CROW_2026-12-19_100000.tmp.mp4", "CROW_2026-12-19_090000_coupée.mp4.tmp.mp4", "CROW_2026-12-19_090000.gif" })
+            File.WriteAllBytes(Path.Combine(films, name), []);
+        HistoryItem[] items = [.. RecentCaptures.All(folder, films).Select(c => new HistoryItem(c))];
+        Assert.Equal(["CROW_2026-12-19_090000_coupée.mp4", "CROW_2026-12-19_090000.mp4", "CROW_2026-12-19_080000.crow", "CROW_2026-12-19_070000.MP4"], items.Select(i => Path.GetFileName(i.Path)));
+        Assert.Equal([true, true, false, true], items.Select(i => i.IsVideo));
+        Assert.Equal(new DateTime(2026, 12, 19, 9, 0, 0).ToString("t") + ", coupée", items[0].Time); // distinguée de l'originale
+    }
+
+    [Fact]
     public void History_is_arranged_by_day_and_walked_with_the_keys()
     {
         var today = new DateTime(2026, 12, 19);
@@ -273,6 +288,7 @@ public sealed class LibraryTests : IDisposable
         Assert.Empty(RecentCaptures.Interrupted(folder)); // marqueur sans projet
         Assert.Equal(12, Directory.GetFiles(folder).Length);
         Assert.Equal(new DateTime(2026, 12, 19, 1, 2, 3).ToString("g"), RecentCaptures.Title(@"C:\x\CROW_2026-12-19_010203_2.crow"));
+        Assert.Equal(new DateTime(2026, 12, 19, 1, 2, 3).ToString("g") + ", coupée 2", RecentCaptures.Title(@"C:\x\CROW_2026-12-19_010203_coupée_2.mp4"));
         Assert.Equal("Facture", RecentCaptures.Title(@"C:\x\Facture.crow"));
     }
 

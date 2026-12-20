@@ -127,13 +127,14 @@ public partial class App : Application
     }
 
     /// <summary>Capture demandée dans une fenêtre de CROW : elles quittent toutes l'écran d'ici là. Pour les capturer elles-mêmes, il reste le raccourci.</summary>
-    internal async void Capture(Window from, CaptureKind mode, int delay = 0)
+    /// <param name="filming">Choisir ce qu'il faut filmer.</param>
+    internal async void Capture(Window from, CaptureKind mode, int delay = 0, bool filming = false)
     {
         if (hidden is not null || countdown is not null) return;
         Window[] windows = [.. Windows.Cast<Window>().Where(w => w.IsVisible && w is not SelectionWindow)];
         hidden = (from, windows);
         Foreground.Hide(windows, yield: delay > 0);
-        if (delay == 0) Run(mode); else if (await Wait(mode, delay)) Run(planned);
+        if (delay == 0) Run(mode, filming); else if (await Wait(mode, delay)) Run(planned, filming);
     }
 
     /// <summary>Attente demandée dans le sélecteur, qui se rouvre ensuite.</summary>
@@ -159,7 +160,7 @@ public partial class App : Application
     }
 
     /// <summary>Filme, ou arrête la vidéo en cours (REC-01).</summary>
-    void Record() { if (recorder is not null) recorder.Stop(); else Run(CaptureKind.Zone, filming: true); }
+    internal void Record() { if (recorder is not null) recorder.Stop(); else Run(CaptureKind.Zone, filming: true); }
 
     void Pause(bool on)
     {
@@ -182,6 +183,7 @@ public partial class App : Application
         string? made = null;
         tray!.Recording = true;
         recordingBar = RecordingBar.Show(recorder, target.Zone, frame, () => Pause(recorder?.IsPaused == false));
+        main?.Follow();
         try
         {
             var video = await recorder.Done;
@@ -196,6 +198,8 @@ public partial class App : Application
         tray.Recording = false;
         recordingBar.Close();
         recordingBar = null;
+        main?.Follow();
+        foreach (Window w in Windows) (w is EditorWindow e ? e.Captures : (w as MainWindow)?.Captures)?.Read(); // le dossier des vidéos vient peut-être d'être créé
         ShowHidden(activate: made is null);
         if (made is not null) OpenVideo(made);
         _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeImages);
@@ -204,7 +208,7 @@ public partial class App : Application
     /// <summary>Revoir et découper une vidéo, dans sa fenêtre si elle est déjà ouverte.</summary>
     internal void OpenVideo(string path)
     {
-        if (Windows.OfType<VideoWindow>().FirstOrDefault(w => w.VideoPath.Equals(path, StringComparison.OrdinalIgnoreCase)) is not { } open)
+        if (VideoOf(path) is not { } open)
         {
             ShowAccelerated(new VideoWindow(path));
             return;
@@ -307,6 +311,8 @@ public partial class App : Application
 
     internal static EditorWindow? EditorOf(string path) => Current.Windows.OfType<EditorWindow>().FirstOrDefault(w => !w.IsGone && w.ProjectPath.Equals(path, StringComparison.OrdinalIgnoreCase));
 
+    static VideoWindow? VideoOf(string path) => Current.Windows.OfType<VideoWindow>().FirstOrDefault(w => w.VideoPath.Equals(path, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Raison à donner à l'utilisateur quand <see cref="CrowFile.Read"/> échoue.</summary>
     internal static string? WhyUnreadable(Exception e) => e switch
     {
@@ -316,9 +322,16 @@ public partial class App : Application
         _ => null,
     };
 
-    /// <summary>Met un projet à la Corbeille. Ouvert, il laisse sa place au suivant. Faux s'il est toujours là.</summary>
+    /// <summary>Met un projet ou une vidéo à la Corbeille. Ouvert, un projet laisse sa place au suivant ; la fenêtre d'une vidéo se ferme. Faux s'il est toujours là.</summary>
     internal static bool Recycle(string path)
     {
+        if (RecentCaptures.IsVideo(path))
+        {
+            var film = VideoOf(path);
+            if (film?.IsExporting == true) return false; // l'export la lit encore
+            film?.Close();
+            if (!IsFree(path)) return false;
+        }
         var open = EditorOf(path);
         open?.Rescue(); // attend une écriture en cours, qui recréerait le fichier
         try { FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.DoNothing); }
@@ -326,6 +339,18 @@ public partial class App : Application
         if (File.Exists(path)) return false;
         open?.Vanish();
         return true;
+    }
+
+    /// <summary>Vrai dès que plus aucun programme ne lit ce fichier : le lecteur de vidéo le rend un instant après sa fermeture, et Windows afficherait sinon sa propre erreur.</summary>
+    static bool IsFree(string path)
+    {
+        for (int tries = 0; ; tries++)
+            try { using var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None); return true; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                if (tries == 20) { Log.Error("Vidéo encore lue", e); return false; }
+                Thread.Sleep(50);
+            }
     }
 
     void OpenProject(string path) => OpenProject(path, null);

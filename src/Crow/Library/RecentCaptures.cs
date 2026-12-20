@@ -1,10 +1,12 @@
 using System.Globalization;
 using System.IO;
+using Crow.Record;
 using Crow.Shell;
 using Crow.Write;
 
 namespace Crow.Library;
 
+/// <summary>Une capture, ou une vidéo.</summary>
 /// <param name="Taken">Date de la capture ; à défaut, celle du fichier.</param>
 /// <param name="Named">La date vient du nom du fichier.</param>
 /// <param name="Written">Change à chaque enregistrement.</param>
@@ -29,22 +31,35 @@ static class RecentCaptures
     }
 
     /// <summary>Les dix derniers projets modifiés, du plus récent au plus ancien.</summary>
-    public static IReadOnlyList<string> List(string folder) => Read(folder, files => files.OrderByDescending(f => f.LastWriteTimeUtc).Take(10).Select(f => f.FullName));
+    public static IReadOnlyList<string> List(string folder) => [.. Files(folder, Extension).OrderByDescending(f => f.LastWriteTimeUtc).Take(10).Select(f => f.FullName)];
 
-    /// <summary>Tous les projets, de la capture la plus récente à la plus ancienne : en annoter une ne la déplace pas.</summary>
-    public static IReadOnlyList<SavedCapture> All(string folder) => Read(folder, files => files
+    public static bool IsVideo(string path) => path.EndsWith(LostVideos.Extension, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Projets et vidéos, du plus récent au plus ancien : annoter une capture ne la déplace pas.</summary>
+    /// <param name="videos">Dossier des vidéos ; celles en cours d'écriture n'y comptent pas.</param>
+    public static IReadOnlyList<SavedCapture> All(string folder, string? videos = null) => [.. Files(folder, Extension)
+        .Concat(videos is null ? [] : Files(videos, LostVideos.Extension).Where(f => !LostVideos.IsWork(f.Name)))
         .Select(f => { var date = DateOf(f.FullName); return new SavedCapture(f.FullName, date ?? f.LastWriteTime, date is not null, f.LastWriteTimeUtc); })
-        .OrderByDescending(c => c.Taken).ThenByDescending(c => c.Path, StringComparer.OrdinalIgnoreCase));
+        .OrderByDescending(c => c.Taken).ThenByDescending(c => c.Path, StringComparer.OrdinalIgnoreCase)];
 
-    static IReadOnlyList<T> Read<T>(string folder, Func<IEnumerable<FileInfo>, IEnumerable<T>> pick)
+    static FileInfo[] Files(string folder, string extension)
     {
-        try { return [.. pick(new DirectoryInfo(folder).EnumerateFiles("*" + Extension))]; }
-        catch (DirectoryNotFoundException) { return []; } // aucune capture encore
+        try { return new DirectoryInfo(folder).GetFiles("*" + extension); }
+        catch (DirectoryNotFoundException) { return []; } // rien encore
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Captures récentes", e); return []; }
     }
 
     /// <summary>Date de la capture, lue dans le nom du fichier ; le nom lui-même si l'utilisateur l'a changé.</summary>
-    public static string Title(string path) => DateOf(path)?.ToString("g", CultureInfo.CurrentCulture) ?? Path.GetFileNameWithoutExtension(path);
+    public static string Title(string path) => Title(path, "g");
+
+    /// <param name="format">Celui de la date.</param>
+    public static string Title(string path, string format)
+    {
+        string name = Path.GetFileNameWithoutExtension(path);
+        if (DateOf(path) is not { } date) return name;
+        string rest = name[22..].Replace('_', ' ').Trim(); // « coupée », ou ce que l'utilisateur a ajouté ; un simple numéro n'apprend rien
+        return date.ToString(format, CultureInfo.CurrentCulture) + (rest.Any(char.IsLetter) ? $", {rest}" : "");
+    }
 
     static DateTime? DateOf(string path)
     {

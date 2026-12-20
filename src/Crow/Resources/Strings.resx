@@ -300,7 +300,7 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="Show" xml:space="preserve"><value>Afficher</value></data>
   <data name="HistoryOne" xml:space="preserve"><value>1 capture</value></data>
   <data name="HistoryCount" xml:space="preserve"><value>{0} captures</value></data>
-  <data name="HistoryEmpty" xml:space="preserve"><value>Aucune capture pour le moment. Elles apparaîtront ici.</value></data>
+  <data name="HistoryEmpty" xml:space="preserve"><value>Aucune capture ni vidéo pour le moment. Elles apparaîtront ici.</value></data>
   <data name="Today" xml:space="preserve"><value>Aujourd'hui</value></data>
   <data name="Yesterday" xml:space="preserve"><value>Hier</value></data>
   <data name="HistoryAll" xml:space="preserve"><value>Tout voir</value></data>
@@ -391,4 +391,19 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="TrayPause" xml:space="preserve"><value>Mettre la vidéo en _pause</value></data>
   <data name="TrayResume" xml:space="preserve"><value>Re_prendre la vidéo</value></data>
   <data name="TrayPaused" xml:space="preserve"><value>CROW : vidéo en pause</value></data>
+  <data name="ModeFilm" xml:space="preserve"><value>Filmer</value></data>
+  <data name="ModeFilmStop" xml:space="preserve"><value>Arrêter la vidéo</value></data>
+  <data name="ModeFilmHint" xml:space="preserve"><value>Écran, fenêtre, zone</value></data>
+  <data name="ModeFilmTip" xml:space="preserve"><value>Choisissez une zone, une fenêtre ou un écran, puis la vidéo commence après 3 secondes</value></data>
+  <data name="HistoryFolderTip" xml:space="preserve"><value>Dossier des captures</value></data>
+  <data name="VideoOne" xml:space="preserve"><value>1 vidéo</value></data>
+  <data name="VideoCount" xml:space="preserve"><value>{0} vidéos</value></data>
+  <data name="VideoCopied" xml:space="preserve"><value>Vidéo copiée : collez-la dans un dossier ou un message.</value></data>
+  <data name="VideoDeleteConfirm" xml:space="preserve"><value>Mettre cette vidéo à la Corbeille ?
+
+{0}
+
+Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
+  <data name="VideoDeleted" xml:space="preserve"><value>Vidéo mise à la Corbeille.</value></data>
+  <data name="VideoDeleteFailed" xml:space="preserve"><value>Vidéo non supprimée : le fichier est protégé, ou encore utilisé.</value></data>
 </root>

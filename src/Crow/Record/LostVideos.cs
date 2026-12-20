@@ -13,6 +13,10 @@ static class LostVideos
     const int Smallest = 100_000; // octets ; plus gros, un fichier illisible est gardé
     public const string Part = ".part.mp4";
     const string Copy = ".tmp.mp4";
+    public const string Extension = ".mp4";
+
+    /// <summary>Fichier en cours d'écriture : enregistrement, copie finale ou export.</summary>
+    public static bool IsWork(string path) => path.EndsWith(Part, StringComparison.OrdinalIgnoreCase) || path.EndsWith(Copy, StringComparison.OrdinalIgnoreCase);
 
     public enum Outcome { Recovered, Damaged, Empty, Waiting }
 

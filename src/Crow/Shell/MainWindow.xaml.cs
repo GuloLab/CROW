@@ -16,6 +16,7 @@ namespace Crow.Shell;
 sealed partial class MainWindow : Window
 {
     readonly HistoryView captures = new(days: true);
+    internal HistoryView Captures => captures;
     double full = 640; // hauteur avec l'historique
 
     static App App => (App)Application.Current;
@@ -32,7 +33,7 @@ sealed partial class MainWindow : Window
         }
         captures.Opened += path => App.OpenProject(path, null);
         captures.Reported += Say;
-        captures.Changed += () => CountText.Text = captures.Count switch { 0 => "", 1 => Strings.HistoryOne, _ => string.Format(Strings.HistoryCount, captures.Count) };
+        captures.Changed += () => CountText.Text = string.Join(", ", new[] { Many(captures.Captures, Strings.HistoryOne, Strings.HistoryCount), Many(captures.Videos, Strings.VideoOne, Strings.VideoCount) }.Where(t => t != ""));
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         Activated += (_, _) => Follow();
         Deactivated += (_, _) => Message.Text = "";
@@ -41,21 +42,28 @@ sealed partial class MainWindow : Window
         Loaded += (_, _) => ZoneButton.Focus();
     }
 
-    /// <summary>Choix qui ont pu changer ailleurs, et jours : « Aujourd'hui » ne l'est plus après minuit.</summary>
-    void Follow()
+    static string Many(int count, string one, string many) => count switch { 0 => "", 1 => one, _ => string.Format(many, count) };
+
+    /// <summary>Choix qui ont pu changer ailleurs, vidéo en cours ou non, et jours : « Aujourd'hui » ne l'est plus après minuit.</summary>
+    internal void Follow()
     {
         CopyBox.IsChecked = App.Settings.CopyAfterCapture;
         PointerButton.IsChecked = App.Settings.ShowPointer;
         AutomationProperties.SetHelpText(ZoneButton, App.Settings.CaptureHotkey?.Display() ?? Strings.ModeZoneHint);
         AutomationProperties.SetHelpText(LastButton, App.Settings.LastRegionHotkey?.Display() ?? Strings.ModeLastHint);
+        AutomationProperties.SetName(FilmButton, App.IsFilming ? Strings.ModeFilmStop : Strings.ModeFilm);
+        AutomationProperties.SetHelpText(FilmButton, App.Settings.RecordHotkey?.Display() ?? Strings.ModeFilmHint);
+        FilmButton.ToolTip = App.IsFilming ? null : Strings.ModeFilmTip;
+        FilmIcon.Data = Geometry.Parse(App.IsFilming ? "M4 4 H20 V20 H4 Z" : "M2 6 H16 V18 H2 Z M16 10.5 L22 7 V17 L16 13.5");
         captures.Arrange();
     }
 
-    void Capture(CaptureKind mode) => App.Capture(this, mode, (int)Delays.Children.Cast<RadioButton>().First(d => d.IsChecked == true).Tag);
+    void Capture(CaptureKind mode, bool filming = false) => App.Capture(this, mode, (int)Delays.Children.Cast<RadioButton>().First(d => d.IsChecked == true).Tag, filming);
     void OnZone(object sender, RoutedEventArgs e) => Capture(CaptureKind.Zone);
     void OnScreen(object sender, RoutedEventArgs e) => Capture(CaptureKind.Screen);
     void OnAll(object sender, RoutedEventArgs e) => Capture(CaptureKind.AllScreens);
     void OnLast(object sender, RoutedEventArgs e) => Capture(CaptureKind.LastZone);
+    void OnFilm(object sender, RoutedEventArgs e) { if (App.IsFilming) App.Record(); else Capture(CaptureKind.Zone, filming: true); }
 
     void OnCopy(object sender, RoutedEventArgs e) => App.Update(App.Settings with { CopyAfterCapture = CopyBox.IsChecked == true });
     void OnPointer(object sender, RoutedEventArgs e) => App.Update(App.Settings with { ShowPointer = PointerButton.IsChecked == true });

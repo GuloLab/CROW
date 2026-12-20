@@ -48,6 +48,25 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
         return VideoInfo.Read(path);
     }
 
+    [Fact]
+    public async Task History_shows_a_picture_and_the_length()
+    {
+        var film = Film(45, 30, 640, 300);
+        var (image, width, height, length) = await VideoPreview.Read(film.Path);
+        Assert.Equal((640u, 300u, 1.5), (width, height, Math.Round(length.TotalSeconds, 1)));
+        Assert.NotNull(image);
+        Assert.Equal(640 / 300.0, (double)image.PixelWidth / image.PixelHeight, 0.05); // entière, et non rognée
+        var pixel = new byte[4];
+        new FormatConvertedBitmap(image, PixelFormats.Bgr32, null, 0).CopyPixels(new(image.PixelWidth / 4, image.PixelHeight * 3 / 4, 1, 1), pixel, 4, 0);
+        Assert.True(pixel[2] > 150 && pixel[1] < 90, $"{pixel[2]}, {pixel[1]}, {pixel[0]}"); // le rouge du bas
+
+        string broken = Path.Combine(folder, "abîmée.mp4");
+        File.WriteAllBytes(broken, new byte[5000]);
+        Assert.Equal(default, await VideoPreview.Read(broken));
+        Assert.Equal(default, await VideoPreview.Read(Path.Combine(folder, "absente.mp4")));
+        using (File.Open(film.Path, FileMode.Open, FileAccess.Read, FileShare.None)) { } // Windows ne retient pas le fichier
+    }
+
     static unsafe List<(int Number, double Time)> Numbers(string path)
     {
         using var reader = Mf.Reader(path);

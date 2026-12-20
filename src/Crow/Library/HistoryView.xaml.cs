@@ -9,25 +9,30 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Crow.Overlay;
+using Crow.Record;
 using Crow.Resources;
 using Crow.Shell;
 using Crow.Write;
 
 namespace Crow.Library;
 
-/// <summary>Une capture de l'historique.</summary>
+/// <summary>Une capture ou une vidéo de l'historique.</summary>
 sealed class HistoryItem(SavedCapture file) : INotifyPropertyChanged
 {
     public SavedCapture File => file;
     public string Path => file.Path;
+    public bool IsVideo { get; } = RecentCaptures.IsVideo(file.Path);
     public string Title { get; } = RecentCaptures.Title(file.Path);
     /// <summary>L'heure suffit pour aujourd'hui.</summary>
     public string Label => file.Taken.Date == DateTime.Today ? Time : Title;
     /// <summary>Sous son jour, l'heure suffit toujours ; un fichier renommé garde son nom.</summary>
-    public string Time => file.Named ? file.Taken.ToString("t") : Title;
+    public string Time => RecentCaptures.Title(file.Path, "t");
     /// <summary>Connue une fois la vignette lue.</summary>
     public string? Size { get; set { if (field == value) return; field = value; PropertyChanged?.Invoke(this, new(null)); } }
-    public string Spoken => IsCurrent ? string.Format(Strings.HistoryCurrent, Title) : Title;
+    /// <summary>Durée d'une vidéo, connue en même temps.</summary>
+    public string? Length { get; set { if (field == value) return; field = value; PropertyChanged?.Invoke(this, new(null)); } }
+    public string Spoken => IsVideo ? $"{Strings.ModeVideo}, {Title}{(Length is null ? "" : ", " + Length)}" : IsCurrent ? string.Format(Strings.HistoryCurrent, Title) : Title;
 
     /// <summary>Ouverte dans la fenêtre qui montre l'historique.</summary>
     public bool IsCurrent { get; set { if (field == value) return; field = value; PropertyChanged?.Invoke(this, new(null)); } }
@@ -51,6 +56,16 @@ sealed class Thumbnail : Image
         wanted = item;
         if (before?.Path != item?.Path) Source = null; // même capture modifiée : l'ancienne image reste jusqu'à la nouvelle
         if (item is null) return;
+        if (item.IsVideo)
+        {
+            await Task.Delay(50); // déjà repartie en défilant vite
+            if (wanted != item) return;
+            var video = await VideoPreview.Read(item.Path);
+            if (wanted != item) return;
+            Source = video.Image;
+            if (video.Length > TimeSpan.Zero) (item.Size, item.Length) = ($"{video.Width} × {video.Height}", RecordingBar.Clock(video.Length));
+            return;
+        }
         var (image, size) = await Task.Run(() => wanted == item ? (CrowFile.Preview(item.Path, out var size), size) : default); // déjà repartie en défilant vite
         if (wanted != item) return;
         Source = image;
@@ -58,13 +73,13 @@ sealed class Thumbnail : Image
     }
 }
 
-/// <summary>Historique en vignettes. Il lit le dossier des captures et le suit, seulement tant qu'il est visible.</summary>
+/// <summary>Historique en vignettes. Il lit les dossiers des captures et des vidéos et les suit, seulement tant qu'il est visible.</summary>
 sealed partial class HistoryView : UserControl
 {
     readonly ObservableCollection<HistoryItem> items = [];
     readonly ObservableCollection<HistoryRow> rows = [];
     readonly DispatcherTimer settle = new() { Interval = TimeSpan.FromMilliseconds(300) }; // une écriture provoque plusieurs signaux
-    FileSystemWatcher? watcher;
+    readonly Dictionary<string, FileSystemWatcher> watchers = []; // par dossier
     HistoryItem? pressed;
     Point from;
     int turn;
@@ -88,7 +103,8 @@ sealed partial class HistoryView : UserControl
     }
 
     public bool Days { get; }
-    public int Count => items.Count;
+    public int Captures => items.Count(i => !i.IsVideo);
+    public int Videos => items.Count(i => i.IsVideo);
     /// <summary>Le dossier a été relu.</summary>
     public event Action? Changed;
     /// <summary>L'utilisateur veut ouvrir cette capture.</summary>
@@ -110,44 +126,61 @@ sealed partial class HistoryView : UserControl
     /// <summary>Capture voisine, pour prendre la place de celle qu'on supprime.</summary>
     public string? Neighbour(string path)
     {
-        int i = items.ToList().FindIndex(x => x.Path == path);
-        return i < 0 ? null : items.ElementAtOrDefault(i + 1)?.Path ?? items.ElementAtOrDefault(i - 1)?.Path;
+        var captures = items.Where(x => !x.IsVideo).ToList();
+        int i = captures.FindIndex(x => x.Path == path);
+        return i < 0 ? null : captures.ElementAtOrDefault(i + 1)?.Path ?? captures.ElementAtOrDefault(i - 1)?.Path;
     }
 
     void Start()
     {
+        try { Directory.CreateDirectory(App.LibraryFolder); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Dossier de l'historique", e); }
+        Read();
+    }
+
+    /// <summary>Suit un dossier, s'il existe : celui des vidéos n'est créé qu'à la première.</summary>
+    void Watch(string folder, string extension)
+    {
+        if (watchers.ContainsKey(folder) || !Directory.Exists(folder)) return;
         try
         {
-            Directory.CreateDirectory(App.LibraryFolder);
-            watcher = new(App.LibraryFolder, "*" + RecentCaptures.Extension) { NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite };
+            var watcher = new FileSystemWatcher(folder, "*" + extension) { NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite };
             watcher.Created += Signal;
             watcher.Deleted += Signal;
             watcher.Changed += Signal;
             watcher.Renamed += Signal;
             watcher.Error += Signal; // trop de signaux à la fois : tout relire
             watcher.EnableRaisingEvents = true;
+            watchers[folder] = watcher;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Suivi de l'historique", e); }
-        Read();
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { Log.Error("Suivi de l'historique", e); }
 
-        void Signal(object sender, EventArgs e) => Dispatcher.BeginInvoke(() => { if (IsVisible) settle.Start(); });
+        void Signal(object sender, EventArgs e)
+        {
+            if (e is FileSystemEventArgs { Name: { } name } && LostVideos.IsWork(name)) return; // écrit sans cesse pendant une vidéo
+            Dispatcher.BeginInvoke(() => { if (IsVisible) settle.Start(); });
+        }
     }
 
     void Stop()
     {
         settle.Stop();
-        watcher?.Dispose();
-        watcher = null;
+        foreach (var watcher in watchers.Values) watcher.Dispose();
+        watchers.Clear();
         turn++;
         items.Clear(); // rend les vignettes
         rows.Clear();
     }
 
-    async void Read()
+    /// <summary>Relit les dossiers. Sans effet si l'historique n'est pas visible.</summary>
+    public async void Read()
     {
         settle.Stop();
+        if (!IsVisible) return;
+        Watch(App.LibraryFolder, RecentCaptures.Extension);
+        Watch(App.VideoFolder, LostVideos.Extension);
         int mine = ++turn;
-        var found = await Task.Run(() => RecentCaptures.All(App.LibraryFolder));
+        var found = await Task.Run(() => RecentCaptures.All(App.LibraryFolder, App.VideoFolder));
         if (mine != turn) return;
         bool first = items.Count == 0;
         int at = List.IsKeyboardFocusWithin && Focused is { } focused ? items.IndexOf(focused) : -1;
@@ -247,17 +280,19 @@ sealed partial class HistoryView : UserControl
     }
 
     static HistoryItem Of(object sender) => (HistoryItem)((FrameworkElement)sender).DataContext;
-    void OnOpen(object sender, RoutedEventArgs e) => Opened?.Invoke(Of(sender).Path);
+    void OnOpen(object sender, RoutedEventArgs e) => Open(Of(sender));
     void OnCopy(object sender, RoutedEventArgs e) => Copy(Of(sender).Path);
     void OnDelete(object sender, RoutedEventArgs e) => Delete(Of(sender));
-    void OnFolder(object sender, RoutedEventArgs e) => Process.Start("explorer.exe", $"/select,\"{Of(sender).Path}\"").Dispose();
+    void OnFolder(object sender, RoutedEventArgs e) => App.Reveal(Of(sender).Path);
+
+    void Open(HistoryItem item) { if (item.IsVideo) ((App)Application.Current).OpenVideo(item.Path); else Opened?.Invoke(item.Path); }
 
     void OnKey(object sender, KeyEventArgs e)
     {
         if ((e.OriginalSource as FrameworkElement)?.DataContext is not HistoryItem item) return;
         switch (Keyboard.Modifiers, e.Key)
         {
-            case (ModifierKeys.None, Key.Enter): Opened?.Invoke(item.Path); break;
+            case (ModifierKeys.None, Key.Enter): Open(item); break;
             case (ModifierKeys.Control, Key.C): Copy(item.Path); break;
             case (ModifierKeys.None, Key.Delete): Delete(item); break;
             default: return;
@@ -273,6 +308,7 @@ sealed partial class HistoryView : UserControl
 
     async void Copy(string path)
     {
+        if (RecentCaptures.IsVideo(path)) { Reported?.Invoke(ClipboardWriter.CopyFile(path) ? Strings.VideoCopied : Strings.ClipboardBusyText); return; }
         App.EditorOf(path)?.Rescue(); // avec ses dernières annotations
         try
         {
@@ -284,8 +320,9 @@ sealed partial class HistoryView : UserControl
 
     void Delete(HistoryItem item)
     {
-        if (MessageBox.Show(Window.GetWindow(this)!, string.Format(Strings.HistoryDeleteConfirm, item.Title), Strings.EditorDelete, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        Reported?.Invoke(App.Recycle(item.Path) ? Strings.HistoryDeleted : Strings.HistoryDeleteFailed);
+        if (MessageBox.Show(Window.GetWindow(this)!, string.Format(item.IsVideo ? Strings.VideoDeleteConfirm : Strings.HistoryDeleteConfirm, item.Title), Strings.EditorDelete, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        bool gone = App.Recycle(item.Path);
+        Reported?.Invoke(item.IsVideo ? gone ? Strings.VideoDeleted : Strings.VideoDeleteFailed : gone ? Strings.HistoryDeleted : Strings.HistoryDeleteFailed);
     }
 
     /// <summary>Vignette sous la souris, sauf sur ses boutons.</summary>
@@ -307,7 +344,7 @@ sealed partial class HistoryView : UserControl
     {
         var item = pressed;
         List.ReleaseMouseCapture();
-        if (item is not null && Under(e)?.Path == item.Path) Opened?.Invoke(item.Path);
+        if (item is not null && Under(e)?.Path == item.Path) Open(item);
     }
 
     void OnMove(object sender, MouseEventArgs e)
@@ -317,6 +354,7 @@ sealed partial class HistoryView : UserControl
         if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
         List.ReleaseMouseCapture();
         e.Handled = true;
+        if (item.IsVideo) { DragDrop.DoDragDrop(List, ClipboardWriter.File(item.Path), DragDropEffects.Copy); return; }
         App.EditorOf(item.Path)?.Rescue();
         try
         {
