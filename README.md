@@ -100,6 +100,7 @@ Il vous faut **Windows 11 24H2 ou plus récent**, en 64 bits (x64).
 | `Impr. écran` | Capturer |
 | `Maj` + `Impr. écran` | Reprendre la dernière zone |
 | `Ctrl` + `Impr. écran` | Filmer, puis arrêter |
+| `Ctrl` + `Maj` + `F8` | Mettre la vidéo en pause, ou la reprendre |
 | `Ctrl` + `Maj` + `Impr. écran` | Dessiner à l'écran |
 | `Ctrl` + `Maj` + `F9` | Laisser passer les clics à travers les épingles, ou les reprendre |
 
