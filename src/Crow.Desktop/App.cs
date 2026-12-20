@@ -55,7 +55,7 @@ sealed partial class App : Application
             {
                 tray = new(this);
                 if (!Portal.Needed) { X11Keys keys = new(h => Dispatcher.UIThread.Post(() => Hotkeys.Press(h))); Hotkeys = new(Run, keys.Take, keys.Give); }
-                string refused = Portal.Needed ? "" : string.Join(", ", HotkeyActions.Where(a => Settings.HotkeyOf(a) is { } h && Hotkeys.Set(a, h) == HotkeyResult.UsedElsewhere).Select(a => Settings.HotkeyOf(a)!.Value.Display()));
+                string refused = Portal.Needed ? "" : string.Join(", ", Bound.Where(a => Settings.HotkeyOf(a) is { } h && Hotkeys.Set(a, h) == HotkeyResult.UsedElsewhere).Select(a => Settings.HotkeyOf(a)!.Value.Display()));
                 if (refused != "") Tell(Strings.HotkeyStartTitle, string.Format(Strings.HotkeyStartText, refused));
             }
             if (OperatingSystem.IsLinux()) { DesktopBus.WatchLock(() => Dispatcher.UIThread.Post(Locked)); RecoverVideos(); }
@@ -79,6 +79,7 @@ sealed partial class App : Application
         else if (action == HotkeyAction.Pins) PinWindow.ToggleThrough();
         else if (action == HotkeyAction.Record) Record();
         else if (action == HotkeyAction.Pause) Pause(!IsPaused);
+        else if (action >= HotkeyAction.Preset1) { if (Settings.Presets.ElementAtOrDefault(action - HotkeyAction.Preset1) is { } preset) Start(preset); }
         else Capture(null, new(action == HotkeyAction.Capture ? CaptureKind.Zone : CaptureKind.LastZone));
     }
 
@@ -131,6 +132,7 @@ sealed partial class App : Application
         {
             var command = CommandLine.Unpack(message);
             if (command.Request is { } request) Capture(null, request, command.Delay);
+            else if (PresetNamed(command.Preset!) is { } preset) Start(preset);
             else Tell(Strings.CommandFailed, string.Format(Strings.CommandNoPreset, command.Preset));
         }
         catch (FormatException e) { Log.Error("Ligne de commande", e); Tell(Strings.CommandFailed, e.Message); }
@@ -174,15 +176,16 @@ sealed partial class App : Application
     internal static bool Update(Settings settings)
     {
         Settings = settings;
+        tray?.Fill(); // ses préréglages
         try { settings.Save(SettingsPath); return true; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Réglages non enregistrés", e); return false; }
     }
 
-    /// <summary>Relève en arrière-plan les étiquettes des captures nouvelles ou modifiées. Leur texte attend un lecteur (lot 6).</summary>
+    /// <summary>Relève en arrière-plan les étiquettes et le texte des captures nouvelles ou modifiées. Sans Tesseract, le texte attend qu'il soit installé.</summary>
     internal static async void ReadCaptures()
     {
-        var index = Index;
-        try { await Task.Run(() => index.Refresh(withText: false)); }
+        var (index, wanted) = (Index, Settings.ReadCaptures);
+        try { await Task.Run(() => index.Refresh(() => capturing || recorder is not null, wanted && ScreenText.Engine() is not null)); }
         catch (Exception e) { Log.Error("Lecture des captures", e); }
     }
 
@@ -204,16 +207,19 @@ sealed partial class App : Application
 
     /// <summary>La zone se choisit, puis son image va où la demande le dit.</summary>
     /// <param name="from">Fenêtre de CROW qui le demande : elles quittent toutes l'écran, et l'image s'ouvre dans celle-ci si c'est un éditeur. null : un raccourci, qui peut aussi les capturer.</param>
-    internal static async void Capture(Window? from, CaptureRequest request, int delay = 0)
+    /// <param name="renew">L'image remplace celle de l'éditeur <paramref name="from"/>, sous ses annotations.</param>
+    internal static async void Capture(Window? from, CaptureRequest request, int delay = 0, bool renew = false)
     {
+        if (endSteps is not null) { endSteps(); return; } // elle termine aussi un guide
+        if (scroll is not null) { scroll.Stop(); return; } // et le défilement
         if (capturing || Freeze is null) return;
         capturing = true;
-        (Window Window, PixelPoint Place)[] hidden = from is null ? [] : [.. windows.Where(w => w.IsVisible).Select(w => (w, w.Position))];
-        foreach (var (window, _) in hidden) window.Hide();
+        var show = Hide(from);
         foreach (var w in DrawWindow.All) { w.LetThrough(); w.Bar.Hide(); } // les traits seront dans l'image, la souris est au sélecteur
         (Image Image, Pointer? Pointer, PixelRect Place)? shot = null;
         bool failed = false;
         (RecordTarget Target, double Scale)? film = null;
+        (PixelRect Zone, double Scale)? page = null;
         try
         {
             do
@@ -225,24 +231,43 @@ sealed partial class App : Application
                 request = request with { Use = use }; // gardé si le sélecteur se rouvre après une attente
                 if (use == CaptureUse.Video) { if (zone is { } filmed) film = (new(filmed, (nint)chosen), desk.Scale); continue; }
                 int At(int v) => (int)Math.Round(v / desk.Scale);
-                if (zone is { } z) shot = (desk.Crop(z), pointer ? desk.PointerIn(z) : null, PixelRect.FromEdges(At(z.X), At(z.Y), At(z.Right), At(z.Bottom)));
+                if (zone is not { } z) continue;
+                shot = (desk.Crop(z), pointer && use is CaptureUse.Photo or CaptureUse.Pin ? desk.PointerIn(z) : null, PixelRect.FromEdges(At(z.X), At(z.Y), At(z.Right), At(z.Bottom)));
+                if (use == CaptureUse.Scroll) page = (z, desk.Scale);
             } while (delay > 0);
         }
         catch (OperationCanceledException) { } // refusée au bureau par l'utilisateur
         catch (Exception e) { Log.Error("Capture", e); failed = true; }
         foreach (var w in DrawWindow.All) w.Bar.Show(w);
         string? made = film is var (target, scale) ? await Film(target, scale) : null; // les fenêtres de CROW restent cachées tant que l'on filme
-        foreach (var (window, place) in hidden) { window.Show(); window.Position = place; }
-        from?.Activate();
+        if (page is var (where, size) && shot is var (first, _, place))
+        {
+            await Task.Delay(250); // le sélecteur quitte l'écran
+            shot = await Scroll(first, where, size) is { } whole ? (whole, null, place) : null;
+        }
+        show();
         if (film is null) capturing = false;
         if (made is not null) OpenVideo(made);
         if (failed) await Say(from, Strings.CaptureFailedTitle, Strings.CaptureRefused);
-        else if (shot is var (image, drawn, at)) await Use(from, request, image, drawn, at);
-        if (request.Target != CaptureTarget.Clipboard) Leave(); // sous X11, une image copiée disparaît avec le programme qui la tient
+        else if (shot is var (image, drawn, at)) { if (request.Use == CaptureUse.Text) await ReadText(from, image); else await Use(from, request, image, drawn, at, renew); }
+        if (request.Target != CaptureTarget.Clipboard && request.Use != CaptureUse.Text) Leave(); // sous X11, ce qui est copié disparaît avec le programme qui le tient
     }
 
-    static async Task Use(Window? from, CaptureRequest request, Image image, Pointer? drawn, PixelRect at)
+    /// <summary>Les fenêtres de CROW quittent l'écran, si l'une d'elles le demande ; rend de quoi les remettre.</summary>
+    static Action Hide(Window? from)
     {
+        (Window Window, PixelPoint Place)[] hidden = from is null ? [] : [.. windows.Where(w => w.IsVisible).Select(w => (w, w.Position))];
+        foreach (var (window, _) in hidden) window.Hide();
+        return () =>
+        {
+            foreach (var (window, place) in hidden) { window.Show(); window.Position = place; }
+            from?.Activate();
+        };
+    }
+
+    static async Task Use(Window? from, CaptureRequest request, Image image, Pointer? drawn, PixelRect at, bool renew = false)
+    {
+        if (renew && from is EditorWindow { IsGone: false } again && request.Use != CaptureUse.Pin) { again.Renew(image, drawn); again.Activate(); return; }
         var document = CrowDocument.Of(image, DateTime.Now, drawn);
         string path = RecentCaptures.NewPath(LibraryFolder, document.Captured);
         var flat = DocumentRenderer.Final(document, image);
@@ -364,11 +389,8 @@ sealed partial class App : Application
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { Log.Error("Image non ouverte", e); await Say(from, Strings.OpenFailedTitle, Strings.PictureFailed); Leave(); }
     }
 
-    internal static void New(Image image)
-    {
-        var project = new Project(CrowDocument.Of(image, DateTime.Now), image, null);
-        Show(new EditorWindow(project, RecentCaptures.NewPath(LibraryFolder, project.Document.Captured)));
-    }
+    internal static void New(Image image) => New(new Project(CrowDocument.Of(image, DateTime.Now), image, null));
+    internal static void New(Project project) => Show(new EditorWindow(project, RecentCaptures.NewPath(LibraryFolder, project.Document.Captured)));
 
     internal static async Task PickFile(Window from)
     {

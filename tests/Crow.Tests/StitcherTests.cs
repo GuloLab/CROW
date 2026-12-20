@@ -118,6 +118,38 @@ public sealed class StitcherTests
         Assert.InRange(wrong, 0, 14); // le curseur qui clignote au premier écran
     }
 
+    /// <summary>Tout l'écran est pris, mais seule une fenêtre au milieu défile, et ses lignes se ressemblent : un faux raccord à moitié juste ne doit pas l'emporter.</summary>
+    [Theory]
+    [InlineData(57)]
+    [InlineData(100)]
+    public void A_window_smaller_than_the_zone_scrolls_too(int notch)
+    {
+        const int Wide = 1200, High = 800, Left = 280, Top = 228, Room = 430;
+        var around = new uint[Wide * High];
+        var random = new Random(9);
+        for (int i = 0; i < around.Length; i++) around[i] = (i / Wide) % 20 < 12 && random.Next(4) == 0 ? 0xFF000000 : 0xFFF0F0F0; // un bureau chargé
+        var lines = new uint[Width * Tall]; // comme des lignes de texte presque pareilles : la gauche se répète toutes les 6 rangées, la droite jamais
+        for (int y = 0; y < Tall; y++)
+            for (int x = 0; x < Width; x++)
+                lines[y * Width + x] = x < 400 ? ((y % 6) * 7 + x / 5) % 3 == 0 ? 0xFF000000 : 0xFFFFFFFF : random.Next(3) == 0 ? 0xFF303030 : 0xFFFFFFFF;
+        double at = 0, to = 0;
+        BitmapSource Desk()
+        {
+            var p = (uint[])around.Clone();
+            for (int y = 0; y < Room; y++) lines.AsSpan(((int)at + y) * Width, Width).CopyTo(p.AsSpan((Top + y) * Wide + Left));
+            return BitmapSource.Create(Wide, High, 96, 96, PixelFormats.Bgra32, null, p, Wide * 4);
+        }
+        var capture = new ScrollCapture(Desk(), () => { at = Math.Abs(to - at) < 8 ? to : (at + to) / 2; return Desk(); },
+            notches => { to = Math.Clamp(to + notches * notch, 0, Tall - Room); return true; }) { Pause = 1 };
+        var (image, end) = capture.Run();
+        Assert.Equal(ScrollEnd.Bottom, end);
+        Assert.Equal(High + Tall - Room, image.PixelHeight);
+        var result = Pixels(image);
+        int wrong = 0;
+        for (int y = 0; y < Tall; y++) if (!lines.AsSpan(y * Width, Width).SequenceEqual(result.AsSpan((Top + y) * Wide + Left, Width))) wrong++;
+        Assert.Equal(0, wrong);
+    }
+
     [Fact]
     public void A_lost_page_keeps_what_was_taken()
     {

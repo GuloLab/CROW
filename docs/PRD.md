@@ -324,7 +324,7 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 
 **Objectif.** Les mêmes gestes et les mêmes fichiers `.crow` qu'avec Windows, dont la version ne change pas.
 
-**État.** L'éditeur, l'historique, la capture d'image, les raccourcis, l'icône de notification, les épingles, le dessin à l'écran et la vidéo fonctionnent dans un Linux virtuel (X11, GNOME et Sway sans écran ; la vidéo n'a pas pu l'être sous Sway). Pour le reste, le tableau dit ce que la documentation permet d'attendre ; **rien n'a été essayé sur un Mac ni sur une vraie machine Linux**.
+**État.** L'éditeur, l'historique, la capture d'image, les raccourcis, l'icône de notification, les épingles, le dessin à l'écran, la vidéo, le texte d'une image, la page qui défile, les guides et les préréglages fonctionnent dans un Linux virtuel (X11, GNOME et Sway sans écran ; la vidéo n'a pas pu l'être sous Sway). Pour le reste, le tableau dit ce que la documentation permet d'attendre ; **rien n'a été essayé sur un Mac ni sur une vraie machine Linux**.
 
 **oui** : attendu comme sur Windows. **accord** : oui, après une autorisation demandée par le système. **réduit** : repli indiqué. **non** : impossible sans contourner le système. **?** : à prouver au lot indiqué.
 
@@ -334,12 +334,14 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 | Zone, écran, tous les écrans, dernière zone (CAP-01, 03 à 05) | accord | oui | accord | accord | Wayland : le portail du système fournit l'image |
 | Fenêtre au survol (CAP-02) | accord | oui | réduit | réduit | Wayland ne donne pas la liste des fenêtres : zone à tracer |
 | Fenêtre recouverte (CAP-17) | accord | réduit | réduit | réduit | Linux : ce qui est visible |
-| Élément d'interface (CAP-11) | accord | ? lot 6 | non | non | Zone libre |
-| Défilement (CAP-12) | accord | oui | réduit | réduit | Wayland : défilement manuel |
+| Élément d'interface (CAP-11) | accord | oui | non | non | X11 : par l'accessibilité du bureau ; une application qui ne la fournit pas ne montre que sa fenêtre. Wayland : zone libre, et le sélecteur le dit avec `I` |
+| Défilement (CAP-12) | accord | oui | réduit | réduit | X11 : CROW fait défiler, la barre est effacée de l'image si elle est sur la zone. Wayland : l'utilisateur fait défiler ; la barre se tient hors de la zone, sinon CROW refuse avant la question du bureau |
+| Guide d'étapes (CAP-20) | accord | oui | non | non | X11 : chaque clic est une étape, nommée par l'accessibilité (bouton, menu). Wayland ne dit pas où l'on clique : « Guide d'étapes » grisé, avec la raison |
+| Préréglages (CAP-16) | oui | oui | réduit | réduit | Wayland : `crow --preset NOM` à lier à une touche dans les réglages du bureau |
 | Pointeur à part (CAP-14) | ? Mac | oui | non | non | Wayland : sans pointeur, et CROW le dit |
 | HDR (CAP-10) | ? Mac | non | non | non | Image SDR du système |
 | Contenus protégés signalés (CAP-09) | ? Mac | non | non | non | Zone noire sans message |
-| Texte d'une zone, données sensibles (CAP-19, WRT-24) | oui | oui | oui | oui | Vision ; Tesseract, langues à installer |
+| Texte d'une zone, données sensibles (CAP-19, WRT-24) | oui | oui | oui | oui | Mac : Vision. Linux : Tesseract et ses langues à installer ; sans lui, CROW dit quoi installer et cache la lecture des captures |
 | Touche par défaut (TRG-01) | réduit | oui | réduit | réduit | Mac sans touche `Impr. écran` : autre raccourci. X11 : si le bureau garde la touche, `Ctrl+Maj+F11` la remplace. Wayland : commande à lier dans les réglages du bureau ; le portail de raccourcis reste à faire |
 | Épingles, opacité, clic traversant (OVL-02) | oui | oui | oui | ? | Par XWayland ; KDE à essayer. Sway : toujours au centre de l'écran |
 | Dessin à l'écran (OVL-03) | oui | oui | oui | ? | KDE à essayer. Sans transparence, ou sous Sway, i3 et Hyprland : dessin sur l'image figée |

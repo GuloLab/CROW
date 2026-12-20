@@ -23,7 +23,8 @@
 
   <ItemGroup>
     <Compile Include="../Crow/Write/EditorWindow.Logic.cs;../Crow/Write/EditorCanvas.View.cs;../Crow/Write/ToolFolding.cs" LinkBase="Write" />
-    <Compile Include="../Crow/Library/HistoryItems.cs" LinkBase="Library" />
+    <Compile Include="../Crow/Library/HistoryItems.cs;../Crow/Library/GuideWindow.Logic.cs" LinkBase="Library" />
+    <Compile Include="../Crow/Write/TemplateWindow.Logic.cs" LinkBase="Write" />
     <Compile Include="../Crow/Overlay/PinWindow.Logic.cs;../Crow/Overlay/DrawWindow.Logic.cs;../Crow/Overlay/RecordingBar.Logic.cs" LinkBase="Overlay" />
     <Compile Include="../Crow/Record/VideoWindow.Logic.cs" LinkBase="Record" />
     <Compile Include="../Crow/App.Videos.cs" />

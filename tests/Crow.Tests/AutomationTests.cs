@@ -209,10 +209,11 @@ public sealed class AutomationTests : IDisposable
     [Fact]
     public void A_command_survives_the_trip_to_the_running_instance()
     {
-        string[] args = ["--capture", "screen", "--output", @"images\a b.webp", "--pointer", "yes", "--delay", "3"];
+        string work = Path.Combine(Path.GetTempPath(), "travail"); // un dossier complet sur chaque système
+        string[] args = ["--capture", "screen", "--output", Path.Combine("images", "a b.webp"), "--pointer", "yes", "--delay", "3"];
         Assert.True(CommandLine.Is(args));
-        var command = CommandLine.Unpack(CommandLine.Pack(args, @"C:\travail"));
-        Assert.Equal(new CaptureRequest(CaptureKind.Screen, CaptureUse.Photo, null, true, CaptureTarget.File, @"C:\travail\images\a b.webp"), command.Request);
+        var command = CommandLine.Unpack(CommandLine.Pack(args, work));
+        Assert.Equal(new CaptureRequest(CaptureKind.Screen, CaptureUse.Photo, null, true, CaptureTarget.File, Path.Combine(work, "images", "a b.webp")), command.Request);
         Assert.Equal(3, command.Delay);
         Assert.Equal("Ma zone", CommandLine.Read(["--preset", "Ma zone"]).Preset);
         Assert.Equal(CaptureUse.Pin, CommandLine.Read(["--capture", "last", "--to", "PIN"]).Request!.Use);

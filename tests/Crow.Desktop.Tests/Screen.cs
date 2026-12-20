@@ -94,9 +94,9 @@ static class Screen
     public static void Jobs() { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); }
 
     /// <summary>Attend un travail fait hors du fil de l'interface.</summary>
-    public static async Task Until(Func<bool> done, string what)
+    public static async Task Until(Func<bool> done, string what, int tries = 250)
     {
-        for (int i = 0; i < 250; i++) { Jobs(); if (done()) return; await Task.Delay(20); }
+        for (int i = 0; i < tries; i++) { Jobs(); if (done()) return; await Task.Delay(20); }
         throw new TimeoutException(what);
     }
 

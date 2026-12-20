@@ -689,6 +689,10 @@ Si vous répondez non, le raccourci sera {0}. Il se change à tout moment dans l
   <data name="DeskNoMarks" xml:space="preserve"><value>Sous Wayland, aucune application ne peut savoir où sont les clics ni quelles touches sont enfoncées.</value></data>
   <data name="DeskVideoMissing" xml:space="preserve"><value>Il manque à ce système de quoi filmer : {0}. Installez GStreamer et ses modules « base », « good », « bad », « ugly » et « libav ».</value></data>
   <data name="DeskNoticeOpen" xml:space="preserve"><value>Voir dans le dossier</value></data>
+  <data name="DeskTextMissing" xml:space="preserve"><value>Pour lire le texte, installez Tesseract et sa langue : paquets « tesseract-ocr » et « tesseract-ocr-fra » sur Debian et Ubuntu, « tesseract » et « tesseract-langpack-fra » sur Fedora.</value></data>
+  <data name="DeskScrollRoom" xml:space="preserve"><value>Sous Wayland, la barre de CROW ne peut pas être retirée de l'image : laissez-lui de la place, tracez une zone qui ne couvre pas tout l'écran.</value></data>
+  <data name="DeskNoElement" xml:space="preserve"><value>Ce bureau ne dit pas où sont les boutons des autres applications : tracez la zone.</value></data>
+  <data name="DeskNoGuide" xml:space="preserve"><value>Sous Wayland, aucune application ne peut savoir où sont les clics : le guide d'étapes demande une session X11.</value></data>
   <data name="DeskNoTray" xml:space="preserve"><value>Ce bureau ne montre pas les icônes de notification : CROW s'arrête quand sa dernière fenêtre se ferme, et ses raccourcis avec lui.</value></data>
   <data name="DeskStartup" xml:space="preserve"><value>_Lancer CROW à l'ouverture de la session</value></data>
   <data name="DeskStartupError" xml:space="preserve"><value>Le fichier de démarrage n'a pas pu être écrit. Le lancement à l'ouverture de la session n'a pas été modifié.</value></data>
@@ -699,6 +703,7 @@ Si vous répondez non, le raccourci sera {0}. Il se change à tout moment dans l
   crow --record    filmer, ou arrêter la vidéo
   crow --pause     mettre la vidéo en pause, ou la reprendre
   crow --show      ouvrir la fenêtre de CROW
+  crow --preset NOM  lancer un préréglage, par son nom ou son rang
 
 Options de --capture :
   --to editor|clipboard|file|pin   où va l’image (editor si rien n’est dit)

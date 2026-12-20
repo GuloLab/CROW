@@ -138,7 +138,7 @@ La 1.0 sort quand les critères de sortie des cinq jalons sont constatés sur le
 | 3 | Capture | Linux : **écrite**, testée en virtuel. Restent un vrai Linux et un Mac | L |
 | 4 | Raccourcis, notification, démarrage, épingles, dessin | Linux : **écrit**, testé en virtuel. Restent un vrai Linux et un Mac | L |
 | 5 | Vidéo, son, webcam | Linux : **écrits**, testés en virtuel. Restent un vrai Linux et un Mac | XL |
-| 6 | Texte d'une image, données sensibles, défilement, guides, ligne de commande | Les mêmes | M |
+| 6 | Texte d'une image, données sensibles, défilement, guides, ligne de commande | Linux : **écrits**, testés en virtuel. Restent un vrai Linux et un Mac | M |
 | 7 | Paquets : `.dmg` signé, AppImage, `.deb` | Compte développeur Apple | M |
 
 **Dépendances** : le lot 1 d'abord. Les lots 1 et 2 se font sur ce poste ; à partir du lot 3, rien ne se conclut sans les machines.

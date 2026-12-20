@@ -68,6 +68,12 @@ sealed class HistoryCell : Border
         Add(Strings.EditorCopy, () => owner.Copy(Item.Path), new(Key.C, Ui.Command));
         Add(Strings.TrayOpenFolder, () => App.Reveal(Item.Path));
         if (!Item.IsVideo) Add(Strings.TagsMenu, () => owner.Tag(Item.Path));
+        if (!Item.IsVideo)
+        {
+            Add(Strings.GuideOpen, () => owner.OpenGuide(Item.Path));
+            var guide = (MenuItem)menu.Items[^1]!;
+            menu.Opening += (_, _) => guide.IsVisible = App.Index[Item.Path]?.Guide is not null;
+        }
         menu.Items.Add(new Separator());
         Add(Strings.EditorDelete, () => owner.Delete(Item), new(Key.Delete));
         return menu;
@@ -327,6 +333,12 @@ sealed partial class HistoryView : UserControl
         if (!await Ui.Ask(Owner, Strings.EditorDelete, string.Format(item.IsVideo ? Strings.VideoDeleteConfirm : Strings.HistoryDeleteConfirm, item.Title))) return;
         bool gone = App.Recycle(item.Path);
         Reported?.Invoke(item.IsVideo ? gone ? Strings.VideoDeleted : Strings.VideoDeleteFailed : gone ? Strings.HistoryDeleted : Strings.HistoryDeleteFailed);
+    }
+
+    internal async void OpenGuide(string path)
+    {
+        try { if ((await App.Document(path)).Guide is { } step) App.OpenGuide(step.Id); }
+        catch (Exception x) when (App.WhyUnreadable(x) is { } problem) { Log.Error("Guide", x); Reported?.Invoke(problem); }
     }
 
     internal new async void Tag(string path)

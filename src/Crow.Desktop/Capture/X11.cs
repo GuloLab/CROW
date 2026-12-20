@@ -30,7 +30,7 @@ sealed unsafe partial class X11 : IDisposable
         var bounds = new PixelRect(0, 0, w.Width, w.Height);
         var pointer = Pointer(); // avant l'image : la lire prend quelques millisecondes
         var windows = Windows();
-        return new(Read(bounds), bounds, Monitors() is { Count: > 0 } all ? all : [bounds], [.. windows.Select(w => w.Place)], pointer, Mouse()) { Handles = [.. windows.Select(w => w.Id)] };
+        return new(Read(bounds), bounds, Monitors() is { Count: > 0 } all ? all : [bounds], [.. windows.Select(w => w.Place)], pointer, Mouse()) { Handles = [.. windows.Select(w => w.Id)], ElementAt = Accessible.Around([.. windows.Select(w => (w.Place, ProcessOf(w.Id)))]) };
     }
 
     /// <summary>Les écrans, celui de la souris, et si le bureau sait montrer une fenêtre transparente.</summary>

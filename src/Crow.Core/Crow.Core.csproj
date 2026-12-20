@@ -25,7 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../Crow/Capture/PixelRect.cs;../Crow/Capture/HdrToSdr.cs;../Crow/Capture/Shots.cs;../Crow/Capture/Stitcher.cs;../Crow/Capture/ScrollCapture.cs" LinkBase="Capture" />
+    <Compile Include="../Crow/Capture/PixelRect.cs;../Crow/Capture/HdrToSdr.cs;../Crow/Capture/ScreenText.cs;../Crow/Capture/Shots.cs;../Crow/Capture/StepRecorder.cs;../Crow/Capture/Stitcher.cs;../Crow/Capture/ScrollCapture.cs" LinkBase="Capture" />
     <Compile Include="../Crow/Library/AutoSave.cs;../Crow/Library/CaptureIndex.cs;../Crow/Library/CrowFile.cs;../Crow/Library/Guides.cs;../Crow/Library/RecentCaptures.cs" LinkBase="Library" />
     <Compile Include="../Crow/Overlay/CaptureRequest.cs;../Crow/Overlay/Mark.cs;../Crow/Overlay/SelectionCursor.cs;../Crow/Overlay/ZoneShape.cs" LinkBase="Overlay" />
     <Compile Include="../Crow/Record/GifWriter.cs;../Crow/Record/InputMarks.cs;../Crow/Record/LostVideos.cs;../Crow/Record/MarkPainter.cs;../Crow/Record/RecordClock.cs;../Crow/Record/Recording.cs;../Crow/Record/SoundTrack.cs;../Crow/Record/VideoCut.cs;../Crow/Record/VideoRules.cs;../Crow/Record/VideoSession.cs;../Crow/Record/Webcam.Logic.cs;../Crow/Record/WebcamLook.cs" LinkBase="Record" />

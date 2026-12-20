@@ -22,6 +22,7 @@ namespace Crow.Write;
 sealed partial class EditorWindow
 {
     readonly Button pictureButton = Plain("M10 3 H1.5 V13 H14.5 V7.5 M1.5 11 L5.5 7 L11 13 M13 1 V6 M10.5 3.5 H15.5"), turnButton = Plain("M13.5 8 A5.5 5.5 0 1 1 11.5 3.8 M12 1 V4.2 H8.8"), flipButton = Plain("M8 1.5 V14.5 M6 4 V12 H1 Z M10 4 V12 H15 Z"),
+        renewButton = Plain("M1.5 5 H4.5 L6 3 H10 L11.5 5 H14.5 V13.5 H1.5 Z M5.4 9.6 A2.7 2.7 0 1 0 6.2 7.2 M5.9 5.9 V7.6 H7.6"), suggestButton = Plain("M8 1.5 L13.5 3.5 V8 C13.5 11 11 13.5 8 14.5 C5 13.5 2.5 11 2.5 8 V3.5 Z M5 6.5 H11 M5 9.5 H9"),
         pasteButton = Plain("M5 3 H3 V14.5 H13 V3 H11 M5.5 1.5 H10.5 V4.5 H5.5 Z M5.5 8 H10.5 M5.5 11 H10.5"), finishButton = Plain("M1.5 1.5 H14.5 V14.5 H1.5 Z M4.5 4.5 H11.5 V11.5 H4.5 Z"),
         frontButton = Plain("M8 14 V5.5 M4.5 9 L8 5.5 L11.5 9 M2.5 2 H13.5"), backButton = Plain("M8 2 V10.5 M4.5 7 L8 10.5 L11.5 7 M2.5 14 H13.5"), alignButton = Plain("M2 1.5 V14.5 M5 3.5 H14 V6.5 H5 Z M5 9.5 H10.5 V12.5 H5 Z"),
         groupButton = Plain("M4 1.5 H1.5 V4 M12 1.5 H14.5 V4 M14.5 12 V14.5 H12 M4 14.5 H1.5 V12 M4.5 4.5 H9 V9 H4.5 Z M7 9 V11.5 H11.5 V7 H9"), connectButton = Plain("M1.5 1.5 H7 V6 H1.5 Z M9 10 H14.5 V14.5 H9 Z M4 6 V12 H7.5 M6 10 L8 12 L6 14"),
@@ -180,6 +181,10 @@ sealed partial class EditorWindow
         On(turnButton, Strings.ImageTurn, () => TurnImage(flip: false), "Ctrl+R");
         On(flipButton, Strings.ImageFlip, () => TurnImage(flip: true));
         On(pasteButton, Strings.PicturePaste, Paste, "Ctrl+V");
+        On(suggestButton, Strings.Suggest, () => Suggest(suggestButton), hint: Strings.SuggestHint);
+        Ui.Describe(renewButton, Strings.Renew, null, Strings.RenewHint);
+        renewButton.Click += async (_, _) => { if (await Ui.Ask(this, Strings.Renew, Strings.RenewConfirm)) App.Renew(this); };
+        renewButton.IsVisible = App.Freeze is not null;
         On(frontButton, Strings.ArrangeFront, () => session.Reorder(front: true), Strings.KeyPageUp, Strings.ArrangeStepHint);
         On(backButton, Strings.ArrangeBack, () => session.Reorder(front: false), Strings.KeyPageDown, Strings.ArrangeStepHint);
         On(groupButton, Strings.ArrangeGroup, () => session.ToggleGroup(), "Ctrl+G");

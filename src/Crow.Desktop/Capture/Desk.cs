@@ -22,6 +22,9 @@ sealed record Desk(BitmapSource Image, PixelRect Bounds, IReadOnlyList<PixelRect
     public static readonly nuint Ask = nuint.MaxValue;
     public bool Asks { get; init; }
 
+    /// <summary>Cherche le bouton, l'image ou le panneau sous un point ; null si le système n'en dit rien.</summary>
+    public Func<(int X, int Y), Task<PixelRect?>>? ElementAt { get; init; }
+
     /// <summary>Pixels de l'image par pixel où se placent les fenêtres : plus de 1 sous Wayland, quand un écran est agrandi.</summary>
     public double Scale { get; init; } = 1;
 

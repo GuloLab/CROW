@@ -18,33 +18,24 @@ using PixelRect = Crow.Capture.PixelRect;
 
 namespace Crow.Overlay;
 
-/// <summary>Barre de la vidéo en cours : durée, pause et arrêt. Linux ne sait pas la retirer de l'image : elle se tient hors de ce qui est filmé, et reste cachée s'il n'y a pas de place.</summary>
-sealed partial class RecordingBar : Window
+/// <summary>Barre de la vidéo en cours : durée, pause et arrêt. Linux ne sait pas la retirer d'une vidéo : elle se tient hors de ce qui est filmé, et reste cachée s'il n'y a pas de place.</summary>
+sealed partial class RecordingBar : CaptureBar
 {
-    const int Wide = 222, High = 48;
     readonly Action refresh;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
 
-    RecordingBar(Recorder recorder, RecordingFrame? frame, Action pause, Webcam? camera, PlacementMode tips)
+    RecordingBar(Recorder recorder, RecordingFrame? frame, Action pause, Webcam? camera) : base(Strings.RecordingTitle, 222)
     {
-        (Title, Width, Height, WindowDecorations, CanResize, ShowInTaskbar, ShowActivated, Topmost, WindowStartupLocation) = (Strings.RecordingTitle, Wide, High, WindowDecorations.None, false, false, false, true, WindowStartupLocation.Manual);
-        (Background, Foreground) = (Mark.Ink.Screen(), Mark.Plume.Screen()); // couleurs de la charte quel que soit le thème, comme le sélecteur
-        X11Properties.SetNetWmWindowType(this, X11NetWmWindowType.Utility);
-        // Que des icônes et la durée : les mots sont dans les infobulles.
-        var time = new TextBlock { Text = Clock(TimeSpan.Zero), FontSize = 16, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 0, 0, 0) };
+        var time = Number();
+        time.Text = Clock(TimeSpan.Zero);
         var light = new Ellipse { Width = 12, Height = 12, VerticalAlignment = VerticalAlignment.Center };
         var warning = new Border { Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 0, 0, 0), Child = new Path { Data = Geometry.Parse("M8 2L15 14H1ZM8 6.5V10M8 11.8V12.2"), Stroke = Mark.Amber.Screen(), StrokeThickness = 1.5, Width = 16, Height = 16 } };
         var (filming, paused) = (new SolidColorBrush(Color.FromRgb(0xE5, 0x38, 0x3B)), Mark.Amber.Screen());
         var (bars, play) = (Geometry.Parse("M3 1H5V11H3ZM7 1H9V11H7Z"), Geometry.Parse("M3 1L11 6L3 11Z"));
         var symbol = new Path { Width = 12, Height = 12, Fill = Foreground };
         var hold = Button(symbol, Mark.Hover.Screen(), pause);
-        var stop = Button(new Rectangle { Width = 12, Height = 12, Fill = Brushes.White }, Mark.Red.Screen(), recorder.Stop);
-        Label(stop, Strings.RecordingStop);
-        var buttons = Ui.Row(6, hold, stop);
-        DockPanel.SetDock(buttons, Dock.Right);
-        var back = new Border { BorderBrush = Mark.Edge.Screen(), BorderThickness = new(1), Padding = new(13, 5, 5, 5), Child = new DockPanel { Children = { buttons, Ui.Row(0, light, time, warning) } } };
-        Content = back;
-        Ui.Movable(this, back);
+        var stop = Button(new Rectangle { Width = 12, Height = 12, Fill = Brushes.White }, Mark.Red.Screen(), recorder.Stop, Strings.RecordingStop);
+        Fill([light, time, warning], [hold, stop]);
         refresh = () =>
         {
             bool still = recorder.IsPaused;
@@ -66,15 +57,6 @@ sealed partial class RecordingBar : Window
         };
         timer.Tick += (_, _) => refresh();
         Closed += (_, _) => timer.Stop();
-
-        void Label(Control on, string name) { if (Equals(ToolTip.GetTip(on), name)) return; ToolTip.SetTip(on, name); ToolTip.SetPlacement(on, tips); AutomationProperties.SetName(on, name); }
-        static Border Button(Control symbol, IBrush back, Action click)
-        {
-            var b = new Border { Background = back, CornerRadius = new(5), Padding = new(14, 10), Cursor = new(StandardCursorType.Hand), Child = symbol };
-            b.PointerPressed += (_, e) => e.Handled = true; // ne déplace pas la barre
-            b.PointerReleased += (_, e) => { if (e.InitialPressMouseButton == MouseButton.Left) click(); };
-            return b;
-        }
     }
 
     /// <summary>À rappeler après une pause ou une reprise, pour ne pas attendre le prochain relevé.</summary>
@@ -84,30 +66,12 @@ sealed partial class RecordingBar : Window
     /// <param name="pause">Met en pause, ou reprend.</param>
     public static RecordingBar Show(Recorder recorder, RecordTarget target, RecordingFrame? frame, Action pause, Webcam? camera)
     {
-        var screens = App.Layout().Screens;
-        var on = screens.OrderByDescending(s => s.Intersect(target.Zone) is var part ? (long)part.Width * part.Height : 0).FirstOrDefault();
-        double scale = screens.Count == 0 ? 1 : App.ScaleAt(on);
-        var (width, height, gap) = ((int)(Wide * scale), (int)(High * scale), (int)(12 * scale));
-        var at = target.Window != 0 ? on.IsEmpty ? null : (on.X + (on.Width - width) / 2, on.Y + gap) : PlaceFor(target.Zone, screens, width, height, gap);
-        var bar = new RecordingBar(recorder, frame, pause, camera, at?.Item2 > target.Zone.Y ? PlacementMode.Bottom : PlacementMode.Top);
+        var bar = new RecordingBar(recorder, frame, pause, camera);
         bar.refresh();
         bar.timer.Start(); // le cadre suit, même sans barre
-        if (at is var (x, y)) bar.Position = new(x, y);
-        else if (target.Window == 0 && (App.HasTray || App.Hotkeys[Trigger.HotkeyAction.Record] is not null)) { Log.Info("Barre de la vidéo cachée : elle serait filmée"); return bar; }
+        if (!bar.Place(target.Zone, over: target.Window != 0) && (App.HasTray || App.Hotkeys[Trigger.HotkeyAction.Record] is not null)) { Log.Info("Barre de la vidéo cachée : elle serait filmée"); return bar; }
         ((Window)bar).Show();
         return bar;
-    }
-
-    /// <summary>Où la poser sans qu'elle soit filmée : au-dessus de la zone, en dessous, à côté, sinon sur un autre écran. null : nulle part.</summary>
-    internal static (int X, int Y)? PlaceFor(PixelRect zone, IReadOnlyList<PixelRect> screens, int width, int height, int gap)
-    {
-        foreach (var s in screens.OrderByDescending(s => s.Intersect(zone) is var part ? (long)part.Width * part.Height : 0))
-        {
-            int x = Math.Clamp(zone.X + (zone.Width - width) / 2, s.X, Math.Max(s.X, s.Right - width)), y = Math.Clamp(zone.Y + (zone.Height - height) / 2, s.Y, Math.Max(s.Y, s.Bottom - height));
-            foreach (var (left, top) in new[] { (x, zone.Y - gap - height), (x, zone.Bottom + gap), (zone.Right + gap, y), (zone.X - gap - width, y), (s.X + (s.Width - width) / 2, s.Y + gap) })
-                if (new PixelRect(left, top, width, height) is var box && box.Intersect(s) == box && box.Intersect(zone).IsEmpty) return (left, top);
-        }
-        return null;
     }
 }
 

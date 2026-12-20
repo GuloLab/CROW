@@ -17,8 +17,8 @@ using PixelRect = Crow.Capture.PixelRect;
 
 namespace Crow.Overlay;
 
-/// <summary>Ce que propose un clic : la zone à tracer, une fenêtre ou une zone de taille fixe.</summary>
-enum Aim { Zone, Window, Fixed }
+/// <summary>Ce que propose un clic : la zone à tracer, une fenêtre, un élément d'une fenêtre ou une zone de taille fixe.</summary>
+enum Aim { Zone, Window, Element, Fixed }
 
 /// <summary>Sélecteur : le bureau figé, sur chaque écran, jusqu'au choix d'une zone.</summary>
 sealed class Selector
@@ -28,6 +28,8 @@ sealed class Selector
     readonly List<SelectorWindow> windows;
     readonly TaskCompletionSource<(PixelRect? Zone, int Again, nuint Window)> done = new(TaskCreationOptions.RunContinuationsAsynchronously); // la suite attend que tout soit fermé
     readonly HashSet<(int X, int Y)> keyed = []; // positions données à la souris par le clavier, depuis son dernier vrai mouvement
+    (PixelRect Place, (int X, int Y) At)? element; // le dernier trouvé, et pour quel point
+    bool searching;
 
     internal Selector(Desk desk, CaptureRequest request)
     {
@@ -79,12 +81,31 @@ sealed class Selector
 
     PixelRect Under((int X, int Y) at)
     {
+        if (Aim == Aim.Element) return element is { } e && e.At == at ? e.Place : desk.Under(at); // d'ici là, la fenêtre est proposée
         if (Aim != Aim.Fixed || Shape is not { } s) return desk.Under(at);
         var b = desk.ScreenAt(at);
         return new PixelRect(Math.Clamp(at.X - s.Width / 2, b.X, Math.Max(b.X, b.Right - s.Width)), Math.Clamp(at.Y - s.Height / 2, b.Y, Math.Max(b.Y, b.Bottom - s.Height)), s.Width, s.Height).Intersect(b);
     }
 
-    void Follow() => (cursor.WindowsOnly, cursor.Ratio) = (Aim != Aim.Zone, Aim == Aim.Zone && Shape is { } s ? (double)s.Width / s.Height : null);
+    void Follow()
+    {
+        (cursor.WindowsOnly, cursor.Ratio) = (Aim != Aim.Zone, Aim == Aim.Zone && Shape is { } s ? (double)s.Width / s.Height : null);
+        LookForElement();
+    }
+
+    /// <summary>Cherche l'élément sous le point visé, une recherche à la fois.</summary>
+    async void LookForElement()
+    {
+        if (Aim != Aim.Element || searching || desk.ElementAt is not { } find) return;
+        searching = true;
+        while (Aim == Aim.Element && element?.At != cursor.At)
+        {
+            var at = cursor.At;
+            element = (await find(at) ?? desk.Under(at), at);
+            Refresh();
+        }
+        searching = false;
+    }
     internal void Refresh() { foreach (var w in windows) w.Refresh(); }
 
     internal void Press((int X, int Y) at) { cursor.Press(at); Refresh(); }
@@ -93,6 +114,7 @@ sealed class Selector
         if (keyed.Contains(at)) return; // écho en retard d'un déplacement au clavier
         keyed.Clear();
         cursor.To(at);
+        LookForElement();
         Refresh();
     }
     internal void Release((int X, int Y) at, bool adjust) { if (cursor.Release(at, adjust || Measuring)) FinishSelection(); else Refresh(); }
@@ -105,14 +127,20 @@ sealed class Selector
         {
             case Key.Escape: Close(null); return true;
             case Key.Enter: if (cursor.Confirm()) FinishSelection(); else Refresh(); return true;
-            case Key.E or Key.T or Key.D or Key.Z or Key.F when cursor.Dragging: return true;
+            case Key.E or Key.T or Key.D or Key.Z or Key.F or Key.I when cursor.Dragging: return true;
             case Key.F when Filming && desk.Asks: Close(desk.ScreenAt(cursor.At), window: Desk.Ask); return true;
             case Key.E: Finish(desk.ScreenAt(cursor.At)); return true;
             case Key.T: Finish(desk.Bounds); return true;
             case Key.D: if (LastZone(desk) is { } zone) Finish(zone); else { Hint = NoLastZone; Refresh(); } return true;
-            case Key.Z or Key.F: (Aim, Hint, Shape) = (key == Key.F ? Aim.Window : Aim.Zone, key == Key.F && desk.Windows.Count == 0 ? Strings.WindowsUnknown : "", Shape is { Fixed: true } ? null : Shape); Follow(); Refresh(); return true;
+            case Key.Z or Key.F or Key.I:
+                Aim = key switch { Key.F => Aim.Window, Key.I => Aim.Element, _ => Aim.Zone };
+                Hint = key == Key.F && desk.Windows.Count == 0 ? Strings.WindowsUnknown : key == Key.I && desk.ElementAt is null ? Strings.DeskNoElement : "";
+                if (Shape is { Fixed: true }) Shape = null;
+                Follow();
+                Refresh();
+                return true;
             case Key.V when App.IsFilming: return true;
-            case Key.G or Key.A or Key.V: (Use, Hint) = ((key switch { Key.G => CaptureUse.Measure, Key.A => CaptureUse.Pin, _ => CaptureUse.Video }) is var use && use != Use ? use : CaptureUse.Photo, ""); Refresh(); return true;
+            case Key.G or Key.A or Key.V or Key.R or Key.X: (Use, Hint) = ((key switch { Key.G => CaptureUse.Measure, Key.A => CaptureUse.Pin, Key.R => CaptureUse.Scroll, Key.X => CaptureUse.Text, _ => CaptureUse.Video }) is var use && use != Use ? use : CaptureUse.Photo, ""); Refresh(); return true;
             case Key.S when Filming: App.Update(App.Settings with { RecordSound = !App.Settings.RecordSound }); Refresh(); return true;
             case Key.C when Filming: App.Update(App.Settings with { RecordMicrophone = !App.Settings.RecordMicrophone }); Refresh(); return true;
             case Key.W when Filming: App.Update(App.Settings with { ShowWebcam = !App.Settings.ShowWebcam }); LookForWebcam(); return true;
@@ -158,7 +186,7 @@ sealed class Selector
     {
         var zone = cursor.Selection;
         if (!Measuring && zone != App.Settings.LastRegion) App.Update(App.Settings with { LastRegion = zone });
-        Close(Measuring ? null : zone, window: Filming && cursor.Picked is { } at ? desk.HandleAt(at) : 0);
+        Close(Measuring ? null : zone, window: Filming && Aim != Aim.Element && cursor.Picked is { } at ? desk.HandleAt(at) : 0);
     }
     void Finish(PixelRect zone) => Close(Measuring ? null : zone);
 
@@ -177,7 +205,7 @@ sealed class SelectorWindow : Window
     readonly Surface surface;
     readonly Border bar;
     readonly TextBlock hint = new() { HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(12, 4, 12, 6) };
-    readonly ToggleButton zone, window, film, pin, measure, pointer, sound, microphone, webcam, clicks, keys;
+    readonly ToggleButton zone, window, element, film, pin, scroll, text, measure, pointer, sound, microphone, webcam, clicks, keys;
     readonly StackPanel options;
     readonly Button shape, last;
     bool overBar;
@@ -195,9 +223,12 @@ sealed class SelectorWindow : Window
         Button Act(string icon, string name, Key key, string tip) { var b = Ui.Flat(icon, name, () => selector.Press(key, 0), key.ToString(), tip); b.Focusable = false; return b; }
         zone = Choice("M2 5V2H5M11 2H14V5M14 11V14H11M5 14H2V11", Strings.SelectorZone, Key.Z, Strings.SelectorZoneTip);
         window = Choice("M1.5 3H14.5V13H1.5ZM1.5 6H14.5", Strings.SelectorWindow, Key.F, Strings.SelectorWindowTip);
+        element = Choice("M1.5 2.5H14.5V13.5H1.5ZM4 8.5H9V11H4ZM4 5.5H12", Strings.SelectorElement, Key.I, Strings.SelectorElementTip);
         film = Choice("M1.5 4H10.5V12H1.5ZM10.5 7L14.5 4.5V11.5L10.5 9", Strings.ModeVideo, Key.V, Strings.ModeVideoTip);
         film.Classes.Add("film"); // rouge : réservé à la vidéo
         pin = Choice("M5.5 2H10.5M6.5 2V7L4 9.5H12L9.5 7V2M8 9.5V14.5", Strings.ModePin, Key.A, Strings.ModePinTip);
+        scroll = Choice("M2.5 1.5H13.5V9M2.5 1.5V9M5 4.5H11M5 7H9M8 9.5V15M5.5 12.5L8 15L10.5 12.5", Strings.ModeScroll, Key.R, Strings.ModeScrollTip);
+        text = Choice("M2 5V2H5M11 2H14V5M14 11V14H11M5 14H2V11M5 5.5H11M8 5.5V11.5", Strings.ModeText, Key.X, Strings.ModeTextTip);
         measure = Choice("M1 5.5H15V11.5H1ZM4 5.5V8.5M7 5.5V7.5M10 5.5V8.5M13 5.5V7.5", Strings.ModeMeasure, Key.G, Strings.ModeMeasureTip);
         pointer = Choice("M4 1.5V12.5L7 9.8L9 14.2L10.9 13.4L9 9.1H13Z", Strings.Pointer, Key.P, Strings.PointerTip);
         sound = Choice(Ui.SoundIcon, Strings.Sound, Key.S, Strings.SoundTip);
@@ -218,7 +249,7 @@ sealed class SelectorWindow : Window
         var close = Ui.Flat("M4 4 L12 12 M12 4 L4 12", Strings.SettingsClose, () => selector.Close(null), Strings.KeyEscape);
         close.Focusable = false;
         static Border Line() => new Border { Width = 1, Margin = new(6, 4), Opacity = 0.3 }.Tinted(Border.BackgroundProperty, Ui.Text);
-        var buttons = Ui.Row(0, zone, window, shape, Act("M1.5 3H14.5V11.5H1.5ZM5.5 14H10.5M8 11.5V14", Strings.ModeScreen, Key.E, Strings.SelectorScreenTip), Act("M1 4H8.5V10H1ZM8.5 6H15V12H8.5ZM3 12.5H6", Strings.ModeAll, Key.T, Strings.SelectorAllTip), last, Line(), film, pin, measure, delay, pointer, Line(), close);
+        var buttons = Ui.Row(0, zone, window, element, shape, Act("M1.5 3H14.5V11.5H1.5ZM5.5 14H10.5M8 11.5V14", Strings.ModeScreen, Key.E, Strings.SelectorScreenTip), Act("M1 4H8.5V10H1ZM8.5 6H15V12H8.5ZM3 12.5H6", Strings.ModeAll, Key.T, Strings.SelectorAllTip), last, Line(), film, pin, scroll, text, measure, delay, pointer, Line(), close);
         buttons.HorizontalAlignment = HorizontalAlignment.Center;
         AutomationProperties.SetLiveSetting(hint, AutomationLiveSetting.Assertive);
         bar = new Border { Margin = new(16, 24, 16, 0), Padding = new(6), CornerRadius = new(8), BorderThickness = new(1), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Cursor = new(StandardCursorType.Arrow), BorderBrush = Mark.Edge.Screen(), Child = new StackPanel { Children = { buttons, options, hint } } }.Tinted(Border.BackgroundProperty, Ui.Background);
@@ -263,6 +294,7 @@ sealed class SelectorWindow : Window
         bool here = Screen.Contains(cursor.At.X, cursor.At.Y);
         bar.IsVisible = here && !cursor.Drawing;
         (hint.Text, hint.IsVisible) = (selector.Hint, selector.Hint != "");
+        (element.IsChecked, scroll.IsChecked, text.IsChecked) = (selector.Aim == Aim.Element, selector.Use == CaptureUse.Scroll, selector.Use == CaptureUse.Text);
         (zone.IsChecked, window.IsChecked, pin.IsChecked, measure.IsChecked, pointer.IsChecked, last.IsEnabled) = (selector.Aim == Aim.Zone, selector.Aim == Aim.Window, selector.Use == CaptureUse.Pin, selector.Measuring, selector.ShowPointer || selector.Filming && App.Settings.ShowClicks && !Portal.Needed, selector.HasLast);
         (film.IsChecked, film.IsEnabled, options.IsVisible) = (selector.Filming, !App.IsFilming, selector.Filming);
         (sound.IsChecked, microphone.IsChecked, webcam.IsChecked, clicks.IsChecked, keys.IsChecked) = (App.Settings.RecordSound, App.Settings.RecordMicrophone, App.Settings.ShowWebcam, App.Settings.ShowClicks && !Portal.Needed, App.Settings.ShowKeys && !Portal.Needed);

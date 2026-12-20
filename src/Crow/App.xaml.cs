@@ -425,7 +425,7 @@ public partial class App : Application
         }
         endSteps = () => done.TrySetResult();
         using var capturer = new ScreenCapturer();
-        using (var steps = new StepRecorder(shot => Dispatcher.BeginInvoke(() => Then(() => Keep(shot))), capturer.Shoot))
+        using (var steps = StepRecorder.OfWindows(shot => Dispatcher.BeginInvoke(() => Then(() => Keep(shot))), capturer.Shoot))
         {
             steps.Start();
             await done.Task;
@@ -523,7 +523,7 @@ public partial class App : Application
         string? text = null;
         try { text = await ScreenText.Read(image); }
         catch (Exception e) { Log.Error("Lecture du texte", e); }
-        if (text is null) tray!.Notify(Strings.TextFailedTitle, Strings.TextFailedText);
+        if (text is null) tray!.Notify(Strings.TextFailedTitle, ScreenText.Missing);
         else if (text == "") tray!.Notify(Strings.TextNoneTitle, Strings.TextNoneText);
         else if (ClipboardWriter.CopyText(text)) tray!.Notify(Strings.TextCopied, string.Format(Strings.TextCopiedText, text.Length)); // pas le texte : Windows garde ses notifications
         else tray!.Notify(Strings.CopyFailedTitle, Strings.ClipboardBusyText);

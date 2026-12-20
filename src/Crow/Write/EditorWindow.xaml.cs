@@ -527,41 +527,7 @@ sealed partial class EditorWindow : Window
         if (MessageBox.Show(this, Strings.RenewConfirm, Strings.Renew, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes) ((App)Application.Current).Renew(this);
     }
 
-    /// <summary>Met cette image à la place de l'ancienne, sous les mêmes annotations (CAP-21).</summary>
-    internal void Renew(BitmapSource image, Pointer? pointer)
-    {
-        session.Commit();
-        bool same = (image.PixelWidth, image.PixelHeight) == session.Document.Source.Uncut || (image.PixelWidth, image.PixelHeight) == (session.Document.Source.Width, session.Document.Source.Height);
-        var renewed = session.Document.On(image.PixelWidth, image.PixelHeight, pointer);
-        if (!autoSave.Replace(renewed, image)) { Say(session.Document, Strings.PurgeFailed); return; }
-        source = image;
-        session.Restart(renewed);
-        Canvas.Fit();
-        Say(session.Document, same ? Strings.RenewDone : Strings.RenewMoved);
-        App.ReadCaptures();
-        FocusWork();
-    }
-
-    /// <summary>Cherche les données sensibles de l'image et les cache ; à l'utilisateur de retirer un masque de trop (WRT-24).</summary>
-    async void OnSuggest(object sender, RoutedEventArgs e)
-    {
-        session.Commit();
-        var (asked, document) = (session, session.Document);
-        var seen = DocumentRenderer.Flatten(document with { Crop = document.Whole }, source); // le hors-cadre aussi ; ce qui est déjà masqué n'est plus lu
-        Say(document, Strings.SuggestReading);
-        SuggestButton.IsEnabled = false;
-        List<List<Capture.TextWord>>? lines = null;
-        try { lines = await Capture.ScreenText.Lines(seen); }
-        catch (Exception x) { Log.Error("Données sensibles", x); }
-        SuggestButton.IsEnabled = true;
-        if (asked != session || IsGone) return; // une autre capture est ouverte depuis
-        if (lines is null) { Say(session.Document, Strings.TextFailedText); return; }
-        var found = SensitiveText.Find(lines);
-        session.Mask(found.Select(f => f.Place));
-        string[] names = [Strings.SensitiveEmail, Strings.SensitivePhone, Strings.SensitiveCard, Strings.SensitiveIban, Strings.SensitiveSocial, Strings.SensitiveAddress, Strings.SensitiveSecret]; // ordre de SensitiveKind
-        Say(session.Document, found.Count == 0 ? Strings.SuggestNone : string.Format(Strings.SuggestDone, string.Join(", ", found.GroupBy(f => f.Kind).OrderBy(g => g.Key).Select(g => $"{names[(int)g.Key]} ({g.Count()})"))));
-        FocusWork();
-    }
+    void OnSuggest(object sender, RoutedEventArgs e) => Suggest(SuggestButton);
 
     protected override void OnClosing(CancelEventArgs e)
     {

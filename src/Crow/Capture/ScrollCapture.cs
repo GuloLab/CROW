@@ -72,7 +72,7 @@ public sealed class ScrollCapture(BitmapSource first, Func<BitmapSource> see, Fu
                     break;
                 case int rows:
                     (still, lost) = (0, 0);
-                    notches = Math.Clamp((int)(view * 0.35 * notches / rows), 1, 10); // un bon recouvrement reste visible
+                    notches = Math.Clamp((int)(Math.Min(view, stitcher.Moving) * 0.35 * notches / rows), 1, 10); // un bon recouvrement reste visible, dans ce qui défile
                     break;
             }
         }

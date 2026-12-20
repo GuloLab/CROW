@@ -59,13 +59,7 @@ partial class App
             return new(() => new X11.Film(target.Zone, (nuint)target.Window, pointer, around)) { Inputs = x.Inputs(), Hold = x, Frame = target.Window == 0 ? new(target.Zone, Layout().Screens, around) : null };
         }
         bool window = target.Window != 0;
-        var cast = await Portal.Cast.Open(window, Settings.ShowPointer, window ? null : Settings.ScreenCastToken);
-        if (!window && Settings.ScreenCastToken is not null && cast.Streams.All(s => s.Place is { } p && target.Zone.Intersect(new((int)(p.X * scale), (int)(p.Y * scale), (int)(p.Width * scale), (int)(p.Height * scale))).IsEmpty))
-        {
-            cast.Dispose(); // l'accord gardé vaut pour un autre écran
-            cast = await Portal.Cast.Open(false, Settings.ShowPointer, null);
-        }
-        if (!window && cast.Token != Settings.ScreenCastToken) Update(Settings with { ScreenCastToken = cast.Token });
+        var cast = await Cast(window, Settings.ShowPointer, target.Zone, scale);
         return new(() => new Portal.Film(cast, window ? null : target.Zone, scale)) { Hold = cast };
     }
 

@@ -14,28 +14,14 @@ using Path = System.IO.Path;
 namespace Crow.Library;
 
 /// <summary>Un guide : le titre, puis chaque étape avec son image et son texte (CAP-20). Tout est enregistré dans les captures elles-mêmes.</summary>
-sealed class GuideWindow : Window
+sealed partial class GuideWindow : Window
 {
-    sealed class Entry(string path, GuideStep saved)
-    {
-        public string Path => path;
-        public GuideStep Saved = saved; // tel qu'il est dans le fichier
-        public string Text = saved.Text;
-        public DateTime Seen;
-        public readonly Image Image = new() { MaxWidth = 300, MaxHeight = 190, StretchDirection = StretchDirection.DownOnly };
-    }
-
-    readonly List<Entry> steps;
     readonly TextBox title;
     readonly StackPanel list = new();
     readonly TextBlock message = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new(8, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
     readonly Button html, markdown, add;
-    Task keeping = Task.CompletedTask;
     bool closing;
-
     static App App => (App)Application.Current;
-    internal Guid Id { get; }
-
     public GuideWindow(Guid id, IReadOnlyList<(string Path, GuideStep Step)> found)
     {
         Id = id;
@@ -69,7 +55,6 @@ sealed class GuideWindow : Window
         Look();
     }
 
-    string Named => title.Text.Trim() is { Length: > 0 } t ? t : Strings.Guide;
     void ShowTitle() => Title = $"{Named} — {Strings.AppName}";
 
     void Fill(int focus = -1)
@@ -124,74 +109,10 @@ sealed class GuideWindow : Window
         return card;
     }
 
-    void Move(int from, int by)
-    {
-        (steps[from], steps[from + by]) = (steps[from + by], steps[from]);
-        Fill(from + by);
-        Keep();
-    }
-
-    async void Remove(int index)
-    {
-        var step = steps[index];
-        steps.RemoveAt(index);
-        Fill(Math.Min(index, steps.Count - 1));
-        await keeping;
-        if (await Change(step, d => d with { Guide = null })) Say(Strings.GuideRemoved);
-        await Keep();
-    }
-
-    /// <summary>Enregistre dans les captures ce qui a changé, l'une après l'autre.</summary>
-    Task Keep()
-    {
-        var wanted = steps.Select((s, i) => (Step: s, Guide: new GuideStep(Id, Named, i + 1, s.Text))).ToList();
-        return keeping = After(keeping);
-        async Task After(Task before)
-        {
-            await before;
-            foreach (var (step, guide) in wanted)
-                if (step.Saved != guide && await Change(step, d => d with { Guide = guide })) step.Saved = guide;
-        }
-    }
-
-    async Task<bool> Change(Entry step, Func<CrowDocument, CrowDocument> change)
-    {
-        try { await App.Note(step.Path, change); return true; }
-        catch (Exception e) when (App.WhyUnreadable(e) is { } problem) { Log.Error("Étape non enregistrée", e); Say(problem); return false; }
-    }
-
-    /// <summary>Retire les captures supprimées ailleurs, et relit les images modifiées.</summary>
-    async void Look()
-    {
-        if (steps.RemoveAll(s => !File.Exists(s.Path)) > 0) { Fill(); await Keep(); }
-        foreach (var step in steps.ToList())
-        {
-            var written = File.GetLastWriteTimeUtc(step.Path);
-            if (step.Seen == written) continue;
-            step.Seen = written;
-            if (await Task.Run(() => CrowFile.Preview(step.Path)) is { } image) step.Image.Source = image;
-        }
-    }
-
     async void Export(string filter, string extension, Action<string, string, IReadOnlyList<(string, BitmapSource)>> write)
     {
-        string name = string.Concat(Named.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c)).Trim(' ', '.');
-        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = $"{filter}|*{extension}", DefaultExt = extension, FileName = name == "" ? Strings.Guide : name };
+        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = $"{filter}|*{extension}", DefaultExt = extension, FileName = FileNamed };
         if (dialog.ShowDialog(this) == true) await Export(dialog.FileName, write);
-    }
-
-    internal async Task Export(string file, Action<string, string, IReadOnlyList<(string, BitmapSource)>> write)
-    {
-        await Keep();
-        Say(Strings.GuideExporting);
-        if (!steps.All(s => App.UpToDate(s.Path))) { Say(Strings.NotUpToDate); return; }
-        var (named, all) = (Named, steps.Select(s => (s.Path, s.Text)).ToList());
-        try
-        {
-            await Task.Run(() => write(file, named, [.. all.Select(s => { var p = CrowFile.Read(s.Path); return (s.Text, DocumentRenderer.Final(p.Document, p.Image)); })]));
-            Say(string.Format(Strings.GuideExported, Path.GetFileName(file)));
-        }
-        catch (Exception e) when (App.WhyUnreadable(e) is not null) { Log.Error("Guide non exporté", e); Say(Strings.GuideExportFailed); }
         _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, App.FreeImages);
     }
 

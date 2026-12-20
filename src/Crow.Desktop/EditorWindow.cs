@@ -70,7 +70,7 @@ sealed partial class EditorWindow : Window
         Begin(project, path, Tool.Arrow);
 
         foreach (var (tool, icon, key, hint) in Tools) tools[tool] = Ui.Toggle(icon, ToolNames[(int)tool], () => Do(() => session.Tool = tool), key?.ToString(), hint, filled: tool == Tool.Redact);
-        imageGroup = new(Strings.GroupImage, "M4 1 V12 H15 M1 4 H12 V15", 1, Cells(5, [.. Tools[..3].Select(t => tools[t.Tool]), pictureButton, turnButton, flipButton, pasteButton, finishButton]));
+        imageGroup = new(Strings.GroupImage, "M4 1 V12 H15 M1 4 H12 V15", 1, Cells(5, [.. Tools[..3].Select(t => tools[t.Tool]), pictureButton, renewButton, turnButton, flipButton, pasteButton, suggestButton, finishButton]));
         toolsGroup = new(Strings.GroupTools, Tools[3].Icon, 6, Cells(6, [.. Tools[3..14].Select(t => tools[t.Tool]), pickButton]));
         shapesGroup = new(Strings.GroupShapes, "M1.5 3.5 H14.5 V12.5 H1.5 Z", 3, Cells(6, [.. Tools[14..].Select(t => tools[t.Tool])]));
         styleGroup = new(Strings.GroupStyle, "M2 3H14M2 7.5H14M2 8.5H14M2 12.5H14M2 13.5H14M2 14.5H14", 5, StylePanel());

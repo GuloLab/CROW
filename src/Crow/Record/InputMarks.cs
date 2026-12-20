@@ -96,9 +96,9 @@ sealed class InputMarks(bool clicks, bool keys, InputSource source, Hotkey? own 
     readonly bool[] ignored = new bool[3];
 
 #if WINDOWS
-    static bool Swapped => PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_SWAPBUTTON) != 0; // souris de gaucher
+    internal static bool Swapped => PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_SWAPBUTTON) != 0; // souris de gaucher
 #else
-    const bool Swapped = false; // X11 donne les boutons déjà échangés
+    internal const bool Swapped = false; // X11 donne les boutons déjà échangés
 #endif
 
     void ReadKeys(TimeSpan at, bool typing, bool resumed)

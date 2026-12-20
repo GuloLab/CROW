@@ -79,6 +79,14 @@ namespace System.Windows.Media.Imaging
         protected void Changed() => skia = null;
     }
 
+    /// <summary>Une partie d'une image.</summary>
+    public sealed class CroppedBitmap(BitmapSource source, Int32Rect part) : BitmapSource(part.Width, part.Height, source.Format, source.Palette, () =>
+    {
+        var pixels = Buffer((part.Width * source.Format.BitsPerPixel + 7) / 8 * part.Height);
+        source.CopyPixels(part, pixels, (part.Width * source.Format.BitsPerPixel + 7) / 8, 0);
+        return pixels;
+    });
+
     public sealed class BitmapPalette(IList<Color> colors) { public IList<Color> Colors { get; } = colors; }
 
     /// <summary>La même image dans un autre format.</summary>

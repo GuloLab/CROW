@@ -943,5 +943,16 @@ Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests
 - **Vérification** : 36 tests de plus, dont 31 pour le moteur vidéo, lancés dans le Linux virtuel avec des images et des sons fabriqués. Vrai programme en Linux virtuel, avec un son joué dans une sortie virtuelle : zone, fenêtre recouverte, déplacée, agrandie puis fermée, plein écran, verrouillage, arrêt brutal, disque plein, changement de sortie ; sous GNOME 46, par le vrai portail. Mesures : ARCH § 18.8. Planche : `docs/maquettes/32-portage-video.png`.
 - **Défauts trouvés et corrigés** : son en retard de 21 ms ; jusqu'à 2 s perdues après un arrêt brutal ; fenêtre filmée dans un grand cadre noir sous GNOME ; départ retardé par l'essai des encodeurs ; `Ctrl+Tab` sans effet dans la fenêtre de CROW ; copie finale bloquée, et vidéo plus rapide que la réalité, quand l'ordinateur ne suit pas.
 
-### [ ] T-607 et T-608 — Lots 6 et 7
-- À détailler au début de chaque lot, d'après ce que le précédent a montré.
+### [ ] T-607 — Lot 6 : texte, données sensibles, défilement, guides, préréglages
+- **Objectif** : les outils de capture de Windows sous Linux.
+- **Fichiers** : `src/Crow.Desktop/App.Tools.cs`, `Capture/X11.Steps.cs`, `Capture/Accessible.cs`, `Overlay/CaptureBar.cs`, `GuideWindow.cs`, `TemplateWindow.cs`, `src/Crow.Core/Capture/ScreenText.Tesseract.cs` ; parts communes `ScreenText.cs`, `StepRecorder.cs`, `GuideWindow.Logic.cs`, `TemplateWindow.Logic.cs`, `Stitcher.cs`, `ScrollCapture.cs`.
+- [x] Texte d'une zone copié, lecture des captures, données sensibles masquées d'un clic (Tesseract).
+- [x] Page qui défile : CROW fait défiler sous X11, l'utilisateur sous Wayland.
+- [x] Guide d'étapes et élément d'interface sous X11 ; reprise d'une image sous ses annotations.
+- [x] Préréglages : réglages, icône de notification, `crow --preset`. Accueil : bouton « Nouveau ».
+- [ ] Vrai bureau Linux, KDE ; macOS.
+- **Vérification** : 15 essais de plus, dont 11 de l'interface sans écran et une vraie lecture par Tesseract. Vrai programme en Linux virtuel, avec et sans compositeur : page de 120 lignes assemblée au pixel près (même image dans les deux cas), tout l'écran avec la barre effacée, adresse lue puis collée, guide de 4 étapes nommées (bouton, menu, élément de menu), élément « Enregistrer » pris seul ; sous GNOME 46, défilement à la main et refus sans place. Planche : `docs/maquettes/33-portage-outils.png`.
+- **Défauts trouvés et corrigés** : en prenant tout l'écran sur une fenêtre aux lignes semblables, la page était mal assemblée (aussi sous Windows) ; sous Wayland, le refus faute de place venait après la question du bureau.
+
+### [ ] T-608 — Lot 7 : paquets
+- À détailler au début du lot, d'après ce que le lot 6 a montré.

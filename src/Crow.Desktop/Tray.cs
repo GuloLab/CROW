@@ -44,6 +44,11 @@ sealed class Tray
         Add(menu, App.IsFilming ? Strings.TrayStop : Strings.TrayRecord, App.Record);
         if (App.IsFilming) Add(menu, App.IsPaused ? Strings.TrayResume : Strings.TrayPause, () => App.Pause(!App.IsPaused));
         Add(menu, Strings.TrayDraw, App.Draw);
+        if (App.Settings.Presets.Count > 0)
+        {
+            var presets = Sub(Strings.TrayPresets);
+            foreach (var preset in App.Settings.Presets) Add(presets, preset.Name.Replace("_", "__"), () => App.Start(preset));
+        }
         var recent = Sub(Strings.TrayRecent);
         foreach (string path in RecentCaptures.List(App.LibraryFolder)) Add(recent, RecentCaptures.Title(path).Replace("_", "__"), () => App.OpenProject(path, null));
         if (recent.Items.Count == 0) Add(recent, Strings.TrayNoRecent, null);

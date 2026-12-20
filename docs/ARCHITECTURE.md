@@ -585,7 +585,7 @@ CROW/
 
 ## 18. macOS et Linux (M6)
 
-État : `Crow.Core`, l'éditeur Avalonia et la capture sous Linux passent leurs tests sous Windows et dans un **Linux virtuel** (Ubuntu 24.04 dans WSL, écrans simulés). Aucun essai sur une vraie machine Linux. Pour macOS, le code se compile mais n'a jamais été exécuté, et ni la capture ni la vidéo ne sont écrites. Le lot 6 est à l'étude. Résultats des prototypes : [SPIKES](SPIKES.md), P-07 et P-08.
+État : `Crow.Core`, l'éditeur Avalonia et la capture sous Linux passent leurs tests sous Windows et dans un **Linux virtuel** (Ubuntu 24.04 dans WSL, écrans simulés). Aucun essai sur une vraie machine Linux. Pour macOS, le code se compile mais n'a jamais été exécuté, et ni la capture ni la vidéo ne sont écrites. Le lot 6 (texte, défilement, guides, préréglages) est écrit pour Linux. Résultats des prototypes : [SPIKES](SPIKES.md), P-07 et P-08.
 
 ```mermaid
 flowchart TD
@@ -766,3 +766,19 @@ flowchart LR
 | Les 21 premières millisecondes de son manquent | Silence de l'encodeur, retranché | Inaudible |
 | Barre de dessin visible dans la vidéo | Comme la barre de la vidéo | La poser hors de la zone |
 | Écran X11 à distance refusé | Pas de mémoire partagée | CROW le dit |
+
+### 18.9 Texte, défilement, guides et préréglages sous Linux
+
+- **Code commun** : l'assemblage d'une page (`Stitcher`, `ScrollCapture`), les étapes d'un guide (`StepRecorder`), le repérage des données sensibles, la fenêtre des guides et celle des modèles (`*.Logic.cs`) viennent de `src/Crow`. Seules changent les sources d'images et de clics.
+- **Texte** : Tesseract, lancé comme un programme. L'image lui est donnée par l'entrée standard, jamais par un fichier ; un seul fil, langues de l'utilisateur puis français et anglais. Absent, CROW dit quoi installer.
+- **Défilement sous X11** : la molette est envoyée par XTest au centre de la zone ; CROW s'arrête dès que la souris est déplacée de plus de 60 pixels, et l'utilisateur continue à la main. Si la barre ne trouve pas de place hors de la zone, elle se pose dessus et est effacée de chaque image en recomposant les fenêtres du dessous (`XComposite`).
+- **Défilement sous Wayland** : images du portail ScreenCast ; la molette d'une autre application est interdite, l'utilisateur fait défiler. La place de la barre est vérifiée avant la question du bureau.
+- **Assemblage** : un raccord presque parfait l'emporte sur un raccord à moitié juste qui recouvrirait plus de lignes, et le pas de la molette se règle sur la hauteur qui défile vraiment. Trouvé en prenant tout l'écran sur une fenêtre aux lignes semblables ; corrigé dans le code commun, donc aussi sous Windows.
+- **Guides et élément d'interface** : les clics viennent de la même lecture que pour la vidéo ; la fenêtre cliquée est trouvée par X11, le nom de l'élément par l'accessibilité du bureau (AT-SPI, par D-Bus, sans dépendance nouvelle). CROW ne l'active pas si le bureau l'a éteinte. Les champs de mot de passe ne sont jamais nommés.
+
+| Limite | Cause | Effet |
+|---|---|---|
+| Pas de guide ni d'élément d'interface sous Wayland | Le bureau ne dit ni où l'on clique ni ce qu'il y a sous la souris | Menu grisé ; le sélecteur le dit avec `I` |
+| Élément d'interface absent | L'application ne fournit pas l'accessibilité | La fenêtre entière ; une étape « Cliquez à l'endroit indiqué » |
+| Tout l'écran sur une fenêtre qui défile | Seule la fenêtre bouge | Le décor autour se répète : prendre la fenêtre |
+| Image de l'étape prise juste après le clic | Le clic est lu après que l'application l'a reçu | Un menu ouvert par ce clic est déjà dans l'image |

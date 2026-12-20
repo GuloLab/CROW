@@ -45,6 +45,9 @@ public sealed class Stitcher
 
     public Stitcher(Frame first) => (this.first, last, Height) = (first, first, first.Height);
 
+    /// <summary>Hauteur de ce qui a défilé la dernière fois : moins que l'image quand la zone déborde de la fenêtre.</summary>
+    public int Moving { get; private set; }
+
     /// <summary>Hauteur assemblée jusqu'ici.</summary>
     public int Height { get; private set; }
     public bool IsFull => Height >= MaxHeight;
@@ -53,8 +56,9 @@ public sealed class Stitcher
     public int? Add(Frame next)
     {
         if (next.Width != first.Width || next.Height != first.Height) return null;
-        if (Shift(last, next) is not { } shift) return null;
+        if (Shift(last, next, out int moving) is not { } shift) return null;
         if (shift == 0) return 0;
+        Moving = moving;
         int kept = Math.Min(footer, Footer(last, next, shift)), from = next.Height - kept - shift;
         if (from < 0) return null;
         footer = kept;
@@ -65,7 +69,7 @@ public sealed class Stitcher
     }
 
     /// <summary>Déplacement vers le haut du contenu entre deux images. Seules comptent les cellules qui ont changé : ce qui est fixe, en-tête ou menu, ne vote pas.</summary>
-    internal static int? Shift(Frame a, Frame b)
+    internal static int? Shift(Frame a, Frame b, out int moving)
     {
         int height = a.Height;
         var moved = new List<(int Row, int Cell)>();
@@ -78,6 +82,7 @@ public sealed class Stitcher
         }
         int foot = 0; // bas resté en place : ce qui en sort n'y était pas visible, et ne dit rien du déplacement
         while (foot < height && Same(a, height - 1 - foot, b, height - 1 - foot)) foot++;
+        moving = moved.Count == 0 ? 0 : moved[^1].Row - moved[0].Row + 1;
         bool still = moved.Count <= rich / 50; // un curseur qui clignote
         var scores = new (int Same, int Seen)[height];
         Parallel.For(1, Math.Max(1, height - height / 12), d =>
@@ -92,8 +97,13 @@ public sealed class Stitcher
             scores[d] = (same, seen);
         });
         // Le plus de cellules retrouvées ; à égalité, sur un motif répété, le plus petit déplacement.
+        // Un raccord presque parfait passe avant : sur des lignes qui se ressemblent, un faux raccord à moitié juste recouvre plus de lignes que le vrai.
         int best = 0;
-        for (int d = 1; d < height; d++) if (scores[d].Same > scores[best].Same && scores[d].Same * 2 >= scores[d].Seen) best = d;
+        foreach (int share in (int[])[90, 50])
+        {
+            for (int d = 1; d < height; d++) if (scores[d].Same > scores[best].Same && scores[d].Same * 100 >= scores[d].Seen * share) best = d;
+            if (scores[best].Same >= 12) break;
+        }
         return scores[best].Same >= 12 ? best : still ? 0 : null;
     }
 

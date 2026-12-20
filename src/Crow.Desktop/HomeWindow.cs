@@ -31,6 +31,9 @@ sealed class HomeWindow : Window
         var open = new Button();
         open.Click += (_, _) => _ = Video ? App.PickVideo(this) : App.PickFile(this);
         DockPanel.SetDock(open, Dock.Left);
+        var create = NewMenu();
+        create.Margin = new(8, 0, 0, 0);
+        DockPanel.SetDock(create, Dock.Left);
         showTab += () =>
         {
             open.Content = Ui.Row(8, Ui.Icon(Video ? "M1.5 4 H10.5 V12 H1.5 Z M10.5 7 L14.5 4.5 V11.5 L10.5 9" : "M1.5 13 V3 H6 L7.5 5 H14.5 V13 Z"), new TextBlock { Text = Video ? Strings.VideoOpen : Strings.OpenFile, VerticalAlignment = VerticalAlignment.Center });
@@ -39,12 +42,13 @@ sealed class HomeWindow : Window
             Ui.Describe(Search, Video ? Strings.SearchVideoHint : Strings.SearchHint);
             message.Text = "";
             Captures.Only = Video ? HistoryKind.Videos : HistoryKind.Captures;
+            create.IsVisible = !Video;
         };
         var settings = Ui.Flat("M2 4 H8 M11 4 H14 M9.5 2.5 V5.5 M2 8 H4 M7 8 H14 M5.5 6.5 V9.5 M2 12 H9 M12 12 H14 M10.5 10.5 V13.5", Strings.SettingsName, App.ShowSettings);
         settings.Margin = new(8, 0, 0, 0);
         DockPanel.SetDock(settings, Dock.Right);
         DockPanel.SetDock(Search, Dock.Right);
-        var top = new DockPanel { Margin = new(16, 12), Children = { open, settings, Search, message } };
+        var top = new DockPanel { Margin = new(16, 12), Children = { open, create, settings, Search, message } };
         DockPanel.SetDock(top, Dock.Top);
         var bottom = new Border { Padding = new(16, 6), Child = count };
         DockPanel.SetDock(bottom, Dock.Bottom);
@@ -57,6 +61,7 @@ sealed class HomeWindow : Window
 
         Captures.Opened += path => App.OpenProject(path, this);
         Captures.Reported += text => message.Text = text;
+        say = text => message.Text = text;
         Captures.Changed += () => count.Text = Video ? Captures.Videos == 1 ? Strings.VideoOne : string.Format(Strings.VideoCount, Captures.Videos) : Captures.Captures == 1 ? Strings.HistoryOne : string.Format(Strings.HistoryCount, Captures.Captures);
         DragDrop.SetAllowDrop(this, true);
         static string[] Given(DragEventArgs e) => [.. (e.DataTransfer.TryGetFiles() ?? []).Select(f => f.TryGetLocalPath()).OfType<string>().Where(p => PictureImport.IsPicture(p) || p.EndsWith(RecentCaptures.Extension, StringComparison.OrdinalIgnoreCase))];
@@ -66,6 +71,8 @@ sealed class HomeWindow : Window
         {
             if (e.Key == Key.O && e.KeyModifiers == Ui.Command) _ = Video ? App.PickVideo(this) : App.PickFile(this);
             else if (e.Key == Key.F && e.KeyModifiers == Ui.Command) Search.Focus();
+            else if (e.Key == Key.N && e.KeyModifiers == Ui.Command && !Video) App.New(Templates.Blank());
+            else if (e.Key == Key.V && e.KeyModifiers == Ui.Command && !Video && e.Source is not TextBox) Paste();
             else if (e.Key == Key.Tab && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.Control && App.Freeze is not null) Turn(!Video);
             else return;
             e.Handled = true;
@@ -73,6 +80,36 @@ sealed class HomeWindow : Window
     }
 
     Action showTab = () => { }, follow = () => { };
+    Action<string> say = _ => { };
+
+    /// <summary>Commencer sans capture : un canevas, une image, des captures assemblées ou un guide.</summary>
+    Button NewMenu()
+    {
+        var button = Ui.Labeled("M8 2.5 V13.5 M2.5 8 H13.5", Strings.New, () => { });
+        ToolTip.SetTip(button, Strings.NewTip);
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        void Add(string text, Action act, string? keys = null, string? tip = null, bool usable = true)
+        {
+            var item = new MenuItem { Header = text, InputGesture = keys is null ? null : KeyGesture.Parse(keys), IsEnabled = usable };
+            if (tip is not null) { ToolTip.SetTip(item, tip); ToolTip.SetShowOnDisabled(item, true); }
+            item.Click += (_, _) => act();
+            menu.Items.Add(item);
+        }
+        Add(Strings.NewCanvas, () => App.New(Templates.Blank()), Ui.Mac ? "Cmd+N" : "Ctrl+N");
+        Add(Strings.NewPaste, Paste, Ui.Mac ? "Cmd+V" : "Ctrl+V");
+        Add(Strings.NewFile, () => _ = App.PickFile(this));
+        menu.Items.Add(new Separator());
+        Add(Strings.NewTemplate, () => new TemplateWindow().Show(this), tip: Strings.NewTemplateTip);
+        if (App.Freeze is not null) Add(Strings.NewGuide, () => App.RecordSteps(this), tip: Portal.Needed ? Strings.DeskNoGuide : Strings.NewGuideTip, usable: !Portal.Needed);
+        button.Flyout = menu;
+        return button;
+    }
+
+    async void Paste()
+    {
+        try { if (await App.Pasted(this) is { } image) App.New(image); else say(Strings.PictureNone); }
+        catch (Exception e) { Log.Error("Image collée", e); say(Strings.PictureFailed); }
+    }
     /// <summary>L'onglet Vidéos est ouvert.</summary>
     internal bool Video => App.Freeze is not null && App.Settings.VideoTab;
 
@@ -102,7 +139,7 @@ sealed class HomeWindow : Window
         var images = tab("M1.5 2.5 H14.5 V13.5 H1.5 Z M1.5 11 L5.5 7 L9 10.5 L11 8.5 L14.5 12 M10.2 5.5 A0.8 0.8 0 1 0 11.8 5.5 A0.8 0.8 0 1 0 10.2 5.5 Z", Strings.TabImages, Strings.TabImagesTip, false);
         var videos = tab("M1.5 8 A6.5 6.5 0 1 0 14.5 8 A6.5 6.5 0 1 0 1.5 8 Z M5 8 A3 3 0 1 0 11 8 A3 3 0 1 0 5 8 Z", Strings.TabVideos, Strings.TabVideosTip, true);
 
-        (Button Tile, Avalonia.Controls.Shapes.Path Icon, TextBlock Name, TextBlock Hint) Tile(string icon, string name, string hint, CaptureKind kind)
+        (Button Tile, Avalonia.Controls.Shapes.Path Icon, TextBlock Name, TextBlock Hint) Tile(string icon, string name, string hint, CaptureKind kind, CaptureUse use = CaptureUse.Photo)
         {
             var drawing = Ui.Icon(icon);
             (drawing.Width, drawing.Height, drawing.HorizontalAlignment) = (24, 24, HorizontalAlignment.Left);
@@ -113,7 +150,7 @@ sealed class HomeWindow : Window
                 Content = new StackPanel { Spacing = 3, Children = { drawing, title, about } },
             };
             Say((tile, drawing, title, about), name, hint);
-            tile.Click += (_, _) => { if (Video && App.IsFilming) App.Record(); else App.Capture(this, new(kind, Video ? CaptureUse.Video : CaptureUse.Photo), wait); };
+            tile.Click += (_, _) => { if (Video && App.IsFilming) App.Record(); else App.Capture(this, new(kind, Video ? CaptureUse.Video : use), wait); };
             return (tile, drawing, title, about);
         }
         static void Say((Button Tile, Avalonia.Controls.Shapes.Path, TextBlock Name, TextBlock Hint) on, string name, string hint)
@@ -126,8 +163,10 @@ sealed class HomeWindow : Window
         var zone = Tile(Corners, Strings.ModeZone, Strings.ModeZoneHint, CaptureKind.Zone);
         var screen = Tile("M2 4 H22 V17 H2 Z M12 17 V21 M7 21 H17", Strings.ModeScreen, Strings.ModeScreenHint, CaptureKind.Screen);
         var all = Tile("M1 5 H12 V16 H1 Z M15 8 H23 V16 H15 Z M4 19.5 H9 M17 19.5 H21", Strings.ModeAll, Strings.ModeAllHint, CaptureKind.AllScreens);
+        var scroll = Tile("M4 2.5 H20 V13 M4 2.5 V13 M8 7 H16 M8 11 H12 M12 13.5 V22 M8 18.5 L12 22 L16 18.5", Strings.ModeScroll, Strings.ModeScrollHint, CaptureKind.Zone, CaptureUse.Scroll);
+        ToolTip.SetTip(scroll.Tile, Strings.ModeScrollTip);
         var last = Tile("M3 12 A9 9 0 1 0 6 5.3 L3 8 M3 3 V8 H8 M12 7 V12.5 L15.5 14.5", Strings.ModeLast, Strings.ModeLastHint, CaptureKind.LastZone);
-        var tiles = new UniformGrid { Rows = 1, Margin = new(11, 10, 11, 0), Children = { zone.Tile, screen.Tile, all.Tile, last.Tile } };
+        var tiles = new UniformGrid { Rows = 1, Margin = new(11, 10, 11, 0), Children = { zone.Tile, screen.Tile, all.Tile, scroll.Tile, last.Tile } };
 
         var delays = Ui.Row(0);
         foreach (int s in Countdown.Choices)
@@ -166,7 +205,7 @@ sealed class HomeWindow : Window
             Say(all, Strings.ModeAll, film ? Strings.ModeAllFilmHint : Strings.ModeAllHint);
             foreach (var tile in new[] { zone, screen, all, last }) ToolTip.SetTip(tile.Tile, film && !stop ? Strings.TabVideoDelay : null);
             (screen.Tile.IsEnabled, all.Tile.IsEnabled, last.Tile.IsEnabled) = (!stop, !stop, !stop && App.Settings.LastRegion is not null);
-            copy.IsVisible = !film;
+            copy.IsVisible = scroll.Tile.IsVisible = !film;
             foreach (var box in new[] { sound, microphone, webcam, clicks, keys }) box.IsVisible = film;
             bool held = film && marks && App.Settings.ShowClicks; // le pointeur va avec ses clics
             (pointer.IsChecked, pointer.IsEnabled, copy.IsChecked) = (App.Settings.ShowPointer || held, !held, App.Settings.CopyAfterCapture);
