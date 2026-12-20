@@ -2,12 +2,16 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows.Input;
 using Crow.Resources;
+#if WINDOWS
 using Windows.Win32;
 using Windows.Win32.UI.Input.KeyboardAndMouse;
+#endif
 
 namespace Crow.Trigger;
 
 public enum HotkeyAction { Capture, LastRegion, Record, Draw, Pins, Pause, Preset1, Preset2, Preset3, Preset4, Preset5 }
+
+public enum HotkeyResult { Ok, Unusable, ReservedByWindows, UsedByCrow, UsedElsewhere }
 
 /// <summary>Raccourci clavier. Enregistré sous la forme « Control+Shift+F11 », affiché en français.</summary>
 [JsonConverter(typeof(Converter))]
@@ -16,7 +20,11 @@ public readonly record struct Hotkey(ModifierKeys Modifiers, Key Key)
     public bool IsPrintScreen => Key == Key.Snapshot;
 
     /// <summary>Alt ou Win avec Impr. écran restent à Windows.</summary>
+#if WINDOWS
     public bool IsReserved => IsPrintScreen && (Modifiers & (ModifierKeys.Alt | ModifierKeys.Windows)) != 0;
+#else
+    public bool IsReserved => false; // le bureau refuse lui-même les touches qu'il garde
+#endif
 
     /// <summary>Faux pour une touche de saisie seule : « A » deviendrait inutilisable dans toutes les applications.</summary>
     public bool IsUsable => Key != Key.None && (IsPrintScreen || Key is >= Key.F1 and <= Key.F24 || (Modifiers & ~ModifierKeys.Shift) != 0);
@@ -42,6 +50,7 @@ public readonly record struct Hotkey(ModifierKeys Modifiers, Key Key)
 
     public unsafe string Display()
     {
+#if WINDOWS
         string key = Name ?? "";
         if (key == "")
         {
@@ -50,6 +59,9 @@ public readonly record struct Hotkey(ModifierKeys Modifiers, Key Key)
             int length = PInvoke.GetKeyNameText((int)((scan & 0xFF) << 16 | (scan > 0xFF ? 1u << 24 : 0)), buffer, 64);
             key = length > 0 ? new string(buffer, 0, length) : Key.ToString();
         }
+#else
+        string key = Name ?? Key.ToString();
+#endif
         return string.Concat(Parts(Modifiers).Select(m => m switch
         {
             ModifierKeys.Control => Strings.KeyControl,

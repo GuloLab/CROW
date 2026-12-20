@@ -33,6 +33,36 @@ sealed unsafe partial class X11 : IDisposable
         return new(Read(bounds), bounds, Monitors() is { Count: > 0 } all ? all : [bounds], windows, pointer, Mouse());
     }
 
+    /// <summary>Les écrans, celui de la souris, et si le bureau sait montrer une fenêtre transparente.</summary>
+    public (IReadOnlyList<PixelRect> Screens, PixelRect Here, bool Clear) Layout()
+    {
+        var (all, at) = (Monitors(), Mouse());
+        bool tiled = new[] { "SWAYSOCK", "I3SOCK", "HYPRLAND_INSTANCE_SIGNATURE" }.Any(v => Environment.GetEnvironmentVariable(v) is { Length: > 0 }); // ces bureaux cachent tout ce qui est sous une fenêtre plein écran
+        return (all, all.FirstOrDefault(s => s.Contains(at.X, at.Y), all.FirstOrDefault()), !tiled && XGetSelectionOwner(display, Atom($"_NET_WM_CM_S{XDefaultScreen(display)}")) != 0);
+    }
+
+    /// <summary>La souris traverse cette fenêtre, ou non.</summary>
+    public void Pass(nuint window, bool on)
+    {
+        const int Input = 2;
+        nuint nothing = on ? XFixesCreateRegion(display, 0, 0) : 0; // une forme vide ; sans forme, toute la fenêtre
+        XFixesSetWindowShapeRegion(display, window, Input, 0, 0, nothing);
+        if (on) XFixesDestroyRegion(display, nothing);
+        XSync(display, 0);
+    }
+
+    /// <summary>Fenêtre qui a le clavier ; 0 si le bureau ne le dit pas.</summary>
+    public nuint Active() => Values(root, "_NET_ACTIVE_WINDOW") is [var window, ..] ? window : 0;
+
+    public void Activate(nuint window)
+    {
+        var e = stackalloc nuint[24]; // XClientMessageEvent
+        new Span<nuint>(e, 24).Clear();
+        (*(int*)e, e[4], e[5], *(int*)(e + 6), e[7]) = (33, window, Atom("_NET_ACTIVE_WINDOW"), 32, 2); // 2 : demande de l'utilisateur
+        XSendEvent(display, root, 0, 0x180000, e);
+        XSync(display, 0);
+    }
+
     BitmapSource Read(PixelRect part)
     {
         var image = (Image*)XGetImage(display, root, part.X, part.Y, (uint)part.Width, (uint)part.Height, nuint.MaxValue, ZPixmap);
@@ -164,6 +194,13 @@ sealed unsafe partial class X11 : IDisposable
     [LibraryImport(Lib)] private static partial int XQueryPointer(nint display, nuint window, nuint* root, nuint* child, int* rootX, int* rootY, int* x, int* y, uint* keys);
     [LibraryImport(Lib)] private static partial int XWarpPointer(nint display, nuint from, nuint to, int fromX, int fromY, uint width, uint height, int x, int y);
     [LibraryImport(Lib)] private static partial int XFlush(nint display);
+    [LibraryImport(Lib)] private static partial int XSync(nint display, int discard);
+    [LibraryImport(Lib)] private static partial int XDefaultScreen(nint display);
+    [LibraryImport(Lib)] private static partial nuint XGetSelectionOwner(nint display, nuint selection);
+    [LibraryImport(Lib)] private static partial int XSendEvent(nint display, nuint window, int propagate, nint mask, nuint* message);
+    [LibraryImport(Fixes)] private static partial nuint XFixesCreateRegion(nint display, nint rectangles, int count);
+    [LibraryImport(Fixes)] private static partial void XFixesDestroyRegion(nint display, nuint region);
+    [LibraryImport(Fixes)] private static partial void XFixesSetWindowShapeRegion(nint display, nuint window, int kind, int x, int y, nuint region);
     [LibraryImport(Lib)] private static partial int XFree(nint data);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] private static partial nuint XInternAtom(nint display, string name, int onlyIfExists);
     [LibraryImport(Lib)] private static partial int XGetWindowProperty(nint display, nuint window, nuint property, nint offset, nint length, int delete, nuint type, nuint* actual, int* format, nuint* count, nuint* left, nuint** data);

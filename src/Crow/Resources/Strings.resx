@@ -676,4 +676,26 @@ zone et window se choisissent à l’écran.</value></data>
   <data name="OpenFileFilter" xml:space="preserve"><value>Images et captures CROW</value></data>
   <data name="CaptureRefused" xml:space="preserve"><value>Le bureau refuse la capture. S'il demande une autorisation, elle se donne dans ses réglages de confidentialité.</value></data>
   <data name="WindowsUnknown" xml:space="preserve"><value>Ce bureau ne dit pas où sont les fenêtres : tracez la zone.</value></data>
+  <data name="DeskFirstRun" xml:space="preserve"><value>Cette touche sert d'habitude à l'outil de capture du bureau. CROW peut la prendre tant qu'il est ouvert. Elle revient au bureau dès que vous quittez CROW, et aucun de ses réglages n'est modifié.
+
+Si vous répondez non, le raccourci sera {0}. Il se change à tout moment dans les réglages.</value></data>
+  <data name="DeskKeyInstead" xml:space="preserve"><value>{0} : déjà pris par le bureau ou par une autre application. Pour capturer, appuyez sur {1}. Vous pouvez choisir d'autres touches dans les réglages de CROW.</value></data>
+  <data name="DeskKeys" xml:space="preserve"><value>Sous Wayland, seul le bureau peut donner un raccourci à CROW. Dans ses réglages du clavier, ajoutez un raccourci personnalisé pour chacune de ces commandes :</value></data>
+  <data name="DeskNoTray" xml:space="preserve"><value>Ce bureau ne montre pas les icônes de notification : CROW s'arrête quand sa dernière fenêtre se ferme, et ses raccourcis avec lui.</value></data>
+  <data name="DeskStartup" xml:space="preserve"><value>_Lancer CROW à l'ouverture de la session</value></data>
+  <data name="DeskStartupError" xml:space="preserve"><value>Le fichier de démarrage n'a pas pu être écrit. Le lancement à l'ouverture de la session n'a pas été modifié.</value></data>
+  <data name="DeskCommandHelp" xml:space="preserve"><value>Utilisation :
+  crow --capture zone|window|screen|all|last [options]
+  crow --draw      dessiner à l’écran, ou rendre la souris en gardant les traits
+  crow --pins      laisser passer les clics à travers les épingles, ou les reprendre
+  crow --show      ouvrir la fenêtre de CROW
+
+Options de --capture :
+  --to editor|clipboard|file|pin   où va l’image (editor si rien n’est dit)
+  --output CHEMIN                  fichier .png, .jpg, .webp ou .pdf, remplacé s’il existe
+  --pointer yes|no                 avec ou sans le pointeur de la souris
+  --delay SECONDES                 attendre avant de capturer, 60 au plus
+
+screen : l’écran où est la souris ; all : tous les écrans ; last : la dernière zone.
+zone et window se choisissent à l’écran.</value></data>
 </root>

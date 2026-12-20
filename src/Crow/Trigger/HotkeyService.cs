@@ -8,8 +8,6 @@ using Windows.Win32.UI.Input.KeyboardAndMouse;
 
 namespace Crow.Trigger;
 
-public enum HotkeyResult { Ok, Unusable, ReservedByWindows, UsedByCrow, UsedElsewhere }
-
 /// <summary>Associe des raccourcis aux actions. Impr. écran passe par le hook, le reste par RegisterHotKey.</summary>
 public sealed class HotkeyService : IDisposable
 {

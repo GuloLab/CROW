@@ -324,7 +324,7 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 
 **Objectif.** Les mêmes gestes et les mêmes fichiers `.crow` qu'avec Windows, dont la version ne change pas.
 
-**État.** L'éditeur, l'historique et la capture d'image fonctionnent dans un Linux virtuel (X11, GNOME et Sway sans écran). Pour le reste, le tableau dit ce que la documentation permet d'attendre ; **rien n'a été essayé sur un Mac ni sur une vraie machine Linux**.
+**État.** L'éditeur, l'historique, la capture d'image, les raccourcis, l'icône de notification, les épingles et le dessin à l'écran fonctionnent dans un Linux virtuel (X11, GNOME et Sway sans écran). Pour le reste, le tableau dit ce que la documentation permet d'attendre ; **rien n'a été essayé sur un Mac ni sur une vraie machine Linux**.
 
 **oui** : attendu comme sur Windows. **accord** : oui, après une autorisation demandée par le système. **réduit** : repli indiqué. **non** : impossible sans contourner le système. **?** : à prouver au lot indiqué.
 
@@ -340,9 +340,9 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 | HDR (CAP-10) | ? Mac | non | non | non | Image SDR du système |
 | Contenus protégés signalés (CAP-09) | ? Mac | non | non | non | Zone noire sans message |
 | Texte d'une zone, données sensibles (CAP-19, WRT-24) | oui | oui | oui | oui | Vision ; Tesseract, langues à installer |
-| Touche par défaut (TRG-01) | réduit | oui | accord | accord | Mac sans touche `Impr. écran` : autre raccourci. Wayland : le système fait confirmer la touche |
-| Épingles, opacité, clic traversant (OVL-02) | oui | oui | réduit | ? lot 4 | GNOME : fenêtre ordinaire, placée et mise au premier plan par l'utilisateur |
-| Dessin à l'écran (OVL-03) | oui | oui | ? lot 4 | ? lot 4 | Sinon, dessin sur l'image figée |
+| Touche par défaut (TRG-01) | réduit | oui | réduit | réduit | Mac sans touche `Impr. écran` : autre raccourci. X11 : si le bureau garde la touche, `Ctrl+Maj+F11` la remplace. Wayland : commande à lier dans les réglages du bureau ; le portail de raccourcis reste à faire |
+| Épingles, opacité, clic traversant (OVL-02) | oui | oui | oui | ? | Par XWayland ; KDE à essayer. Sway : toujours au centre de l'écran |
+| Dessin à l'écran (OVL-03) | oui | oui | oui | ? | KDE à essayer. Sans transparence, ou sous Sway, i3 et Hyprland : dessin sur l'image figée |
 | Vidéo MP4, GIF, découpe (REC-01, 08, 09) | accord | oui | accord | accord | Encodeur H.264 à trouver sur le système Linux |
 | Son de l'ordinateur, micro (REC-02) | accord | oui | oui | oui | Mac : micro avec l'image à partir de macOS 15 ; avant, à part |
 | Webcam (OVL-05) | accord | oui | oui | oui | — |

@@ -39,7 +39,7 @@ public sealed partial class EditorCanvas : Control
         context.Custom(new Scene(new(Bounds.Size), picture));
     }
 
-    sealed class Scene(Rect bounds, SKPicture? picture) : ICustomDrawOperation
+    internal sealed class Scene(Rect bounds, SKPicture? picture) : ICustomDrawOperation
     {
         public Rect Bounds => bounds;
         public bool HitTest(Point p) => bounds.Contains(p); // reçoit la souris partout

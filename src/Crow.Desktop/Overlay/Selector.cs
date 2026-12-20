@@ -32,7 +32,7 @@ sealed class Selector
     {
         (this.desk, Shape, ShowPointer) = (desk, request.Shape, request.Pointer ?? App.Settings.ShowPointer);
         Aim = request.Kind == CaptureKind.Window ? Aim.Window : Shape is { Fixed: true } ? Aim.Fixed : Aim.Zone;
-        Measuring = request.Use == CaptureUse.Measure;
+        Use = request.Use;
         Hint = request.Kind == CaptureKind.LastZone ? NoLastZone : "";
         cursor = new([.. desk.Screens], desk.Mouse, Under);
         windows = [.. desk.Screens.Select(s => new SelectorWindow(this, desk, s))];
@@ -42,7 +42,9 @@ sealed class Selector
     public Aim Aim { get; private set; }
     public ZoneShape? Shape { get; private set; }
     public bool ShowPointer { get; private set; }
-    public bool Measuring { get; private set; }
+    /// <summary>Ce que devient l'image : une photo, une épingle, ou seulement une mesure.</summary>
+    public CaptureUse Use { get; private set; }
+    public bool Measuring => Use == CaptureUse.Measure;
     public string Hint { get; private set; }
     public SelectionCursor Cursor => cursor;
     internal IReadOnlyList<SelectorWindow> Windows => windows;
@@ -51,15 +53,15 @@ sealed class Selector
 
     /// <summary>Zone demandée, sans rien montrer quand la demande suffit.</summary>
     /// <returns>Zone null : l'utilisateur renonce. Again : il veut rouvrir le sélecteur après ce nombre de secondes.</returns>
-    public static async Task<(PixelRect? Zone, bool Pointer, int Again)> Choose(Desk desk, CaptureRequest request)
+    public static async Task<(PixelRect? Zone, bool Pointer, int Again, CaptureUse Use)> Choose(Desk desk, CaptureRequest request)
     {
         PixelRect? direct = request.Kind switch { CaptureKind.Screen => desk.ScreenAt(desk.Mouse), CaptureKind.AllScreens => desk.Bounds, CaptureKind.LastZone => LastZone(desk), _ => null };
-        if (direct is not null) return (direct, request.Pointer ?? App.Settings.ShowPointer, 0);
+        if (direct is not null) return (direct, request.Pointer ?? App.Settings.ShowPointer, 0, request.Use);
         var selector = Current = new Selector(desk, request);
         selector.Open();
         var (zone, again) = await selector.done.Task;
         Current = null;
-        return (zone, selector.ShowPointer, again);
+        return (zone, selector.ShowPointer, again, selector.Use);
     }
 
     internal void Open()
@@ -106,7 +108,7 @@ sealed class Selector
             case Key.T: Finish(desk.Bounds); return true;
             case Key.D: if (LastZone(desk) is { } zone) Finish(zone); else { Hint = NoLastZone; Refresh(); } return true;
             case Key.Z or Key.F: (Aim, Hint, Shape) = (key == Key.F ? Aim.Window : Aim.Zone, key == Key.F && desk.Windows.Count == 0 ? Strings.WindowsUnknown : "", Shape is { Fixed: true } ? null : Shape); Follow(); Refresh(); return true;
-            case Key.G: (Measuring, Hint) = (!Measuring, ""); Refresh(); return true;
+            case Key.G or Key.A: (Use, Hint) = ((key == Key.G ? CaptureUse.Measure : CaptureUse.Pin) is var use && use != Use ? use : CaptureUse.Photo, ""); Refresh(); return true;
             case Key.P:
                 ShowPointer = !ShowPointer;
                 App.Update(App.Settings with { ShowPointer = ShowPointer });
@@ -157,7 +159,7 @@ sealed class SelectorWindow : Window
     readonly Surface surface;
     readonly Border bar;
     readonly TextBlock hint = new() { HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(12, 4, 12, 6) };
-    readonly ToggleButton zone, window, measure, pointer;
+    readonly ToggleButton zone, window, pin, measure, pointer;
     readonly Button shape, last;
     bool overBar;
 
@@ -174,6 +176,7 @@ sealed class SelectorWindow : Window
         Button Act(string icon, string name, Key key, string tip) { var b = Ui.Flat(icon, name, () => selector.Press(key, 0), key.ToString(), tip); b.Focusable = false; return b; }
         zone = Choice("M2 5V2H5M11 2H14V5M14 11V14H11M5 14H2V11", Strings.SelectorZone, Key.Z, Strings.SelectorZoneTip);
         window = Choice("M1.5 3H14.5V13H1.5ZM1.5 6H14.5", Strings.SelectorWindow, Key.F, Strings.SelectorWindowTip);
+        pin = Choice("M5.5 2H10.5M6.5 2V7L4 9.5H12L9.5 7V2M8 9.5V14.5", Strings.ModePin, Key.A, Strings.ModePinTip);
         measure = Choice("M1 5.5H15V11.5H1ZM4 5.5V8.5M7 5.5V7.5M10 5.5V8.5M13 5.5V7.5", Strings.ModeMeasure, Key.G, Strings.ModeMeasureTip);
         pointer = Choice("M4 1.5V12.5L7 9.8L9 14.2L10.9 13.4L9 9.1H13Z", Strings.Pointer, Key.P, Strings.PointerTip);
         last = Act("M3 8a5 5 0 1 0 1.5-3.6M3 2.5V5.2H5.8M8 5.2V8L10 9.5", Strings.ModeLast, Key.D, Strings.SelectorLastTip);
@@ -186,7 +189,7 @@ sealed class SelectorWindow : Window
         var close = Ui.Flat("M4 4 L12 12 M12 4 L4 12", Strings.SettingsClose, () => selector.Close(null), Strings.KeyEscape);
         close.Focusable = false;
         static Border Line() => new Border { Width = 1, Margin = new(6, 4), Opacity = 0.3 }.Tinted(Border.BackgroundProperty, Ui.Text);
-        var buttons = Ui.Row(0, zone, window, shape, Act("M1.5 3H14.5V11.5H1.5ZM5.5 14H10.5M8 11.5V14", Strings.ModeScreen, Key.E, Strings.SelectorScreenTip), Act("M1 4H8.5V10H1ZM8.5 6H15V12H8.5ZM3 12.5H6", Strings.ModeAll, Key.T, Strings.SelectorAllTip), last, Line(), measure, delay, pointer, Line(), close);
+        var buttons = Ui.Row(0, zone, window, shape, Act("M1.5 3H14.5V11.5H1.5ZM5.5 14H10.5M8 11.5V14", Strings.ModeScreen, Key.E, Strings.SelectorScreenTip), Act("M1 4H8.5V10H1ZM8.5 6H15V12H8.5ZM3 12.5H6", Strings.ModeAll, Key.T, Strings.SelectorAllTip), last, Line(), pin, measure, delay, pointer, Line(), close);
         buttons.HorizontalAlignment = HorizontalAlignment.Center;
         AutomationProperties.SetLiveSetting(hint, AutomationLiveSetting.Assertive);
         bar = new Border { Margin = new(16, 24, 16, 0), Padding = new(6), CornerRadius = new(8), BorderThickness = new(1), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Cursor = new(StandardCursorType.Arrow), BorderBrush = Mark.Edge.Screen(), Child = new StackPanel { Children = { buttons, hint } } }.Tinted(Border.BackgroundProperty, Ui.Background);
@@ -231,7 +234,7 @@ sealed class SelectorWindow : Window
         bool here = Screen.Contains(cursor.At.X, cursor.At.Y);
         bar.IsVisible = here && !cursor.Drawing;
         (hint.Text, hint.IsVisible) = (selector.Hint, selector.Hint != "");
-        (zone.IsChecked, window.IsChecked, measure.IsChecked, pointer.IsChecked, last.IsEnabled) = (selector.Aim == Aim.Zone, selector.Aim == Aim.Window, selector.Measuring, selector.ShowPointer, selector.HasLast);
+        (zone.IsChecked, window.IsChecked, pin.IsChecked, measure.IsChecked, pointer.IsChecked, last.IsEnabled) = (selector.Aim == Aim.Zone, selector.Aim == Aim.Window, selector.Use == CaptureUse.Pin, selector.Measuring, selector.ShowPointer, selector.HasLast);
         Ui.Describe(shape, selector.Shape is { } s ? $"{Strings.Shape} : {s.Display()}" : Strings.Shape, null, Strings.ShapeTip);
         surface.Aiming = here && !(overBar && bar.IsVisible);
         surface.InvalidateVisual();

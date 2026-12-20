@@ -30,8 +30,11 @@ sealed class HomeWindow : Window
         var open = Ui.Labeled("M1.5 13 V3 H6 L7.5 5 H14.5 V13 Z", Strings.OpenFile, () => _ = App.PickFile(this));
         ToolTip.SetTip(open, Strings.OpenFileHint);
         DockPanel.SetDock(open, Dock.Left);
+        var settings = Ui.Flat("M2 4 H8 M11 4 H14 M9.5 2.5 V5.5 M2 8 H4 M7 8 H14 M5.5 6.5 V9.5 M2 12 H9 M12 12 H14 M10.5 10.5 V13.5", Strings.SettingsName, App.ShowSettings);
+        settings.Margin = new(8, 0, 0, 0);
+        DockPanel.SetDock(settings, Dock.Right);
         DockPanel.SetDock(Search, Dock.Right);
-        var top = new DockPanel { Margin = new(16, 12), Children = { open, Search, message } };
+        var top = new DockPanel { Margin = new(16, 12), Children = { open, settings, Search, message } };
         DockPanel.SetDock(top, Dock.Top);
         var bottom = new Border { Padding = new(16, 6), Child = count };
         DockPanel.SetDock(bottom, Dock.Bottom);

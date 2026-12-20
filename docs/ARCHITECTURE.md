@@ -703,3 +703,31 @@ flowchart TD
 | Un seul écran montré sous Sway | Ce bureau place lui-même les fenêtres | Zone dans l'écran actif ; « Tous les écrans » reste possible |
 | Fenêtre recouverte | Non cherchée | Ce qui est visible |
 | Attente fixe de 0,25 s avant l'image | Aucun signal ne dit que l'écran est redessiné | À régler sur une vraie machine |
+
+### 18.7 Raccourcis, notification, épingles et dessin sous Linux
+
+```mermaid
+flowchart TD
+    K["X11Keys<br/>touches prêtées par le bureau"] --> H["HotkeyService"]
+    T["Tray<br/>menu de l'icône"] --> A["App"]
+    C["Second lancement<br/>ou ligne de commande"] -->|OpenRequests| A
+    H --> A
+    A --> Cap["Capture"]
+    A --> D["DrawWindow"]
+    Cap -->|épingler| P["PinWindow"]
+```
+
+- **Raccourcis X11** : `XGrabKey`, sur une connexion à part. CROW ne reçoit que les touches qu'il a prises, jamais le reste du clavier. Le serveur les rend si CROW s'arrête brutalement.
+- **Wayland** : aucune touche ne peut être prise ainsi. Les réglages donnent les commandes à lier dans ceux du bureau.
+- **Une seule instance** : un fichier verrouillé dans le dossier de CROW ; un second lancement transmet sa demande par `OpenRequests`, à une adresse que seul l'utilisateur peut ouvrir.
+- **Bus du bureau** : présence de la zone de notification et messages, avec la bibliothèque qu'Avalonia apporte déjà. Sans zone de notification, CROW s'arrête avec sa dernière fenêtre.
+- **Démarrage** : `crow.desktop` dans le dossier `autostart` de l'utilisateur. Le choix fait dans le bureau est respecté.
+- **Clic traversant** : zone sensible de la fenêtre vidée par `XFixes`. Au dessin rendu, le clavier retourne à l'application qui l'avait.
+- **Transparence** : sans elle, le dessin se fait sur l'image figée et l'opacité des épingles est grisée.
+
+| Limite | Cause | Effet |
+|---|---|---|
+| Raccourci muet pendant qu'un menu est ouvert (X11) | Le menu tient le clavier | Délai avant la capture, ou ligne de commande |
+| Épingle au centre sous Sway | Ce bureau place lui-même les fenêtres | À déplacer à la souris |
+| Image copiée perdue à l'arrêt de CROW | Sous X11, elle reste dans le programme qui la copie | CROW reste allumé après une copie par la ligne de commande |
+| Disposition du clavier changée en cours de route | Non suivie | Relancer CROW |

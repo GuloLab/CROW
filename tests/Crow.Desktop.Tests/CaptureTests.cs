@@ -17,7 +17,7 @@ namespace Crow.Tests;
 public class CaptureTests
 {
     /// <summary>Ouvre le sélecteur sur le bureau fabriqué, agit, puis donne la zone choisie.</summary>
-    static async Task<(PixelRect? Zone, bool Pointer, int Again)> Choose(CaptureRequest request, Action<SelectorWindow, SelectorWindow> act, Desk? desk = null)
+    static async Task<(PixelRect? Zone, bool Pointer, int Again, CaptureUse Use)> Choose(CaptureRequest request, Action<SelectorWindow, SelectorWindow> act, Desk? desk = null)
     {
         var result = Selector.Choose(desk ?? Screen.Desk(), request);
         Screen.Jobs();

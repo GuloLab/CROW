@@ -3,7 +3,9 @@ using System.IO;
 using Crow.Overlay;
 using Crow.Resources;
 using Crow.Write;
+#if WINDOWS
 using Windows.Win32;
+#endif
 
 namespace Crow.Shell;
 
@@ -74,7 +76,9 @@ static class CommandLine
     /// <summary>Écrit dans la console d'où CROW est lancé, s'il y en a une.</summary>
     public static void Tell(string text)
     {
+#if WINDOWS
         PInvoke.AttachConsole(PInvoke.ATTACH_PARENT_PROCESS);
+#endif
         using var output = new StreamWriter(Console.OpenStandardOutput(), Console.OutputEncoding);
         output.WriteLine();
         output.WriteLine(text);

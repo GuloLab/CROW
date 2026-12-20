@@ -1,7 +1,7 @@
+using Crow.Trigger;
 #if WINDOWS
 using System.Windows.Media.Imaging;
 using Crow.Capture;
-using Crow.Trigger;
 using Crow.Write;
 #endif
 
@@ -20,7 +20,6 @@ public enum CaptureTarget { Editor, Clipboard, File }
 /// <param name="Output">Fichier où enregistrer l'image ; null : dans le dossier des images.</param>
 sealed record CaptureRequest(CaptureKind Kind, CaptureUse Use = CaptureUse.Photo, ZoneShape? Shape = null, bool? Pointer = null, CaptureTarget Target = CaptureTarget.Editor, string? Output = null);
 
-#if WINDOWS
 /// <summary>Capture préparée d'avance, avec son raccourci (CAP-16).</summary>
 public sealed record Preset(string Name)
 {
@@ -36,6 +35,7 @@ public sealed record Preset(string Name)
     internal CaptureRequest Request => new(Kind, Use, Kind == CaptureKind.Zone && Shape?.IsValid == true ? Shape : null, Pointer, Target);
 }
 
+#if WINDOWS
 /// <param name="Zone">Où l'image a été prise.</param>
 /// <param name="At">Point visé à la validation.</param>
 sealed record Shot(BitmapSource Image, Pointer? Pointer, CaptureIssue Issue, PixelRect Zone, (int X, int Y) At, CaptureRequest Request);

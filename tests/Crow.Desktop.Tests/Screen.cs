@@ -16,19 +16,33 @@ namespace Crow.Tests;
 /// <summary>Le bureau simulé des essais, dont les captures vivent dans un dossier provisoire.</summary>
 static class Screen
 {
-    static readonly HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(Screen));
+    static readonly Lazy<HeadlessUnitTestSession> session = new(() => HeadlessUnitTestSession.StartNew(typeof(Screen))); // pas dès Isolate : son fil attendrait la fin du chargement, qui l'attend
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UseSkia().UseHeadless(new() { UseHeadlessDrawing = false });
 
     /// <summary>Avant tout essai : aucun ne doit pouvoir toucher aux vraies captures ni aux vrais réglages.</summary>
     [ModuleInitializer]
     internal static void Isolate() => NewFolder();
-    static void NewFolder() { App.Folder = Directory.CreateTempSubdirectory("crow-desktop").FullName; App.VideoFolder = Path.Combine(App.Folder, "videos"); App.Settings = new(); App.Freeze = () => Task.FromResult(Desk()); Directory.CreateDirectory(App.LibraryFolder); }
+    static void NewFolder() { App.Folder = Directory.CreateTempSubdirectory("crow-desktop").FullName; App.VideoFolder = Path.Combine(App.Folder, "videos"); App.Settings = new(); App.Freeze = () => Task.FromResult(Desk()); Directory.CreateDirectory(App.LibraryFolder); Fake(); }
+
+    /// <summary>Ce que CROW a demandé au bureau, au lieu du vrai.</summary>
+    public static readonly List<string> Asked = [];
+    static void Fake()
+    {
+        Asked.Clear();
+        var desk = Desk();
+        App.Layout = () => (desk.Screens, desk.Screens[0], true);
+        App.Pass = (window, on) => Asked.Add($"traverser {on}");
+        App.Active = () => 42;
+        App.Activate = window => Asked.Add($"clavier {window}");
+        App.Tell = (title, _) => Asked.Add(title);
+        App.Hotkeys = new(_ => { }, h => h.Key != System.Windows.Input.Key.F12, h => Asked.Add($"rendre {h}")); // F12 : prise par une autre application
+    }
 
     public static async Task Run(Func<Task> test)
     {
         NewFolder();
         string folder = App.Folder;
-        await session.Dispatch(async () => { await test(); return 0; }, default);
+        await session.Value.Dispatch(async () => { await test(); return 0; }, default);
         try { Directory.Delete(folder, true); } catch (IOException) { } // une lecture s'achève encore
     }
 

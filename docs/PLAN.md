@@ -918,5 +918,18 @@ Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests
 - **Défauts trouvés et corrigés** : sélecteur décalé sous la barre de GNOME ; mauvais écran montré sous Sway ; page qui défile coupée après un grand blanc quand elle a un pied fixe (aussi sous Windows).
 - **Non essayés** : KDE, vrai matériel, écrans de tailles différentes sous Wayland, carte graphique, lecteurs d'écran.
 
-### [ ] T-605 à T-608 — Lots 4 à 7
+### [ ] T-605 — Lot 4 : raccourcis, notification, démarrage, épingles, dessin
+- **Objectif** : CROW reste à portée de main sous Linux comme sous Windows.
+- **Fichiers** : `src/Crow.Desktop/Trigger`, `Overlay/PinWindow.cs`, `Overlay/DrawWindow.cs`, `Tray.cs`, `Startup.cs`, `SettingsWindow.cs`, `App.cs` ; parts communes `HotkeySettings.cs`, `PinWindow.Logic.cs`, `DrawWindow.Logic.cs`, `Keys.cs`.
+- [x] Raccourcis X11, avec accord avant de prendre Impr. écran et repli si le bureau la garde.
+- [x] Icône de notification et son menu, messages du bureau, lancement à l'ouverture de session, une seule instance.
+- [x] Épingles : zoom, opacité, clic traversant, bouton de l'éditeur, touche `A` du sélecteur.
+- [x] Dessin en direct ; sur l'image figée quand le bureau ne sait pas montrer une fenêtre transparente.
+- [x] Réglages. Ordres `--capture`, `--draw`, `--pins`, `--show`.
+- [ ] Portail de raccourcis de Wayland : il faut GNOME 48 ou KDE.
+- [ ] macOS, vrai bureau Linux, KDE.
+- **Vérification** : 20 tests sans écran de plus. Vrai programme en Linux virtuel, avec et sans transparence : raccourcis, refus d'une touche déjà prise, clics comptés dans la fenêtre du dessous, menu de l'icône choisi ligne par ligne sur un bureau simulé, arrêt brutal. GNOME 46 et Sway sans écran. Planche : `docs/maquettes/31-portage-epingles-dessin.png`.
+- **Défauts trouvés et corrigés** : souris bloquée après un clic très bref sur une épingle ; menu des captures récentes en retard ; écran noir pendant le dessin sous Sway ; aucun raccourci de capture si le bureau garde Impr. écran.
+
+### [ ] T-606 à T-608 — Lots 5 à 7
 - À détailler au début de chaque lot, d'après ce que le précédent a montré.

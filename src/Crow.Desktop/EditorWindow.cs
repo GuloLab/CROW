@@ -254,6 +254,8 @@ sealed partial class EditorWindow : Window
         Say(document, await App.Copy(this, image) ? Strings.EditorCopied : Strings.ClipboardBusyText);
     }
 
+    void Pin() => App.Pin(Flat(), ProjectPath);
+
     async void Paste()
     {
         try
@@ -397,6 +399,7 @@ sealed partial class EditorWindow : Window
             Key.R when command => () => TurnImage(flip: false),
             Key.V when command => Paste,
             Key.C when command => Copy,
+            Key.E when command && App.Freeze is not null => Pin,
             Key.S when command => Save,
             Key.H when command && !Ui.Mac => ToggleHistory, // sur un Mac, Commande+H masque l'application
             Key.D0 or Key.NumPad0 when command => Canvas.Fit,

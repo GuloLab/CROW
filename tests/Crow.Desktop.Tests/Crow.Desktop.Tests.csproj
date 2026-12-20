@@ -16,7 +16,7 @@
     <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
     <PackageReference Include="Avalonia.BuildServices" Version="12.0.0" ExcludeAssets="all" />
     <ProjectReference Include="../../src/Crow.Desktop/Crow.Desktop.csproj" />
-    <Compile Include="../Crow.Tests/ToolGroupTests.cs" LinkBase="Crow" />
+    <Compile Include="../Crow.Tests/PinTests.cs;../Crow.Tests/ToolGroupTests.cs" LinkBase="Crow" />
   </ItemGroup>
 
 </Project>

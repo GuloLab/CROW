@@ -18,13 +18,6 @@ namespace Crow.Overlay;
 /// <summary>Barre du dessin en direct : que des icônes, comme le sélecteur. Absente des captures et des vidéos, elle se déplace à la souris et ne prend jamais le clavier.</summary>
 sealed class DrawBar : Window
 {
-    static readonly (string Name, Color Color)[] Colours =
-    [
-        (Strings.ColorRed, Color.FromRgb(0xE5, 0x39, 0x35)), (Strings.ColorAmber, Color.FromRgb(0xFF, 0xB0, 0x00)), (Strings.ColorGreen, Color.FromRgb(0x2E, 0x9E, 0x44)),
-        (Strings.ColorBlue, Color.FromRgb(0x1E, 0x73, 0xE8)), (Strings.ColorInk, Color.FromRgb(0x15, 0x18, 0x1E)), (Strings.ColorWhite, Colors.White),
-    ];
-    static readonly (string Name, double Pen, double Marker, double Shown)[] Widths = [(Strings.DrawThin, 3, 16, 1.5), (Strings.DrawMedium, 6, 28, 3.5), (Strings.DrawThick, 12, 44, 6.5)];
-
     readonly StackPanel row = new() { Orientation = Orientation.Horizontal };
     readonly List<(ToggleButton Button, Func<bool> On)> states = [];
     readonly Button undo, clear;
@@ -35,9 +28,9 @@ sealed class DrawBar : Window
         (Title, Background, Owner) = (Strings.DrawName, Brushes.Transparent, of);
         foreach (var t in DrawWindow.Tools) Choice("tool", t.Name, t.Key.ToString(), Glyph(t.Icon), () => of.Use(t.Tool), () => !of.Through && of.Tool == t.Tool);
         Line();
-        foreach (var (name, color) in Colours) Choice("color", name, null, new Ellipse { Width = 16, Height = 16, Fill = Mark.Solid(color), Stroke = Mark.Plume }, () => of.Paint(color: color), () => of.Pen.Color == color);
+        foreach (var (name, color) in DrawWindow.Colours) Choice("color", name, null, new Ellipse { Width = 16, Height = 16, Fill = Mark.Solid(color), Stroke = Mark.Plume }, () => of.Paint(color: color), () => of.Pen.Color == color);
         Line();
-        foreach (var w in Widths)
+        foreach (var w in DrawWindow.Widths)
         {
             var sample = Glyph("M3 8 H13");
             sample.StrokeThickness = w.Shown;

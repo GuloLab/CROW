@@ -8,7 +8,12 @@ using Crow.Library;
 using Crow.Overlay;
 using Crow.Resources;
 using Crow.Shell;
+using Crow.Trigger;
 using Crow.Write;
+using Avalonia.Threading;
+using Key = System.Windows.Input.Key;
+using ModifierKeys = System.Windows.Input.ModifierKeys;
+using PixelRect = Crow.Capture.PixelRect;
 using Image = System.Windows.Media.Imaging.BitmapSource;
 
 namespace Crow;
@@ -44,27 +49,120 @@ sealed class App : Application
             Settings = Settings.Load(SettingsPath).Settings;
             try { Directory.Delete(TempFolder, recursive: true); } // images glissées la dernière fois
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            var lost = RecentCaptures.Interrupted(LibraryFolder);
-            ShowMain();
-            string[] files = [.. (desktop.Args ?? []).Where(File.Exists).Select(Path.GetFullPath)];
-            if (files.Length > 0) foreach (string file in files) OpenFile(file, home!);
-            else if (lost.Count > 0) home!.Opened += async (_, _) => { if (await Ui.Ask(home, Strings.AppName, lost.Count == 1 ? Strings.RecoverOne : string.Format(Strings.RecoverMany, lost.Count))) foreach (string path in lost) OpenProject(path, home); };
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown; // l'icône de notification et les raccourcis survivent à la dernière fenêtre
+            if (OperatingSystem.IsLinux())
+            {
+                tray = new(this);
+                if (!Portal.Needed) { X11Keys keys = new(h => Dispatcher.UIThread.Post(() => Hotkeys.Press(h))); Hotkeys = new(Run, keys.Take, keys.Give); }
+                string refused = Portal.Needed ? "" : string.Join(", ", HotkeyActions.Where(a => Settings.HotkeyOf(a) is { } h && Hotkeys.Set(a, h) == HotkeyResult.UsedElsewhere).Select(a => Settings.HotkeyOf(a)!.Value.Display()));
+                if (refused != "") Tell(Strings.HotkeyStartTitle, string.Format(Strings.HotkeyStartText, refused));
+            }
+            OpenRequests.Listen(message => Dispatcher.UIThread.Post(() => Receive(message)), Channel);
+            Start(desktop.Args ?? []);
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>Ce que le bureau peut déclencher, dans l'ordre des réglages. La vidéo attend le lot 5.</summary>
+    internal static readonly HotkeyAction[] HotkeyActions = [HotkeyAction.Capture, HotkeyAction.LastRegion, HotkeyAction.Draw, HotkeyAction.Pins];
+    internal static HotkeyService Hotkeys { get; set; } = new(Run, _ => false, _ => { });
+    static Tray? tray;
+    /// <summary>Le bureau montre l'icône de notification.</summary>
+    internal static bool HasTray { get; private set; }
+    internal static string? PinsKeys => Hotkeys[HotkeyAction.Pins]?.Display();
+
+    static void Run(HotkeyAction action)
+    {
+        if (action == HotkeyAction.Draw) Draw();
+        else if (action == HotkeyAction.Pins) PinWindow.ToggleThrough();
+        else Capture(null, new(action == HotkeyAction.Capture ? CaptureKind.Zone : CaptureKind.LastZone));
+    }
+
+    /// <summary>Ce que ce lancement demande ; sans demande, la fenêtre de CROW.</summary>
+    static async void Start(string[] args)
+    {
+        var lost = RecentCaptures.Interrupted(LibraryFolder);
+        bool quiet = args is [Startup.Argument] && lost.Count == 0;
+        for (int i = 0; i < (quiet ? 10 : 1) && !(HasTray = OperatingSystem.IsLinux() && await DesktopBus.ShowsIcons()); i++) if (quiet) await Task.Delay(1000); // à l'ouverture de la session, la barre du bureau peut venir après CROW
+        if (quiet && HasTray) return;
+        if (Program.Order(args) is { } order) { Receive(order); return; }
+        string[] files = [.. args.Where(File.Exists).Select(Path.GetFullPath)];
+        foreach (string file in files) OpenFile(file, null);
+        if (files.Length > 0) return;
+        ShowMain();
+        if (lost.Count > 0 && await Ui.Ask(home!, Strings.AppName, lost.Count == 1 ? Strings.RecoverOne : string.Format(Strings.RecoverMany, lost.Count))) foreach (string path in lost) OpenProject(path, home);
+        else if (!Settings.FirstRunDone && OperatingSystem.IsLinux() && !Portal.Needed) await AskKeys(home!);
+    }
+
+    /// <summary>Impr. écran n'est jamais prise sans accord. Fermer la question vaut non.</summary>
+    internal static async Task AskKeys(Window from)
+    {
+        Hotkey other = new(ModifierKeys.Control | ModifierKeys.Shift, Key.F11);
+        bool yes = await Ui.Ask(from, Strings.FirstRunWelcome, string.Format(Strings.DeskFirstRun, other.Display()));
+        (HotkeyAction, Hotkey)[] wanted = yes
+            ? [(HotkeyAction.Capture, new(ModifierKeys.None, Key.Snapshot)), (HotkeyAction.LastRegion, new(ModifierKeys.Shift, Key.Snapshot)), (HotkeyAction.Draw, Settings.DefaultDraw), (HotkeyAction.Pins, Settings.DefaultPins)]
+            : [(HotkeyAction.Capture, other)];
+        var refused = wanted.Where(w => Hotkeys.Set(w.Item1, w.Item2) != HotkeyResult.Ok).Select(w => w.Item2.Display()).ToList();
+        bool instead = Hotkeys[HotkeyAction.Capture] is null && Hotkeys.Set(HotkeyAction.Capture, other) == HotkeyResult.Ok; // GNOME, par exemple, garde toujours Impr. écran
+        Update(Settings with { FirstRunDone = true, CaptureHotkey = Hotkeys[HotkeyAction.Capture], LastRegionHotkey = Hotkeys[HotkeyAction.LastRegion], DrawHotkey = Hotkeys[HotkeyAction.Draw], PinsHotkey = Hotkeys[HotkeyAction.Pins] });
+        if (refused.Count > 0) await Ui.Ask(from, Strings.HotkeyStartTitle, string.Format(instead ? Strings.DeskKeyInstead : Strings.HotkeyStartText, string.Join(", ", refused), other.Display()), question: false);
+    }
+
+    /// <summary>Par où un second lancement transmet sa demande ; le dossier n'est ouvert qu'à l'utilisateur.</summary>
+    internal static string Channel => OperatingSystem.IsWindows() ? "CROW.Desktop" : Path.Combine(Folder, "open");
+
+    /// <summary>Demande d'un autre lancement : rien n'y est cru sur parole.</summary>
+    internal static async void Receive(string message)
+    {
+        switch (message)
+        {
+            case "--show": ShowMain(); return;
+            case "--draw": Draw(); return;
+            case "--pins": PinWindow.ToggleThrough(); return;
+        }
+        if (!CommandLine.Is(message)) { OpenFile(message, null); return; }
+        try
+        {
+            var command = CommandLine.Unpack(message);
+            if (command.Request is { } request) Capture(null, request, command.Delay);
+            else Tell(Strings.CommandFailed, string.Format(Strings.CommandNoPreset, command.Preset));
+        }
+        catch (FormatException e) { Log.Error("Ligne de commande", e); Tell(Strings.CommandFailed, e.Message); }
+    }
+
+    /// <summary>Message du bureau. Les essais le retiennent.</summary>
+    internal static Action<string, string> Tell { get; set; } = DesktopBus.Notify;
+    static Task Say(Window? from, string title, string text) { if (from is not null) return Ui.Ask(from, title, text, question: false); Tell(title, text); return Task.CompletedTask; }
+
+    internal static void Quit() => (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.TryShutdown();
+
+    /// <summary>Sans icône de notification, CROW ne reste pas allumé sans que rien ne le montre.</summary>
+    static async void Leave()
+    {
+        bool Idle() => windows.Count + PinWindow.All.Count + DrawWindow.All.Count == 0 && !capturing;
+        if (Idle() && !(HasTray = OperatingSystem.IsLinux() && await DesktopBus.ShowsIcons()) && Idle()) Quit();
     }
 
     /// <summary>Retient une fenêtre tant qu'elle est ouverte, et la montre.</summary>
     static void Show(Window window)
     {
         windows.Add(window);
-        window.Closed += (_, _) => windows.Remove(window);
+        window.Closed += (_, _) => { windows.Remove(window); Leave(); };
         window.Show();
     }
 
     internal static void ShowMain()
     {
         if (home is null) { Show(home = new()); home.Closed += (_, _) => home = null; }
-        else home.Activate();
+        else { if (home.WindowState == WindowState.Minimized) home.WindowState = WindowState.Normal; home.Activate(); }
+    }
+
+    static SettingsWindow? options;
+    internal static void ShowSettings()
+    {
+        if (options is not null) { options.Activate(); return; }
+        Show(options = new());
+        options.Closed += (_, _) => options = null;
     }
 
     internal static bool Update(Settings settings)
@@ -90,14 +188,24 @@ sealed class App : Application
         : Task.Run(() => { using var x = new X11(); return x.Freeze() with { MoveMouse = MoveMouse }; });
     static void MoveMouse(int x, int y) { using var screen = new X11(); screen.MoveMouse(x, y); }
 
-    /// <summary>Les fenêtres de CROW quittent l'écran, puis la zone se choisit. L'image s'ouvre dans l'éditeur qui l'a demandée, sinon dans un nouveau.</summary>
-    internal static async void Capture(Window from, CaptureRequest request, int delay = 0)
+    /// <summary>Les écrans, celui de la souris, et si le bureau sait montrer une fenêtre transparente. Comme les trois suivantes, les essais la remplacent.</summary>
+    internal static Func<(IReadOnlyList<PixelRect> Screens, PixelRect Here, bool Clear)> Layout { get; set; } = () => { using var x = new X11(); return x.Layout(); };
+    /// <summary>La souris traverse cette fenêtre, ou non.</summary>
+    internal static Action<Window, bool> Pass { get; set; } = (window, on) => { if (window.TryGetPlatformHandle() is { } handle) { using var x = new X11(); x.Pass((nuint)handle.Handle, on); } };
+    /// <summary>L'application qui a le clavier, puis le lui rendre.</summary>
+    internal static Func<nuint> Active { get; set; } = () => { using var x = new X11(); return x.Active(); };
+    internal static Action<nuint> Activate { get; set; } = window => { if (window == 0) return; using var x = new X11(); x.Activate(window); };
+
+    /// <summary>La zone se choisit, puis son image va où la demande le dit.</summary>
+    /// <param name="from">Fenêtre de CROW qui le demande : elles quittent toutes l'écran, et l'image s'ouvre dans celle-ci si c'est un éditeur. null : un raccourci, qui peut aussi les capturer.</param>
+    internal static async void Capture(Window? from, CaptureRequest request, int delay = 0)
     {
         if (capturing || Freeze is null) return;
         capturing = true;
-        (Window Window, PixelPoint Place)[] hidden = [.. windows.Where(w => w.IsVisible).Select(w => (w, w.Position))];
+        (Window Window, PixelPoint Place)[] hidden = from is null ? [] : [.. windows.Where(w => w.IsVisible).Select(w => (w, w.Position))];
         foreach (var (window, _) in hidden) window.Hide();
-        (Image Image, Pointer? Pointer)? shot = null;
+        foreach (var w in DrawWindow.All) { w.LetThrough(); w.Bar.Hide(); } // les traits seront dans l'image, la souris est au sélecteur
+        (Image Image, Pointer? Pointer, PixelRect Place)? shot = null;
         bool failed = false;
         try
         {
@@ -106,22 +214,89 @@ sealed class App : Application
                 if (delay > 0 && !await Countdown.Run(delay)) break;
                 await Task.Delay(250); // ponytail: durée fixe, celle des fondus de GNOME et de KDE ; aucun signal ne dit que l'écran est redessiné
                 var desk = await Freeze();
-                (var zone, bool pointer, delay) = await Selector.Choose(desk, request);
-                if (zone is { } z) shot = (desk.Crop(z), pointer ? desk.PointerIn(z) : null);
+                (var zone, bool pointer, delay, var use) = await Selector.Choose(desk, request);
+                request = request with { Use = use }; // gardé si le sélecteur se rouvre après une attente
+                int At(int v) => (int)Math.Round(v / desk.Scale);
+                if (zone is { } z) shot = (desk.Crop(z), pointer ? desk.PointerIn(z) : null, PixelRect.FromEdges(At(z.X), At(z.Y), At(z.Right), At(z.Bottom)));
             } while (delay > 0);
         }
         catch (OperationCanceledException) { } // refusée au bureau par l'utilisateur
         catch (Exception e) { Log.Error("Capture", e); failed = true; }
+        foreach (var w in DrawWindow.All) w.Bar.Show(w);
         foreach (var (window, place) in hidden) { window.Show(); window.Position = place; }
-        from.Activate();
+        from?.Activate();
         capturing = false;
-        if (failed) { await Ui.Ask(from, Strings.CaptureFailedTitle, Strings.CaptureRefused, question: false); return; }
-        if (shot is not var (image, drawn)) return;
+        if (failed) await Say(from, Strings.CaptureFailedTitle, Strings.CaptureRefused);
+        else if (shot is var (image, drawn, at)) await Use(from, request, image, drawn, at);
+        if (request.Target != CaptureTarget.Clipboard) Leave(); // sous X11, une image copiée disparaît avec le programme qui la tient
+    }
+
+    static async Task Use(Window? from, CaptureRequest request, Image image, Pointer? drawn, PixelRect at)
+    {
         var document = CrowDocument.Of(image, DateTime.Now, drawn);
-        var (project, path) = (new Project(document, image, null), RecentCaptures.NewPath(LibraryFolder, document.Captured));
-        if (from is EditorWindow { IsGone: false } editor) editor.TryReplace(project, path); // la même fenêtre sert à la suite
-        else Show(from = new EditorWindow(project, path));
-        if (Settings.CopyAfterCapture && !await Copy(from, DocumentRenderer.Final(document, image))) await Ui.Ask(from, Strings.CaptureFailedTitle, Strings.ClipboardBusyText, question: false);
+        string path = RecentCaptures.NewPath(LibraryFolder, document.Captured);
+        var flat = DocumentRenderer.Final(document, image);
+        if (request.Use == CaptureUse.Pin) { Pin(flat, path, at); await Keep(); }
+        else if (request.Target == CaptureTarget.Editor)
+        {
+            var project = new Project(document, image, null);
+            if (from is EditorWindow { IsGone: false } editor) editor.TryReplace(project, path); // la même fenêtre sert à la suite
+            else Show(from = new EditorWindow(project, path));
+        }
+        else await Keep();
+        if (request.Target == CaptureTarget.File)
+        {
+            string file = request.Output ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures, Environment.SpecialFolderOption.DoNotVerify), Place, Path.GetFileNameWithoutExtension(path) + ".png");
+            int quality = Settings.JpegQuality;
+            try { await Task.Run(() => { Directory.CreateDirectory(Path.GetDirectoryName(file)!); ImageExporter.Write(file, ImageExporter.For(file, flat, quality)); }); Tell(Strings.PresetFiled, Path.GetFileName(file)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException) { Log.Error("Image enregistrée", e); Tell(Strings.CommandFailed, Strings.EditorSaveFailed); }
+        }
+        else if (request.Target == CaptureTarget.Clipboard || Settings.CopyAfterCapture)
+        {
+            if (!await Copy(from ?? new Window(), flat)) await Say(from, Strings.CaptureFailedTitle, Strings.ClipboardBusyText); // jamais montrée : elle ne sert qu'à atteindre le presse-papiers
+            else if (request.Target == CaptureTarget.Clipboard) Tell(Strings.PresetCopied, string.Format(Strings.PresetCopiedText, image.PixelWidth, image.PixelHeight));
+        }
+
+        async Task Keep() // aucun éditeur n'enregistrera cette capture
+        {
+            try { await Task.Run(() => { Directory.CreateDirectory(LibraryFolder); CrowFile.Write(path, document, image, ImageExporter.Png(image)); }); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Capture épinglée", e); Tell(Strings.PinName, Strings.PinSaveFailed); }
+        }
+    }
+
+    /// <param name="path">Projet à ouvrir pour l'éditer.</param>
+    /// <param name="place">Où l'image a été prise ; null : au centre.</param>
+    internal static void Pin(Image flat, string path, PixelRect? place = null)
+    {
+        var pin = new PinWindow(flat, path, place);
+        pin.Closed += (_, _) => { tray?.Fill(); Leave(); };
+        pin.Show();
+        tray?.Fill();
+    }
+
+    /// <summary>Dessine sur l'écran du pointeur (OVL-03) ; sinon rend la souris aux applications en gardant les traits.</summary>
+    internal static async void Draw()
+    {
+        if (capturing || Freeze is null) return;
+        var all = DrawWindow.All.ToList();
+        if (all.Exists(w => !w.Through))
+        {
+            foreach (var w in all) if (w.IsBlank || w.Frozen) w.Close(); else w.LetThrough();
+            return;
+        }
+        var (_, here, clear) = Layout();
+        if (all.Find(w => w.Screen == here) is { } open) { open.Resume(); return; }
+        Image? behind = null;
+        if (!clear)
+        {
+            capturing = true;
+            try { behind = (await Freeze()).Crop(here); }
+            catch (Exception e) { Log.Error("Dessin", e); Tell(Strings.DrawName, Strings.CaptureRefused); return; }
+            finally { capturing = false; }
+        }
+        var window = new DrawWindow(here, behind);
+        window.Closed += (_, _) => Leave();
+        window.Show();
     }
 
     internal static EditorWindow? EditorOf(string path) => windows.OfType<EditorWindow>().FirstOrDefault(w => !w.IsGone && w.ProjectPath == path);
@@ -153,7 +328,7 @@ sealed class App : Application
     };
 
     /// <param name="into">Éditeur où la montrer, à la place de la sienne. Une autre fenêtre : dans un nouvel éditeur.</param>
-    internal static async void OpenProject(string path, Window into)
+    internal static async void OpenProject(string path, Window? into)
     {
         try
         {
@@ -165,17 +340,18 @@ sealed class App : Application
         catch (Exception e) when (WhyUnreadable(e) is { } problem)
         {
             Log.Error("Projet non ouvert", e);
-            await Ui.Ask(into, Strings.OpenFailedTitle, $"{problem}\n\n{Path.GetFileName(path)}", question: false);
+            await Say(into, Strings.OpenFailedTitle, $"{problem}\n\n{Path.GetFileName(path)}");
         }
         if (into is EditorWindow { IsGone: true }) into.Close(); // rien n'a remplacé la capture supprimée
+        Leave();
     }
 
     /// <summary>Une capture de CROW, ou une image dont elle fait une nouvelle capture.</summary>
-    internal static async void OpenFile(string path, Window from)
+    internal static async void OpenFile(string path, Window? from)
     {
         if (path.EndsWith(RecentCaptures.Extension, StringComparison.OrdinalIgnoreCase)) { OpenProject(path, from is EditorWindow ? from : home ?? from); return; }
         try { New(await Task.Run(() => PictureImport.Open(path, PictureImport.Whole))); }
-        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { Log.Error("Image non ouverte", e); await Ui.Ask(from, Strings.OpenFailedTitle, Strings.PictureFailed, question: false); }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { Log.Error("Image non ouverte", e); await Say(from, Strings.OpenFailedTitle, Strings.PictureFailed); Leave(); }
     }
 
     internal static void New(Image image)
@@ -231,8 +407,34 @@ sealed class App : Application
 
 static class Program
 {
+    static FileStream? alone; // tenu ouvert jusqu'à l'arrêt
+
     [STAThread]
-    static int Main(string[] args) => Build().StartWithClassicDesktopLifetime(args, ShutdownMode.OnLastWindowClose);
+    static int Main(string[] args)
+    {
+        if (args is ["--help"]) { CommandLine.Tell(Strings.DeskCommandHelp); return 0; }
+        string? order = Order(args);
+        try { if (order is not null && !IsOwn(order)) CommandLine.Unpack(order); }
+        catch (FormatException e) { CommandLine.Tell($"{e.Message}\n\n{Strings.DeskCommandHelp}"); return 2; }
+        if (IsFirst()) return Build().StartWithClassicDesktopLifetime(args);
+        string[] files = [.. args.Where(File.Exists).Select(Path.GetFullPath)];
+        if (order is not null) files = [order];
+        else if (files.Length == 0) files = args is [Startup.Argument] ? [] : ["--show"];
+        foreach (string message in files) OpenRequests.Send(message, App.Channel);
+        return 0;
+    }
+
+    static bool IsOwn(string order) => order is "--show" or "--draw" or "--pins";
+    /// <summary>L'ordre de cette ligne de commande ; null si elle n'en donne pas.</summary>
+    internal static string? Order(string[] args) => args is [var only] && IsOwn(only) ? only : CommandLine.Is(args) ? CommandLine.Pack(args, Environment.CurrentDirectory) : null;
+
+    /// <summary>Faux si CROW tourne déjà. Le système rend ce fichier à la fin du programme, même brutale.</summary>
+    static bool IsFirst()
+    {
+        try { Directory.CreateDirectory(App.Folder); alone = new(Path.Combine(App.Folder, "lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); return true; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return true; }
+    }
 
     static AppBuilder Build() => AppBuilder.Configure<App>().UsePlatformDetect();
 }

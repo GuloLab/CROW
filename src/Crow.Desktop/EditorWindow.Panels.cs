@@ -423,6 +423,7 @@ sealed partial class EditorWindow
         Ui.Describe(handle, Strings.EditorDrag);
         handle.PointerPressed += (_, e) => { if (e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed) Give(e); };
         var right = Ui.Row(4, saveButton, handle, copy);
+        if (App.Freeze is not null) right.Children.Insert(1, Ui.Flat("M5.5 2H10.5M6.5 2V7L4 9.5H12L9.5 7V2M8 9.5V14.5", Strings.EditorPin, Pin, "Ctrl+E"));
         DockPanel.SetDock(right, Dock.Right);
         var top = new DockPanel { Margin = new(12, 8), Children = { right, Ui.Row(4, undoButton, redoButton) } };
         if (App.Freeze is not null)

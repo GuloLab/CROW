@@ -114,6 +114,22 @@ static class Ui
         return await dialog.ShowDialog<bool>(owner);
     }
 
+    /// <summary>La fenêtre suit la souris qui tire cette partie. Au premier mouvement seulement : après un clic bref, le bureau croirait le bouton encore enfoncé et garderait la souris.</summary>
+    public static void Movable(Window window, Control part)
+    {
+        PointerPressedEventArgs? pressed = null;
+        part.PointerPressed += (_, e) => pressed = !e.Handled && e.GetCurrentPoint(part).Properties.IsLeftButtonPressed ? e : null;
+        part.PointerReleased += (_, _) => pressed = null;
+        part.PointerMoved += (_, e) =>
+        {
+            if (pressed is not { } from || Point.Distance(from.GetPosition(part), e.GetPosition(part)) < 3) return;
+            pressed = null;
+            window.BeginMoveDrag(from);
+        };
+    }
+
+    public static WindowIcon Logo() => new(AssetLoader.Open(new("avares://Crow.Desktop/crow.png")));
+
     public const string Background = "CrowBackground", Surface = "CrowSurface", Text = "CrowText", Accent = "CrowAccent", OnAccent = "CrowOnAccent", Marked = "CrowMark";
 
     /// <summary>Couleurs de la charte, claires ou sombres selon le système.</summary>
@@ -150,7 +166,7 @@ static class Ui
             app.Styles.Add(style);
         }
 
-        Style(x => x.OfType<Window>(), (TemplatedControl.BackgroundProperty, new DynamicResourceExtension(Background)));
+        Style(x => x.OfType<Window>(), (TemplatedControl.BackgroundProperty, new DynamicResourceExtension(Background)), (Window.IconProperty, Logo()));
         Style(x => x.OfType<Button>().Class("flat"), (TemplatedControl.BackgroundProperty, Brushes.Transparent), (TemplatedControl.PaddingProperty, new Thickness(8)), (TemplatedControl.BorderThicknessProperty, new Thickness(0)));
         Style(x => x.OfType<ToggleButton>().Class("tool"), (TemplatedControl.BackgroundProperty, Brushes.Transparent), (TemplatedControl.PaddingProperty, new Thickness(7)), (Layoutable.MarginProperty, new Thickness(1)), (TemplatedControl.BorderThicknessProperty, new Thickness(0)));
         foreach (var of in new Func<Selector?, Selector>[] { x => x.OfType<Button>().Class("flat"), x => x.OfType<ToggleButton>().Class("tool") })
