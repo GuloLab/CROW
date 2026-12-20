@@ -154,7 +154,7 @@ public partial class App : Application
         if (state != SettingsState.Ok) tray.Notify(Strings.SettingsResetTitle, state == SettingsState.Reset ? Strings.SettingsResetText : Strings.SettingsLockedText);
         if (RecentCaptures.Interrupted(LibraryFolder) is { Count: > 0 } lost) Dispatcher.BeginInvoke(() => Recover(lost));
         RecoverVideos();
-        _ = Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => Dispatcher.BeginInvoke(ReadCaptures), TaskScheduler.Default); // une fois Windows démarré
+        _ = Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => Dispatcher.BeginInvoke(() => { ReadCaptures(); LookForUpdate(); }), TaskScheduler.Default); // une fois Windows démarré
         if (order is not null) Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Obey(order));
         if (file is not null) OpenProject(file);
         else if (order is null && !atStartup && Settings.FirstRunDone) ShowMain();

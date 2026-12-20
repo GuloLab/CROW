@@ -73,7 +73,7 @@ Dessinez par-dessus n'importe quelle application, par exemple pendant une démon
 
 ## Vos captures restent chez vous
 
-CROW n'ouvre aucune connexion réseau. Il n'y a ni compte, ni statistiques, ni mise à jour automatique. La lecture du texte dans les images se fait sur votre ordinateur, et les images et les textes copiés depuis vos captures sont exclus de la synchronisation du presse-papiers de Windows.
+CROW n'envoie rien : ni compte, ni statistiques. Il ne se connecte à Internet que pour sa propre mise à jour, sur GitHub, quand vous cliquez sur « Chercher une nouvelle version ». Il peut aussi vérifier une fois par jour, à son lancement ; cette case des réglages est décochée au départ. La lecture du texte dans les images se fait sur votre ordinateur, et les images et les textes copiés depuis vos captures sont exclus de la synchronisation du presse-papiers de Windows.
 
 Trois choses à savoir avant de partager une capture :
 
@@ -90,6 +90,8 @@ Il vous faut **Windows 11 24H2 ou plus récent**, en 64 bits (x64).
 - **Windows demande un accord administrateur.** Il sert à un petit programme séparé, sans lequel `Impr. écran` ne répondrait pas devant un logiciel lancé en administrateur. CROW lui-même tourne avec des droits ordinaires.
 - **SmartScreen peut afficher un avertissement**, car l'installeur n'est pas signé.
 - **Au premier lancement, CROW demande s'il peut utiliser `Impr. écran`.** Si vous refusez, il propose un autre raccourci. Aucun réglage de Windows n'est modifié : CROW fermé, la touche rouvre l'Outil Capture.
+
+**Pour mettre à jour**, ouvrez les réglages de CROW et cliquez sur « Chercher une nouvelle version ». Rien n'est téléchargé ni installé sans votre clic. CROW contrôle le fichier reçu, Windows demande votre accord, puis CROW se rouvre à jour avec vos réglages et vos captures. Les versions 0.5.6 et antérieures n'ont pas ce bouton : installez la suivante par-dessus, avec l'installeur.
 
 À la désinstallation, vous choisissez de garder ou de supprimer vos réglages et votre historique. Vos vidéos et les images que vous avez exportées ne sont jamais effacées.
 

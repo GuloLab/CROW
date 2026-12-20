@@ -118,13 +118,13 @@ La 1.0 sort quand les critères de sortie des cinq jalons sont constatés sur le
 - Bibliothèque : LIB-04, LIB-05
 - Capture : CAP-20, CAP-21
 - Write : WRT-24, WRT-26
-- Déclenchement : TRG-07
+- Déclenchement : TRG-07, TRG-09
 
 **Dépendances** : M3 (OCR, CAP-19) et M4 (incrustation d'images, WRT-21).
 
 **Critère de sortie** : retrouver en moins de 10 s une capture ancienne par un mot qu'elle contient, parmi 1 000 ; produire un guide HTML de huit étapes ; remplacer l'image d'une capture annotée sans perdre ses annotations.
 
-**Repoussé** : toute fonction en ligne (non-objectif).
+**Repoussé** : toute fonction en ligne (non-objectif), hors mise à jour.
 
 ## M6 — Linux (XL)
 

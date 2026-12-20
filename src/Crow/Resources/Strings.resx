@@ -14,7 +14,26 @@
   <data name="SettingsGeneral" xml:space="preserve"><value>Général</value></data>
   <data name="SettingsVersion" xml:space="preserve"><value>Version {0}</value></data>
   <data name="SettingsSupport" xml:space="preserve"><value>Assistance :</value></data>
-  <data name="SettingsPrivacy" xml:space="preserve"><value>CROW travaille uniquement sur cet ordinateur. Le journal ne contient ni image, ni texte, ni nom de fichier.</value></data>
+  <data name="SettingsPrivacy" xml:space="preserve"><value>Vos captures restent sur cet ordinateur : CROW n'envoie rien. Le journal ne contient ni image, ni texte, ni nom de fichier.</value></data>
+  <data name="SettingsUpdates" xml:space="preserve"><value>C_hercher une nouvelle version au lancement, une fois par jour</value></data>
+  <data name="UpdateHint" xml:space="preserve"><value>CROW ne se connecte à Internet que pour chercher ou télécharger une nouvelle version, sur GitHub, quand vous le demandez ici.</value></data>
+  <data name="UpdateLook" xml:space="preserve"><value>Chercher une _nouvelle version</value></data>
+  <data name="UpdateNone" xml:space="preserve"><value>Vous avez la dernière version.</value></data>
+  <data name="UpdateFound" xml:space="preserve"><value>CROW {0} est disponible</value></data>
+  <data name="UpdateNotice" xml:space="preserve"><value>Cliquez ici pour l'installer depuis les réglages.</value></data>
+  <data name="UpdateInstall" xml:space="preserve"><value>Télécharger et _installer</value></data>
+  <data name="UpdatePage" xml:space="preserve"><value>Voir sur _GitHub</value></data>
+  <data name="UpdateCancel" xml:space="preserve"><value>Annuler</value></data>
+  <data name="UpdateProgress" xml:space="preserve"><value>Téléchargement de la nouvelle version</value></data>
+  <data name="UpdateDownloading" xml:space="preserve"><value>Téléchargement de CROW {0}…</value></data>
+  <data name="UpdateInstalling" xml:space="preserve"><value>Windows va demander votre autorisation. CROW se fermera, puis se rouvrira à jour.</value></data>
+  <data name="UpdateFilming" xml:space="preserve"><value>Une vidéo est en cours. Terminez-la, puis recommencez.</value></data>
+  <data name="UpdateUnread" xml:space="preserve"><value>GitHub n'a pas répondu ({0}). Vérifiez la connexion, ou réessayez plus tard.</value></data>
+  <data name="UpdateNoInstaller" xml:space="preserve"><value>L'installeur de cette version est introuvable.</value></data>
+  <data name="UpdateDamaged" xml:space="preserve"><value>Le fichier reçu est incomplet ou abîmé. Rien n'a été installé.</value></data>
+  <data name="UpdateNotWritten" xml:space="preserve"><value>Le fichier n'a pas pu être enregistré. Vérifiez la place libre sur le disque. Rien n'a été installé.</value></data>
+  <data name="UpdateRefused" xml:space="preserve"><value>Windows n'a pas reçu votre autorisation. Rien n'a été installé.</value></data>
+  <data name="UpdateNotDone" xml:space="preserve"><value>L'installation n'a pas abouti. Réessayez, ou installez cette version depuis GitHub.</value></data>
   <data name="SettingsOpenLogs" xml:space="preserve"><value>_Ouvrir le dossier du journal</value></data>
   <data name="SettingsClose" xml:space="preserve"><value>Fermer</value></data>
   <data name="SettingsResetTitle" xml:space="preserve"><value>Réglages réinitialisés</value></data>

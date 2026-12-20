@@ -484,7 +484,8 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
 | Ordre piégé sur le canal de CROW | Canal réservé au même utilisateur, arguments contrôlés à la réception, fichier de sortie limité aux extensions d'images |
 | Nom de bouton piégé dans un guide | Textes échappés en HTML et en Markdown, aucun script dans la page |
 | Vidéo piégée, aux images plus petites qu'annoncé | Taille réelle contrôlée avant toute lecture |
-| Fuite réseau | Aucun code réseau (NFR-08) |
+| Fuite réseau | Un seul fichier parle au réseau, `Shell/Updates.cs`, et seulement sur demande (NFR-08) ; aucun code réseau dans le relais |
+| Fausse mise à jour | HTTPS ; adresse construite par CROW, jamais reprise de la réponse ; numéro de forme stricte, plus récent que le sien ; tailles bornées ; empreinte SHA-256 contrôlée sur le fichier écrit, gardé ouvert jusqu'à la fin de l'installation. **Limite** : l'empreinte vient de GitHub, comme le fichier. Elle ne protège pas d'un compte GitHub piraté ; il faudrait signer les programmes |
 
 ## 12. Dépôt
 
@@ -516,7 +517,7 @@ CROW/
 - **Compilation** : `installer/build.ps1`, avec Inno Setup 6. Résultat : `installer/out/CROW-<version>.exe`, 54 Mo.
 - **Version** : un seul numéro, dans `Directory.Build.props`. Le deuxième nombre suit le jalon, le troisième avance à chaque mise à jour installée. Étiquette Git `v<version>` sur le commit installé. `build.ps1` refuse un numéro absent de `CHANGELOG.md`, ou déjà étiqueté sur un autre commit.
 - **Habillage** : thème sombre d'Inno Setup, fond encre, `cote.png` et `coin.png` tirés de `branding/svg`. Deux bandes remplacent la barre de progression de Windows, qui n'accepte pas de couleur. En contraste élevé, la barre de Windows reste.
-- **Mise à jour** : nouvelle installation par-dessus. Aucune vérification en ligne. L'installeur signale `Local\CROW.Quit` : CROW s'arrête comme par « Quitter », éditeurs enregistrés.
+- **Mise à jour** : nouvelle installation par-dessus, à la main ou depuis les réglages (TRG-09). `Shell/Updates` lit la dernière version publiée, télécharge l'installeur dans `temp\update` et le lance avec `/SILENT /reopen` : il rouvre CROW par la tâche `CROW ouverture`, donc sans droits administrateur, même si l'installation échoue après l'avoir fermé. Refusée pendant une vidéo. La vérification au lancement attend 20 s et n'insiste pas en cas d'échec. Un fichier publié sous un autre nom que `CROW-<version>.exe`, ou une étiquette autre que `v<version>`, ne sera pas trouvé. L'installeur signale `Local\CROW.Quit` : CROW s'arrête comme par « Quitter », éditeurs enregistrés.
 - **Fichiers `.crow`** : associés à CROW. Si CROW tourne déjà, la seconde instance lui donne le chemin par un canal nommé réservé au même utilisateur (`OpenRequests`), puis s'arrête.
 - **Désinstallation** : retire le relais, sa tâche planifiée et le lancement au démarrage, demande s'il faut conserver la bibliothèque (oui par défaut).
 

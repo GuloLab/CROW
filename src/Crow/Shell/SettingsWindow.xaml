@@ -26,6 +26,15 @@
                             <TextBlock><Run Text="{x:Static r:Strings.SettingsSupport}" /> <Hyperlink x:Name="SupportLink" NavigateUri="mailto:crow@gulolab.fr" RequestNavigate="OnSupport">crow@gulolab.fr</Hyperlink></TextBlock>
                         </StackPanel>
                     </StackPanel>
+                    <TextBlock x:Name="UpdateText" TextWrapping="Wrap" Margin="0,24,0,0" AutomationProperties.LiveSetting="Polite" />
+                    <ProgressBar x:Name="UpdateBar" AutomationProperties.Name="{x:Static r:Strings.UpdateProgress}" Visibility="Collapsed" Margin="0,8,0,0" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button x:Name="InstallButton" Content="{x:Static r:Strings.UpdateInstall}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,8" Click="OnInstallUpdate" />
+                        <Button x:Name="CancelButton" Content="{x:Static r:Strings.UpdateCancel}" Visibility="Collapsed" Margin="0,0,8,8" Click="OnCancelUpdate" />
+                        <Button x:Name="LookButton" Content="{x:Static r:Strings.UpdateLook}" Margin="0,0,8,8" Click="OnLookForUpdate" />
+                        <Button x:Name="PageButton" Content="{x:Static r:Strings.UpdatePage}" Margin="0,0,0,8" Click="OnUpdatePage" />
+                    </WrapPanel>
+                    <CheckBox x:Name="UpdateBox" Content="{x:Static r:Strings.SettingsUpdates}" HorizontalAlignment="Left" Click="OnCheckUpdates" />
                     <StackPanel Orientation="Horizontal" Margin="0,24,0,0">
                         <Label x:Name="ThemeLabel" Content="{x:Static r:Strings.SettingsTheme}" Target="{Binding ElementName=ThemeBox}" VerticalAlignment="Center" Padding="0" Margin="0,0,16,0" />
                         <ComboBox x:Name="ThemeBox" AutomationProperties.LabeledBy="{Binding ElementName=ThemeLabel}" MinWidth="260" SelectionChanged="OnTheme" />

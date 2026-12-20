@@ -877,6 +877,12 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Correction (0.5.4)** : largeur la plus petite ramenée de 1 000 à 960, celle d'un écran 1920 × 1080 à 200 % ; les autres fenêtres se réduisent à leur écran (`Foreground.Fit`).
 - **Reste à faire** : essai sur le vrai bureau : ancrage par `Win` + flèches et par le bouton « Agrandir », contraste élevé.
 
+### [x] T-507 — Mise à jour depuis GitHub
+- **Objectif** : passer à la version suivante sans aller chercher l'installeur (TRG-09).
+- **Fichiers** : `Shell/Updates.cs`, `Shell/SettingsWindow.Updates.cs`, `App.Updates.cs`, `installer/crow.iss`.
+- **Choix** : vérification au lancement coupée au départ ; une réponse de GitHub par jour au plus ; rien d'affiché en cas d'échec au lancement. Refus pendant une vidéo, filmée ou exportée.
+- **Vérification** : Crow.Tests : 24 tests de `UpdateTests` (faux serveur HTTP). Bac à sable Windows, contrôle de compte allumé, CROW sans droits administrateur. Vrai GitHub : 0.5.4 d'essai trouve et installe la 0.5.6 publiée, réglages gardés ; vérification coupée, aucune connexion relevée en 40 s ; connexion coupée en plein téléchargement, et demande d'autorisation fermée sans accord : message, CROW reste ouvert en 0.5.4. Faux GitHub dans la VM : 0.5.7 → 0.5.8 avec CROW ouvert, rouvert sans droits administrateur, relais actif, réglages, captures et lancement avec Windows gardés ; empreinte fausse et envoi coupé à la moitié refusés ; installation interrompue en route : CROW revient. Non automatisé : le clic sur « Non » (Windows protège la demande contre les programmes).
+
 ## M6 — Linux
 
 macOS, prévu au départ, est écarté le 20/12/2026 : sans Mac, ni sa capture ni sa vidéo ne peuvent être écrites et essayées. Ce qui le concernait a été retiré du code ; les tâches déjà faites gardent leur compte rendu d'origine.

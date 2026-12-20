@@ -90,6 +90,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 | TRG-06 | Une seule instance par session | Must | M1 |
 | TRG-07 | Ligne de commande pour automatiser les captures | Could | M5 |
 | TRG-08 | Fenêtre de CROW : modes de capture, vidéo, délai, historique, réglages | Must | M1 |
+| TRG-09 | Mise à jour depuis GitHub, avec accord ; vérification au lancement en option, désactivée par défaut | Should | M5 |
 | CAP-01 | Zone libre | Must | M1 |
 | CAP-02 | Fenêtre, avec surbrillance au survol | Must | M1 |
 | CAP-03 | Un écran au choix | Must | M1 |
@@ -261,7 +262,7 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 | NFR-05 | Clavier | Capture, outils, export et réglages utilisables sans souris ; focus visible | Parcours de recette sans souris | M1 |
 | NFR-06 | Contraste | ≥ 4,5:1 pour le texte, ≥ 3:1 pour les icônes, les cinq thèmes de la charte et contraste élevé | Calcul sur les couleurs du thème | M1 |
 | NFR-07 | Processeur au repos | ≤ 0,5 % en moyenne sur 5 min | Analyseur de performances | M1 |
-| NFR-08 | Réseau | Aucune connexion ouverte | Moniteur de ressources pendant la recette | M1 |
+| NFR-08 | Réseau | Aucune connexion ouverte, sauf vers GitHub pour une mise à jour demandée ou une vérification activée (TRG-09) | Connexions du programme relevées pendant la recette | M1 |
 | NFR-09 | Fluidité de l'éditeur | p95 ≤ 16 ms par rendu, image 3440 × 1440, 100 annotations | `Stopwatch` autour du rendu | M1 |
 | NFR-10 | Langue | Aucun texte d'interface hors fichier de ressources | Recherche dans le code | M1 |
 

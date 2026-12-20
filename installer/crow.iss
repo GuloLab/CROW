@@ -198,6 +198,17 @@ end;
 var
   Bar, Back: TBitmapImage;
   OpenBox: TNewCheckBox;
+  Closed, Installed: Boolean;
+
+// Mise à jour lancée depuis CROW, qui l'a fermé : il se rouvre, sans les droits administrateur.
+function Reopens: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/reopen') = 0 then Result := True;
+end;
 
 function Band(Gauge: TNewProgressBar; Width: Integer; Color: TColor): TBitmapImage;
 var
@@ -260,14 +271,31 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  if CloseCrow then StopRelay(False) else Result := CustomMessage('StillRunning');
+  Closed := CloseCrow;
+  if Closed then StopRelay(False) else Result := CustomMessage('StillRunning');
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then StartRelay;
-  if (CurStep = ssDone) and not WizardSilent then
-    if OpenBox.Checked then OpenCrow else Log('CROW reste fermé : case décochée');
+  if CurStep <> ssDone then exit;
+  Installed := True;
+  if WizardSilent then begin
+    if Reopens then OpenCrow;
+  end
+  else if OpenBox.Checked then OpenCrow else Log('CROW reste fermé : case décochée');
+end;
+
+// Mise à jour lancée par CROW puis interrompue : il revient, avec son relais.
+procedure DeinitializeSetup;
+begin
+  if Closed and Reopens and not Installed then
+    try
+      StartRelay;
+      OpenCrow;
+    except
+      Log('Retour de CROW : ' + GetExceptionMessage);
+    end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

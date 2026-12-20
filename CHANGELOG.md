@@ -2,6 +2,11 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## 0.5.7 — 20/12/2026
+
+- CROW se met à jour depuis ses réglages : il cherche une nouvelle version sur GitHub, la télécharge, la contrôle, l'installe avec votre accord, puis se rouvre.
+- Il peut aussi vérifier à son lancement, une fois par jour au plus. C'est décoché au départ : sans votre demande, CROW n'ouvre aucune connexion.
+
 ## 0.5.6 — 20/12/2026
 
 - Page qui défile : un grand blanc dans une page à pied fixe ne fait plus perdre la suite.

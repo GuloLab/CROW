@@ -37,6 +37,7 @@ public partial class SettingsWindow : Window
         Loaded += (_, _) => ListCameras();
         VideoFolderText.Text = string.Format(Strings.SettingsVideoFolder, App.VideoFolder);
         ShowLogo();
+        PrepareUpdates();
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         foreach (var action in Enum.GetValues<HotkeyAction>()) if (action < HotkeyAction.Preset1) AddRow(action);
         PresetsHost.Content = presets = new PresetsView(HotkeyField, ShowPresets);
@@ -46,6 +47,7 @@ public partial class SettingsWindow : Window
             StartupBox.IsChecked = startup.Enabled;
             CopyBox.IsChecked = App.Settings.CopyAfterCapture;
             PointerBox.IsChecked = App.Settings.ShowPointer;
+            UpdateBox.IsChecked = App.Settings.CheckUpdates;
             ReadBox.IsChecked = App.Settings.ReadCaptures;
             (SoundBox.IsChecked, MicrophoneBox.IsChecked) = (App.Settings.RecordSound, App.Settings.RecordMicrophone);
             (ClicksBox.IsChecked, KeysBox.IsChecked) = (App.Settings.ShowClicks, App.Settings.ShowKeys);
