@@ -18,7 +18,7 @@
   <a href="CHANGELOG.md">Versions</a>
 </p>
 
-![L'éditeur de CROW : un schéma dont les flèches restent accrochées aux formes](docs/images/schema.png)
+![L'éditeur de CROW : deux étapes numérotées, une bulle, une ligne surlignée et un mot de passe masqué](docs/images/annoter.png)
 
 Expliquer quelque chose à l'écran demande souvent quatre outils : un pour capturer, un pour annoter, un pour filmer, et un dernier pour garder une image sous les yeux. CROW fait les quatre.
 
@@ -30,7 +30,7 @@ Le nom vient de là : **C**apture, **R**ecord, **O**verlay, **W**rite.
 
 ### Capturer
 
-![Le sélecteur sur trois fonds différents, avec sa loupe et les dimensions de la zone](docs/images/selecteur.png)
+![Le sélecteur : une fenêtre entourée, ses dimensions, la loupe et la barre des modes](docs/images/selecteur.png)
 
 - Une zone, une fenêtre, un bouton ou un panneau précis, un écran, tous les écrans, ou la même zone que la dernière fois.
 - Une page plus haute que l'écran : CROW la fait défiler et l'assemble en une seule image.
@@ -40,32 +40,32 @@ Le nom vient de là : **C**apture, **R**ecord, **O**verlay, **W**rite.
 
 ### Annoter
 
-![L'éditeur avec une loupe, un projecteur, des tampons et un masque opaque](docs/images/annoter.png)
-
 Flèches, formes, bulles, texte, étapes qui se renumérotent toutes seules, surligneur, tampons, loupe, projecteur. Tout reste modifiable : une flèche posée hier se déplace encore aujourd'hui.
 
 Pour les schémas, les flèches s'accrochent aux formes et les suivent quand vous les bougez. On peut aussi partir d'une page blanche, sans capture.
+
+![Un schéma dans l'éditeur : cinq formes reliées par des flèches](docs/images/schema.png)
 
 L'image s'exporte en PNG, JPG, WebP ou PDF, ou se glisse directement dans une autre application.
 
 ### Filmer
 
-![La découpe d'une vidéo : les passages retirés sont hachurés](docs/images/decoupe.png)
+![La découpe d'une vidéo : le début, la fin et un passage retirés sont hachurés](docs/images/decoupe.png)
 
 - Une zone, une fenêtre ou un écran, à 30 ou 60 images par seconde, avec le son de l'ordinateur, le micro et la webcam.
-- Les clics et les raccourcis clavier peuvent s'afficher dans la vidéo, pour qu'on comprenne ce que vous faites.
+- Les clics et les raccourcis clavier peuvent s'afficher dans la vidéo, pour qu'on comprenne ce que vous faites. Le texte que vous tapez, lui, n'est pas affiché.
 - Ensuite, vous coupez le début, la fin ou un passage raté, puis vous enregistrez en MP4 ou en GIF.
 - Si l'ordinateur s'arrête en plein enregistrement, CROW récupère la vidéo au lancement suivant.
 
 ### Montrer
 
-![Le dessin en direct : flèche, cadre et surligneur par-dessus l'écran](docs/maquettes/23-dessin-en-direct.png)
+![Le dessin en direct : un bouton entouré, une flèche, une ligne surlignée et deux étapes, par-dessus une application](docs/images/dessin.png)
 
 Dessinez par-dessus n'importe quelle application, par exemple pendant une démonstration. Ou épinglez une capture : elle reste au premier plan, plus ou moins transparente, et peut laisser passer les clics.
 
 ### Documenter et retrouver
 
-![Un guide d'étapes, une capture et une phrase pour chaque clic](docs/images/guide.png)
+![Un guide en trois étapes : une capture et une phrase pour chaque clic](docs/images/guide.png)
 
 - **Guide d'étapes** : faites la manipulation une fois. CROW prend une capture à chaque clic et écrit un début de texte. Vous relisez, puis vous exportez en page HTML ou en Markdown.
 - **Recherche** : retrouvez une capture par un mot qui apparaît *dans* l'image, une étiquette ou une date.
@@ -73,12 +73,12 @@ Dessinez par-dessus n'importe quelle application, par exemple pendant une démon
 
 ## Vos captures restent chez vous
 
-CROW n'ouvre aucune connexion réseau. Il n'y a ni compte, ni statistiques, ni mise à jour automatique. La lecture du texte dans les images se fait sur votre ordinateur, et les images copiées sont exclues de la synchronisation du presse-papiers de Windows.
+CROW n'ouvre aucune connexion réseau. Il n'y a ni compte, ni statistiques, ni mise à jour automatique. La lecture du texte dans les images se fait sur votre ordinateur, et les images et les textes copiés depuis vos captures sont exclus de la synchronisation du presse-papiers de Windows.
 
 Trois choses à savoir avant de partager une capture :
 
 - **Pour cacher un mot de passe, utilisez le masque opaque**, pas le flou. Le masque remplace vraiment les pixels dans l'image exportée ; un flou est un effet visuel, qui peut parfois se deviner.
-- **Un projet `.crow` contient l'image d'origine**, masques compris : c'est ce qui permet de revenir en arrière. Partagez plutôt l'export, ou utilisez « Purger » d'abord. La purge est définitive.
+- **Un projet `.crow` contient l'image d'origine**, y compris ce que vous avez masqué : c'est ce qui permet de revenir en arrière. Partagez plutôt l'export, ou utilisez « Purger » d'abord. La purge est définitive : elle efface ce qui est caché, mais les annotations ne sont plus modifiables.
 - **La recherche de données sensibles est une aide, pas une garantie.** Elle repère les e-mails, téléphones, IBAN, cartes ou mots de passe que Windows arrive à lire. Il lui arrive d'en manquer : relisez l'image.
 
 ## Installer
@@ -91,7 +91,7 @@ Il n'y a pas encore de version à télécharger : l'installeur [se compile](#com
 - **SmartScreen peut afficher un avertissement**, car l'installeur n'est pas signé.
 - **Au premier lancement, CROW demande s'il peut utiliser `Impr. écran`.** Si vous refusez, il propose un autre raccourci. Aucun réglage de Windows n'est modifié : CROW fermé, la touche rouvre l'Outil Capture.
 
-À la désinstallation, vous choisissez de garder vos captures ou de les supprimer.
+À la désinstallation, vous choisissez de garder ou de supprimer vos réglages et votre historique. Vos vidéos et les images que vous avez exportées ne sont jamais effacées.
 
 ## Les raccourcis
 
@@ -103,7 +103,7 @@ Il n'y a pas encore de version à télécharger : l'installeur [se compile](#com
 | `Ctrl` + `Maj` + `Impr. écran` | Dessiner à l'écran |
 | `Ctrl` + `Maj` + `F9` | Laisser passer les clics à travers les épingles, ou les reprendre |
 
-Tous se changent dans les réglages. `Win` + `Maj` + `S` et `Alt` + `Impr. écran` restent à Windows.
+Tous se changent dans les réglages. `Win` + `Maj` + `S`, `Win` + `Impr. écran` et `Alt` + `Impr. écran` restent à Windows.
 
 <details>
 <summary><strong>Les touches du sélecteur</strong></summary>
@@ -130,17 +130,19 @@ Pendant le choix d'une vidéo : `S` pour le son, `C` pour le micro, `W` pour la 
 <br>
 
 ```powershell
+$crow = "$env:ProgramFiles\CROW\Crow.exe"
+
 # Tous les écrans, dans un fichier
-Crow.exe --capture all --output C:\Captures\bureau.png
+& $crow --capture all --output C:\Captures\bureau.png
 
 # L'écran où se trouve la souris, dans 5 secondes, vers le presse-papiers
-Crow.exe --capture screen --delay 5 --to clipboard
+& $crow --capture screen --delay 5 --to clipboard
 
 # Un préréglage créé dans les réglages
-Crow.exe --preset "Image du blog"
+& $crow --preset "Image du blog"
 ```
 
-`Crow.exe --help` donne la liste complète.
+`& $crow --help` donne la liste complète.
 
 </details>
 
@@ -148,7 +150,7 @@ Crow.exe --preset "Image du blog"
 
 - Pas de version pour Windows 10, ARM, macOS ou Linux.
 - Pas de partage en ligne ni de montage vidéo à plusieurs pistes.
-- Les contenus protégés, comme certains films en streaming, ne se capturent pas. CROW vous le signale au lieu de vous laisser une image noire.
+- Les contenus protégés, comme certains films en streaming, ne se capturent pas. L'image est noire ou incomplète, et CROW vous prévient.
 - Certains logiciels lisent le clavier directement, comme Steam en jeu : ils réagiront aussi à `Impr. écran`.
 
 ## Compiler CROW
@@ -160,6 +162,8 @@ git clone https://github.com/GuloLab/CROW.git
 cd CROW
 dotnet run --project src/Crow
 ```
+
+Si CROW est déjà installé, quittez-le d'abord depuis son icône, près de l'horloge. Sinon, cette commande ouvre la version installée, pas la vôtre.
 
 Les tests :
 
