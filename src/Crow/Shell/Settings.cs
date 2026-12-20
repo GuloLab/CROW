@@ -65,6 +65,13 @@ public sealed record Settings
     /// <summary>Afficher les raccourcis dans la vidéo. Touche K du sélecteur.</summary>
     public bool ShowKeys { get; init; }
 
+    /// <summary>Webcam dans la vidéo : jamais sans que l'utilisateur l'ait demandé. Touche W du sélecteur.</summary>
+    public bool ShowWebcam { get; init; }
+
+    /// <summary>Webcam choisie ; null, ou absente : la première trouvée.</summary>
+    public string? WebcamId { get; init; }
+    public WebcamLook Webcam { get; init; } = new();
+
     /// <summary>De 1 à 100.</summary>
     public int JpegQuality { get; init; } = 90;
 

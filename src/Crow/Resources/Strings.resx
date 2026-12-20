@@ -421,4 +421,21 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="KeyPrior" xml:space="preserve"><value>Page préc.</value></data>
   <data name="KeyNext" xml:space="preserve"><value>Page suiv.</value></data>
   <data name="KeyNumpad" xml:space="preserve"><value>{0} (pavé num.)</value></data>
+  <data name="Webcam" xml:space="preserve"><value>Webcam</value></data>
+  <data name="WebcamTip" xml:space="preserve"><value>Mettre votre image dans un coin de la vidéo</value></data>
+  <data name="WebcamNone" xml:space="preserve"><value>Choix gardé, mais aucune webcam n'est branchée.</value></data>
+  <data name="RecordingWebcamTip" xml:space="preserve"><value>Webcam introuvable, prise par un autre programme ou refusée par Windows : la vidéo continue sans elle, et elle reviendra dès que possible.</value></data>
+  <data name="SettingsWebcam" xml:space="preserve"><value>Mettre la webcam dans la vidéo</value></data>
+  <data name="WebcamCorner" xml:space="preserve"><value>Place de la webcam</value></data>
+  <data name="WebcamSize" xml:space="preserve"><value>Taille de la webcam</value></data>
+  <data name="WebcamShape" xml:space="preserve"><value>Forme de la webcam</value></data>
+  <data name="WebcamBottomRight" xml:space="preserve"><value>En bas à droite</value></data>
+  <data name="WebcamBottomLeft" xml:space="preserve"><value>En bas à gauche</value></data>
+  <data name="WebcamTopRight" xml:space="preserve"><value>En haut à droite</value></data>
+  <data name="WebcamTopLeft" xml:space="preserve"><value>En haut à gauche</value></data>
+  <data name="WebcamSmall" xml:space="preserve"><value>Petite</value></data>
+  <data name="WebcamMedium" xml:space="preserve"><value>Moyenne</value></data>
+  <data name="WebcamLarge" xml:space="preserve"><value>Grande</value></data>
+  <data name="WebcamRound" xml:space="preserve"><value>Ronde</value></data>
+  <data name="WebcamRectangle" xml:space="preserve"><value>Rectangulaire</value></data>
 </root>

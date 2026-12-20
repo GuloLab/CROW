@@ -15,7 +15,7 @@ sealed unsafe class Compositor : IDisposable
     const string Shader = """
         Texture2D image : register(t0);
         SamplerState smooth : register(s0);
-        cbuffer Look : register(b0) { float white; float3 unused; };
+        cbuffer Look : register(b0) { float white; float3 shape; };
         void VS(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD)
         {
             uv = float2(id & 1, id >> 1);
@@ -34,6 +34,15 @@ sealed unsafe class Compositor : IDisposable
         }
         // Marque posée par-dessus, couleurs déjà multipliées par leur opacité ; « white » est ici l'opacité de l'ensemble.
         float4 Over(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target { return image.Sample(smooth, uv) * white; }
+        // Webcam : rectangle de largeur « white » pour une hauteur de 1, coins arrondis de shape.z, dont shape.xy est la part gardée de l'image.
+        float4 Face(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+        {
+            float2 box = float2(white, 1), p = (uv - 0.5) * box, q = abs(p) - box / 2 + shape.z;
+            float outside = length(max(q, 0)) + min(max(q.x, q.y), 0) - shape.z, pixel = fwidth(p.y);
+            float3 c = image.Sample(smooth, 0.5 + (uv - 0.5) * shape.xy).rgb;
+            c = lerp(c, float3(0.965, 0.969, 0.976), saturate((outside + 0.014) / pixel));
+            return float4(c, 1) * saturate(0.5 - outside / pixel);
+        }
         // Couleurs de la vidéo, en BT.709 de 16 à 235. Laissée à Windows, la conversion change de norme avec la taille de l'image.
         float Y(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
         {
@@ -52,7 +61,7 @@ sealed unsafe class Compositor : IDisposable
     readonly ID3D11DeviceContext context;
     readonly ID3D11Multithread threads;
     readonly ID3D11VertexShader vertices;
-    readonly ID3D11PixelShader pixels, over, luma, chroma;
+    readonly ID3D11PixelShader pixels, over, round, luma, chroma;
     readonly ID3D11BlendState blend;
     readonly ID3D11SamplerState smooth;
     readonly ID3D11Buffer look;
@@ -71,6 +80,7 @@ sealed unsafe class Compositor : IDisposable
         using (var code = Compile("VS", "vs_4_0")) vertices = device.CreateVertexShader(code);
         using (var code = Compile("PS", "ps_4_0")) pixels = device.CreatePixelShader(code);
         using (var code = Compile("Over", "ps_4_0")) over = device.CreatePixelShader(code);
+        using (var code = Compile("Face", "ps_4_0")) round = device.CreatePixelShader(code);
         blend = device.CreateBlendState(new BlendDescription(Blend.One, Blend.InverseSourceAlpha));
         using (var code = Compile("Y", "ps_4_0")) luma = device.CreatePixelShader(code);
         using (var code = Compile("UV", "ps_4_0")) chroma = device.CreatePixelShader(code);
@@ -84,7 +94,8 @@ sealed unsafe class Compositor : IDisposable
     /// <param name="sources">Image, place dans la vidéo, et blanc SDR pour une image HDR, sinon 0. Ce qui dépasse est coupé, le reste est noir.</param>
     /// <param name="frame">Reçoit l'image, dans les couleurs de la vidéo.</param>
     /// <param name="marks">Images à poser par-dessus, avec leur opacité.</param>
-    public void Draw(VideoFrame? frame, IEnumerable<(ID3D11ShaderResourceView Image, Viewport Place, float White)> sources, IEnumerable<(ID3D11ShaderResourceView Image, Viewport Place, float Opacity)>? marks = null)
+    /// <param name="face">Webcam, sous les marques.</param>
+    public void Draw(VideoFrame? frame, IEnumerable<(ID3D11ShaderResourceView Image, Viewport Place, float White)> sources, IEnumerable<(ID3D11ShaderResourceView Image, Viewport Place, float Opacity)>? marks = null, (ID3D11ShaderResourceView Image, Viewport Place, Vector4 Shape)? face = null)
     {
         threads.Enter(); // l'encodeur se sert du même contexte, depuis un autre fil
         try
@@ -100,6 +111,11 @@ sealed unsafe class Compositor : IDisposable
                 Pass(pixels, image, canvasTarget, place);
             }
             context.OMSetBlendState(blend);
+            if (face is { } f)
+            {
+                context.UpdateSubresource(f.Shape, look);
+                Pass(round, f.Image, canvasTarget, f.Place);
+            }
             foreach (var (image, place, opacity) in marks ?? [])
             {
                 context.UpdateSubresource(new Vector4(opacity, 0, 0, 0), look);
@@ -133,7 +149,7 @@ sealed unsafe class Compositor : IDisposable
         return new Blob(code);
     }
 
-    public void Dispose() { canvasImage.Dispose(); canvasTarget.Dispose(); Canvas.Dispose(); chroma.Dispose(); luma.Dispose(); look.Dispose(); smooth.Dispose(); blend.Dispose(); over.Dispose(); pixels.Dispose(); vertices.Dispose(); threads.Dispose(); }
+    public void Dispose() { canvasImage.Dispose(); canvasTarget.Dispose(); Canvas.Dispose(); chroma.Dispose(); luma.Dispose(); look.Dispose(); smooth.Dispose(); blend.Dispose(); over.Dispose(); round.Dispose(); pixels.Dispose(); vertices.Dispose(); threads.Dispose(); }
 
     [DllImport("d3dcompiler_47", CharSet = CharSet.Ansi)] // fournie par Windows
     static extern int D3DCompile(byte[] text, nint length, string? name, nint defines, nint include, string entry, string model, uint flags, uint flags2, out nint code, out nint errors);

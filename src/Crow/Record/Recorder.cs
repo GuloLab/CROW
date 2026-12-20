@@ -44,6 +44,8 @@ sealed class Recorder
     readonly bool pointer, hardware;
     readonly SoundInput[] inputs;
     readonly InputMarks? marks;
+    readonly Webcam? camera;
+    readonly WebcamLook look;
     readonly float[] mix = new float[SoundTrack.Rate / 10 * 2];
     SoundSource[] sounds = [];
     List<Display> displays = []; // ceux que touche la zone
@@ -53,10 +55,12 @@ sealed class Recorder
     /// <param name="path">Fichier .mp4 final. Pendant l'enregistrement, la vidéo est à côté, en .part.mp4.</param>
     /// <param name="hardware">Chercher d'abord l'encodeur de la carte graphique.</param>
     /// <param name="marks">Clics et raccourcis à dessiner dans la vidéo.</param>
+    /// <param name="camera">Webcam à incruster. À l'appelant de la fermer.</param>
     /// <param name="inputs">Sons à mélanger sur une seule piste ; vide pour une vidéo muette.</param>
-    public Recorder(RecordTarget target, string path, int fps, VideoQuality quality, bool pointer, bool hardware = true, InputMarks? marks = null, params SoundInput[] inputs)
+    public Recorder(RecordTarget target, string path, int fps, VideoQuality quality, bool pointer, bool hardware = true, InputMarks? marks = null, Webcam? camera = null, WebcamLook? look = null, params SoundInput[] inputs)
     {
         (this.target, this.path, this.fps, this.quality, this.pointer, this.hardware, this.marks, this.inputs) = (target, path, fps, quality, pointer, hardware, marks, inputs);
+        (this.camera, this.look) = (camera, look ?? new());
         new Thread(Run) { Name = "Vidéo", IsBackground = true, Priority = ThreadPriority.AboveNormal }.Start();
     }
 
@@ -139,6 +143,7 @@ sealed class Recorder
             Hardware = file.Hardware;
             using var compositor = new Compositor(device, width, height);
             using var timer = new FrameTimer(fps);
+            using var layer = camera is null ? null : new WebcamLayer(device, camera, look);
             using var painter = marks is null ? null : new MarkPainter(device, width, height, ScreenScale() * Reduction(content, width, height));
 
             var patience = Stopwatch.StartNew();
@@ -165,7 +170,8 @@ sealed class Recorder
                     {
                         if (target.Window != 0) content = sources[0].Place;
                         compositor.Draw(frame, sources.Where(s => s.HasImage).Select(s => (s.Image!, PlaceIn(content, s.Place, width, height), s.Look.White)),
-                            painter is null ? null : Mark(painter, sources, TimeSpan.FromSeconds((double)n / fps), content, width, height, resumed));
+                            painter is null ? null : Mark(painter, sources, TimeSpan.FromSeconds((double)n / fps), content, width, height, resumed),
+                            layer?.Now() is var (face, shape) ? (face, PlaceIn(content, look.PlaceIn(content), width, height), shape) : null);
                     }
                     resumed = false;
                     file.Write(frame, n);

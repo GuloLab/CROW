@@ -29,6 +29,10 @@ public partial class SettingsWindow : Window
         FpsBox.SelectedItem = App.Settings.VideoFps;
         QualityBox.ItemsSource = new[] { Strings.VideoLight, Strings.VideoNormal, Strings.VideoHigh }; // ordre de VideoQuality
         QualityBox.SelectedIndex = (int)App.Settings.VideoQuality;
+        // Ordres de WebcamCorner et de WebcamSize.
+        (CornerBox.ItemsSource, SizeBox.ItemsSource, ShapeBox.ItemsSource) = (new[] { Strings.WebcamBottomRight, Strings.WebcamBottomLeft, Strings.WebcamTopRight, Strings.WebcamTopLeft }, new[] { Strings.WebcamSmall, Strings.WebcamMedium, Strings.WebcamLarge }, new[] { Strings.WebcamRound, Strings.WebcamRectangle });
+        (CornerBox.SelectedIndex, SizeBox.SelectedIndex, ShapeBox.SelectedIndex) = ((int)App.Settings.Webcam.Corner, (int)App.Settings.Webcam.Size, App.Settings.Webcam.Round ? 0 : 1);
+        Loaded += (_, _) => ListCameras();
         VideoFolderText.Text = string.Format(Strings.SettingsVideoFolder, App.VideoFolder);
         ShowLogo();
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
@@ -40,6 +44,7 @@ public partial class SettingsWindow : Window
             PointerBox.IsChecked = App.Settings.ShowPointer;
             (SoundBox.IsChecked, MicrophoneBox.IsChecked) = (App.Settings.RecordSound, App.Settings.RecordMicrophone);
             (ClicksBox.IsChecked, KeysBox.IsChecked) = (App.Settings.ShowClicks, App.Settings.ShowKeys);
+            WebcamChoices.IsEnabled = (WebcamBox.IsChecked = App.Settings.ShowWebcam) == true;
             RelayText.Text = RelayLink.IsRunning ? Strings.RelayActive : Strings.RelayAbsent;
             foreach (var action in fields.Keys) if (action != recording) ShowHotkey(action);
         };
@@ -52,6 +57,30 @@ public partial class SettingsWindow : Window
     void OnPointer(object sender, RoutedEventArgs e) => App.Update(App.Settings with { ShowPointer = PointerBox.IsChecked == true });
 
     void OnSound(object sender, RoutedEventArgs e) => App.Update(App.Settings with { RecordSound = SoundBox.IsChecked == true, RecordMicrophone = MicrophoneBox.IsChecked == true });
+
+    /// <summary>Seuls les noms sont lus : aucune webcam ne s'allume.</summary>
+    async void ListCameras()
+    {
+        try
+        {
+            var all = (await Record.Webcam.All()).Select(c => new { c.Id, c.Name }).ToList();
+            CameraBox.ItemsSource = all;
+            CameraBox.Visibility = all.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            CameraBox.SelectedValue = (all.Find(c => c.Id == App.Settings.WebcamId) ?? all.FirstOrDefault())?.Id;
+        }
+        catch (Exception e) { Log.Error("Liste des webcams", e); }
+        listing = false;
+    }
+
+    bool listing = true;
+
+    void OnWebcam(object sender, RoutedEventArgs e)
+    {
+        if (listing) return; // pas encore remplies
+        var now = App.Settings with { ShowWebcam = WebcamBox.IsChecked == true, WebcamId = CameraBox.SelectedValue as string ?? App.Settings.WebcamId, Webcam = new((Record.WebcamCorner)CornerBox.SelectedIndex, (Record.WebcamSize)SizeBox.SelectedIndex, ShapeBox.SelectedIndex == 0) };
+        WebcamChoices.IsEnabled = now.ShowWebcam;
+        if (now != App.Settings) App.Update(now);
+    }
 
     void OnMarks(object sender, RoutedEventArgs e) => App.Update(App.Settings with { ShowClicks = ClicksBox.IsChecked == true, ShowKeys = KeysBox.IsChecked == true });
 

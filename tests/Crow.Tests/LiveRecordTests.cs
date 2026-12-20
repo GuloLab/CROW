@@ -149,6 +149,48 @@ public class LiveRecordTests(ITestOutputHelper output)
         finally { Directory.Delete(folder, recursive: true); }
     }
 
+    /// <summary>OVL-05, avec une image simulée : aucune webcam ne s'allume.</summary>
+    [Fact(Explicit = true)]
+    public Task Simulated_webcam_is_in_the_video() => FilmWebcam(real: false);
+
+    /// <summary>OVL-05. Allume la webcam quelques secondes : seules des mesures en sont gardées, ni image ni vidéo.</summary>
+    [Fact(Explicit = true)]
+    public Task Real_webcam_turns_on() => FilmWebcam(real: true);
+
+    async Task FilmWebcam(bool real)
+    {
+        var main = Displays.All().First(d => d.Bounds is { X: 0, Y: 0 }).Bounds;
+        string folder = Directory.CreateTempSubdirectory("crow-film-").FullName, path = Path.Combine(folder, "essai.mp4");
+        var watch = Stopwatch.StartNew();
+        using var camera = real ? new Webcam(null) : new Webcam();
+        try
+        {
+            int seen = 0, count = 0;
+            (int W, int H) size = default;
+            void Count() { if (camera.Read(ref seen, (_, w, h) => size = (w, h))) count++; }
+            if (!real) camera.Put(1280, 720, p => Array.Fill(p, (byte)255));
+            while (count == 0 && watch.ElapsedMilliseconds < 10000) { await Task.Delay(5, TestContext.Current.CancellationToken); Count(); }
+            output.WriteLine($"première image après {watch.ElapsedMilliseconds} ms, {size.W}×{size.H}, introuvable {camera.Missing}");
+            Assert.Equal(1, count);
+            var look = new WebcamLook();
+            var recorder = new Recorder(new(main), path, 60, VideoQuality.High, pointer: false, camera: camera, look: look);
+            while (recorder.Elapsed == default && !recorder.Done.IsCompleted) await Task.Delay(1, TestContext.Current.CancellationToken);
+            var cpu = Process.GetCurrentProcess().TotalProcessorTime;
+            for (count = 0; recorder.Elapsed.TotalSeconds < 4;) { Count(); await Task.Delay(5, TestContext.Current.CancellationToken); }
+            double used = (Process.GetCurrentProcess().TotalProcessorTime - cpu).TotalSeconds / 4 / Environment.ProcessorCount;
+            recorder.Stop();
+            var r = await recorder.Done;
+            var (luma, pitch) = Luma(path, 120);
+            var place = look.PlaceIn(main);
+            int rim = luma[(place.Y + 3) * pitch + place.X + place.Width / 2], center = luma[(place.Y + place.Height / 2) * pitch + place.X + place.Width / 2];
+            output.WriteLine($"{count / 4.0:F1} images de webcam par seconde ; vidéo {r.Frames} images, {r.Dropped} perdues ; processeur {100 * used:F1} % ; liseré {rim}");
+            Assert.InRange(rim, 215, 235);
+            if (!real) Assert.InRange(center, 230, 238);
+            Assert.InRange(r.Dropped, 0, r.Frames / 100);
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
     static unsafe (byte[] Luma, int Pitch) Luma(string path, int index)
     {
         using var reader = Mf.Reader(path);

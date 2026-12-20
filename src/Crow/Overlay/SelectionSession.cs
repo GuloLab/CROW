@@ -125,6 +125,11 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selec
                 Refresh();
                 return true;
             case Key.V: Film(!Filming); return true;
+            case Key.W when Filming:
+                App.Update(App.Settings with { ShowWebcam = !App.Settings.ShowWebcam });
+                hint = App.Settings.ShowWebcam && Task.Run(Webcam.All).Result.Count == 0 ? Strings.WebcamNone : "";
+                Refresh();
+                return true;
             case Key.L when Filming:
                 App.Update(App.Settings with { ShowClicks = !App.Settings.ShowClicks });
                 hint = "";

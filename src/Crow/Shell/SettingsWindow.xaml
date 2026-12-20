@@ -54,6 +54,13 @@
                     <CheckBox x:Name="SoundBox" Content="{x:Static r:Strings.SettingsSound}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnSound" />
                     <CheckBox x:Name="MicrophoneBox" Content="{x:Static r:Strings.SettingsMicrophone}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnSound" />
                     <TextBlock Text="{x:Static r:Strings.SettingsSoundHint}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    <CheckBox x:Name="WebcamBox" Content="{x:Static r:Strings.SettingsWebcam}" HorizontalAlignment="Left" Margin="0,16,0,8" Click="OnWebcam" />
+                    <WrapPanel x:Name="WebcamChoices" Margin="28,0,0,0">
+                        <ComboBox x:Name="CameraBox" AutomationProperties.Name="{x:Static r:Strings.Webcam}" DisplayMemberPath="Name" SelectedValuePath="Id" MinWidth="220" MaxWidth="320" Margin="0,0,8,8" SelectionChanged="OnWebcam" />
+                        <ComboBox x:Name="CornerBox" AutomationProperties.Name="{x:Static r:Strings.WebcamCorner}" Margin="0,0,8,8" SelectionChanged="OnWebcam" />
+                        <ComboBox x:Name="SizeBox" AutomationProperties.Name="{x:Static r:Strings.WebcamSize}" Margin="0,0,8,8" SelectionChanged="OnWebcam" />
+                        <ComboBox x:Name="ShapeBox" AutomationProperties.Name="{x:Static r:Strings.WebcamShape}" Margin="0,0,0,8" SelectionChanged="OnWebcam" />
+                    </WrapPanel>
                     <CheckBox x:Name="ClicksBox" Content="{x:Static r:Strings.SettingsClicks}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnMarks" />
                     <CheckBox x:Name="KeysBox" Content="{x:Static r:Strings.SettingsKeys}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnMarks" />
                     <TextBlock Text="{x:Static r:Strings.SettingsKeysHint}" TextWrapping="Wrap" Margin="0,8,0,0" />

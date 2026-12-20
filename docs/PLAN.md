@@ -676,7 +676,17 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Vérification** : souris et clavier simulés : texte, `AltGr` et codes de caractères jamais lus ou montrés, pause, autre fenêtre, clic plus court qu'une image ; couleurs relues dans l'image ; vraie vidéo de l'écran principal avec clic et raccourci simulés.
 - **Résultat** : 3440 × 1440 à 60 images/s, aucune image perdue, 0,2 % du processeur ([image](maquettes/20-clics-raccourcis.png)).
 - **Écarts** : lecture de l'état des touches à chaque image au lieu de Raw Input : CROW ne reçoit ainsi aucune suite de frappes. Pas de mode montrant toutes les touches. Le pointeur est toujours filmé avec les clics. Noms des touches corrigés partout : `Ctrl+←` s'affichait « 4 (PAVE NUM.) ».
-- **Reste à faire** : essai à l'écran avec une vraie souris, dont l'accord entre halo et pointeur en mouvement rapide ; comportement devant un programme administrateur ; webcam (OVL-05).
+- **Reste à faire** : essai à l'écran avec une vraie souris, dont l'accord entre halo et pointeur en mouvement rapide ; comportement devant un programme administrateur.
+
+### [ ] T-209 — E-205 : webcam dans la vidéo
+- **Objectif** : montrer la personne qui explique, sans autre logiciel.
+- **Exigences** : OVL-05.
+- **Fichiers** : `src/Crow/Record/Webcam.cs`, `WebcamLook.cs`, `Compositor.cs`, `Recorder.cs` ; `src/Crow/Overlay/WebcamPreview.cs`, `RecordingBar.cs`, `SelectionToolbar.xaml` ; `SettingsWindow.xaml` ; `WebcamTests.cs`, `LiveRecordTests.cs`.
+- **Étapes** : bouton Webcam (`W`) dans la barre du sélecteur en mode vidéo, inactif par défaut ; choix de la webcam, du coin, de la taille et de la forme dans les réglages ; aperçu à l'écran dès le compte à rebours, en miroir et absent de la vidéo ; avertissement si la webcam manque, sans arrêter la vidéo.
+- **Vérification** : image simulée : place dans des zones de toutes proportions, recadrage sans déformation, arrondi et liseré relus dans l'image, perte et retour de la webcam ; vraie vidéo de l'écran principal.
+- **Résultat** : avec une image simulée fixe, 3440 × 1440 à 60 images/s, aucune image perdue, 0,3 % du processeur ([image](maquettes/21-webcam.png)). Avec une BRIO : première image en 1,3 s, 1280 × 720, aucune image de la vidéo perdue, 0,5 % du processeur.
+- **Cadence de la webcam** : 15 à 24 images/s au lieu de 30, quel que soit le codage demandé (YUY2, NV12, 30 ou 60 images/s). La BRIO allonge la pose quand la lumière manque ; compensation coupée, elle donne 30,0 images/s. CROW ne la coupe pas : l'image serait plus sombre, et le réglage appartient à la webcam, donc à tous les logiciels.
+- **Reste à faire** : aspect de l'image d'une vraie webcam, jugé par une personne ; débranchement, webcam prise par un autre programme, accès refusé par Windows ; synchronisation de l'image et de la voix.
 
 ## M3 — Overlay et capture complète
 

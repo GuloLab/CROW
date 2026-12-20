@@ -275,7 +275,7 @@ L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documen
 | Fin du son | Exactement celle de l'image ; l'arrêt attend les 200 ms du mixage |
 | Micro muet | Signalé dans la barre si rien n'a dépassé −94 dB en 5 s : micro coupé, ou casque posé sur sa base |
 | Changement de périphérique | Périphérique par défaut comparé toutes les 500 ms, rouvert s'il change. Erreur 0x88890004 : silence, nouvelle tentative toutes les 500 ms, message (REC-10). Débranchement vérifié par P-06 |
-| Webcam | `MediaCapture` et `MediaFrameReader` |
+| Webcam | `MediaCapture` et `MediaFrameReader`, capteur couleur en 720p environ ; regardée sans être réglée si un autre programme s'en sert ; redemandée toutes les 1,5 s si elle manque. Allumée du compte à rebours à la fin de la vidéo, jamais avant |
 | Clics et raccourcis | État lu à chaque image (`GetAsyncKeyState`), seulement si l'option est active : ni hook, ni suite de frappes reçue par CROW (`InputMarks.cs`). Dessinés par `Compositor`, à la place qu'avait le pointeur quand l'image a été prise. Pour une fenêtre filmée, seulement ce qui lui est destiné |
 | Aperçu | `MediaPlayer` de Windows, images copiées dans une texture de la taille de la fenêtre (`VideoPlayer.cs`) ; il montre exactement l'image demandée |
 | Découpe | Source Reader vers Sink Writer avec réencodage, précis à l'image ; son fondu sur 5 ms à chaque coupe (`VideoExport.cs`) |

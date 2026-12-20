@@ -23,7 +23,7 @@ sealed class RecordingBar : Window
     readonly Action refresh;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
 
-    RecordingBar(Recorder recorder, Display on, RecordingFrame? frame, Action pause)
+    RecordingBar(Recorder recorder, Display on, RecordingFrame? frame, Action pause, Webcam? camera = null)
     {
         (Width, Height, WindowStyle, ResizeMode, AllowsTransparency, ShowInTaskbar, ShowActivated, Topmost) = (440, 56, WindowStyle.None, ResizeMode.NoResize, true, false, false, true);
         Title = Strings.RecordingTitle;
@@ -51,7 +51,7 @@ sealed class RecordingBar : Window
             symbol.Data = still ? play : bars;
             Label(hold, still ? Strings.RecordingResume : Strings.RecordingPause);
             frame?.Paint(filming: !still && recorder.Elapsed > TimeSpan.Zero);
-            string problems = string.Join("\n", new[] { recorder.IsMissing(microphone: true) ? Strings.RecordingMicrophoneTip : recorder.IsMicrophoneMute ? Strings.RecordingMuteTip : null, recorder.IsMissing(microphone: false) ? Strings.RecordingSoundTip : null, recorder.Hardware == false ? Strings.RecordingSoftwareTip : null }.OfType<string>());
+            string problems = string.Join("\n", new[] { recorder.IsMissing(microphone: true) ? Strings.RecordingMicrophoneTip : recorder.IsMicrophoneMute ? Strings.RecordingMuteTip : null, recorder.IsMissing(microphone: false) ? Strings.RecordingSoundTip : null, camera?.Missing == true ? Strings.RecordingWebcamTip : null, recorder.Hardware == false ? Strings.RecordingSoftwareTip : null }.OfType<string>());
             warning.Visibility = problems == "" ? Visibility.Collapsed : Visibility.Visible;
             ((ToolTip)warning.ToolTip).Content = problems;
             AutomationProperties.SetName(warning, problems);
@@ -98,9 +98,9 @@ sealed class RecordingBar : Window
 
     /// <summary>Sur l'écran filmé. Si Windows refuse de l'exclure de la vidéo, elle n'est pas montrée : l'icône rouge et le raccourci restent.</summary>
     /// <param name="pause">Met en pause, ou reprend.</param>
-    public static RecordingBar Show(Recorder recorder, PixelRect zone, RecordingFrame? frame, Action pause)
+    public static RecordingBar Show(Recorder recorder, PixelRect zone, RecordingFrame? frame, Action pause, Webcam? camera = null)
     {
-        var bar = new RecordingBar(recorder, Displays.All().MaxBy(d => d.Bounds.Intersect(zone) is var part ? (long)part.Width * part.Height : 0)!, frame, pause);
+        var bar = new RecordingBar(recorder, Displays.All().MaxBy(d => d.Bounds.Intersect(zone) is var part ? (long)part.Width * part.Height : 0)!, frame, pause, camera);
         if (!PInvoke.SetWindowDisplayAffinity((HWND)new WindowInteropHelper(bar).EnsureHandle(), WINDOW_DISPLAY_AFFINITY.WDA_EXCLUDEFROMCAPTURE)) { Log.Info("Barre de la vidéo refusée : elle serait filmée"); return bar; }
         bar.Show();
         bar.refresh();
