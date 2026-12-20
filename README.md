@@ -189,7 +189,7 @@ CROW est écrit en C# avec WPF, dans un seul programme. Chaque lettre du nom a s
 
 ## Un problème, une idée ?
 
-[Ouvrez un ticket](https://github.com/GuloLab/CROW/issues) en indiquant votre version de Windows, le nombre d'écrans et leur mise à l'échelle : avec les captures d'écran, c'est souvent là que tout se joue. Pensez à vérifier qu'aucune image jointe ne montre une information privée.
+Écrivez à [crow@gulolab.fr](mailto:crow@gulolab.fr) ou [ouvrez un ticket](https://github.com/GuloLab/CROW/issues) en indiquant votre version de Windows, le nombre d'écrans et leur mise à l'échelle : avec les captures d'écran, c'est souvent là que tout se joue. Pensez à vérifier qu'aucune image jointe ne montre une information privée.
 
 ## Licence
 

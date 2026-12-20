@@ -13,6 +13,7 @@
   <data name="SettingsTitle" xml:space="preserve"><value>Réglages de CROW</value></data>
   <data name="SettingsGeneral" xml:space="preserve"><value>Général</value></data>
   <data name="SettingsVersion" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="SettingsSupport" xml:space="preserve"><value>Assistance :</value></data>
   <data name="SettingsPrivacy" xml:space="preserve"><value>CROW travaille uniquement sur cet ordinateur. Le journal ne contient ni image, ni texte, ni nom de fichier.</value></data>
   <data name="SettingsOpenLogs" xml:space="preserve"><value>_Ouvrir le dossier du journal</value></data>
   <data name="SettingsClose" xml:space="preserve"><value>Fermer</value></data>

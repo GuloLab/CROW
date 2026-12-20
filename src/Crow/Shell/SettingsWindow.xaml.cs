@@ -225,6 +225,12 @@ public partial class SettingsWindow : Window
 
     void OnClose(object sender, RoutedEventArgs e) => Close();
 
+    void OnSupport(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true })?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception x) { Log.Error("Messagerie", x); } // aucune messagerie : l'adresse reste lisible
+    }
+
     void OnOpenLogs(object sender, RoutedEventArgs e)
     {
         Directory.CreateDirectory(App.LogFolder);
