@@ -406,4 +406,19 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
 Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="VideoDeleted" xml:space="preserve"><value>Vidéo mise à la Corbeille.</value></data>
   <data name="VideoDeleteFailed" xml:space="preserve"><value>Vidéo non supprimée : le fichier est protégé, ou encore utilisé.</value></data>
+  <data name="Clicks" xml:space="preserve"><value>Clics</value></data>
+  <data name="ClicksTip" xml:space="preserve"><value>Entourer le pointeur et marquer chaque clic dans la vidéo</value></data>
+  <data name="Keys" xml:space="preserve"><value>Raccourcis clavier</value></data>
+  <data name="KeysTip" xml:space="preserve"><value>Afficher dans la vidéo les raccourcis comme Ctrl+C. Le texte que vous tapez n'est pas affiché</value></data>
+  <data name="PointerWithClicks" xml:space="preserve"><value>Le pointeur est toujours filmé quand les clics sont marqués.</value></data>
+  <data name="SettingsClicks" xml:space="preserve"><value>Entourer le pointeur et marquer les clics</value></data>
+  <data name="SettingsKeys" xml:space="preserve"><value>Afficher les raccourcis clavier</value></data>
+  <data name="SettingsKeysHint" xml:space="preserve"><value>Seuls les raccourcis avec Ctrl, Alt ou Windows et les touches F1 à F24 sont affichés. Le texte que vous tapez, mots de passe compris, ne l'est pas.</value></data>
+  <data name="KeyBack" xml:space="preserve"><value>Retour arrière</value></data>
+  <data name="KeyInsert" xml:space="preserve"><value>Inser</value></data>
+  <data name="KeyHome" xml:space="preserve"><value>Début</value></data>
+  <data name="KeyEnd" xml:space="preserve"><value>Fin</value></data>
+  <data name="KeyPrior" xml:space="preserve"><value>Page préc.</value></data>
+  <data name="KeyNext" xml:space="preserve"><value>Page suiv.</value></data>
+  <data name="KeyNumpad" xml:space="preserve"><value>{0} (pavé num.)</value></data>
 </root>

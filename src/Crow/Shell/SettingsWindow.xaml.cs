@@ -39,6 +39,7 @@ public partial class SettingsWindow : Window
             CopyBox.IsChecked = App.Settings.CopyAfterCapture;
             PointerBox.IsChecked = App.Settings.ShowPointer;
             (SoundBox.IsChecked, MicrophoneBox.IsChecked) = (App.Settings.RecordSound, App.Settings.RecordMicrophone);
+            (ClicksBox.IsChecked, KeysBox.IsChecked) = (App.Settings.ShowClicks, App.Settings.ShowKeys);
             RelayText.Text = RelayLink.IsRunning ? Strings.RelayActive : Strings.RelayAbsent;
             foreach (var action in fields.Keys) if (action != recording) ShowHotkey(action);
         };
@@ -51,6 +52,8 @@ public partial class SettingsWindow : Window
     void OnPointer(object sender, RoutedEventArgs e) => App.Update(App.Settings with { ShowPointer = PointerBox.IsChecked == true });
 
     void OnSound(object sender, RoutedEventArgs e) => App.Update(App.Settings with { RecordSound = SoundBox.IsChecked == true, RecordMicrophone = MicrophoneBox.IsChecked == true });
+
+    void OnMarks(object sender, RoutedEventArgs e) => App.Update(App.Settings with { ShowClicks = ClicksBox.IsChecked == true, ShowKeys = KeysBox.IsChecked == true });
 
     void OnJpeg(object sender, SelectionChangedEventArgs e) { if (JpegBox.SelectedItem is int quality && quality != App.Settings.JpegQuality) App.Update(App.Settings with { JpegQuality = quality }); }
 

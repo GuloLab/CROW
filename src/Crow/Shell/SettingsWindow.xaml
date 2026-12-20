@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:r="clr-namespace:Crow.Resources"
         Title="{x:Static r:Strings.SettingsTitle}" Icon="/Resources/crow.ico"
-        Background="{DynamicResource CrowBackground}" Width="640" Height="560" MinWidth="480" MinHeight="320" WindowStartupLocation="CenterScreen">
+        Background="{DynamicResource CrowBackground}" Width="640" Height="620" MinWidth="480" MinHeight="320" WindowStartupLocation="CenterScreen">
     <DockPanel Margin="24">
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button x:Name="CloseButton" Content="{x:Static r:Strings.SettingsClose}" IsCancel="True" MinWidth="96" Style="{DynamicResource AccentButtonStyle}" Click="OnClose" />
@@ -41,6 +41,7 @@
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="{x:Static r:Strings.SettingsVideo}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="8,16">
                     <Grid HorizontalAlignment="Left">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -53,8 +54,12 @@
                     <CheckBox x:Name="SoundBox" Content="{x:Static r:Strings.SettingsSound}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnSound" />
                     <CheckBox x:Name="MicrophoneBox" Content="{x:Static r:Strings.SettingsMicrophone}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnSound" />
                     <TextBlock Text="{x:Static r:Strings.SettingsSoundHint}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    <CheckBox x:Name="ClicksBox" Content="{x:Static r:Strings.SettingsClicks}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnMarks" />
+                    <CheckBox x:Name="KeysBox" Content="{x:Static r:Strings.SettingsKeys}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnMarks" />
+                    <TextBlock Text="{x:Static r:Strings.SettingsKeysHint}" TextWrapping="Wrap" Margin="0,8,0,0" />
                     <TextBlock x:Name="VideoFolderText" TextWrapping="Wrap" Margin="0,24,0,0" />
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
             <TabItem x:Name="HotkeysTab" Header="{x:Static r:Strings.SettingsHotkeys}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">

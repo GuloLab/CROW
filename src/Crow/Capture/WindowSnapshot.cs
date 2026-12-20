@@ -48,7 +48,7 @@ public static unsafe class WindowSnapshot
 
     static bool IsProtected(HWND window) => PInvoke.GetWindowDisplayAffinity(window, out uint affinity) && affinity != 0;
 
-    static PixelRect Bounds(HWND window)
+    internal static PixelRect Bounds(HWND window)
     {
         RECT r;
         if (PInvoke.DwmGetWindowAttribute(window, DWMWINDOWATTRIBUTE.DWMWA_EXTENDED_FRAME_BOUNDS, &r, (uint)sizeof(RECT)).Failed && !PInvoke.GetWindowRect(window, out r)) return default;

@@ -125,6 +125,20 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selec
                 Refresh();
                 return true;
             case Key.V: Film(!Filming); return true;
+            case Key.L when Filming:
+                App.Update(App.Settings with { ShowClicks = !App.Settings.ShowClicks });
+                hint = "";
+                Refresh();
+                return true;
+            case Key.K when Filming:
+                App.Update(App.Settings with { ShowKeys = !App.Settings.ShowKeys });
+                hint = "";
+                Refresh();
+                return true;
+            case Key.P when Filming && App.Settings.ShowClicks: // le pointeur va avec ses clics
+                hint = Strings.PointerWithClicks;
+                Refresh();
+                return true;
             case Key.P:
                 App.Update(App.Settings with { ShowPointer = !App.Settings.ShowPointer });
                 hint = App.Settings.ShowPointer && pointer is null ? Strings.PointerNone : "";

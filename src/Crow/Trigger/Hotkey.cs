@@ -42,8 +42,8 @@ public readonly record struct Hotkey(ModifierKeys Modifiers, Key Key)
 
     public unsafe string Display()
     {
-        string key = Strings.KeyPrintScreen;
-        if (!IsPrintScreen)
+        string key = Name ?? "";
+        if (key == "")
         {
             uint scan = PInvoke.MapVirtualKey((uint)KeyInterop.VirtualKeyFromKey(Key), MAP_VIRTUAL_KEY_TYPE.MAPVK_VK_TO_VSC_EX);
             char* buffer = stackalloc char[64];
@@ -58,6 +58,30 @@ public readonly record struct Hotkey(ModifierKeys Modifiers, Key Key)
             _ => Strings.KeyWindows,
         } + "+")) + key;
     }
+
+    /// <summary>Touches que Windows nomme mal : en capitales, sans accent, ou d'après le pavé numérique pour les flèches.</summary>
+    string? Name => Key switch
+    {
+        Key.Snapshot => Strings.KeyPrintScreen,
+        Key.Return => Strings.KeyEnter,
+        Key.Escape => Strings.KeyEscape,
+        Key.Space => Strings.KeySpace,
+        Key.Back => Strings.KeyBack,
+        Key.Tab => "Tab",
+        Key.Delete => Strings.KeyDelete,
+        Key.Insert => Strings.KeyInsert,
+        Key.Home => Strings.KeyHome,
+        Key.End => Strings.KeyEnd,
+        Key.PageUp => Strings.KeyPrior,
+        Key.PageDown => Strings.KeyNext,
+        Key.Left => "←",
+        Key.Up => "↑",
+        Key.Right => "→",
+        Key.Down => "↓",
+        >= Key.D0 and <= Key.D9 => $"{Key - Key.D0}", // et non le signe de la même touche, « & » pour 1
+        >= Key.NumPad0 and <= Key.NumPad9 => string.Format(Strings.KeyNumpad, Key - Key.NumPad0),
+        _ => null,
+    };
 
     static IEnumerable<ModifierKeys> Parts(ModifierKeys all) =>
         new[] { ModifierKeys.Windows, ModifierKeys.Control, ModifierKeys.Alt, ModifierKeys.Shift }.Where(m => (all & m) != 0);

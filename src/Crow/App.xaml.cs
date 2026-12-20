@@ -179,7 +179,7 @@ public partial class App : Application
         using var frame = target.Window == 0 ? new RecordingFrame(target.Zone) : null; // une fenêtre filmée est encadrée par Windows, qui la suit
         if (!await Wait(CaptureKind.Zone, FilmDelay)) return;
         var now = DateTime.Now;
-        recorder = new Recorder(target, Path.Combine(VideoFolder, ImageExporter.FileName(now) + ".mp4"), Settings.VideoFps, Settings.VideoQuality, Settings.ShowPointer, inputs: [.. Settings.RecordSound ? [new SoundInput(false)] : Array.Empty<SoundInput>(), .. Settings.RecordMicrophone ? [new SoundInput(true)] : Array.Empty<SoundInput>()]);
+        recorder = new Recorder(target, Path.Combine(VideoFolder, ImageExporter.FileName(now) + ".mp4"), Settings.VideoFps, Settings.VideoQuality, Settings.ShowPointer || Settings.ShowClicks, marks: Settings.ShowClicks || Settings.ShowKeys ? new(Settings.ShowClicks, Settings.ShowKeys) : null, inputs: [.. Settings.RecordSound ? [new SoundInput(false)] : Array.Empty<SoundInput>(), .. Settings.RecordMicrophone ? [new SoundInput(true)] : Array.Empty<SoundInput>()]);
         string? made = null;
         tray!.Recording = true;
         recordingBar = RecordingBar.Show(recorder, target.Zone, frame, () => Pause(recorder?.IsPaused == false));

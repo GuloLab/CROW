@@ -22,6 +22,7 @@ EnumDisplayMonitors
 EnumWindows
 FindWindow
 GdiFlush
+GetAncestor
 GetAsyncKeyState
 GetClassName
 GetCurrentThreadId
@@ -41,6 +42,7 @@ GetModuleHandle
 GetMonitorInfo
 GetObject
 GetShellWindow
+GetSystemMetrics
 GetSystemMetricsForDpi
 GetWindowDisplayAffinity
 GetWindowLong
@@ -78,6 +80,7 @@ Shell_NotifyIcon
 UnregisterHotKey
 VIRTUAL_KEY
 WaitForSingleObject
+WindowFromPoint
 WINDOW_EX_STYLE
 WM_APP
 WM_CONTEXTMENU

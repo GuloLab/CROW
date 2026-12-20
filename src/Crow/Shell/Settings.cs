@@ -59,6 +59,12 @@ public sealed record Settings
     /// <summary>Micro dans la vidéo : jamais sans que l'utilisateur l'ait demandé. Touche C du sélecteur.</summary>
     public bool RecordMicrophone { get; init; }
 
+    /// <summary>Marquer les clics et entourer le pointeur dans la vidéo. Touche L du sélecteur.</summary>
+    public bool ShowClicks { get; init; }
+
+    /// <summary>Afficher les raccourcis dans la vidéo. Touche K du sélecteur.</summary>
+    public bool ShowKeys { get; init; }
+
     /// <summary>De 1 à 100.</summary>
     public int JpegQuality { get; init; } = 90;
 

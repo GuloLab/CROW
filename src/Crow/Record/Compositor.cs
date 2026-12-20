@@ -32,6 +32,8 @@ sealed unsafe class Compositor : IDisposable
             }
             return float4(c, 1);
         }
+        // Marque posée par-dessus, couleurs déjà multipliées par leur opacité ; « white » est ici l'opacité de l'ensemble.
+        float4 Over(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target { return image.Sample(smooth, uv) * white; }
         // Couleurs de la vidéo, en BT.709 de 16 à 235. Laissée à Windows, la conversion change de norme avec la taille de l'image.
         float Y(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
         {
@@ -50,7 +52,8 @@ sealed unsafe class Compositor : IDisposable
     readonly ID3D11DeviceContext context;
     readonly ID3D11Multithread threads;
     readonly ID3D11VertexShader vertices;
-    readonly ID3D11PixelShader pixels, luma, chroma;
+    readonly ID3D11PixelShader pixels, over, luma, chroma;
+    readonly ID3D11BlendState blend;
     readonly ID3D11SamplerState smooth;
     readonly ID3D11Buffer look;
     readonly ID3D11RenderTargetView canvasTarget;
@@ -67,6 +70,8 @@ sealed unsafe class Compositor : IDisposable
         threads = device.QueryInterface<ID3D11Multithread>();
         using (var code = Compile("VS", "vs_4_0")) vertices = device.CreateVertexShader(code);
         using (var code = Compile("PS", "ps_4_0")) pixels = device.CreatePixelShader(code);
+        using (var code = Compile("Over", "ps_4_0")) over = device.CreatePixelShader(code);
+        blend = device.CreateBlendState(new BlendDescription(Blend.One, Blend.InverseSourceAlpha));
         using (var code = Compile("Y", "ps_4_0")) luma = device.CreatePixelShader(code);
         using (var code = Compile("UV", "ps_4_0")) chroma = device.CreatePixelShader(code);
         smooth = device.CreateSamplerState(new(Filter.MinMagMipLinear, TextureAddressMode.Clamp));
@@ -78,7 +83,8 @@ sealed unsafe class Compositor : IDisposable
 
     /// <param name="sources">Image, place dans la vidéo, et blanc SDR pour une image HDR, sinon 0. Ce qui dépasse est coupé, le reste est noir.</param>
     /// <param name="frame">Reçoit l'image, dans les couleurs de la vidéo.</param>
-    public void Draw(VideoFrame? frame, IEnumerable<(ID3D11ShaderResourceView Image, Viewport Place, float White)> sources)
+    /// <param name="marks">Images à poser par-dessus, avec leur opacité.</param>
+    public void Draw(VideoFrame? frame, IEnumerable<(ID3D11ShaderResourceView Image, Viewport Place, float White)> sources, IEnumerable<(ID3D11ShaderResourceView Image, Viewport Place, float Opacity)>? marks = null)
     {
         threads.Enter(); // l'encodeur se sert du même contexte, depuis un autre fil
         try
@@ -93,6 +99,13 @@ sealed unsafe class Compositor : IDisposable
                 context.UpdateSubresource(new Vector4(white, 0, 0, 0), look);
                 Pass(pixels, image, canvasTarget, place);
             }
+            context.OMSetBlendState(blend);
+            foreach (var (image, place, opacity) in marks ?? [])
+            {
+                context.UpdateSubresource(new Vector4(opacity, 0, 0, 0), look);
+                Pass(over, image, canvasTarget, place);
+            }
+            context.OMSetBlendState(null);
             if (frame is not null)
             {
                 Pass(luma, canvasImage, frame.Luma, new(0, 0, width, height));
@@ -120,7 +133,7 @@ sealed unsafe class Compositor : IDisposable
         return new Blob(code);
     }
 
-    public void Dispose() { canvasImage.Dispose(); canvasTarget.Dispose(); Canvas.Dispose(); chroma.Dispose(); luma.Dispose(); look.Dispose(); smooth.Dispose(); pixels.Dispose(); vertices.Dispose(); threads.Dispose(); }
+    public void Dispose() { canvasImage.Dispose(); canvasTarget.Dispose(); Canvas.Dispose(); chroma.Dispose(); luma.Dispose(); look.Dispose(); smooth.Dispose(); blend.Dispose(); over.Dispose(); pixels.Dispose(); vertices.Dispose(); threads.Dispose(); }
 
     [DllImport("d3dcompiler_47", CharSet = CharSet.Ansi)] // fournie par Windows
     static extern int D3DCompile(byte[] text, nint length, string? name, nint defines, nint include, string entry, string model, uint flags, uint flags2, out nint code, out nint errors);

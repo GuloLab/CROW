@@ -109,6 +109,46 @@ public class LiveRecordTests(ITestOutputHelper output)
         finally { Directory.Delete(folder, recursive: true); }
     }
 
+    /// <summary>OVL-06 et OVL-07 : clic et raccourci simulés, retrouvés à leur place, sans perdre d'images.</summary>
+    [Fact(Explicit = true)]
+    public async Task Marks_are_in_the_video()
+    {
+        var main = Displays.All().First(d => d.Bounds is { X: 0, Y: 0 });
+        string folder = Directory.CreateTempSubdirectory("crow-film-").FullName, path = Path.Combine(folder, "essai.mp4");
+        try
+        {
+            Recorder? recorder = null;
+            bool Between(double from, double to) => recorder?.Elapsed.TotalSeconds is { } t && t >= from && t < to;
+            var source = new InputSource(k => (k switch
+            {
+                Windows.Win32.UI.Input.KeyboardAndMouse.VIRTUAL_KEY.VK_CONTROL => Between(0.8, 1.5),
+                Windows.Win32.UI.Input.KeyboardAndMouse.VIRTUAL_KEY.VK_C => Between(1, 1.4),
+                Windows.Win32.UI.Input.KeyboardAndMouse.VIRTUAL_KEY.VK_LBUTTON => Between(2, 2.5),
+                _ => false,
+            }, false), () => (main.Bounds.Width / 2, main.Bounds.Height / 2));
+            var process = Process.GetCurrentProcess();
+            recorder = new Recorder(new(main.Bounds), path, 60, VideoQuality.High, pointer: true, marks: new(true, true, source));
+            while (recorder.Elapsed == default && !recorder.Done.IsCompleted) await Task.Delay(1, TestContext.Current.CancellationToken);
+            var cpu = process.TotalProcessorTime;
+            await Task.Delay(4000, TestContext.Current.CancellationToken);
+            process.Refresh();
+            var used = process.TotalProcessorTime - cpu;
+            recorder.Stop();
+            var r = await recorder.Done;
+            var (with, pitch) = Luma(path, 75);
+            var (after, _) = Luma(path, 170);
+            int rows = with.Length / pitch, bottom = (int)(rows * 0.026 * 1.4);
+            // Dans l'étiquette, tout près de son bord bas : fond presque noir. Plus haut : texte clair.
+            byte[] edge = [.. Enumerable.Range(-20, 41).Select(i => with[(rows - bottom - 6) * pitch + pitch / 2 + i])];
+            byte text = Enumerable.Range(0, 40).SelectMany(y => Enumerable.Range(-60, 120).Select(x => with[(rows - bottom - 10 - y) * pitch + pitch / 2 + x])).Max();
+            output.WriteLine($"{pitch}×{rows} : fond {edge.Min()} à {edge.Max()}, texte {text}, ensuite {after[(rows - bottom - 6) * pitch + pitch / 2]} ; {r.Frames} images, {r.Dropped} perdues ; processeur {100 * used.TotalSeconds / 4 / Environment.ProcessorCount:F1} %");
+            Assert.True(edge.Max() < 70);
+            Assert.True(text > 180);
+            Assert.InRange(r.Dropped, 0, r.Frames / 100);
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
     static unsafe (byte[] Luma, int Pitch) Luma(string path, int index)
     {
         using var reader = Mf.Reader(path);

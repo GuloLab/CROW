@@ -276,7 +276,7 @@ L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documen
 | Micro muet | Signalé dans la barre si rien n'a dépassé −94 dB en 5 s : micro coupé, ou casque posé sur sa base |
 | Changement de périphérique | Périphérique par défaut comparé toutes les 500 ms, rouvert s'il change. Erreur 0x88890004 : silence, nouvelle tentative toutes les 500 ms, message (REC-10). Débranchement vérifié par P-06 |
 | Webcam | `MediaCapture` et `MediaFrameReader` |
-| Clics et touches | Raw Input, actif seulement si l'option l'est |
+| Clics et raccourcis | État lu à chaque image (`GetAsyncKeyState`), seulement si l'option est active : ni hook, ni suite de frappes reçue par CROW (`InputMarks.cs`). Dessinés par `Compositor`, à la place qu'avait le pointeur quand l'image a été prise. Pour une fenêtre filmée, seulement ce qui lui est destiné |
 | Aperçu | `MediaPlayer` de Windows, images copiées dans une texture de la taille de la fenêtre (`VideoPlayer.cs`) ; il montre exactement l'image demandée |
 | Découpe | Source Reader vers Sink Writer avec réencodage, précis à l'image ; son fondu sur 5 ms à chaque coupe (`VideoExport.cs`) |
 | GIF | Écrit par CROW (`GifWriter.cs`) : seuls les pixels changés sont écrits, palette calculée pour chaque image ; 480 ou 800 pixels à 10 images/s, 1 200 à 15. L'encodeur WIC écrit des images entières et sa palette fait des bandes dans les dégradés |
@@ -446,7 +446,7 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
 |---|---|
 | Secret retrouvé dans un export masqué | Aplatissement et tests sur les octets (WRT-06) |
 | Secret conservé dans le projet | Vignette aplatie, purge proposée, avertissement au partage d'un `.crow` |
-| Frappe d'un mot de passe filmée | Par défaut, seules les combinaisons avec `Ctrl`, `Alt` ou `Win` et les touches de fonction sont affichées ; le mode complet exige une confirmation. Rien n'est écrit sur disque hors de la vidéo |
+| Frappe d'un mot de passe filmée | Option inactive par défaut. Seules les combinaisons avec `Ctrl`, `Alt` ou `Win` et les touches de fonction sont affichées ; sans ces touches, les lettres ne sont pas lues. `AltGr`, `Ctrl+Alt` avec un chiffre ou un signe, et les codes `Alt+pavé numérique` écrivent du texte : écartés, comme une lettre déjà enfoncée quand `Ctrl` arrive. Pas de mode complet. Rien n'est écrit sur disque hors de la vidéo |
 | Hook clavier perçu comme un espion, ou détourné | Seule `Impr. écran` est examinée ; aucune touche conservée ; code isolé dans un seul fichier |
 | Relais administrateur détourné pour obtenir des droits | Aucune entrée hors des combinaisons autorisées, code natif, dossier protégé en écriture ; s'il est compromis par un bogue, le § 5 borne ce qu'il sait faire |
 | Programme ordinaire se faisant passer pour CROW auprès du relais (fenêtre du même nom, mutex pris d'avance) | Il ne reçoit qu'un numéro de combinaison et le droit de passer au premier plan ; au pire `Impr. écran` cesse de marcher. Accepté (revue T-121) |

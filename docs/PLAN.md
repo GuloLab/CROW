@@ -668,6 +668,16 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Écarts** : largeur minimale de la fenêtre portée de 680 à 820, pour cinq tuiles lisibles. Les GIF ne figurent pas dans l'historique.
 - **Reste à faire** : essai à l'écran, dont copier, glisser et supprimer.
 
+### [ ] T-208 — E-205 : clics et raccourcis dans la vidéo
+- **Objectif** : montrer une manipulation sans avoir à la raconter.
+- **Exigences** : OVL-06, OVL-07.
+- **Fichiers** : `src/Crow/Record/InputMarks.cs`, `MarkPainter.cs`, `Compositor.cs`, `Recorder.cs` ; `SelectionToolbar.xaml`, `SettingsWindow.xaml`, `Hotkey.cs` ; `InputMarksTests.cs`, `LiveRecordTests.cs`.
+- **Étapes** : boutons Clics (`L`) et Raccourcis clavier (`K`) dans la barre du sélecteur en mode vidéo, et cases dans les réglages, inactifs par défaut ; halo autour du pointeur, disque au clic gauche, anneau au clic droit ou du milieu ; raccourci affiché en bas, avec le nombre de répétitions.
+- **Vérification** : souris et clavier simulés : texte, `AltGr` et codes de caractères jamais lus ou montrés, pause, autre fenêtre, clic plus court qu'une image ; couleurs relues dans l'image ; vraie vidéo de l'écran principal avec clic et raccourci simulés.
+- **Résultat** : 3440 × 1440 à 60 images/s, aucune image perdue, 0,2 % du processeur ([image](maquettes/20-clics-raccourcis.png)).
+- **Écarts** : lecture de l'état des touches à chaque image au lieu de Raw Input : CROW ne reçoit ainsi aucune suite de frappes. Pas de mode montrant toutes les touches. Le pointeur est toujours filmé avec les clics. Noms des touches corrigés partout : `Ctrl+←` s'affichait « 4 (PAVE NUM.) ».
+- **Reste à faire** : essai à l'écran avec une vraie souris, dont l'accord entre halo et pointeur en mouvement rapide ; comportement devant un programme administrateur ; webcam (OVL-05).
+
 ## M3 — Overlay et capture complète
 
 | Épopée | Contenu | Exigences |

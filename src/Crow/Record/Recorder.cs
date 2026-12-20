@@ -11,6 +11,7 @@ using Windows.Graphics.DirectX;
 using Windows.Graphics.DirectX.Direct3D11;
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Crow.Record;
 
@@ -42,6 +43,7 @@ sealed class Recorder
     readonly VideoQuality quality;
     readonly bool pointer, hardware;
     readonly SoundInput[] inputs;
+    readonly InputMarks? marks;
     readonly float[] mix = new float[SoundTrack.Rate / 10 * 2];
     SoundSource[] sounds = [];
     List<Display> displays = []; // ceux que touche la zone
@@ -50,10 +52,11 @@ sealed class Recorder
 
     /// <param name="path">Fichier .mp4 final. Pendant l'enregistrement, la vidéo est à côté, en .part.mp4.</param>
     /// <param name="hardware">Chercher d'abord l'encodeur de la carte graphique.</param>
+    /// <param name="marks">Clics et raccourcis à dessiner dans la vidéo.</param>
     /// <param name="inputs">Sons à mélanger sur une seule piste ; vide pour une vidéo muette.</param>
-    public Recorder(RecordTarget target, string path, int fps, VideoQuality quality, bool pointer, bool hardware = true, params SoundInput[] inputs)
+    public Recorder(RecordTarget target, string path, int fps, VideoQuality quality, bool pointer, bool hardware = true, InputMarks? marks = null, params SoundInput[] inputs)
     {
-        (this.target, this.path, this.fps, this.quality, this.pointer, this.hardware, this.inputs) = (target, path, fps, quality, pointer, hardware, inputs);
+        (this.target, this.path, this.fps, this.quality, this.pointer, this.hardware, this.marks, this.inputs) = (target, path, fps, quality, pointer, hardware, marks, inputs);
         new Thread(Run) { Name = "Vidéo", IsBackground = true, Priority = ThreadPriority.AboveNormal }.Start();
     }
 
@@ -136,6 +139,7 @@ sealed class Recorder
             Hardware = file.Hardware;
             using var compositor = new Compositor(device, width, height);
             using var timer = new FrameTimer(fps);
+            using var painter = marks is null ? null : new MarkPainter(device, width, height, ScreenScale() * Reduction(content, width, height));
 
             var patience = Stopwatch.StartNew();
             while (!(sources.TrueForAll(s => s.HasImage) && Array.TrueForAll(sounds, s => s.Ready)) && patience.Elapsed < FirstImages && !stop.IsSet) Thread.Sleep(2);
@@ -145,11 +149,11 @@ sealed class Recorder
             try
             {
                 long n = 0;
-                for (; ; n++)
+                for (bool resumed = true; ; n++)
                 {
                     do
                     {
-                        while (IsPaused && !stop.IsSet && !IsGone(0)) stop.Wait(10);
+                        while (IsPaused && !stop.IsSet && !IsGone(0)) { resumed = true; stop.Wait(10); }
                         timer.Wait(Elapsed, n);
                     }
                     while (IsPaused && !stop.IsSet && !IsGone(0)); // pause demandée pendant l'attente
@@ -160,8 +164,10 @@ sealed class Recorder
                     lock (gate)
                     {
                         if (target.Window != 0) content = sources[0].Place;
-                        compositor.Draw(frame, sources.Where(s => s.HasImage).Select(s => (s.Image!, PlaceIn(content, s.Place, width, height), s.Look.White)));
+                        compositor.Draw(frame, sources.Where(s => s.HasImage).Select(s => (s.Image!, PlaceIn(content, s.Place, width, height), s.Look.White)),
+                            painter is null ? null : Mark(painter, sources, TimeSpan.FromSeconds((double)n / fps), content, width, height, resumed));
                     }
+                    resumed = false;
                     file.Write(frame, n);
                     frames++;
                 }
@@ -184,6 +190,29 @@ sealed class Recorder
             device.ImmediateContext.Flush();
         }
     }
+
+    /// <summary>Marques de cette image. Une fenêtre filmée ne montre que ce qui lui est destiné : ni clic sur ce qui la recouvre, ni raccourci tapé ailleurs.</summary>
+    IEnumerable<(ID3D11ShaderResourceView, Viewport, float)> Mark(MarkPainter painter, List<Source> sources, TimeSpan at, PixelRect content, int width, int height, bool resumed)
+    {
+        var (x, y) = marks!.Follow(RecordClock.Now);
+        var on = PInvoke.WindowFromPoint(new(x, y));
+        bool unseen = PInvoke.GetWindowDisplayAffinity(on, out uint affinity) && affinity == (uint)WINDOW_DISPLAY_AFFINITY.WDA_EXCLUDEFROMCAPTURE; // la barre de CROW : arrêter la vidéo n'est pas un clic à montrer
+        var (window, inside, typing, origin) = ((HWND)target.Window, !unseen, true, (content.X, content.Y));
+        if (target.Window != 0)
+        {
+            inside = PInvoke.GetAncestor(on, GET_ANCESTOR_FLAGS.GA_ROOT) == window;
+            typing = PInvoke.GetAncestor(PInvoke.GetForegroundWindow(), GET_ANCESTOR_FLAGS.GA_ROOTOWNER) == window;
+            origin = WindowSnapshot.Bounds(window) is var b ? (b.X, b.Y) : default;
+        }
+        var under = target.Window != 0 ? sources[0] : sources.Find(s => s.Place.Contains(x, y));
+        (double X, double Y)? pointer = inside && marks.PointerAt(under?.Taken ?? long.MaxValue) is var (px, py) ? (px - origin.Item1, py - origin.Item2) : null;
+        marks.Read(at, pointer, typing, resumed);
+        return painter.Draw(marks, at, pointer, PlaceIn(content, content, width, height), Reduction(content, width, height));
+    }
+
+    static double Reduction(PixelRect content, int width, int height) => PlaceIn(content, content, width, height).Width / content.Width;
+
+    double ScreenScale() => target.Window != 0 ? Displays.All().FirstOrDefault(d => d.Handle == Displays.Of(target.Window))?.Scale ?? 1 : displays.Select(d => d.Scale).DefaultIfEmpty(1).Max();
 
     void Cut(Exception e) { if (end == RecordingEnd.Normal) end = LostVideos.IsFull(e) ? RecordingEnd.DiskFull : RecordingEnd.Failed; }
 
@@ -257,6 +286,8 @@ sealed class Recorder
         public ID3D11ShaderResourceView? Image { get; private set; }
         public bool HasImage => Image is not null;
         public PixelRect Place { get; private set; }
+        /// <summary>Instant de la dernière image, à l'horloge de <see cref="RecordClock.Now"/>.</summary>
+        public long Taken { get; private set; }
         public Look Look { get; set; }
 
         public Source(Recorder owner, ID3D11Device device, IDirect3DDevice winrt, GraphicsCaptureItem item, PixelRect place, Look look)
@@ -285,6 +316,7 @@ sealed class Recorder
 
         void Keep(Direct3D11CaptureFrame frame)
         {
+            Taken = frame.SystemRelativeTime.Ticks;
             using var from = ScreenCapturer.TextureOf(frame.Surface);
             var (whole, kept) = (from.Description, texture?.Description);
             // Après un changement de taille, la fenêtre ne remplit qu'une partie de l'image, ou la dépasse jusqu'à la suivante.

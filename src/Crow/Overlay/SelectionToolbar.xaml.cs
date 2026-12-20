@@ -39,11 +39,11 @@ sealed partial class SelectionToolbar : UserControl
     {
         var before = (Hint.Visibility, SoundButton.Visibility);
         (Hint.Text, Hint.Visibility, LastButton.IsEnabled, Visibility, MaxWidth) = (hint, hint.Length > 0 ? Visibility.Visible : Visibility.Collapsed, hasLast, Visibility.Visible, width - 32);
-        (ZoneButton.IsChecked, WindowButton.IsChecked, PointerButton.IsChecked) = (!windowsOnly, windowsOnly, App.Settings.ShowPointer);
+        (ZoneButton.IsChecked, WindowButton.IsChecked, PointerButton.IsChecked) = (!windowsOnly, windowsOnly, App.Settings.ShowPointer || session.Filming && App.Settings.ShowClicks);
         bool film = session.Filming;
         (PhotoButton.IsChecked, VideoButton.IsChecked, VideoButton.IsEnabled) = (!film, film, !App.IsFilming);
-        SoundButton.Visibility = MicrophoneButton.Visibility = film ? Visibility.Visible : Visibility.Collapsed;
-        (SoundButton.IsChecked, MicrophoneButton.IsChecked) = (App.Settings.RecordSound, App.Settings.RecordMicrophone);
+        SoundButton.Visibility = MicrophoneButton.Visibility = ClicksButton.Visibility = KeysButton.Visibility = film ? Visibility.Visible : Visibility.Collapsed;
+        (SoundButton.IsChecked, MicrophoneButton.IsChecked, ClicksButton.IsChecked, KeysButton.IsChecked) = (App.Settings.RecordSound, App.Settings.RecordMicrophone, App.Settings.ShowClicks, App.Settings.ShowKeys);
         foreach (var button in new[] { ZoneButton, WindowButton, VideoButton }) // rouge : réservé à la vidéo
             (button.Resources["Chosen"], button.Resources["OnChosen"]) = film ? (Mark.Red, Brushes.White) : (Resources["Chosen"], Resources["OnChosen"]);
         if (before != (Hint.Visibility, SoundButton.Visibility)) UpdateLayout(); // sans cela, la mesure rend l'ancienne largeur
