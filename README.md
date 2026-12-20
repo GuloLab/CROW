@@ -85,7 +85,7 @@ Trois choses à savoir avant de partager une capture :
 
 Il vous faut **Windows 11 24H2 ou plus récent**, en 64 bits (x64).
 
-Il n'y a pas encore de version à télécharger : l'installeur [se compile](#compiler-crow) en une commande. Il contient tout le nécessaire, y compris .NET.
+[Téléchargez l'installeur](https://github.com/GuloLab/CROW/releases/latest) ou [compilez-le](#compiler-crow) en une commande. Il contient tout le nécessaire, y compris .NET.
 
 - **Windows demande un accord administrateur.** Il sert à un petit programme séparé, sans lequel `Impr. écran` ne répondrait pas devant un logiciel lancé en administrateur. CROW lui-même tourne avec des droits ordinaires.
 - **SmartScreen peut afficher un avertissement**, car l'installeur n'est pas signé.

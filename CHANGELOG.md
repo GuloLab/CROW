@@ -2,6 +2,11 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## 0.5.5 — 20/12/2026
+
+- L'adresse d'assistance, crow@gulolab.fr, est dans les réglages, sous le numéro de version. Un clic ouvre un message dans votre messagerie.
+- .NET 10.0.16, qui corrige des failles de sécurité, remplace la version livrée jusqu'ici.
+
 ## 0.5.4 — 20/12/2026
 
 - Sur un écran 1920 × 1080 réglé à 200 %, les fenêtres de CROW ne dépassent plus de l'écran : accueil, vidéo, réglages, guide et assemblage.
