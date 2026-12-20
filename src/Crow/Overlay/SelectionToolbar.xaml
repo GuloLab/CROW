@@ -41,6 +41,7 @@
                         <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="PhotoButton" Style="{StaticResource Item}" ToolTip="{x:Static r:Strings.ModePhoto}" AutomationProperties.Name="{x:Static r:Strings.ModePhoto}" Click="OnPhoto"><Path Style="{StaticResource Icon}" Data="M1.5 4.5H4.5L6 2.5H10L11.5 4.5H14.5V13H1.5ZM8 6a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5" /></RadioButton>
                             <RadioButton x:Name="VideoButton" Style="{StaticResource Item}" ToolTip="{x:Static r:Strings.ModeVideoTip}" Tag="V" AutomationProperties.Name="{x:Static r:Strings.ModeVideo}" Click="OnVideo"><Path Style="{StaticResource Icon}" Data="M1.5 4H10.5V12H1.5ZM10.5 7L14.5 4.5V11.5L10.5 9" /></RadioButton>
+                            <RadioButton x:Name="PinButton" Style="{StaticResource Item}" ToolTip="{x:Static r:Strings.ModePinTip}" Tag="A" AutomationProperties.Name="{x:Static r:Strings.ModePin}" Click="OnPin"><Path Style="{StaticResource Icon}" Data="M5.5 2H10.5M6.5 2V7L4 9.5H12L9.5 7V2M8 9.5V14.5" /></RadioButton>
                         </StackPanel>
                     </Border>
                     <Rectangle Style="{StaticResource Line}" />

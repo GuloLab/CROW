@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using Crow.Library;
+using Crow.Overlay;
 using Crow.Resources;
 using Microsoft.Win32;
 using Windows.Win32;
@@ -25,9 +26,9 @@ sealed class TrayIcon : IDisposable
     readonly uint taskbarCreated = PInvoke.RegisterWindowMessage("TaskbarCreated");
     readonly ContextMenu menu;
     readonly Action capture;
-    readonly MenuItem record, pause;
+    readonly MenuItem record, pause, through;
     Action? told; // ce que fait un clic sur la dernière notification
-    readonly MenuItem recent = new() { Header = Strings.TrayRecent };
+    readonly MenuItem recent = new() { Header = Strings.TrayRecent }, pins = new() { Header = Strings.TrayPins };
     readonly string library;
     readonly Action<string> open;
     HICON icon;
@@ -47,6 +48,9 @@ sealed class TrayIcon : IDisposable
         menu.Items.Add(pause = Item(Strings.TrayPause, hold));
         pause.Visibility = Visibility.Collapsed;
         menu.Items.Add(recent);
+        menu.Items.Add(pins);
+        pins.Items.Add(through = Item(Strings.PinThrough, PinWindow.ToggleThrough));
+        pins.Items.Add(Item(Strings.PinCloseAll, PinWindow.CloseAll));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item(Strings.TrayOpen, openMain));
         menu.Items.Add(Item(Strings.TraySettings, openSettings));
@@ -155,6 +159,7 @@ sealed class TrayIcon : IDisposable
                 case PInvoke.WM_CONTEXTMENU:
                     PInvoke.SetForegroundWindow((HWND)window.Handle); // sans cela, le menu resterait ouvert après un clic ailleurs
                     FillRecent();
+                    (pins.Visibility, through.IsChecked) = (PinWindow.All.Any() ? Visibility.Visible : Visibility.Collapsed, PinWindow.All.Any(p => p.Through));
                     menu.IsOpen = true;
                     break;
             }

@@ -149,6 +149,7 @@
                 <Path Width="16" Height="16" Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M9 2 H2 V14 H14 V9 M7 9 L14 2 M10 2 H14 V6" />
             </Border>
             <Button Style="{StaticResource Flat}" x:Name="SaveButton" TabIndex="2" DockPanel.Dock="Right" Margin="0,0,4,0" Padding="8" Click="OnSave"><Path Style="{StaticResource Icon}" Data="M2 2 H11 L14 5 V14 H2 Z M5 2 V6 H10 V2 M5 14 V9.5 H11 V14" /></Button>
+            <Button Style="{StaticResource Flat}" x:Name="PinButton" TabIndex="2" DockPanel.Dock="Right" Margin="0,0,4,0" Padding="8" Click="OnPin"><Path Style="{StaticResource Icon}" Data="M5.5 2H10.5M6.5 2V7L4 9.5H12L9.5 7V2M8 9.5V14.5" /></Button>
             <StackPanel Orientation="Horizontal" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
                 <Button x:Name="CaptureButton" Margin="0,0,12,0" Padding="10,7" AutomationProperties.Name="{x:Static r:Strings.ActionCapture}" ToolTip="{x:Static r:Strings.EditorCapture}" Click="OnCapture">
                     <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M1.5 4.5 H4.5 L6 2.5 H10 L11.5 4.5 H14.5 V13 H1.5 Z M5.4 8.6 A2.6 2.6 0 1 0 10.6 8.6 A2.6 2.6 0 1 0 5.4 8.6 Z" Margin="0,0,8,0" /><TextBlock Text="{x:Static r:Strings.ActionCapture}" /></StackPanel>

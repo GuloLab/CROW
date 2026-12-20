@@ -116,6 +116,7 @@ sealed partial class EditorWindow : Window
         Describe(RedoButton, Strings.EditorRedo, "Ctrl+Y");
         Describe(DuplicateButton, Strings.EditorDuplicate, "Ctrl+D");
         Describe(SaveButton, Strings.EditorSave, "Ctrl+S");
+        Describe(PinButton, Strings.EditorPin, "Ctrl+E");
         Describe(DeleteButton, Strings.EditorDelete, Strings.KeyDelete);
         Describe(ZoomInButton, Strings.ZoomIn, "Ctrl++");
         Describe(ZoomOutButton, Strings.ZoomOut, "Ctrl+-");
@@ -602,6 +603,7 @@ sealed partial class EditorWindow : Window
     void OnZoomSlider(object sender, RoutedPropertyChangedEventArgs<double> e) { if (!sliding && IsLoaded) Zoom(Math.Abs(e.NewValue) < 0.1 ? 1 : Math.Pow(2, e.NewValue)); } // 100 % s'attrape facilement
     void OnZoomDone(object sender, DragCompletedEventArgs e) => FocusWork();
     void OnCopy(object sender, RoutedEventArgs e) => Do(Copy);
+    void OnPin(object sender, RoutedEventArgs e) => Do(Pin);
 
     void Zoom(double zoom) => Canvas.SetZoom(zoom, new(Canvas.ActualWidth / 2, Canvas.ActualHeight / 2));
 
@@ -614,6 +616,8 @@ sealed partial class EditorWindow : Window
     }
 
     BitmapSource Flat() { session.Commit(); return DocumentRenderer.Flatten(session.Document, source); }
+
+    void Pin() => App.Pin(Flat(), ProjectPath);
 
     async void Copy()
     {
@@ -778,6 +782,7 @@ sealed partial class EditorWindow : Window
             (ModifierKeys.Control, Key.V) => Paste,
             (ModifierKeys.Control, Key.C) => Copy,
             (ModifierKeys.Control, Key.S) => Save,
+            (ModifierKeys.Control, Key.E) => Pin,
             (ModifierKeys.Control, Key.H) => ToggleHistory,
             (ModifierKeys.Control, Key.D0 or Key.NumPad0) => Canvas.Fit,
             (ModifierKeys.Control, Key.D1 or Key.NumPad1) => () => Zoom(1),

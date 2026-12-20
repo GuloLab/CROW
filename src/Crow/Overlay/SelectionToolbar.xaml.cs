@@ -18,7 +18,7 @@ sealed partial class SelectionToolbar : UserControl
     {
         this.session = session;
         InitializeComponent();
-        foreach (var b in new[] { PhotoButton, VideoButton }.Concat(Buttons.Children.OfType<ButtonBase>()))
+        foreach (var b in new[] { PhotoButton, VideoButton, PinButton }.Concat(Buttons.Children.OfType<ButtonBase>()))
         {
             var (name, tip) = (AutomationProperties.GetName(b), (string)b.ToolTip);
             b.ToolTip = (b.Tag is string key ? $"{name} ({key})" : name) + (tip == name ? "" : "\n" + tip);
@@ -41,7 +41,7 @@ sealed partial class SelectionToolbar : UserControl
         (Hint.Text, Hint.Visibility, LastButton.IsEnabled, Visibility, MaxWidth) = (hint, hint.Length > 0 ? Visibility.Visible : Visibility.Collapsed, hasLast, Visibility.Visible, width - 32);
         (ZoneButton.IsChecked, WindowButton.IsChecked, PointerButton.IsChecked) = (!windowsOnly, windowsOnly, App.Settings.ShowPointer || session.Filming && App.Settings.ShowClicks);
         bool film = session.Filming;
-        (PhotoButton.IsChecked, VideoButton.IsChecked, VideoButton.IsEnabled) = (!film, film, !App.IsFilming);
+        (PhotoButton.IsChecked, VideoButton.IsChecked, PinButton.IsChecked, VideoButton.IsEnabled) = (!film && !session.Pinning, film, session.Pinning, !App.IsFilming);
         SoundButton.Visibility = MicrophoneButton.Visibility = WebcamButton.Visibility = ClicksButton.Visibility = KeysButton.Visibility = film ? Visibility.Visible : Visibility.Collapsed;
         (WebcamButton.IsChecked, SoundButton.IsChecked, MicrophoneButton.IsChecked, ClicksButton.IsChecked, KeysButton.IsChecked) = (App.Settings.ShowWebcam, App.Settings.RecordSound, App.Settings.RecordMicrophone, App.Settings.ShowClicks, App.Settings.ShowKeys);
         foreach (var button in new[] { ZoneButton, WindowButton, VideoButton }) // rouge : réservé à la vidéo
@@ -56,6 +56,7 @@ sealed partial class SelectionToolbar : UserControl
 
     void OnPhoto(object sender, RoutedEventArgs e) => session.Film(false);
     void OnVideo(object sender, RoutedEventArgs e) => session.Film(true);
+    void OnPin(object sender, RoutedEventArgs e) => session.Film(false, pin: true);
 
     void OnDelay(object sender, RoutedEventArgs e)
     {

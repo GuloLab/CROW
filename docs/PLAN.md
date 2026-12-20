@@ -699,6 +699,16 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 | E-305 | Taille fixe, préréglages | CAP-15, CAP-16 |
 | E-306 | OCR de zone, règle | CAP-18, CAP-19 |
 
+### [ ] T-301 — E-301 : captures épinglées
+- **Objectif** : garder une capture sous les yeux pendant que l'on travaille dessous.
+- **Exigences** : OVL-02.
+- **Fichiers** : `src/Crow/Overlay/PinWindow.cs`, `SelectionSession.cs`, `SelectionToolbar.xaml` ; `App.xaml.cs`, `EditorWindow.xaml`, `TrayIcon.cs`, `Hotkey.cs`, `Settings.cs` ; `PinTests.cs`, `HotkeyTests.cs`.
+- **Étapes** : mode Épingler (`A`) du sélecteur, bouton (`Ctrl+E`) de l'éditeur ; zoom sous le pointeur, opacité de 20 à 100 %, déplacement, clavier et menu ; clics traversants, repris par `Ctrl+Maj+Impr. écran` ou le menu de CROW ; projet gardé dans l'historique.
+- **Vérification** : place et zoom calculés ; parcours sur un bureau caché avec une image fabriquée : place exacte, fenêtre réellement touchée par un clic avant, pendant et après le mode traversant, taille gardée au changement d'échelle, retour après un écran débranché, sélecteur au-dessus des épingles.
+- **Résultat** : conforme ([image](maquettes/22-epingles.png)).
+- **Choix** : une capture d'un écran entier est épinglée réduite, sinon elle cacherait tout. Le bord est ambre, blanc quand les clics passent. Les épingles restent dans les captures et les vidéos, et ne reviennent pas après un redémarrage de CROW.
+- **Reste à faire** : essai à l'écran avec une vraie souris (déplacement, molette, double-clic), épingle sur des écrans d'échelles différentes, mémoire au repos avec une épingle.
+
 ## M4 — Write complet
 
 | Épopée | Contenu | Exigences |

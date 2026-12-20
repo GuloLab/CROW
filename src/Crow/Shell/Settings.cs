@@ -31,6 +31,10 @@ public sealed record Settings
     public Hotkey? RecordHotkey { get; init; } = DefaultRecord;
     internal static readonly Hotkey DefaultRecord = new(System.Windows.Input.ModifierKeys.Control, System.Windows.Input.Key.Snapshot);
 
+    /// <summary>Laisser passer les clics à travers les captures épinglées, ou les reprendre.</summary>
+    public Hotkey? PinsHotkey { get; init; } = DefaultPins;
+    internal static readonly Hotkey DefaultPins = new(System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift, System.Windows.Input.Key.Snapshot);
+
     /// <summary>Dernière zone ou fenêtre capturée, en pixels du bureau.</summary>
     public PixelRect? LastRegion { get; init; }
 
@@ -88,12 +92,14 @@ public sealed record Settings
     {
         HotkeyAction.Capture => CaptureHotkey,
         HotkeyAction.LastRegion => LastRegionHotkey,
+        HotkeyAction.Pins => FirstRunDone ? PinsHotkey : null,
         _ => FirstRunDone ? RecordHotkey : null, // pas avant l'accord donné au premier lancement
     };
     public Settings With(HotkeyAction action, Hotkey? hotkey) => action switch
     {
         HotkeyAction.Capture => this with { FirstRunDone = true, CaptureHotkey = hotkey },
         HotkeyAction.LastRegion => this with { FirstRunDone = true, LastRegionHotkey = hotkey },
+        HotkeyAction.Pins => this with { FirstRunDone = true, PinsHotkey = hotkey },
         _ => this with { FirstRunDone = true, RecordHotkey = hotkey },
     };
 

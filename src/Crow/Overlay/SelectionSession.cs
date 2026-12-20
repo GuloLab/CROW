@@ -16,9 +16,10 @@ namespace Crow.Overlay;
 enum CaptureKind { Zone, Screen, AllScreens, LastZone }
 
 /// <summary>Fige les écrans, affiche le sélecteur sur chacun et rend la zone choisie.</summary>
+/// <param name="selected">Image prise, et où l'épingler si c'est demandé.</param>
 /// <param name="film">Ce qu'il faut filmer est choisi.</param>
 /// <param name="delayed">Le rouvrir après ce nombre de secondes.</param>
-sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selected, Action<RecordTarget> film, Action cancelled, Action<int> delayed) : IDisposable
+sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue, PixelRect?> selected, Action<RecordTarget> film, Action cancelled, Action<int> delayed) : IDisposable
 {
     readonly ScreenCapturer capturer = new();
     readonly Dictionary<string, SelectionWindow> windows = []; // par écran, gardées d'une capture à l'autre
@@ -34,6 +35,9 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selec
     /// <summary>Choisir ce qu'il faut filmer, et non photographier.</summary>
     public bool Filming { get; private set; }
 
+    /// <summary>Épingler l'image au lieu de l'ouvrir dans l'éditeur.</summary>
+    public bool Pinning { get; private set; }
+
     /// <summary>Fenêtres créées et périphérique préparé, sans aucune capture.</summary>
     public void Prepare()
     {
@@ -47,7 +51,7 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selec
     public async Task Open(CaptureKind mode, bool filming = false)
     {
         if (busy) { if (filming) Film(true); return; }
-        (busy, Filming) = (true, filming);
+        (busy, Filming, Pinning) = (true, filming, false);
         try
         {
             var watch = Stopwatch.StartNew();
@@ -125,6 +129,7 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selec
                 Refresh();
                 return true;
             case Key.V: Film(!Filming); return true;
+            case Key.A: Film(false, pin: !Pinning); return true;
             case Key.W when Filming:
                 App.Update(App.Settings with { ShowWebcam = !App.Settings.ShowWebcam });
                 hint = App.Settings.ShowWebcam && Task.Run(Webcam.All).Result.Count == 0 ? Strings.WebcamNone : "";
@@ -173,11 +178,11 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selec
         return true;
     }
 
-    /// <summary>Passe de la photo à la vidéo, ou l'inverse. Sans effet pendant une vidéo.</summary>
-    internal void Film(bool on)
+    /// <summary>Passe de la photo à la vidéo ou à l'épingle, ou l'inverse. Une seule vidéo à la fois.</summary>
+    internal void Film(bool on, bool pin = false)
     {
         if (cursor is null || cursor.Dragging || (on && App.IsFilming)) return;
-        Filming = on;
+        (Filming, Pinning) = (on, pin);
         hint = "";
         Refresh();
     }
@@ -214,8 +219,9 @@ sealed class SelectionSession(Action<BitmapSource, Pointer?, CaptureIssue> selec
         var (image, windows) = (desktop!.Crop(zone), visible);
         var drawn = App.Settings.ShowPointer && pointer is var (p, look) && !p.Intersect(zone).IsEmpty
             ? new Pointer(new(p.X - zone.X, p.Y - zone.Y), new(p.Right - zone.X, p.Bottom - zone.Y), ImageExporter.Png(look)) { Style = new(default, 0) } : null;
-        Close(chosen: true); // l'éditeur prend la suite
-        selected(image, drawn, CaptureDiagnostics.Check(image, zone, windows));
+        PixelRect? pinAt = Pinning ? zone : null;
+        Close(chosen: !Pinning); // l'éditeur prend la suite ; avec une épingle, l'application d'avant retrouve le clavier
+        selected(image, drawn, CaptureDiagnostics.Check(image, zone, windows), pinAt);
     }
 
     /// <param name="chosen">Faux si l'utilisateur renonce : le clavier revient à l'application d'avant.</param>

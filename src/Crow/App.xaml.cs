@@ -101,6 +101,7 @@ public partial class App : Application
         hotkeys = new HotkeyService(action =>
         {
             if (action == HotkeyAction.Record) { Record(); return; }
+            if (action == HotkeyAction.Pins) { PinWindow.ToggleThrough(); return; }
             if (action == HotkeyAction.Capture) firstRun?.Received();
             Run(action == HotkeyAction.Capture ? CaptureKind.Zone : CaptureKind.LastZone);
         });
@@ -108,6 +109,7 @@ public partial class App : Application
             if (Settings.HotkeyOf(action) is { } hotkey && hotkeys.Set(action, hotkey) is var result and not HotkeyResult.Ok)
             {
                 Log.Info($"Raccourci refusé : {action}, {result}");
+                if (result == HotkeyResult.UsedByCrow) continue; // une action ajoutée depuis : le choix de l'utilisateur passe avant
                 tray.Notify(Strings.HotkeyStartTitle, string.Format(Strings.HotkeyStartText, hotkey.Display()));
             }
         if (state != SettingsState.Ok) tray.Notify(Strings.SettingsResetTitle, state == SettingsState.Reset ? Strings.SettingsResetText : Strings.SettingsLockedText);
@@ -133,7 +135,7 @@ public partial class App : Application
     internal async void Capture(Window from, CaptureKind mode, int delay = 0, bool filming = false)
     {
         if (hidden is not null || countdown is not null) return;
-        Window[] windows = [.. Windows.Cast<Window>().Where(w => w.IsVisible && w is not SelectionWindow)];
+        Window[] windows = [.. Windows.Cast<Window>().Where(w => w.IsVisible && w is not (SelectionWindow or PinWindow))];
         hidden = (from, windows);
         Foreground.Hide(windows, yield: delay > 0);
         if (delay == 0) Run(mode, filming); else if (await Wait(mode, delay)) Run(planned, filming);
@@ -231,6 +233,8 @@ public partial class App : Application
         Foreground.Take(open);
     }
 
+    internal static void Tell(string title, string text) => (Current as App)?.tray?.Notify(title, text);
+
     internal void Tell(string title, string text, string path) => tray!.Notify(title, text, () => Reveal(path));
 
     /// <summary>Images perdues, en pour cent.</summary>
@@ -287,15 +291,35 @@ public partial class App : Application
         }
     }
 
-    void Edit(System.Windows.Media.Imaging.BitmapSource image, Pointer? pointer, CaptureIssue issue)
+    internal static string PinsHotkey => (Current as App)?.hotkeys?[HotkeyAction.Pins]?.Display() ?? "";
+
+    /// <param name="path">Projet à ouvrir pour l'éditer.</param>
+    /// <param name="place">Où l'image a été prise ; null : au centre.</param>
+    internal static void Pin(System.Windows.Media.Imaging.BitmapSource flat, string path, PixelRect? place = null)
+    {
+        var pin = new PinWindow(flat, path, place);
+        pin.Closed += (_, _) => Current.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeWindow);
+    }
+
+    /// <summary>Une épingle n'a pas d'éditeur pour enregistrer sa capture.</summary>
+    async void Keep(CrowDocument document, System.Windows.Media.Imaging.BitmapSource image, string path)
+    {
+        try { await Task.Run(() => { Directory.CreateDirectory(LibraryFolder); CrowFile.Write(path, document, image, ImageExporter.Png(image)); }); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Capture épinglée", e); tray!.Notify(Strings.PinName, Strings.PinSaveFailed); }
+    }
+
+    /// <param name="pinAt">Épingler à cet endroit au lieu d'ouvrir l'éditeur.</param>
+    void Edit(System.Windows.Media.Imaging.BitmapSource image, Pointer? pointer, CaptureIssue issue, PixelRect? pinAt)
     {
         var editor = hidden?.From as EditorWindow;
         ShowHidden(activate: false);
         var now = DateTime.Now;
         var document = CrowDocument.Of(image, now, pointer);
-        if (Settings.CopyAfterCapture) CopyCapture(pointer is null ? image : DocumentRenderer.Flatten(document, image));
+        var flat = pointer is null ? image : DocumentRenderer.Flatten(document, image);
+        if (Settings.CopyAfterCapture) CopyCapture(flat);
         var (project, path) = (new Project(document, image, null), RecentCaptures.NewPath(LibraryFolder, now));
-        if (editor?.TryReplace(project, path) == true) Foreground.Take(editor); // « Capturer » dans l'éditeur : la même fenêtre sert à la suite
+        if (pinAt is not null) { Pin(flat, path, pinAt); Keep(document, image, path); }
+        else if (editor?.TryReplace(project, path) == true) Foreground.Take(editor); // « Capturer » dans l'éditeur : la même fenêtre sert à la suite
         else ShowAccelerated(new EditorWindow(project, path));
         if (issue == CaptureIssue.None) return;
         Log.Info($"Capture incomplète : {issue}");

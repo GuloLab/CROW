@@ -438,4 +438,22 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="WebcamLarge" xml:space="preserve"><value>Grande</value></data>
   <data name="WebcamRound" xml:space="preserve"><value>Ronde</value></data>
   <data name="WebcamRectangle" xml:space="preserve"><value>Rectangulaire</value></data>
+  <data name="ModePin" xml:space="preserve"><value>Épingler</value></data>
+  <data name="ModePinTip" xml:space="preserve"><value>Garder l'image au premier plan, là où elle est prise</value></data>
+  <data name="EditorPin" xml:space="preserve"><value>Épingler au premier plan</value></data>
+  <data name="PinName" xml:space="preserve"><value>Capture épinglée</value></data>
+  <data name="PinHelp" xml:space="preserve"><value>Molette : zoom. Ctrl+molette : opacité. Double-clic : éditer. Clic du milieu : fermer.</value></data>
+  <data name="PinEdit" xml:space="preserve"><value>_Éditer</value></data>
+  <data name="PinCopy" xml:space="preserve"><value>_Copier</value></data>
+  <data name="PinThrough" xml:space="preserve"><value>_Laisser passer les clics</value></data>
+  <data name="PinThroughTitle" xml:space="preserve"><value>Les clics passent au travers</value></data>
+  <data name="PinThroughText" xml:space="preserve"><value>Pour reprendre l'épingle : {0}, ou clic droit sur l'icône de CROW, près de l'horloge.</value></data>
+  <data name="PinOpacity" xml:space="preserve"><value>_Opacité</value></data>
+  <data name="PinActualSize" xml:space="preserve"><value>_Taille réelle</value></data>
+  <data name="PinClose" xml:space="preserve"><value>_Fermer</value></data>
+  <data name="PinCloseAll" xml:space="preserve"><value>Fermer _toutes les épingles</value></data>
+  <data name="PinSaveFailed" xml:space="preserve"><value>L'image est épinglée, mais n'a pas pu être gardée dans l'historique.</value></data>
+  <data name="TrayPins" xml:space="preserve"><value>Captures _épinglées</value></data>
+  <data name="ActionPins" xml:space="preserve"><value>Épingles : laisser passer les clics, ou les reprendre</value></data>
+  <data name="PinThroughMenu" xml:space="preserve"><value>Pour reprendre l'épingle : clic droit sur l'icône de CROW, près de l'horloge.</value></data>
 </root>

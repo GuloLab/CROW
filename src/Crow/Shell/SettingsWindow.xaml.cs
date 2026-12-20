@@ -93,7 +93,7 @@ public partial class SettingsWindow : Window
         if (now != App.Settings) App.Update(now);
     }
 
-    public static string NameOf(HotkeyAction action) => action switch { HotkeyAction.Capture => Strings.ActionCapture, HotkeyAction.LastRegion => Strings.ActionLastRegion, _ => Strings.ActionRecord };
+    public static string NameOf(HotkeyAction action) => action switch { HotkeyAction.Capture => Strings.ActionCapture, HotkeyAction.LastRegion => Strings.ActionLastRegion, HotkeyAction.Pins => Strings.ActionPins, _ => Strings.ActionRecord };
 
     void AddRow(HotkeyAction action)
     {

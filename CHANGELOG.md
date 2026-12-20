@@ -2,6 +2,15 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## 0.3.0 — 20/12/2026
+
+Captures épinglées.
+
+- Mode Épingler dans la barre de sélection (`A`), et bouton dans l'éditeur (`Ctrl+E`) : l'image reste au premier plan, là où elle a été prise.
+- Molette pour zoomer, `Ctrl+molette` pour l'opacité, double-clic pour éditer, clic du milieu pour fermer.
+- Clics qui passent au travers ; `Ctrl+Maj+Impr. écran` ou le menu de CROW pour les reprendre.
+- Une capture épinglée est aussi gardée dans l'historique.
+
 ## 0.2.0 — 20/12/2026
 
 Filmer l'écran.
