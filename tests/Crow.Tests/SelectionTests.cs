@@ -153,6 +153,7 @@ public class SelectionTests
         Assert.Equal(new PixelRect(10, 10, 31, 41), c.Selection);
     }
 
+#if WINDOWS
     [Theory]
     [InlineData(1, 300, 200)]
     [InlineData(1.5, 300, 200)]
@@ -188,4 +189,5 @@ public class SelectionTests
     [InlineData(1900, 100, 20, 300, 1840, 72)] // bord droit
     public void Size_stays_on_screen(double x, double y, double w, double h, double atX, double atY) =>
         Assert.Equal(new(atX, atY), SelectionWindow.PlaceSize(new(x, y, w, h), new(80, 20), new(1920, 1080)));
+#endif
 }

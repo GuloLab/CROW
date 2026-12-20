@@ -87,6 +87,7 @@ public static class ImageExporter
         return opaque;
     }
 
+#if WINDOWS // le reste de ce fichier sert aussi à src/Crow.Core
     /// <summary>Glisse l'image vers une autre application, dans un fichier PNG provisoire.</summary>
     public static void Drag(DependencyObject from, BitmapSource image, DateTime captured)
     {
@@ -95,6 +96,7 @@ public static class ImageExporter
         File.WriteAllBytes(file, Png(image));
         if (DragDrop.DoDragDrop(from, new DataObject(DataFormats.FileDrop, new[] { file }), DragDropEffects.Copy) == DragDropEffects.None) Directory.Delete(folder, recursive: true);
     }
+#endif
 
     /// <summary>Écrit à côté puis remplace : une coupure laisse l'ancien fichier ou le nouveau, jamais un fichier tronqué.</summary>
     public static void Write(string path, byte[] content)

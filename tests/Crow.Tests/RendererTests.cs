@@ -162,9 +162,20 @@ public class RendererTests
         var expected = Pixels(BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0]);
         var actual = Pixels(image);
         Assert.Equal(expected.Length, actual.Length);
+#if WINDOWS
         // Deux niveaux de tolérance : les arrondis du lissage peuvent dépendre du processeur.
-        Assert.DoesNotContain(expected.Zip(actual), p => Enumerable.Range(0, 4).Any(i => Math.Abs((int)(p.First >> i * 8 & 255) - (int)(p.Second >> i * 8 & 255)) > 2));
+        Assert.DoesNotContain(expected.Zip(actual), p => Gap(p.First, p.Second) > 2);
+#else
+        // Dessinée par Skia : un bord peut être lissé autrement, pas déplacé de deux pixels (ARCH § 18.4).
+        const int Width = 320;
+        static bool Near(uint c, uint[] other, int at) => (from y in (int[])[-1, 0, 1] from x in (int[])[-1, 0, 1]
+            let i = at + y * Width + x where i >= 0 && i < other.Length && Math.Abs(i % Width - at % Width) <= 1 select other[i]).Any(o => Gap(c, o) <= 48);
+        int wrong = Enumerable.Range(0, actual.Length).Count(i => !Near(expected[i], actual, i) || !Near(actual[i], expected, i));
+        Assert.True(wrong <= actual.Length / 1000, $"{name} : {wrong} pixels hors tolérance sur {actual.Length}");
+#endif
     }
+
+    static int Gap(uint a, uint b) => Enumerable.Range(0, 4).Max(i => Math.Abs((int)(a >> i * 8 & 255) - (int)(b >> i * 8 & 255)));
 
     static string Folder([CallerFilePath] string file = "") => Path.GetDirectoryName(file)!;
 
@@ -183,9 +194,15 @@ public class RendererTests
         var full = Pixels(DocumentRenderer.Flatten(Arrows, Source(320, 200)));
         var cut = DocumentRenderer.Flatten(Arrows with { Crop = new(37, 21, 150, 90) }, Source(320, 200));
         Assert.Equal((150, 90), (cut.PixelWidth, cut.PixelHeight));
-        Assert.Equal(Enumerable.Range(0, 150 * 90).Select(i => full[(i / 150 + 21) * 320 + i % 150 + 37]), Pixels(cut));
+        var expected = Enumerable.Range(0, 150 * 90).Select(i => full[(i / 150 + 21) * 320 + i % 150 + 37]);
+#if WINDOWS
+        Assert.Equal(expected, Pixels(cut));
+#else
+        Assert.DoesNotContain(expected.Zip(Pixels(cut)), p => Gap(p.First, p.Second) > 24); // Skia lisse un bord un peu autrement selon la taille de la toile
+#endif
     }
 
+#if WINDOWS // surface de l'éditeur, en WPF
     [Theory]
     [InlineData(1)]
     [InlineData(1.5)]
@@ -348,4 +365,5 @@ public class RendererTests
         t.Join();
         error?.Throw();
     }
+#endif
 }

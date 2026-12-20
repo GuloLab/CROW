@@ -316,13 +316,10 @@ public class ArrangeTests
     public void Imported_files_lose_everything_but_their_pixels()
     {
         var photo = Photo();
-        var tags = new BitmapMetadata("jpg");
-        tags.SetQuery("/app1/ifd/{ushort=274}", (ushort)6); // couchée par un téléphone
-        tags.SetQuery("/app1/ifd/{ushort=271}", "Appareil secret");
-        var jpeg = new JpegBitmapEncoder { QualityLevel = 100, Frames = { BitmapFrame.Create(photo, null, tags, null) } };
-        using var stream = new MemoryStream();
-        jpeg.Save(stream);
-        stream.Position = 0;
+        // Exif d'un téléphone : nom de l'appareil (étiquette 271), image couchée (274, valeur 6).
+        byte[] maker = "Appareil secret\0"u8.ToArray(), jpeg = ImageExporter.Jpeg(photo, 100);
+        byte[] exif = [.. "Exif\0\0MM\0*"u8, 0, 0, 0, 8, 0, 2, 1, 15, 0, 2, 0, 0, 0, (byte)maker.Length, 0, 0, 0, 38, 1, 18, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0, .. maker];
+        using var stream = new MemoryStream([.. jpeg[..2], 0xFF, 0xE1, 0, (byte)(exif.Length + 2), .. exif, .. jpeg[2..]]);
         var image = PictureImport.Read(stream);
         Assert.Equal((30, 40), (image.PixelWidth, image.PixelHeight));
         Assert.DoesNotContain("secret", System.Text.Encoding.ASCII.GetString(ImageExporter.Png(image)));

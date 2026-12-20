@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Le document, son dessin et ses fichiers, pour macOS et Linux (ARCH § 18). Ce sont les fichiers de src/Crow, compilés sur la couche de Wpf/, qui remplace WPF par SkiaSharp.
+       La version Windows n'utilise pas ce projet. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Crow</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Les remplaçants gardent les paramètres de WPF, même ceux qui ne servent pas ici. -->
+    <NoWarn>$(NoWarn);CS9113</NoWarn>
+    <NeutralLanguage>fr</NeutralLanguage>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Crow.Core.Tests" />
+    <InternalsVisibleTo Include="Crow.Desktop" />
+    <InternalsVisibleTo Include="Crow.Desktop.Tests" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.159.0" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0.100" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Crow/Capture/PixelRect.cs;../Crow/Capture/HdrToSdr.cs;../Crow/Capture/Shots.cs;../Crow/Capture/Stitcher.cs;../Crow/Capture/ScrollCapture.cs" LinkBase="Capture" />
+    <Compile Include="../Crow/Library/AutoSave.cs;../Crow/Library/CaptureIndex.cs;../Crow/Library/CrowFile.cs;../Crow/Library/Guides.cs;../Crow/Library/RecentCaptures.cs" LinkBase="Library" />
+    <Compile Include="../Crow/Overlay/Mark.cs;../Crow/Overlay/SelectionCursor.cs;../Crow/Overlay/ZoneShape.cs" LinkBase="Overlay" />
+    <Compile Include="../Crow/Record/GifWriter.cs;../Crow/Record/RecordClock.cs;../Crow/Record/VideoCut.cs;../Crow/Record/VideoSession.cs" LinkBase="Record" />
+    <Compile Include="../Crow/Shell/EditorSettings.cs;../Crow/Shell/Log.cs" LinkBase="Shell" />
+    <Compile Include="../Crow/Write/AnnotationEditing.cs;../Crow/Write/Annotations.cs;../Crow/Write/ColorCode.cs;../Crow/Write/Connectors.cs;../Crow/Write/CrowDocument.cs;../Crow/Write/DocumentJson.cs;../Crow/Write/DocumentRenderer.cs;../Crow/Write/EditorSession.cs;../Crow/Write/History.cs;../Crow/Write/ImageExporter.cs;../Crow/Write/PatchMask.cs;../Crow/Write/PictureImport.cs;../Crow/Write/PixelEffects.cs;../Crow/Write/SensitiveText.cs;../Crow/Write/StyleTheme.cs;../Crow/Write/Templates.cs" LinkBase="Write" />
+    <!-- Classe Strings générée à la compilation, comme dans Crow.csproj. -->
+    <EmbeddedResource Include="../Crow/Resources/Strings.resx" Link="Resources/Strings.resx">
+      <Generator>MSBuild:Compile</Generator>
+      <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      <StronglyTypedNamespace>Crow.Resources</StronglyTypedNamespace>
+      <StronglyTypedClassName>Strings</StronglyTypedClassName>
+      <StronglyTypedFileName>$(IntermediateOutputPath)Strings.g.cs</StronglyTypedFileName>
+      <PublicClass>true</PublicClass>
+      <LogicalName>Crow.Resources.Strings.resources</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+</Project>

@@ -250,6 +250,7 @@ public class SchemaTests
         Assert.Throws<InvalidDataException>(() => ImageExporter.Webp(Image(new uint[17000], 17000)));
     }
 
+#if WINDOWS
     [Fact]
     public async Task Pdf_has_a_page_at_the_size_of_the_image()
     {
@@ -266,4 +267,5 @@ public class SchemaTests
         Assert.Equal(0xFF2E9E44, Pixels(image)[image.PixelHeight / 2 * image.PixelWidth + image.PixelWidth / 2]);
         Assert.DoesNotContain("CreationDate", System.Text.Encoding.Latin1.GetString(pdf));
     }
+#endif
 }

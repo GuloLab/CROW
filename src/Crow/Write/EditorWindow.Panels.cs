@@ -14,7 +14,6 @@ namespace Crow.Write;
 /// <summary>Panneaux de l'éditeur : calques, thèmes, cadre de l'image, réglages des tampons et de la loupe.</summary>
 sealed partial class EditorWindow
 {
-    static readonly double[] Darkness = [30, 45, 60, 75, 90], Zooms = [1.5, 2, 3, 4, 6], Borders = [0, 1, 2, 4, 8, 16, 32], Scales = [25, 50, 75, 100, 150, 200];
     sealed record StampChoice(string Name, ImageSource Look) { public override string ToString() => Name; } // lu par les lecteurs d'écran
 
     void PreparePanels()
@@ -24,9 +23,8 @@ sealed partial class EditorWindow
         ThemeButton.ToolTip += "\n" + Strings.ThemesHint;
         Describe(LayersButton, Strings.Layers);
         LayersButton.ToolTip += "\n" + Strings.LayersHint;
-        string[] names = [Strings.StampCheck, Strings.StampCross, Strings.StampWarning, Strings.StampQuestion, Strings.StampInfo, Strings.StampStar, Strings.StampHeart, Strings.StampBolt]; // ordre de StampKind
-        StampBox.ItemsSource = names.Select((name, i) => new StampChoice(name, Look((StampKind)i))).ToList();
-        foreach (var (name, color) in new[] { Choices[0], Choices[1], Choices[8], Choices[4], Choices[2], Choices[6] })
+        StampBox.ItemsSource = StampNames.Select((name, i) => new StampChoice(name, Look((StampKind)i))).ToList();
+        foreach (var (name, color) in BorderChoices.Select(i => Choices[i]))
         {
             var swatch = new RadioButton { Style = (System.Windows.Style)Resources["Swatch"], Background = new SolidColorBrush(color), ToolTip = name, Tag = color };
             AutomationProperties.SetName(swatch, name);
@@ -60,13 +58,7 @@ sealed partial class EditorWindow
         e.Handled = true;
     }
 
-    void OnStamp(object sender, SelectionChangedEventArgs e)
-    {
-        if (showing || StampBox.SelectedIndex < 0) return;
-        session.SetStamp((StampKind)StampBox.SelectedIndex);
-        App.Update(App.Settings with { Stamp = session.StampKind });
-        Refresh();
-    }
+    void OnStamp(object sender, SelectionChangedEventArgs e) { if (!showing && StampBox.SelectedIndex >= 0) SetStamp((StampKind)StampBox.SelectedIndex); }
 
     void OnLens(object sender, SelectionChangedEventArgs e)
     {
@@ -77,23 +69,11 @@ sealed partial class EditorWindow
 
     // Cadre, ombre et taille en sortie. Le menu reste ouvert : on règle souvent plusieurs choses.
     void OnFinish(object sender, RoutedEventArgs e) { Open(FinishMenu); WidthBox.Focus(); WidthBox.SelectAll(); }
-    void Finish(Func<Finish, Finish> change) { session.SetFinish(change(session.Document.Finish ?? Crow.Write.Finish.None)); Refresh(); }
     void OnScale(object sender, SelectionChangedEventArgs e) { if (!showing && ScaleBox.SelectedItem is double percent) Finish(f => f with { Scale = Usable(percent / 100) }); }
     void OnBorder(object sender, SelectionChangedEventArgs e) { if (!showing && BorderBox.SelectedItem is double border) Finish(f => f with { Border = (int)border }); }
     void OnFrameShadow(object sender, RoutedEventArgs e) => Finish(f => f with { Shadow = FrameShadowBox.IsChecked == true });
     void OnWidthKey(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) { OnWidth(sender, e); e.Handled = true; } }
-    void OnWidth(object sender, RoutedEventArgs e)
-    {
-        if (int.TryParse(WidthBox.Text, out int width) && width > 0 && width != DocumentRenderer.SizeOf(session.Document).Width) Finish(f => f with { Scale = Usable((double)width / (session.Document.Crop.Width + 2 * f.Margin)) });
-        else Refresh();
-    }
-
-    /// <summary>Échelle que la mémoire supporte.</summary>
-    double Usable(double scale)
-    {
-        double pixels = (double)session.Document.Crop.Width * session.Document.Crop.Height;
-        return Math.Clamp(scale, Crow.Write.Finish.MinScale, Math.Min(Crow.Write.Finish.MaxScale, Math.Max(1, Math.Sqrt(CrowFile.MaxPixels / 2 / pixels))));
-    }
+    void OnWidth(object sender, RoutedEventArgs e) { if (!SetWidth(WidthBox.Text)) Refresh(); }
 
     void ShowFinish()
     {
@@ -141,22 +121,6 @@ sealed partial class EditorWindow
         ThemePanel.Children.Add(keep);
     }
 
-    static void KeepTheme()
-    {
-        int n = 1;
-        while (App.Settings.Themes.Exists(t => t.Name == string.Format(Strings.ThemeMine, n))) n++;
-        var (s, bubble) = (App.Settings.Style, App.Settings.Bubble);
-        App.Update(App.Settings with { Themes = [.. App.Settings.Themes, new(string.Format(Strings.ThemeMine, n), DocumentRenderer.Opaque(s.Color), DocumentRenderer.Opaque(s.Fill ?? bubble.Fill ?? Colors.White), DocumentRenderer.Opaque(bubble.Color), DocumentRenderer.Opaque(App.Settings.Highlighter.Color), s.Thickness, s.Shadow, App.Settings.TextLook.Font)] });
-    }
-
-    void ApplyTheme(StyleTheme theme)
-    {
-        session.Apply(theme);
-        var s = App.Settings;
-        App.Update(s with { TextLook = s.TextLook with { Font = theme.Font }, Style = theme.OnShapes(s.Style), Bubble = theme.OnBubbles(s.Bubble), Highlighter = s.Highlighter with { Color = theme.Accent } }); // aussi pour les prochaines captures
-        Say(session.Document, string.Format(Strings.ThemeDone, theme.Name));
-    }
-
     /// <summary>Ligne de la liste des calques.</summary>
     sealed record LayerRow(Guid Id, string Name, bool Hidden, bool Locked)
     {
@@ -200,15 +164,4 @@ sealed partial class EditorWindow
     void OnLayerHide(object sender, RoutedEventArgs e) { if (((FrameworkElement)sender).DataContext is LayerRow r) { session.SetLayer(r.Id, !r.Hidden, r.Locked); Refresh(); } }
     void OnLayerLock(object sender, RoutedEventArgs e) { if (((FrameworkElement)sender).DataContext is LayerRow r) { session.SetLayer(r.Id, r.Hidden, !r.Locked); Refresh(); } }
 
-    /// <summary>Annotation dite en quelques mots.</summary>
-    string NameOf(Annotation a) => a switch
-    {
-        TextNote t when t.Text.Trim() is { Length: > 0 } text => text.ReplaceLineEndings(" ") is var one && one.Length > 40 ? one[..40] + "…" : one,
-        Step s => $"{Strings.ToolStep} {session.Document.NumberOf(s)}",
-        Crow.Write.Effect e => e.Kind switch { EffectKind.Blur => Strings.EffectBlur, EffectKind.Pixelate => Strings.EffectPixelate, _ => Strings.EffectSpotlight },
-        Stamp s => ((List<StampChoice>)StampBox.ItemsSource)[(int)s.Kind].Name,
-        Pointer => Strings.Pointer,
-        Picture => Strings.Picture,
-        _ => toolNames[(int)KindOf(a)].Split(',')[0], // sans la mise en garde
-    };
 }

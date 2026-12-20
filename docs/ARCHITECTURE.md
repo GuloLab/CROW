@@ -503,7 +503,9 @@ CROW/
 │  ├─ Record/             vidéo : `Recorder`, `Compositor`, `VideoFile`, `RecordClock`, `SoundSource`, `SoundTrack`, `Mf`
 │  └─ Resources/          Strings.resx, thèmes, icônes
 ├─ src/Crow.Relay/        relais administrateur, Native AOT
-└─ tests/Crow.Tests/
+├─ src/Crow.Core/         fichiers communs de src/Crow, sans WPF (§ 18.5)
+├─ src/Crow.Desktop/      fenêtres Avalonia de macOS et Linux, non distribuées
+└─ tests/                 Crow.Tests, Crow.Core.Tests, Crow.Desktop.Tests
 ```
 
 ## 13. Distribution
@@ -581,18 +583,20 @@ CROW/
 - Configuration de référence : RTX 4070 Ti SUPER, Intel UHD 770, trois écrans à 100 %, dont un en coordonnées négatives (x = −2560) et le principal en mode HDR.
 - L'OCR Windows fonctionne sans empaquetage : constaté sur ce poste (français et anglais installés, limite de 10 000 pixels par côté).
 
-## 18. macOS et Linux (M6, étude)
+## 18. macOS et Linux (M6)
 
-Rien de cette section n'est encore dans CROW. Résultats des prototypes : [SPIKES](SPIKES.md), P-07 et P-08.
+État : `Crow.Core` et l'éditeur Avalonia existent et passent leurs tests **sous Windows seulement**. Ils se compilent pour Linux et macOS, où rien n'a encore été exécuté. La capture, la vidéo et le reste sont à l'étude. Résultats des prototypes : [SPIKES](SPIKES.md), P-07 et P-08.
 
 ```mermaid
 flowchart TD
-    Core["Crow.Core (net10.0)<br/>document, annulation, .crow, rendu SkiaSharp,<br/>recherche, guides, suivi du sélecteur"]
-    Win["Crow (WPF)<br/>Windows, inchangé"]
+    Src["Fichiers communs de src/Crow<br/>document, annulation, .crow, rendu,<br/>recherche, guides, décisions de l'éditeur"]
+    Core["Crow.Core (net10.0)<br/>types de remplacement, SkiaSharp"]
+    Win["Crow (WPF)<br/>Windows"]
     Desk["Crow.Desktop (Avalonia)<br/>fenêtres de macOS et Linux"]
     Mac["macOS<br/>ScreenCaptureKit, AVFoundation, Vision"]
     Lin["Linux<br/>X11, portails xdg, PipeWire, GStreamer, Tesseract"]
-    Win --> Core
+    Win -->|compile| Src
+    Core -->|compile| Src
     Desk --> Core
     Desk --> Mac
     Desk --> Lin
@@ -604,8 +608,8 @@ flowchart TD
 |---|---|---|---|
 | Interface de macOS et Linux | Avalonia 12 | .NET MAUI ; deux interfaces natives ; moteur de navigateur | MAUI ne couvre pas Linux ; deux interfaces de plus à tenir ; Avalonia reprend XAML, C# et SkiaSharp, déjà là |
 | Interface de Windows | WPF conservé | Avalonia partout | Version en service, mesurée et réglée (NFR-01, 02, 09) |
-| Code commun | `Crow.Core`, sans type WPF | Deux copies du modèle | Le modèle et sa lecture compilent déjà sans WPF (P-07) |
-| Rendu | SkiaSharp et HarfBuzz sur macOS et Linux | Dessin par Avalonia | Export sans fenêtre, même résultat partout |
+| Code commun | Les mêmes fichiers source, compilés deux fois : avec WPF par `Crow`, avec ses remplaçants par `Crow.Core` | Deux copies du modèle ; réécrire le modèle sur de nouveaux types | Une correction vaut pour les trois systèmes, et la version Windows ne change pas (§ 18.5) |
+| Rendu | SkiaSharp et HarfBuzz sur macOS et Linux, à l'écran comme à l'export | Dessin par Avalonia | Export sans fenêtre, même résultat partout |
 | Rendu de Windows | WPF, comparé à SkiaSharp par les scènes de P-07 devenues des tests | Bascule immédiate | Un seul rendu est le but ; la bascule attend NFR-09 mesurée et un accord |
 | Accès au système | Une interface C# par besoin, dans `Crow.Desktop` seulement | Couche générale pour les trois | Deux implémentations réelles, macOS et Linux : la règle du § 1 est respectée, et Windows garde ses appels directs |
 | Linux | X11 d'abord, puis Wayland par les portails | Wayland seul | X11 permet presque tout ; Wayland passe par l'accord du système |
@@ -653,3 +657,21 @@ flowchart TD
 | Vraie machine | L'utilisateur | Seul niveau qui autorise à écrire « compatible » |
 
 **Tolérance de rendu** : 0,1 % des pixels au plus peuvent s'écarter de plus de 48 sur 255, voisins immédiats compris. Elle laisse passer un bord lissé autrement, pas un trait déplacé de deux pixels. Les masques n'ont aucune tolérance : identiques au pixel près.
+
+### 18.5 Code commun
+
+`Crow.Core` ne contient presque aucune logique. Il compile des fichiers de `src/Crow` et leur donne, dans `Wpf/`, des types qui portent les mêmes noms que ceux de WPF : `Point`, `Rect`, `Geometry`, `DrawingContext`, `BitmapSource`, `FormattedText`. Ces types dessinent avec SkiaSharp. Seul ce que CROW emploie y est écrit.
+
+| Part | Où | Compilée par |
+|---|---|---|
+| Document, rendu, `.crow`, recherche, guides | `src/Crow` | `Crow` et `Crow.Core` |
+| Décisions de l'éditeur et de l'historique, sans bouton | `EditorWindow.Logic.cs`, `EditorCanvas.View.cs`, `ToolFolding.cs`, `HistoryItems.cs` | `Crow` et `Crow.Desktop`, en classes partielles |
+| Boutons, souris, clavier, presse-papiers | `EditorWindow.xaml.cs` pour WPF, `src/Crow.Desktop` pour Avalonia | Chacun la sienne |
+
+- **Propre à Windows** dans un fichier commun : entre `#if WINDOWS` et `#endif`.
+- **À respecter** : un fichier commun n'appelle que les types présents dans `Wpf/`. Sinon `Crow.Core` ne compile plus, et la suite le dit tout de suite.
+- **Surface de l'éditeur** : le document est enregistré dans le fil de l'interface, puis rejoué tel quel par celui du rendu. À 100 %, un pixel de l'image vaut un pixel de l'écran, aussi à 150 et 200 %.
+- **Presse-papiers** : l'image copiée n'est pas libérée. Linux ne la demande qu'au moment du collage, et elle disparaît quand CROW se ferme, sauf si le bureau la conserve.
+- **Corbeille** : `NSFileManager` sur macOS ; sous Linux, celle du dossier personnel, selon freedesktop.org. Seule la seconde est testée, sur un dossier d'essai.
+- **Polices** : une police absente garde son nom dans le document ; le système la remplace à l'écran et à l'export.
+- **Sous Windows**, `Crow.Desktop` ne sert qu'à la mise au point. Il a son propre dossier, « CROW Desktop », et ne touche ni aux captures ni aux réglages de CROW.

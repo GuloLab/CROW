@@ -555,16 +555,6 @@ public partial class App : Application
         else tray!.Notify(Strings.CopyFailedTitle, Strings.ClipboardBusyText);
     }
 
-    /// <summary>Canevas blanc pour un schéma sans capture (WRT-25).</summary>
-    internal static System.Windows.Media.Imaging.BitmapSource Blank(int width = 1600, int height = 900)
-    {
-        var pixels = new byte[width * height * 4];
-        Array.Fill(pixels, (byte)255);
-        var image = System.Windows.Media.Imaging.BitmapSource.Create(width, height, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, pixels, width * 4);
-        image.Freeze();
-        return image;
-    }
-
     /// <summary>Ouvre comme une capture une image venue d'ailleurs.</summary>
     internal void New(System.Windows.Media.Imaging.BitmapSource image) => New(new Project(CrowDocument.Of(image, DateTime.Now), image, null));
     internal void New(Project project) => ShowAccelerated(new EditorWindow(project, RecentCaptures.NewPath(LibraryFolder, project.Document.Captured)));

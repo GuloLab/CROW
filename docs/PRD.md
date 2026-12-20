@@ -33,7 +33,7 @@ CROW réunit les quatre gestes dans une application locale, déclenchée par la 
 - Compte, partage en ligne, synchronisation, collaboration, télémétrie.
 - Montage vidéo multipiste, sous-titres ou résumés par IA.
 - Mobile, Windows 10, Windows ARM64.
-- macOS et Linux ne sont plus écartés : jalon M6, décrit au § 13. Aucune version n'existe encore.
+- macOS et Linux ne sont plus écartés : jalon M6, décrit au § 13. L'éditeur et l'historique existent en développement ; aucune version n'est distribuée.
 - Contournement des protections de contenu (DRM, fenêtres protégées).
 - Système d'extensions.
 - Capture depuis une imprimante virtuelle, un scanner ou en accéléré (time-lapse).

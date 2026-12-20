@@ -43,7 +43,7 @@ static class Templates
     public static Library.Project Compose(IReadOnlyList<BitmapSource> images, TemplateKind kind, DateTime now)
     {
         var (size, places) = Arrange([.. images.Select(i => new Size(i.PixelWidth, i.PixelHeight))], kind);
-        var canvas = App.Blank((int)size.Width, (int)size.Height);
+        var canvas = Blank((int)size.Width, (int)size.Height);
         var items = ImmutableList.CreateBuilder<Annotation>();
         foreach (var (image, r) in images.Zip(places)) items.Add(Picture.Of(ImageExporter.Png(Reduced(image, r.Size)), r.TopLeft, r.BottomRight));
         var ink = Color.FromRgb(0x15, 0x18, 0x1E);
@@ -52,6 +52,16 @@ static class Templates
         if (kind == TemplateKind.Steps)
             foreach (var r in places) items.Add(new Step(r.TopLeft + new Vector(8, 8), 48) { Style = new(Color.FromRgb(0xFF, 0xB0, 0x00), 4) });
         return new(CrowDocument.Of(canvas, now) with { Items = items.ToImmutable() }, canvas, null);
+    }
+
+    /// <summary>Canevas blanc pour un schéma sans capture (WRT-25).</summary>
+    internal static BitmapSource Blank(int width = 1600, int height = 900)
+    {
+        var pixels = new byte[width * height * 4];
+        Array.Fill(pixels, (byte)255);
+        var image = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr32, null, pixels, width * 4);
+        image.Freeze();
+        return image;
     }
 
     /// <summary>Une image deux fois trop grande n'apporte rien de plus, et alourdit le projet.</summary>

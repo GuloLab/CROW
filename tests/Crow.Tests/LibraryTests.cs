@@ -227,6 +227,7 @@ public sealed class LibraryTests : IDisposable
         string[] Found() => [.. RecentCaptures.All(folder).Select(c => Path.GetFileNameWithoutExtension(c.Path))];
         Assert.Equal([names[2], names[1], names[3], "Facture", names[0]], Found()); // par date de capture ; renommée, par date du fichier
 
+#if WINDOWS
         var items = new System.Collections.ObjectModel.ObservableCollection<HistoryItem>();
         HistoryView.Merge(items, RecentCaptures.All(folder));
         var before = items.ToArray();
@@ -248,8 +249,10 @@ public sealed class LibraryTests : IDisposable
             HistoryView.Merge(items, next);
             Assert.Equal(next, items.Select(x => x.File));
         }
+#endif
     }
 
+#if WINDOWS
     [Fact]
     public void History_shows_videos_with_the_captures()
     {
@@ -270,7 +273,9 @@ public sealed class LibraryTests : IDisposable
         Assert.Empty(Of(HistoryKind.Captures, "coupée"));
         Assert.Equal(new DateTime(2026, 12, 19, 9, 0, 0).ToString("t") + ", coupée", items[0].Time); // distinguée de l'originale
     }
+#endif
 
+#if WINDOWS
     [Fact]
     public void History_is_arranged_by_day_and_walked_with_the_keys()
     {
@@ -302,6 +307,7 @@ public sealed class LibraryTests : IDisposable
         Arrange(3);
         Assert.Empty(rows);
     }
+#endif
 
     [Fact]
     public void Recent_lists_the_last_ten()
@@ -337,6 +343,7 @@ public sealed class LibraryTests : IDisposable
         Assert.Equal((Full, false, false), (s.Document, s.CanUndo, s.CanRedo));
     }
 
+#if WINDOWS
     [Fact]
     public void Windows_fit_their_screen() => Sta(() =>
     {
@@ -376,4 +383,27 @@ public sealed class LibraryTests : IDisposable
             Assert.True(limit.Elapsed.TotalSeconds < 10, "Attente trop longue");
         }
     }
+#else
+    static readonly System.Collections.Concurrent.ConcurrentQueue<Action> calls = new();
+    sealed class Loop : SynchronizationContext { public override void Post(SendOrPostCallback call, object? state) => calls.Enqueue(() => call(state)); }
+
+    static void Sta(Action test)
+    {
+        var before = SynchronizationContext.Current;
+        calls.Clear();
+        SynchronizationContext.SetSynchronizationContext(new Loop());
+        try { test(); } finally { SynchronizationContext.SetSynchronizationContext(before); }
+    }
+
+    static void Pump(Func<bool> until)
+    {
+        var limit = Stopwatch.StartNew();
+        while (!until())
+        {
+            while (calls.TryDequeue(out var call)) call();
+            Thread.Sleep(5);
+            Assert.True(limit.Elapsed.TotalSeconds < 10, "Attente trop longue");
+        }
+    }
+#endif
 }

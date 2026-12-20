@@ -28,6 +28,7 @@ public class ExportTests
             uint noise = (uint)random.Next(0x1000000);
             p[i] = holes && i % W >= 130 ? 0 : 0xFF000000 | (hidden ? (uint)secret.Next(0x1000000) : noise);
         }
+#if WINDOWS
         // Image venue d'un fichier bavard : rien de tout cela ne doit sortir.
         var metadata = new BitmapMetadata("png");
         metadata.SetQuery("/tEXt/{str=Comment}", "SECRET");
@@ -38,6 +39,9 @@ public class ExportTests
         Assert.Contains("SECRET", Encoding.Latin1.GetString(file.ToArray()));
         file.Position = 0;
         return BitmapDecoder.Create(file, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+#else
+        return BitmapSource.Create(W, H, 144, 144, PixelFormats.Bgra32, null, p, W * 4);
+#endif
     }
 
     static BitmapSource Flat(BitmapSource source, params Annotation[] items) => DocumentRenderer.Flatten(new(new("", W, H), new(0, 0, W, H), [.. items]), source);
@@ -65,7 +69,7 @@ public class ExportTests
         }
         Assert.Equal(png.Length, at); // rien après la fin
         Assert.Equal("IEND", chunks[^1]);
-        Assert.Empty(chunks.Except(["IHDR", "sRGB", "gAMA", "cHRM", "pHYs", "IDAT", "IEND"]));
+        Assert.Empty(chunks.Except(["IHDR", "sRGB", "gAMA", "cHRM", "sBIT", "pHYs", "IDAT", "IEND"]));
     }
 
     [Fact]
@@ -114,6 +118,7 @@ public class ExportTests
         Assert.All(Enumerable.Range(0, H), y => Assert.Equal(0xFFFFFFFF, pixels[y * W + 155]));
     }
 
+#if WINDOWS
     [Fact]
     public void Clipboard_offers_png_and_image_but_no_cloud()
     {
@@ -127,6 +132,7 @@ public class ExportTests
         var expected = Pixels(ImageExporter.OnWhite(flat));
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) Assert.Equal(expected[y * W + x] & 0xFFFFFF, BitConverter.ToUInt32(dib, 40 + ((H - 1 - y) * W + x) * 4) & 0xFFFFFF);
     }
+#endif
 
     [Fact]
     public void File_is_replaced_whole_or_left_alone()

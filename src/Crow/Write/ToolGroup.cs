@@ -37,26 +37,8 @@ sealed class ToolGroup : GroupBox
 }
 
 /// <summary>Range les groupes côte à côte, et replie ce qu'il faut pour que rien ne sorte de la fenêtre.</summary>
-sealed class ToolGroups : Panel
+sealed partial class ToolGroups : Panel
 {
-    /// <summary>Largeur d'un groupe replié ; un groupe plus étroit ne se replie jamais.</summary>
-    public const double Folded = 84;
-
-    /// <param name="full">Largeur de chaque groupe ouvert, avec son ordre de repli.</param>
-    internal static bool[] Fold(IReadOnlyList<(double Full, int Order)> groups, double width)
-    {
-        var folded = new bool[groups.Count];
-        double total = groups.Sum(g => g.Full);
-        foreach (var (i, g) in groups.Index().OrderBy(g => g.Item.Order))
-        {
-            if (total <= width) break;
-            if (g.Full <= Folded) continue;
-            folded[i] = true;
-            total -= g.Full - Folded;
-        }
-        return folded;
-    }
-
     protected override Size MeasureOverride(Size available)
     {
         ToolGroup[] groups = [.. InternalChildren.OfType<ToolGroup>()];

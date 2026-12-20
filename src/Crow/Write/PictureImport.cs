@@ -19,6 +19,7 @@ static class PictureImport
     public static byte[] FromFile(string path) => ImageExporter.Png(Open(path));
     internal static BitmapSource Open(string path, int maxSide = MaxSide) { using var file = File.OpenRead(path); return Read(file, maxSide); }
 
+#if WINDOWS // le reste de ce fichier sert aussi à src/Crow.Core
     /// <summary>Image du presse-papiers, depuis le fil d'interface. Null s'il n'en contient pas.</summary>
     public static BitmapSource? FromClipboard(int maxSide = MaxSide)
     {
@@ -27,6 +28,7 @@ static class PictureImport
         if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] files && files.FirstOrDefault(IsPicture) is { } path) return Open(path, maxSide);
         return Clipboard.ContainsImage() && Clipboard.GetImage() is { } image ? Fitted(new FormatConvertedBitmap(image, PixelFormats.Bgr32, null, 0), 0, maxSide) : null; // son opacité est souvent à zéro par erreur
     }
+#endif
 
     public static bool IsPicture(string path) => Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 

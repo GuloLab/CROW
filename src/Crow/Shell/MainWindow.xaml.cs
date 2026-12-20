@@ -162,7 +162,7 @@ sealed partial class MainWindow : Window
     }
     void OnTemplate(object sender, RoutedEventArgs e) => new Write.TemplateWindow { Owner = this }.Show();
     void OnGuide(object sender, RoutedEventArgs e) => App.RecordSteps(this);
-    void OnCanvas(object sender, RoutedEventArgs e) => App.New(App.Blank(1600, 900));
+    void OnCanvas(object sender, RoutedEventArgs e) => App.New(Write.Templates.Blank(1600, 900));
     void OnPaste(object sender, RoutedEventArgs e) => New(() => PictureImport.FromClipboard(PictureImport.Whole));
     void OnOpenImage(object sender, RoutedEventArgs e)
     {

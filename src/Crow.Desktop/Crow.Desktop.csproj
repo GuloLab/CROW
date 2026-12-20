@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- CROW pour macOS et Linux, en Avalonia (docs/ARCHITECTURE.md, § 18). Ce que l'éditeur et l'historique décident vient des fichiers de src/Crow, compilés ici aussi. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Crow</RootNamespace>
+    <AssemblyName>Crow.Desktop</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CS9113</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Crow.Desktop.Tests" />
+    <ProjectReference Include="../Crow.Core/Crow.Core.csproj" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <!-- Envoie des statistiques à l'éditeur d'Avalonia à chaque compilation : sa tâche n'est pas chargée. -->
+    <PackageReference Include="Avalonia.BuildServices" Version="12.0.0" ExcludeAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Crow/Write/EditorWindow.Logic.cs;../Crow/Write/EditorCanvas.View.cs;../Crow/Write/ToolFolding.cs" LinkBase="Write" />
+    <Compile Include="../Crow/Library/HistoryItems.cs" LinkBase="Library" />
+  </ItemGroup>
+
+</Project>

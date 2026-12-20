@@ -1,0 +1,91 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Crow.Write;
+
+namespace Crow.Shell;
+
+public enum SettingsState { Ok, Reset, Locked }
+
+/// <summary>Liste comparée par son contenu : sans cela, deux réglages identiques sembleraient différents.</summary>
+public sealed class ValueList<T> : List<T>
+{
+    public override bool Equals(object? other) => other is ValueList<T> list && this.SequenceEqual(list);
+    public override int GetHashCode() => Count;
+}
+
+/// <summary>Réglages de l'éditeur et de l'historique, communs à Windows et à Avalonia, avec la lecture et l'écriture du fichier.</summary>
+public sealed partial record Settings
+{
+    static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        IgnoreReadOnlyProperties = true,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // « + » lisible
+        Converters = { new JsonStringEnumConverter(), new DocumentJson.HexColor() },
+    };
+
+    public int FormatVersion { get; init; } = 1;
+
+    /// <summary>Thèmes enregistrés dans l'éditeur, dix au plus.</summary>
+    public ValueList<StyleTheme> Themes { get; init; } = [];
+
+    /// <summary>Historique affiché dans l'éditeur ; Ctrl+H change ce choix.</summary>
+    public bool ShowHistory { get; init; } = true;
+
+    /// <summary>Historique par jour affiché dans la fenêtre de CROW.</summary>
+    public bool ShowDays { get; init; } = true;
+
+    /// <summary>Lire le texte des captures, sur ce poste, pour les retrouver par un mot.</summary>
+    public bool ReadCaptures { get; init; } = true;
+
+    /// <summary>De 1 à 100.</summary>
+    public int JpegQuality { get; init; } = 90;
+
+    /// <summary>Dernier style choisi dans l'éditeur.</summary>
+    public TextLook TextLook { get; init; } = new(DocumentRenderer.DefaultFont, 24);
+    public Style Style { get; init; } = new(System.Windows.Media.Color.FromRgb(0xE5, 0x39, 0x35), 4);
+    public Style Highlighter { get; init; } = new(System.Windows.Media.Color.FromRgb(0xFF, 0xB0, 0x00), 24);
+    public Style Mask { get; init; } = new(System.Windows.Media.Color.FromRgb(0x15, 0x18, 0x1E), 4);
+    public Style Bubble { get; init; } = new(System.Windows.Media.Color.FromRgb(0xE5, 0x39, 0x35), 4, System.Windows.Media.Colors.White);
+    public Style Fill { get; init; } = new(System.Windows.Media.Color.FromRgb(0xFF, 0xB0, 0x00), 4);
+    public EffectLook EffectLook { get; init; } = new(EffectKind.Blur, 12);
+    public StampKind Stamp { get; init; }
+
+    /// <summary>Liste des calques affichée dans l'éditeur.</summary>
+    public bool ShowLayers { get; init; }
+
+    /// <summary>Ne lève jamais : un fichier illisible est gardé en .bak et les valeurs par défaut sont rendues.</summary>
+    public static (Settings Settings, SettingsState State) Load(string path)
+    {
+        try
+        {
+            return (JsonSerializer.Deserialize<Settings>(File.ReadAllBytes(path), Json) ?? throw new JsonException(), SettingsState.Ok);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return (new(), SettingsState.Ok); }
+        catch (JsonException e)
+        {
+            Log.Error("Réglages illisibles", e);
+            try { File.Move(path, path + ".bak", overwrite: true); return (new(), SettingsState.Reset); }
+            catch (Exception m) when (m is IOException or UnauthorizedAccessException) { Log.Error("Réglages illisibles, copie impossible", m); return (new(), SettingsState.Locked); }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Réglages inaccessibles", e);
+            return (new(), SettingsState.Locked);
+        }
+    }
+
+    /// <summary>Écrit à côté puis remplace : une coupure laisse l'ancien fichier ou le nouveau, jamais un fichier tronqué.</summary>
+    public void Save(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string temp = path + ".tmp";
+        using (var f = new FileStream(temp, FileMode.Create))
+        {
+            JsonSerializer.Serialize(f, this, Json);
+            f.Flush(flushToDisk: true);
+        }
+        File.Move(temp, path, overwrite: true);
+    }
+}

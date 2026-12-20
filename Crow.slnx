@@ -1,9 +1,13 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Crow/Crow.csproj" />
+    <Project Path="src/Crow.Core/Crow.Core.csproj" />
+    <Project Path="src/Crow.Desktop/Crow.Desktop.csproj" />
     <Project Path="src/Crow.Relay/Crow.Relay.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Crow.Core.Tests/Crow.Core.Tests.csproj" />
+    <Project Path="tests/Crow.Desktop.Tests/Crow.Desktop.Tests.csproj" />
     <Project Path="tests/Crow.Tests/Crow.Tests.csproj" />
   </Folder>
 </Solution>

@@ -888,12 +888,27 @@ Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests
 - **Résultat** : 14 scènes sur 15 dans la tolérance, masques identiques ; sélecteur conforme aux trois échelles ; suite inchangée. Planche : `docs/maquettes/28-portage.png`.
 - **Limites** : rien n'a été exécuté sur un Mac ni sous Linux.
 
-### [ ] T-602 — Lot 1 : `Crow.Core`
+### [x] T-602 — Lot 1 : `Crow.Core`
 - **Objectif** : un seul modèle, un seul format et un rendu commun, sans changer la version Windows.
 - **Fichiers** : `src/Crow.Core`, `src/Crow`, `tests/Crow.Core.Tests`.
-- **Étapes** : créer le projet `net10.0` avec ses types `Point`, `Vector`, `Size`, `Rect` et `Color` ; y déplacer modèle, historique d'annulation, format, recherche, guides et suivi du sélecteur, par petits pas, suite verte à chaque pas ; y écrire le rendu SkiaSharp, avec police de secours ; faire des scènes de P-07 des tests permanents.
-- **Vérification** : suite Windows verte ; scènes dans la tolérance ; projets de toutes les versions relus et réécrits à l'identique ; NFR-01, NFR-02 et NFR-09 non dégradées ; recherche de types WPF dans `Crow.Core` vide.
-- **Limite** : sans machine ni compilation distante, les tests de `Crow.Core` ne tournent que sous Windows.
+- **Choix** : au lieu de déplacer le modèle et d'écrire un second rendu, `Crow.Core` compile les mêmes fichiers sur une couche qui remplace les types de WPF (ARCH § 18.5). Rien n'est en double, et les tests existants jugent la couche.
+- **Vérification** : suite Windows inchangée ; 245 tests passent aussi sur `Crow.Core`. Les onze scènes de référence restent dans la tolérance de l'ARCH § 18.4 ; les masques sont contrôlés dans tous les exports.
+- **Défauts trouvés et corrigés dans la couche** : pointe très aiguë supprimée par Skia, hauteur d'un texte vide, arrondi de l'opacité dans les PNG.
+- **Limites** : testé sous Windows seulement ; compilé pour Linux et macOS, jamais exécuté. Restent propres à Windows : presse-papiers et relecture d'un PDF. Temps de rendu non mesurés.
 
-### [ ] T-603 à T-608 — Lots 2 à 7
+### [x] T-603 — Lot 2 : éditeur, historique et exports
+- **Objectif** : annoter et retrouver ses captures avec les gestes de Windows.
+- **Fichiers** : `src/Crow.Desktop`, `tests/Crow.Desktop.Tests` ; parts communes sorties de `EditorWindow`, `EditorCanvas`, `HistoryView`, `ToolGroup`, `SelectionMarks` et `Settings`.
+- **Étapes** : mettre en commun ce qui ne touche à aucun bouton ; écrire les fenêtres en C# avec Avalonia ; essayer sans écran.
+- **Vérification** : 32 tests sans écran. Dessin, texte, masque, recadrage, calques, couleurs, copier et coller, zoom net à 100, 150 et 200 %, fenêtre de 640 à 1 800 pixels, historique et recherche, étiquettes, corbeille de Linux, nom de chaque bouton, contraste des textes d'au moins 4,5. Planche : `docs/maquettes/29-portage-editeur.png`.
+- **Défauts trouvés et corrigés** : image copiée libérée avant le collage ; textes blancs sur l'ambre.
+- **Absents exprès** : capturer, filmer, épingler, reprendre l'image, données sensibles, fenêtre des réglages. Ils viennent avec leur lot. Une vidéo s'ouvre dans le lecteur du système.
+- **Limites** : jamais exécuté sur un Mac ni sous Linux. Corbeille de macOS, glisser vers une autre application, fenêtres d'ouverture et d'enregistrement, lecteurs d'écran : non essayés.
+
+### [ ] T-604 — Lot 3 : capture
+- **Objectif** : zone, fenêtre et écran, avec le sélecteur de P-08.
+- **Il faut** : un Linux et un Mac pour conclure. Un Linux virtuel sur ce poste permet X11 et la lecture des portails, pas un vrai bureau.
+- À détailler à son début.
+
+### [ ] T-605 à T-608 — Lots 4 à 7
 - À détailler au début de chaque lot, d'après ce que le précédent a montré.

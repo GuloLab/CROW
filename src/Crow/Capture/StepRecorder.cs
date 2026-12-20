@@ -8,11 +8,6 @@ using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Crow.Capture;
 
-/// <param name="At">Le clic, en pixels de l'image.</param>
-/// <param name="Target">Nom du bouton, du menu ou du champ cliqué ; null s'il n'en donne pas.</param>
-/// <param name="Right">Bouton droit.</param>
-sealed record StepShot(BitmapSource Image, Point At, string? Target, bool Right);
-
 /// <summary>Une image à chaque clic (CAP-20). Les boutons sont lus comme pour une vidéo, sans hook ; le clavier ne l'est jamais.</summary>
 /// <param name="taken">Reçoit chaque étape, hors du fil d'interface.</param>
 /// <param name="aim">Ce qui est montré pour un clic à cet endroit ; null : un clic à ne pas retenir.</param>

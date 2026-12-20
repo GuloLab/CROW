@@ -668,4 +668,10 @@ zone et window se choisissent à l’écran.</value></data>
   <data name="SearchVideoHint" xml:space="preserve"><value>Rechercher un nom ou une date</value></data>
   <data name="VideoEmpty" xml:space="preserve"><value>Aucune vidéo pour le moment. Elles apparaîtront ici.</value></data>
   <data name="ActionPause" xml:space="preserve"><value>Mettre la vidéo en pause, ou la reprendre</value></data>
+  <data name="Yes" xml:space="preserve"><value>Oui</value></data>
+  <data name="No" xml:space="preserve"><value>Non</value></data>
+  <data name="Ok" xml:space="preserve"><value>OK</value></data>
+  <data name="OpenFile" xml:space="preserve"><value>Ouvrir</value></data>
+  <data name="OpenFileHint" xml:space="preserve"><value>Ouvrir une image ou une capture CROW</value></data>
+  <data name="OpenFileFilter" xml:space="preserve"><value>Images et captures CROW</value></data>
 </root>

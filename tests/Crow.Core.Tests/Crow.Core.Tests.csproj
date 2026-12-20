@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Les tests de tests/Crow.Tests qui n'ont pas besoin de Windows, joués sur Crow.Core. Ils tournent sur les trois systèmes. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Crow.Tests</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <ProjectReference Include="../../src/Crow.Core/Crow.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Crow.Tests/ArrangeTests.cs;../Crow.Tests/BubbleTests.cs;../Crow.Tests/CaptureIndexTests.cs;../Crow.Tests/ColorCodeTests.cs;../Crow.Tests/ConnectorTests.cs;../Crow.Tests/CropTests.cs;../Crow.Tests/DocumentJsonTests.cs;../Crow.Tests/EraserAndFillTests.cs;../Crow.Tests/ExportTests.cs;../Crow.Tests/HistoryTests.cs;../Crow.Tests/HitTestTests.cs;../Crow.Tests/KeyboardTests.cs;../Crow.Tests/LibraryTests.cs;../Crow.Tests/RedactionTests.cs;../Crow.Tests/RendererTests.cs;../Crow.Tests/SchemaTests.cs;../Crow.Tests/SelectionTests.cs;../Crow.Tests/StepNumberingTests.cs;../Crow.Tests/StitcherTests.cs;../Crow.Tests/StrokeTests.cs;../Crow.Tests/VideoCutTests.cs" LinkBase="Crow" />
+  </ItemGroup>
+
+</Project>

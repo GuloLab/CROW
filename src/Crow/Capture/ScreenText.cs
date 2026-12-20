@@ -7,9 +7,6 @@ using Windows.Media.Ocr;
 
 namespace Crow.Capture;
 
-/// <param name="Place">En pixels de l'image.</param>
-public sealed record TextWord(string Text, Rect Place);
-
 /// <summary>Texte d'une image, lu par Windows sur ce poste : rien n'est envoyé (CAP-19).</summary>
 public static class ScreenText
 {

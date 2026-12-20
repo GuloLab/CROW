@@ -21,37 +21,15 @@ namespace Crow.Write;
 /// <summary>Éditeur d'une capture. Les gestes sont dans <see cref="EditorSession"/> ; ici, la souris, le clavier et les boutons.</summary>
 sealed partial class EditorWindow : Window
 {
-    internal const double HandleReach = 8; // rayon de prise d'une poignée, à l'écran
-    static readonly double[] Thicknesses = [2, 4, 6, 8, 12, 16, 24]; // paires : un bord posé sur un pixel entier reste net
-    static readonly double[] Strengths = [4, 8, 12, 16, 24, 32, 48];
-    static readonly double[] TextSizes = [12, 16, 20, 24, 32, 40, 48, 64, 96, 128];
     sealed record DashChoice(string Name, DoubleCollection? Lengths, PenLineCap Cap) { public override string ToString() => Name; } // lu par les lecteurs d'écran
     static readonly DashChoice[] Dashes = [new(Strings.DashSolid, null, PenLineCap.Flat), new(Strings.DashDashed, DocumentRenderer.Dashes, PenLineCap.Flat), new(Strings.DashDotted, DocumentRenderer.Dots, PenLineCap.Round)]; // ordre de Dash
-    static readonly (string Name, Color Color)[] Choices = // une rangée vive, une rangée claire
-    [
-        (Strings.ColorInk, Color.FromRgb(0x15, 0x18, 0x1E)), (Strings.ColorGray, Color.FromRgb(0x80, 0x88, 0x94)), (Strings.ColorRed, Color.FromRgb(0xE5, 0x39, 0x35)), (Strings.ColorOrange, Color.FromRgb(0xF2, 0x71, 0x1C)),
-        (Strings.ColorAmber, Color.FromRgb(0xFF, 0xB0, 0x00)), (Strings.ColorGreen, Color.FromRgb(0x2E, 0x9E, 0x44)), (Strings.ColorBlue, Color.FromRgb(0x1E, 0x73, 0xE8)), (Strings.ColorPurple, Color.FromRgb(0x8E, 0x44, 0xC9)),
-        (Strings.ColorWhite, Colors.White), (Strings.ColorLightGray, Color.FromRgb(0xC9, 0xCE, 0xD6)), (Strings.ColorLightRed, Color.FromRgb(0xF7, 0xB4, 0xB4)), (Strings.ColorLightOrange, Color.FromRgb(0xFF, 0xD3, 0xA6)),
-        (Strings.ColorLightAmber, Color.FromRgb(0xFF, 0xE9, 0xA8)), (Strings.ColorLightGreen, Color.FromRgb(0xB5, 0xE3, 0xC1)), (Strings.ColorLightBlue, Color.FromRgb(0xB7, 0xD4, 0xFB)), (Strings.ColorLightPurple, Color.FromRgb(0xDC, 0xC3, 0xF3)),
-    ];
-    BitmapSource source;
-    EditorSession session;
-    AutoSave autoSave;
-    readonly string[] toolNames;
     readonly RadioButton[] tools; // ordre de Tool
     readonly ToolGroup[] groups;
     readonly RadioButton freeSwatch, noneSwatch;
     static int lastFilter = 1; // PNG ou JPG, comme la dernière fois
-    CrowDocument? reported; // document dont parle le message en bas
     Point? dragFrom;
     bool sliding; // le curseur de zoom suit l'image
     bool showing; // l'interface suit le document : ses propres changements ne sont pas des choix de l'utilisateur
-
-    string? wanted; // dernière capture demandée dans l'historique
-
-    public string ProjectPath { get; private set; }
-    /// <summary>Sa capture vient d'être supprimée : plus rien à sauvegarder.</summary>
-    public bool IsGone { get; private set; }
 
     public EditorWindow(Project project, string path)
     {
@@ -61,13 +39,11 @@ sealed partial class EditorWindow : Window
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         SizeToImage();
 
-        toolNames = [Strings.ToolSelect, Strings.ToolArrow, Strings.ToolLine, Strings.ToolRectangle, Strings.ToolEllipse, Strings.ToolText, Strings.ToolStep, Strings.ToolPen, Strings.ToolHighlighter, Strings.ToolRedact, Strings.ToolEffect, Strings.ToolCrop,
-            Strings.ToolDoubleArrow, Strings.ToolRoundedRectangle, Strings.ToolTriangle, Strings.ToolDiamond, Strings.ToolHexagon, Strings.ToolStar, Strings.ToolBubble, Strings.ToolOvalBubble, Strings.ToolEraser, Strings.ToolFill, Strings.ToolPiece, Strings.ToolStamp, Strings.ToolLens, Strings.ToolStrip]; // ordre de Tool
         tools = [SelectTool, ArrowTool, LineTool, RectangleTool, EllipseTool, TextTool, StepTool, PenTool, HighlighterTool, RedactTool, EffectTool, CropTool, DoubleArrowTool, RoundedRectangleTool, TriangleTool, DiamondTool, HexagonTool, StarTool, BubbleTool, OvalBubbleTool, EraserTool, FillTool, PieceTool, StampTool, LensTool, StripTool];
         groups = [ImageGroup, ToolsGroup, ShapesGroup, StyleGroup, ColorsGroup, ArrangeGroup];
         foreach (var (i, button) in tools.Index())
         {
-            Describe(button, toolNames[i], (string?)button.Tag);
+            Describe(button, ToolNames[i], (string?)button.Tag);
             button.Click += (_, _) => Do(() => session.Tool = (Tool)i);
         }
         SelectTool.ToolTip += "\n" + Strings.EditorKeys;
@@ -167,26 +143,12 @@ sealed partial class EditorWindow : Window
         return swatch;
     }
 
-    [MemberNotNull(nameof(source), nameof(session), nameof(autoSave), nameof(ProjectPath))]
-    void Begin(Project project, string path, Tool tool)
-    {
-        (source, ProjectPath, IsGone) = (project.Image, path, false);
-        static Style Usable(Style s) => s with { Thickness = Math.Clamp(s.Thickness, 1, 100) };
-        session = new(project.Document, Usable(App.Settings.Style), App.Settings.TextLook with { Size = Math.Clamp(App.Settings.TextLook.Size, 8, 1000) }, Usable(App.Settings.Highlighter), App.Settings.Mask, App.Settings.EffectLook with { Strength = Math.Clamp(App.Settings.EffectLook.Strength, 2, 200) }, App.Settings.Bubble, App.Settings.Fill) { Tool = tool, Cut = Piece };
-        session.SetStamp(App.Settings.Stamp);
-        autoSave = new(path, project, () => session.Latest, ok => { if (!ok) Say(session.Document, Strings.AutoSaveFailed); });
-        Captures.Current = path;
-    }
-
     void Open(string path)
     {
         wanted = path;
         if (path == ProjectPath && !IsGone) FocusWork();
         else ((App)Application.Current).OpenProject(path, this);
     }
-
-    /// <summary>Montre une autre capture dans cette fenêtre. Sans effet si l'utilisateur a changé d'avis pendant la lecture.</summary>
-    public void Replace(Project project, string path) { if (wanted == path) TryReplace(project, path); }
 
     /// <summary>Faux si l'utilisateur préfère garder la capture ouverte, qui n'a pas pu être enregistrée.</summary>
     public bool TryReplace(Project project, string path)
@@ -261,9 +223,7 @@ sealed partial class EditorWindow : Window
 
     void Refresh()
     {
-        var chosen = session.Selection;
-        List<Rect> boxes = [.. chosen.Select(a => DocumentRenderer.Outline(a).Bounds).Where(b => !b.IsEmpty)];
-        Canvas.Show(session.Shown, source, session.Handles, session.Frame, session.Typing is null && session.Frame is null ? session.Selected : null, chosen.Count > 1 ? boxes : [.. session.Linked.Select(a => DocumentRenderer.Outline(a).Bounds)], session.Marquee, session.Guides);
+        var boxes = ShowImage();
         var size = session.Frame is { } f ? (f.Width, f.Height) : DocumentRenderer.SizeOf(session.Document);
         SizeText.Text = string.Format(Strings.SelectorSize, size.Width, size.Height);
         var box = boxes.Aggregate(Rect.Empty, Rect.Union);
@@ -272,29 +232,26 @@ sealed partial class EditorWindow : Window
         ShowTextEditor();
         if (session.Document != reported || (session.Frame is { } pending && pending != session.Document.Crop)) Message.Text = "";
         autoSave.Changed();
-        PurgeButton.IsEnabled = session.Document.Crop != session.Document.Whole || session.Document.Source.Cuts is not null || session.Document.Items.Exists(a => a is Redaction);
+        PurgeButton.IsEnabled = CanPurge;
         showing = true;
         foreach (var (i, tool) in tools.Index()) tool.IsChecked = i == (int)session.Tool;
-        // Réglages de l'annotation choisie, sinon de l'outil.
-        var kind = session.Selected is { } selected ? KindOf(selected) : session.Tool;
-        bool bubble = kind is Tool.Bubble or Tool.OvalBubble, text = bubble || kind == Tool.Text, effect = kind == Tool.Effect, crop = kind == Tool.Crop, bare = session.Selected is Pointer or Picture || kind is Tool.Piece or Tool.Strip, stamp = kind == Tool.Stamp, lens = kind == Tool.Lens, spot = effect && session.EffectLook.Kind == EffectKind.Spotlight;
-        bool line = !(bare || text || stamp || kind is Tool.Step or Tool.Highlighter or Tool.Redact or Tool.Effect or Tool.Crop or Tool.Eraser or Tool.Fill), fill = text || (line && kind is not (Tool.Lens or Tool.Arrow or Tool.DoubleArrow or Tool.Line or Tool.Pen));
-        StyleGroup.Header = text ? Strings.ToolText : effect ? Strings.EditorEffect : crop ? Strings.GroupCrop : stamp ? Strings.ToolStamp : lens ? Strings.ToolLens : Strings.GroupStyle;
-        CropApplyButton.Visibility = CropResetButton.Visibility = Shown(crop);
+        var offers = Offers();
+        StyleGroup.Header = offers.Header;
+        CropApplyButton.Visibility = CropResetButton.Visibility = Shown(offers.Crop);
         CropResetButton.IsEnabled = session.Frame != session.Document.Whole;
-        FontBox.Visibility = TextSizeBox.Visibility = LookPanel.Visibility = Shown(text);
-        EffectBox.Visibility = StrengthBox.Visibility = EffectNote.Visibility = Shown(effect);
-        ThicknessBox.Visibility = Shown(line || kind == Tool.Highlighter);
-        DashBox.Visibility = Shown(line && !lens);
-        StampBox.Visibility = Shown(stamp);
-        LensBox.Visibility = Shown(lens);
-        ShadowButton.Visibility = Shown(line || text || stamp || kind == Tool.Step);
-        OpacityPanel.Visibility = Shown(line || text || stamp || kind is Tool.Step or Tool.Fill); // un masque est toujours opaque, un surligneur toujours transparent
+        FontBox.Visibility = TextSizeBox.Visibility = LookPanel.Visibility = Shown(offers.Text);
+        EffectBox.Visibility = StrengthBox.Visibility = EffectNote.Visibility = Shown(offers.Effect);
+        ThicknessBox.Visibility = Shown(offers.Thickness);
+        DashBox.Visibility = Shown(offers.Dash);
+        StampBox.Visibility = Shown(offers.Stamp);
+        LensBox.Visibility = Shown(offers.Lens);
+        ShadowButton.Visibility = Shown(offers.Shadow);
+        OpacityPanel.Visibility = Shown(offers.Opacity);
         Offer(ThicknessBox, Thicknesses, session.Style.Thickness);
         DashBox.SelectedIndex = (int)session.Style.Dash;
         ShadowButton.IsChecked = session.Style.Shadow;
-        ShowColors(enabled: !(effect || crop || bare || kind == Tool.Eraser), fill, kind == Tool.Text ? Strings.ToolText : fill && !bubble ? Strings.EditorOutline : Strings.EditorColor); // celle d'une bulle est aussi celle de son texte
-        if (text)
+        ShowColors(offers.Colors, offers.Fill, offers.ColorName);
+        if (offers.Text)
         {
             FontBox.ItemsSource ??= DocumentRenderer.InstalledFonts.Keys; // liste longue à établir : seulement si elle sert
             FontBox.SelectedItem = session.Look.Font;
@@ -303,15 +260,15 @@ sealed partial class EditorWindow : Window
             (LeftButton.IsChecked, CenterButton.IsChecked, RightButton.IsChecked) = (session.Look.Align == TextAlign.Left, session.Look.Align == TextAlign.Center, session.Look.Align == TextAlign.Right);
         }
         EffectBox.SelectedIndex = (int)session.EffectLook.Kind;
-        StrengthBox.ItemStringFormat = spot ? "{0} %" : "{0} px";
-        Offer(StrengthBox, spot ? Darkness : Strengths, session.EffectLook.Strength);
+        StrengthBox.ItemStringFormat = offers.Spot ? "{0} %" : "{0} px";
+        Offer(StrengthBox, offers.Spot ? Darkness : Strengths, session.EffectLook.Strength);
         StampBox.SelectedIndex = (int)session.StampKind;
         Offer(LensBox, Zooms, session.LensZoom);
         ShowFinish();
         ShowLayerList();
         showing = false;
         (UndoButton.IsEnabled, RedoButton.IsEnabled) = (session.CanUndo, session.CanRedo);
-        DuplicateButton.IsEnabled = DeleteButton.IsEnabled = FrontButton.IsEnabled = BackButton.IsEnabled = AlignButton.IsEnabled = chosen.Count > 0;
+        DuplicateButton.IsEnabled = DeleteButton.IsEnabled = FrontButton.IsEnabled = BackButton.IsEnabled = AlignButton.IsEnabled = session.Selection.Count > 0;
         GroupButton.IsEnabled = session.CanGroup;
         ConnectButton.IsEnabled = session.CanConnect;
         Describe(GroupButton, session.IsGroup ? Strings.ArrangeUngroup : Strings.ArrangeGroup, "Ctrl+G");
@@ -321,7 +278,6 @@ sealed partial class EditorWindow : Window
     }
 
     bool Filling => FillTarget.IsChecked == true;
-    Color? Chosen => Filling ? session.Style.Fill : session.Style.Color;
 
     /// <param name="fill">L'outil ou l'annotation a un fond.</param>
     void ShowColors(bool enabled, bool fill, string name)
@@ -339,8 +295,6 @@ sealed partial class EditorWindow : Window
         OpacityBar.Value = PercentOf(Chosen ?? Colors.White);
         OpacityText.Text = string.Format(Strings.OpacityValue, PercentOf(Chosen ?? Colors.White));
     }
-
-    static double PercentOf(Color c) => Math.Round(c.A / 2.55);
 
     /// <summary>Une valeur obtenue par une poignée s'ajoute à la liste, sinon rien n'y serait choisi.</summary>
     static void Offer(ComboBox box, double[] usual, double value)
@@ -399,23 +353,10 @@ sealed partial class EditorWindow : Window
     void DoHere(Action action) { action(); if (!StyleGroup.IsOpen) FocusWork(); }
 
     void OnLook(object sender, SelectionChangedEventArgs e) { if (!showing) ApplyLook(); }
-    void ApplyLook()
-    {
-        session.SetLook(new(FontBox.SelectedItem as string ?? session.Look.Font, TextSizeBox.SelectedItem as double? ?? session.Look.Size, BoldButton.IsChecked == true, ItalicButton.IsChecked == true,
-            CenterButton.IsChecked == true ? TextAlign.Center : RightButton.IsChecked == true ? TextAlign.Right : TextAlign.Left));
-        if (App.Settings.TextLook != session.Look) App.Update(App.Settings with { TextLook = session.Look });
-        Refresh();
-    }
+    void ApplyLook() => SetLook(new(FontBox.SelectedItem as string ?? session.Look.Font, TextSizeBox.SelectedItem as double? ?? session.Look.Size, BoldButton.IsChecked == true, ItalicButton.IsChecked == true,
+        CenterButton.IsChecked == true ? TextAlign.Center : RightButton.IsChecked == true ? TextAlign.Right : TextAlign.Left));
 
-    void OnEffect(object sender, SelectionChangedEventArgs e)
-    {
-        if (showing) return;
-        var kind = (EffectKind)EffectBox.SelectedIndex;
-        bool other = (kind == EffectKind.Spotlight) != (session.EffectLook.Kind == EffectKind.Spotlight); // l'un en pour cent, l'autre en pixels
-        session.SetEffect(new(kind, other ? kind == EffectKind.Spotlight ? 60 : 12 : StrengthBox.SelectedItem as double? ?? session.EffectLook.Strength));
-        if (App.Settings.EffectLook != session.EffectLook) App.Update(App.Settings with { EffectLook = session.EffectLook });
-        Refresh();
-    }
+    void OnEffect(object sender, SelectionChangedEventArgs e) { if (!showing) SetEffect((EffectKind)EffectBox.SelectedIndex, StrengthBox.SelectedItem as double?); }
 
     void ApplyStyle()
     {
@@ -426,22 +367,10 @@ sealed partial class EditorWindow : Window
     }
 
     /// <summary>L'image suit la jauge ; relâcher la souris ou la touche en fait une seule étape d'annulation.</summary>
-    void OnOpacity(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (showing || !IsLoaded) return;
-        var (alpha, filling) = ((byte)Math.Round(e.NewValue * 2.55), Filling);
-        session.SetStyle(s => filling ? s with { Fill = s.Fill is { } f ? Color.FromArgb(alpha, f.R, f.G, f.B) : null } : s with { Color = Color.FromArgb(alpha, s.Color.R, s.Color.G, s.Color.B) }, live: true);
-        Refresh();
-    }
+    void OnOpacity(object sender, RoutedPropertyChangedEventArgs<double> e) { if (!showing && IsLoaded) Fade(e.NewValue); }
 
     void OnOpacityUp(object sender, MouseButtonEventArgs e) { KeepOpacity(); Dispatcher.BeginInvoke(() => { if (!StyleGroup.IsOpen) FocusWork(); }); } // une fois la jauge relâchée
     void OnOpacityKeyUp(object sender, KeyEventArgs e) => KeepOpacity();
-    void KeepOpacity()
-    {
-        if (session.Typing is null) session.Commit(); // sans terminer la saisie d'un texte
-        Remember();
-        Refresh();
-    }
 
     /// <summary>Cliquer sur la jauge y amène le curseur ; continuer à glisser le déplace, sans avoir à le reprendre.</summary>
     void OnOpacityMove(object sender, MouseEventArgs e)
@@ -450,41 +379,7 @@ sealed partial class EditorWindow : Window
             thumb.RaiseEvent(new MouseButtonEventArgs(e.MouseDevice, e.Timestamp, MouseButton.Left) { RoutedEvent = MouseLeftButtonDownEvent });
     }
 
-    /// <summary>Change la couleur du contour ou du fond, sans toucher à son opacité.</summary>
-    /// <param name="color">null : sans fond.</param>
-    void Paint(Color? color)
-    {
-        bool filling = Filling;
-        Restyle(s => filling ? s with { Fill = Tinted(s.Fill) } : s with { Color = Tinted(s.Color) ?? s.Color });
-
-        Color? Tinted(Color? old) => color is { } c ? Color.FromArgb(old?.A ?? 255, c.R, c.G, c.B) : null;
-    }
-
-    void Restyle(Func<Style, Style> change)
-    {
-        session.SetStyle(change);
-        Remember();
-        Refresh();
-    }
-
-    /// <summary>Le style servira aussi aux prochaines captures.</summary>
-    void Remember()
-    {
-        var settings = session.Use switch
-        {
-            StyleUse.Highlighter => App.Settings with { Highlighter = session.Style },
-            StyleUse.Mask => App.Settings with { Mask = session.Style },
-            StyleUse.Bubble => App.Settings with { Bubble = session.Style },
-            StyleUse.Fill => App.Settings with { Fill = session.Style },
-            StyleUse.Stamp => App.Settings, // sa couleur vient de son signe
-            _ => App.Settings with { Style = session.Style },
-        };
-        if (App.Settings != settings) App.Update(settings);
-    }
-
     void OnTarget(object sender, RoutedEventArgs e) { Refresh(); if (!ColorsGroup.IsOpen) FocusWork(); }
-
-    bool picking; // le prochain clic prend une couleur ; l'outil et l'annotation choisis ne changent pas
 
     void OnPick(object sender, RoutedEventArgs e)
     {
@@ -504,15 +399,6 @@ sealed partial class EditorWindow : Window
         if (DocumentRenderer.ColorAt(session.Document, source, at) is not { } color) return;
         Message.Text = string.Format(Strings.PickDone, ColorCode.Of(color));
         (Filling ? FillTarget : ColorTarget).Background = new SolidColorBrush(color);
-    }
-
-    void Pick(Point at)
-    {
-        if (DocumentRenderer.ColorAt(session.Document, source, at) is not { } color) return; // à côté de l'image
-        SetPicking(false);
-        Paint(color);
-        Say(session.Document, string.Format(Strings.PickDone, ColorCode.Of(color)));
-        FocusWork();
     }
 
     void OpenFreeColor()
@@ -568,7 +454,6 @@ sealed partial class EditorWindow : Window
     void OnConnect(object sender, RoutedEventArgs e) => Do(session.Connect);
     void OnTurnImage(object sender, RoutedEventArgs e) => Do(() => TurnImage(flip: false));
     void OnFlipImage(object sender, RoutedEventArgs e) => Do(() => TurnImage(flip: true));
-    void TurnImage(bool flip) { session.TurnImage(flip); Refresh(); if (!flip) Canvas.Fit(); }
 
     void OnAlign(object sender, RoutedEventArgs e)
     {
@@ -576,9 +461,6 @@ sealed partial class EditorWindow : Window
         Open(AlignMenu);
         AlignPanel.Children[0].Focus();
     }
-
-    /// <summary>Pixels pour un objet : sans les annotations, mais avec les masques. Le morceau ne doit pas livrer ce qu'ils cachent.</summary>
-    byte[] Piece(PixelRect r) => ImageExporter.Png(DocumentRenderer.Flatten(session.Document with { Crop = r, Items = session.Document.Items.FindAll(a => a is Crow.Write.Effect { Kind: not EffectKind.Spotlight } or Patch or Redaction or Picture) }, source));
 
     void OnAddPicture(object sender, RoutedEventArgs e) => Do(() =>
     {
@@ -596,21 +478,6 @@ sealed partial class EditorWindow : Window
         }
         catch (System.Runtime.InteropServices.COMException e) { Log.Error("Presse-papiers", e); Say(session.Document, Strings.ClipboardBusyText); }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { Log.Error("Image collée", e); Say(session.Document, Strings.PictureFailed); }
-    }
-
-    void AddPictures(IEnumerable<string> paths) { foreach (string path in paths) AddPicture(() => PictureImport.FromFile(path)); }
-
-    async void AddPicture(Func<byte[]> read)
-    {
-        var asked = session;
-        try
-        {
-            var png = await Task.Run(read);
-            if (asked != session || IsGone) return; // une autre capture est ouverte depuis
-            if (!session.Insert(png, Canvas.ToImage(Middle))) Say(session.Document, Strings.PictureTooMany);
-        }
-        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { Log.Error("Image ajoutée", e); if (asked == session) Say(session.Document, Strings.PictureFailed); }
-        Refresh();
     }
 
     bool giving; // l'image de cette fenêtre, glissée vers une autre application, ne s'ajoute pas à elle-même
@@ -641,8 +508,6 @@ sealed partial class EditorWindow : Window
         UIElementAutomationPeer.CreatePeerForElement(Message).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged); // lecteur d'écran
     }
 
-    BitmapSource Flat() { session.Commit(); return DocumentRenderer.Final(session.Document, source); }
-
     void Pin() => App.Pin(Flat(), ProjectPath);
 
     async void Copy()
@@ -652,20 +517,9 @@ sealed partial class EditorWindow : Window
         Say(document, await ClipboardWriter.Copy(image) ? Strings.EditorCopied : Strings.ClipboardBusyText);
     }
 
-    /// <summary>Fond tout ce qui est visible dans une image neuve : un texte sous un masque, un flou ou une annotation hors du cadre ne laissent rien non plus.</summary>
     void OnPurge(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, Strings.PurgeConfirm, Strings.Purge, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        session.Commit();
-        var image = DocumentRenderer.Flatten(session.Document, source);
-        var purged = CrowDocument.Of(image, session.Document.Captured) with { Finish = session.Document.Finish, Tags = session.Document.Tags, Guide = session.Document.Guide };
-        if (!autoSave.Replace(purged, image)) { Say(session.Document, Strings.PurgeFailed); return; }
-        source = image;
-        session.Restart(purged);
-        Canvas.Fit();
-        Say(purged, Strings.PurgeDone);
-        App.ReadCaptures(); // l'index aussi oublie l'ancien texte
-        FocusWork();
+        if (MessageBox.Show(this, Strings.PurgeConfirm, Strings.Purge, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes) Purge();
     }
 
     void OnRenew(object sender, RoutedEventArgs e)
@@ -709,14 +563,6 @@ sealed partial class EditorWindow : Window
         FocusWork();
     }
 
-    internal CrowDocument Document => session.Latest;
-
-    /// <summary>Change ce qui accompagne l'image : étiquettes, place dans un guide.</summary>
-    internal void Note(Func<CrowDocument, CrowDocument> change) { session.Note(change); Refresh(); autoSave.Changed(); }
-
-    /// <summary>Enregistre tout de suite. Faux si le fichier n'est pas à jour : ses derniers masques y manquent peut-être.</summary>
-    public bool Rescue() => autoSave.SaveNow();
-
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
@@ -740,7 +586,7 @@ sealed partial class EditorWindow : Window
     }
 
     void OnSave(object sender, RoutedEventArgs e) => Do(Save);
-    async void Save()
+    void Save()
     {
         var image = Flat();
         var document = session.Document;
@@ -753,15 +599,7 @@ sealed partial class EditorWindow : Window
         };
         if (dialog.ShowDialog(this) != true) return;
         lastFilter = dialog.FilterIndex;
-        string path = dialog.FileName;
-        int quality = App.Settings.JpegQuality;
-        try
-        {
-            await Task.Run(() => ImageExporter.Write(path, ImageExporter.For(path, image, quality)));
-            Say(document, string.Format(Strings.EditorSaved, Path.GetFileName(path)));
-        }
-        catch (InvalidDataException e) { Log.Error("Enregistrement de l'image", e); Say(document, Strings.EditorSaveTooBig); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Enregistrement de l'image", e); Say(document, Strings.EditorSaveFailed); }
+        Write(document, image, dialog.FileName);
     }
 
     void OnDragDown(object sender, MouseButtonEventArgs e) { if (DragHandle.CaptureMouse()) dragFrom = e.GetPosition(this); } // un geste rapide quitte le bouton dès le premier mouvement
@@ -803,29 +641,6 @@ sealed partial class EditorWindow : Window
     }
 
     Point Middle => new(Canvas.ActualWidth / 2, Canvas.ActualHeight / 2);
-
-    /// <summary>Annonce l'annotation choisie au clavier, et l'amène à l'écran si le zoom la laisse dehors.</summary>
-    void Reveal()
-    {
-        if (session.Selection is { Count: > 1 } several) Say(session.Document, string.Format(Strings.SelectionCount, several.Count));
-        if (session.Selected is not { } item) return;
-        Say(session.Document, string.Format(Strings.EditorSelected, NameOf(item), session.Document.Items.IndexOf(item) + 1, session.Document.Items.Count));
-        var bounds = DocumentRenderer.Outline(item).Bounds;
-        var at = Canvas.FromImage(bounds.TopLeft + (bounds.BottomRight - bounds.TopLeft) / 2);
-        if (!new Rect(Canvas.RenderSize).Contains(at)) Canvas.Pan(Middle - at);
-    }
-
-    /// <summary>Outil qui pose cette annotation.</summary>
-    static Tool KindOf(Annotation item) => item switch
-    {
-        Arrow a => a.Both ? Tool.DoubleArrow : Tool.Arrow,
-        TextNote { Balloon: { } b } => b.Oval ? Tool.OvalBubble : Tool.Bubble,
-        Shape s => Enum.GetValues<Tool>().First(t => EditorSession.ShapeOf(t) == s.Kind),
-        Stamp => Tool.Stamp, Lens => Tool.Lens,
-        Patch => Tool.Fill, TextNote => Tool.Text, Step => Tool.Step, Redaction => Tool.Redact, Crow.Write.Effect => Tool.Effect,
-        Stroke s => s.Highlighter ? Tool.Highlighter : Tool.Pen,
-        _ => Tool.Select,
-    };
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
