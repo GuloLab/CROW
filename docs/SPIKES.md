@@ -1,4 +1,4 @@
-# CROW — Résultats des prototypes M0
+# CROW — Résultats des prototypes
 
 ## P-01 — Touche `Impr. écran` (T-002)
 
@@ -291,3 +291,64 @@ Application en Release, 19/12/2026, Windows 11 24H2 (26100.9711), trois écrans 
 - Contraste élevé essayé avec les styles correspondants de WPF, sans changer le réglage de Windows : à voir une fois en vrai à la recette (T-120).
 - Refait après la mise à jour 26H2 (26300.10251) : délai p95 176 ms, puis 202 à 215 ms une heure plus tard, au-dessus du seuil, sans cause trouvée.
 - Corrigé en T-119 (ARCH § 10) : p95 151 ms sur 20 essais, contre 205 pour l'ancienne version mesurée juste après. Mémoire 97 Mo, aucune connexion. Le premier appui après le lancement de la version de développement prend encore environ 200 ms.
+
+# Prototypes de M6 (T-601)
+
+Exécutés le 20/12/2026 sous Windows 11 (26300), SDK .NET 10.0.404. **Aucun essai sur un Mac ni sous Linux.** Planche : `docs/maquettes/28-portage.png`.
+
+## P-07 — Dessiner un `.crow` sans WPF
+
+**Configuration** : SkiaSharp 4.159.0, HarfBuzzSharp 15.0.0. `spikes/SkiaReference` écrit quinze projets avec le CROW actuel et leur image WPF ; `spikes/Skia`, sans aucun type Windows, les relit, les dessine et compare. Image fabriquée de 960 × 600.
+
+**Tolérance** : un pixel est hors tolérance s'il s'écarte de plus de 48 sur 255 de tout pixel voisin de l'autre image ; 0,1 % au plus par scène.
+
+| Scène | Pixels identiques | Écart de plus de 8 | Hors tolérance |
+|---|---|---|---|
+| Formes, pleines et tournées | 95,91 % | 1,130 % | 0,0040 % |
+| Tirets et points | 98,46 % | 0,889 % | 0,0231 % |
+| Flèches | 98,65 % | 0,436 % | 0,0033 % |
+| Textes, cinq polices | 94,09 % | 3,210 % | 0,0776 % |
+| Bulles | 98,22 % | 0,648 % | 0,0045 % |
+| Dessin et surligneur | 98,07 % | 0,243 % | 0 |
+| Étapes et tampons | 97,77 % | 0,708 % | 0,0057 % |
+| **Flou, carreaux, masques** | **100 %** | 0 | 0 |
+| Projecteurs | 99,98 % | 0,006 % | 0 |
+| Loupes | 98,31 % | 0,512 % | 0,0012 % |
+| Images, pointeur, zone remplie | 98,98 % | 0,011 % | 0 |
+| Cadre et ombre | 92,11 % | 0,055 % | 0 |
+| Sortie à 50 % | 90,25 % | 0,368 % | 0 |
+| Image tournée, bande retirée, masque | 100 % | 0 | 0 |
+| **Segoe UI en italique** | 99,12 % | 0,803 % | **0,3760 %, refusé** |
+
+**Constats**
+- `Annotations.cs`, `CrowDocument.cs`, `DocumentJson.cs` et `PixelRect.cs` compilent sans WPF **et sans une ligne changée**, avec des remplaçants de `Point`, `Vector`, `Color` et `BitmapSource`. Le calcul du flou et des carreaux a été recopié sans modification.
+- Les quinze documents sont réécrits octet pour octet après lecture.
+- Italique : WPF ne resserre pas les lettres de Segoe UI italique, HarfBuzz oui ; le texte est plus étroit de 3 pixels sur 260. Vérifié : sans ce resserrement, la scène passe. À accepter ou à reproduire au lot 1.
+- Sans HarfBuzz, les scènes « Textes » (1,96 %) et « Sortie à 50 % » (0,43 %) étaient refusées.
+- Les tirets d'un cadre arrondi doivent partir du même point que dans WPF, sinon ils sont décalés.
+- De 1 à 30 ms par scène, sans aucun cache : mesure indicative, trop petite pour conclure sur NFR-09.
+
+**Non essayé** : police absente du système, caractères hors de la police, écritures de droite à gauche, image avec profil de couleur, grandes images.
+
+**Décision** : SkiaSharp est retenu pour le rendu commun. Les scènes deviennent des tests au lot 1.
+
+## P-08 — Le sélecteur en Avalonia
+
+**Configuration** : Avalonia et Avalonia.Headless 12.2.2, vrais pixels (`UseHeadlessDrawing = false`). `spikes/Avalonia` reprend `SelectionCursor.cs` et `PixelRect.cs` tels quels et redessine image figée, voile, cadre, repères, loupe et taille. Zone tracée de (500, 300) à (1299, 799) par des événements internes au programme.
+
+| Échelle | Image rendue | Zone obtenue | Première image | Suivante |
+|---|---|---|---|---|
+| 100 % | 1920 × 1080 | 800 × 500, exacte | 826 à 887 ms, démarrage d'Avalonia compris | 1 ms |
+| 150 % | 1920 × 1080 | exacte | 58 ms | 1 ms |
+| 200 % | 1920 × 1080 | exacte | 57 ms | 2 ms |
+
+**Constats**
+- Le suivi de la souris et de la zone se réutilise sans changement ; seuls le dessin et la fenêtre sont à écrire.
+- Avalonia 12.2.2, prévu pour SkiaSharp 3.119, fonctionne ici avec la 4.159.0 de CROW. Combinaison non annoncée par son éditeur : à surveiller à chaque mise à jour.
+- Les deux prototypes compilent pour `linux-x64` et `osx-arm64`, bibliothèques natives comprises. **Compilé, pas exécuté.**
+- Les durées sont celles d'un rendu sans écran : elles ne disent rien de NFR-01.
+- À la compilation, Avalonia envoie des statistiques anonymes à son éditeur. Constaté après les premières compilations de ce prototype, puis coupé dans le projet (ARCH § 18.3).
+
+**Non essayé** : plusieurs écrans, vraie fenêtre, vraie souris, clavier, lecteur d'écran.
+
+**Décision** : Avalonia est retenu pour macOS et Linux. Le premier vrai affichage sera mesuré au lot 3.

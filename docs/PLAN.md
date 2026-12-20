@@ -876,3 +876,24 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Retour de l'utilisateur (20/12/2026)** : onglets et bouton « Filmer » confirmés bons. Aucune vidéo de la 0.5.2 n'était alors au journal ni dans le dossier : à recouper avec la prochaine vidéo.
 - **Correction (0.5.4)** : largeur la plus petite ramenée de 1 000 à 960, celle d'un écran 1920 × 1080 à 200 % ; les autres fenêtres se réduisent à leur écran (`Foreground.Fit`).
 - **Reste à faire** : essai sur le vrai bureau : ancrage par `Win` + flèches et par le bouton « Agrandir », contraste élevé.
+
+## M6 — macOS et Linux
+
+Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests sans fenêtre visible, sans son, sans souris ni clavier pilotés ; images et sons fabriqués.
+
+### [x] T-601 — Lot 0 : étude et prototypes
+- **Objectif** : savoir si le portage est possible, à quel prix et avec quelles pertes, sans toucher à `src/`.
+- **Fichiers** : `spikes/Skia`, `spikes/SkiaReference`, `spikes/Avalonia` ; les cinq documents.
+- **Vérification** : quinze projets `.crow` dessinés par WPF puis par SkiaSharp ; sélecteur Avalonia à 100, 150 et 200 % ; compilation pour Linux et macOS ; suite Windows.
+- **Résultat** : 14 scènes sur 15 dans la tolérance, masques identiques ; sélecteur conforme aux trois échelles ; suite inchangée. Planche : `docs/maquettes/28-portage.png`.
+- **Limites** : rien n'a été exécuté sur un Mac ni sous Linux.
+
+### [ ] T-602 — Lot 1 : `Crow.Core`
+- **Objectif** : un seul modèle, un seul format et un rendu commun, sans changer la version Windows.
+- **Fichiers** : `src/Crow.Core`, `src/Crow`, `tests/Crow.Core.Tests`.
+- **Étapes** : créer le projet `net10.0` avec ses types `Point`, `Vector`, `Size`, `Rect` et `Color` ; y déplacer modèle, historique d'annulation, format, recherche, guides et suivi du sélecteur, par petits pas, suite verte à chaque pas ; y écrire le rendu SkiaSharp, avec police de secours ; faire des scènes de P-07 des tests permanents.
+- **Vérification** : suite Windows verte ; scènes dans la tolérance ; projets de toutes les versions relus et réécrits à l'identique ; NFR-01, NFR-02 et NFR-09 non dégradées ; recherche de types WPF dans `Crow.Core` vide.
+- **Limite** : sans machine ni compilation distante, les tests de `Crow.Core` ne tournent que sous Windows.
+
+### [ ] T-603 à T-608 — Lots 2 à 7
+- À détailler au début de chaque lot, d'après ce que le précédent a montré.

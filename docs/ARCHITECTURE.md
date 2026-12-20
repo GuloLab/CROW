@@ -70,6 +70,8 @@ Les dépendances vont dans le sens des flèches, sans cycle. Les appels sont dir
 
 Les encodeurs H.264 et AAC sont ceux de Windows ou du pilote graphique, appelés par Media Foundation : CROW ne redistribue aucun codec. FFmpeg n'est pas utilisé. L'OCR est celui de Windows.
 
+Les dépendances étudiées pour macOS et Linux sont au § 18 ; aucune n'est dans CROW.
+
 Une nouvelle dépendance doit être ajoutée à ce tableau avec la raison pour laquelle Windows ou .NET ne suffit pas.
 
 ## 3. Séquences principales
@@ -578,3 +580,76 @@ CROW/
 - Windows 11 24H2 (build 26100) est la version minimale testée.
 - Configuration de référence : RTX 4070 Ti SUPER, Intel UHD 770, trois écrans à 100 %, dont un en coordonnées négatives (x = −2560) et le principal en mode HDR.
 - L'OCR Windows fonctionne sans empaquetage : constaté sur ce poste (français et anglais installés, limite de 10 000 pixels par côté).
+
+## 18. macOS et Linux (M6, étude)
+
+Rien de cette section n'est encore dans CROW. Résultats des prototypes : [SPIKES](SPIKES.md), P-07 et P-08.
+
+```mermaid
+flowchart TD
+    Core["Crow.Core (net10.0)<br/>document, annulation, .crow, rendu SkiaSharp,<br/>recherche, guides, suivi du sélecteur"]
+    Win["Crow (WPF)<br/>Windows, inchangé"]
+    Desk["Crow.Desktop (Avalonia)<br/>fenêtres de macOS et Linux"]
+    Mac["macOS<br/>ScreenCaptureKit, AVFoundation, Vision"]
+    Lin["Linux<br/>X11, portails xdg, PipeWire, GStreamer, Tesseract"]
+    Win --> Core
+    Desk --> Core
+    Desk --> Mac
+    Desk --> Lin
+```
+
+### 18.1 Choix
+
+| Sujet | Choix | Écarté | Raison |
+|---|---|---|---|
+| Interface de macOS et Linux | Avalonia 12 | .NET MAUI ; deux interfaces natives ; moteur de navigateur | MAUI ne couvre pas Linux ; deux interfaces de plus à tenir ; Avalonia reprend XAML, C# et SkiaSharp, déjà là |
+| Interface de Windows | WPF conservé | Avalonia partout | Version en service, mesurée et réglée (NFR-01, 02, 09) |
+| Code commun | `Crow.Core`, sans type WPF | Deux copies du modèle | Le modèle et sa lecture compilent déjà sans WPF (P-07) |
+| Rendu | SkiaSharp et HarfBuzz sur macOS et Linux | Dessin par Avalonia | Export sans fenêtre, même résultat partout |
+| Rendu de Windows | WPF, comparé à SkiaSharp par les scènes de P-07 devenues des tests | Bascule immédiate | Un seul rendu est le but ; la bascule attend NFR-09 mesurée et un accord |
+| Accès au système | Une interface C# par besoin, dans `Crow.Desktop` seulement | Couche générale pour les trois | Deux implémentations réelles, macOS et Linux : la règle du § 1 est respectée, et Windows garde ses appels directs |
+| Linux | X11 d'abord, puis Wayland par les portails | Wayland seul | X11 permet presque tout ; Wayland passe par l'accord du système |
+
+### 18.2 Ce que fournit chaque système
+
+| Besoin | macOS | Linux |
+|---|---|---|
+| Image de l'écran | `SCScreenshotManager` ([macOS 14](https://developer.apple.com/documentation/screencapturekit/scscreenshotmanager)) | X11 direct ; portail [Screenshot](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Screenshot.html) |
+| Vidéo | `SCStream`, `AVAssetWriter` | X11 ou portail [ScreenCast](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.ScreenCast.html) et PipeWire ; GStreamer |
+| Exclure ses propres fenêtres | Filtre [`SCContentFilter`](https://developer.apple.com/documentation/screencapturekit/sccontentfilter). `sharingType` ne suffit plus : [des développeurs](https://developer.apple.com/forums/thread/792152) le voient ignoré depuis macOS 15.4 | Aucun moyen général |
+| Raccourcis | `RegisterEventHotKey`, à confirmer au lot 4 | `XGrabKey` ; portail [GlobalShortcuts](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html), complet [depuis GNOME 48](https://release.gnome.org/48/developers/), présent dans KDE |
+| Fenêtre au-dessus des autres, à une place donnée | Oui | X11 oui ; Wayland : seulement par [layer-shell](https://wayland.app/protocols/wlr-layer-shell-unstable-v1), présent dans KDE, noté absent de GNOME |
+| Texte d'une image | Vision | Tesseract |
+
+**Accès aux API d'Apple** : la liaison .NET officielle [contient ScreenCaptureKit](https://github.com/dotnet/macios/blob/main/src/screencapturekit.cs). Aucun programme d'aide en Swift n'est donc prévu. La cible `net10.0-macos` demande un composant du SDK non installé ici, et sans doute un Mac pour produire l'application : à confirmer au lot 3.
+
+**Autorisation de macOS** : elle suit la signature de l'application. Avec une signature improvisée, chaque compilation peut la faire redemander ; un certificat stable est nécessaire dès les essais du lot 3.
+
+**Wayland dans Avalonia** : facultatif depuis la 12.1 et [annoncé à un stade précoce](https://docs.avaloniaui.net/docs/platform-specific-guides/linux). Par défaut, Avalonia passe par XWayland : les fenêtres s'affichent, mais la capture doit quand même utiliser les portails.
+
+### 18.3 Dépendances étudiées
+
+| Composant | Version | Licence | Usage | Remarque |
+|---|---|---|---|---|
+| [Avalonia](https://www.nuget.org/packages/Avalonia) | 12.2.2 | MIT | Fenêtres | Demande SkiaSharp 3.119.4 ou plus ; essayé avec la 4.159.0 de CROW |
+| Avalonia.Headless | 12.2.2 | MIT | Tests sans écran | Non distribué |
+| SkiaSharp | 4.159.0 | MIT | Rendu | Déjà dans CROW |
+| SkiaSharp.HarfBuzz, HarfBuzzSharp | 4.159.0, 15.0.0 | MIT | Crénage du texte | Sans lui, les textes s'élargissent |
+| [Selawik](https://learn.microsoft.com/en-us/typography/font-list/selawik) | — | SIL OFL 1.1 | Remplacer Segoe UI, absente de macOS et Linux | Mêmes largeurs que Segoe UI, crénage différent ; non essayée |
+| [GStreamer](https://gstreamer.freedesktop.org/documentation/frequently-asked-questions/licensing.html) | celle du système | LGPL | Vidéo sous Linux | Utilisé s'il est installé, non distribué avec CROW |
+| [Tesseract](https://github.com/tesseract-ocr/tesseract) | celle du système | Apache 2.0 | Texte sous Linux | Idem |
+
+**H.264 sous Linux** : CROW n'en distribue pas l'encodeur. Il prend celui du système et dit ce qui manque s'il n'y en a pas. Les droits et les encodeurs disponibles sont à vérifier au lot 5.
+
+**Statistiques d'Avalonia** : le paquet `Avalonia.BuildServices` envoie des données anonymes à son éditeur à chaque compilation, jamais depuis l'application. Il est exclu du projet (`ExcludeAssets="all"`), sans effet constaté sur le résultat. Sans licence Avalonia, ce refus est permis par son éditeur. Les modules payants d'Avalonia ne sont pas utilisés.
+
+### 18.4 Tests
+
+| Niveau | Moyen | Prouve |
+|---|---|---|
+| Rendu et fichiers | Scènes de P-07 | Un `.crow` se lit et se dessine sans WPF |
+| Interface | Avalonia.Headless, événements simulés dans le programme | Le dessin et les gestes |
+| Système virtuel | Xvfb ou bureau Wayland sans écran | Les appels du système répondent |
+| Vraie machine | L'utilisateur | Seul niveau qui autorise à écrire « compatible » |
+
+**Tolérance de rendu** : 0,1 % des pixels au plus peuvent s'écarter de plus de 48 sur 255, voisins immédiats compris. Elle laisse passer un bord lissé autrement, pas un trait déplacé de deux pixels. Les masques n'ont aucune tolérance : identiques au pixel près.
