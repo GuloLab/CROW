@@ -262,6 +262,12 @@ public sealed class LibraryTests : IDisposable
         HistoryItem[] items = [.. RecentCaptures.All(folder, films).Select(c => new HistoryItem(c))];
         Assert.Equal(["CROW_2026-12-19_090000_coupée.mp4", "CROW_2026-12-19_090000.mp4", "CROW_2026-12-19_080000.crow", "CROW_2026-12-19_070000.MP4"], items.Select(i => Path.GetFileName(i.Path)));
         Assert.Equal([true, true, false, true], items.Select(i => i.IsVideo));
+        string[] Of(HistoryKind only, string query = "") => [.. App.Index.Find(HistoryView.Saved(only, folder, films), query).Select(c => Path.GetFileName(c.Path))];
+        Assert.Equal(["CROW_2026-12-19_080000.crow"], Of(HistoryKind.Captures)); // un onglet chacune
+        Assert.Equal(items.Where(i => i.IsVideo).Select(i => Path.GetFileName(i.Path)), Of(HistoryKind.Videos));
+        Assert.Equal(4, Of(HistoryKind.All).Length); // le bandeau de l'éditeur montre tout
+        Assert.Equal(["CROW_2026-12-19_090000_coupée.mp4"], Of(HistoryKind.Videos, "coupée"));
+        Assert.Empty(Of(HistoryKind.Captures, "coupée"));
         Assert.Equal(new DateTime(2026, 12, 19, 9, 0, 0).ToString("t") + ", coupée", items[0].Time); // distinguée de l'originale
     }
 

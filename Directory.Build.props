@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
     <!-- Version de CROW, de son relais et de l'installeur. Deuxième nombre : jalon de docs/ROADMAP.md ; troisième : à chaque mise à jour installée. Noter le changement dans CHANGELOG.md. -->
-    <Version>0.5.1</Version>
+    <Version>0.5.2</Version>
   </PropertyGroup>
 </Project>

@@ -2,6 +2,12 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## 0.5.2 — 20/12/2026
+
+- La fenêtre de CROW a deux onglets, « Images » et « Vidéos », dans sa barre de titre. Chacun a ses tuiles, ses options et son historique ; `Ctrl+Tab` passe de l'un à l'autre, et le dernier choisi est retenu.
+- La tuile « Filmer » disparaît : l'onglet « Vidéos » filme une zone, une fenêtre, un écran, tous les écrans ou la dernière zone, avec le son, le micro, la webcam, les clics et les touches à portée de clic.
+- Bouton « Filmer » dans l'éditeur, à droite de « Capturer ». Il arrête aussi la vidéo en cours.
+
 ## 0.5.1 — 20/12/2026
 
 Corrections de la deuxième relecture de sécurité.

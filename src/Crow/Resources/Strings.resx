@@ -300,7 +300,7 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="Show" xml:space="preserve"><value>Afficher</value></data>
   <data name="HistoryOne" xml:space="preserve"><value>1 capture</value></data>
   <data name="HistoryCount" xml:space="preserve"><value>{0} captures</value></data>
-  <data name="HistoryEmpty" xml:space="preserve"><value>Aucune capture ni vidéo pour le moment. Elles apparaîtront ici.</value></data>
+  <data name="HistoryEmpty" xml:space="preserve"><value>Aucune capture pour le moment. Elles apparaîtront ici.</value></data>
   <data name="Today" xml:space="preserve"><value>Aujourd'hui</value></data>
   <data name="Yesterday" xml:space="preserve"><value>Hier</value></data>
   <data name="HistoryAll" xml:space="preserve"><value>Tout voir</value></data>
@@ -393,7 +393,6 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="TrayPaused" xml:space="preserve"><value>CROW : vidéo en pause</value></data>
   <data name="ModeFilm" xml:space="preserve"><value>Filmer</value></data>
   <data name="ModeFilmStop" xml:space="preserve"><value>Arrêter la vidéo</value></data>
-  <data name="ModeFilmHint" xml:space="preserve"><value>Écran, fenêtre, zone</value></data>
   <data name="ModeFilmTip" xml:space="preserve"><value>Choisissez une zone, une fenêtre ou un écran, puis la vidéo commence après 3 secondes</value></data>
   <data name="HistoryFolderTip" xml:space="preserve"><value>Dossier des captures</value></data>
   <data name="VideoOne" xml:space="preserve"><value>1 vidéo</value></data>
@@ -655,4 +654,16 @@ screen : l’écran où est la souris ; all : tous les écrans ; last : la derni
 zone et window se choisissent à l’écran.</value></data>
   <data name="TextCopiedText" xml:space="preserve"><value>{0} caractères, prêts à coller.</value></data>
   <data name="NotUpToDate" xml:space="preserve"><value>Vos dernières modifications n'ont pas pu être enregistrées. Rien n'est sorti de CROW : réessayez.</value></data>
+  <data name="TabImages" xml:space="preserve"><value>Images</value></data>
+  <data name="TabImagesTip" xml:space="preserve"><value>Images : capturer l'écran (Ctrl+Tab)</value></data>
+  <data name="TabVideos" xml:space="preserve"><value>Vidéos</value></data>
+  <data name="TabVideosTip" xml:space="preserve"><value>Vidéos : filmer l'écran (Ctrl+Tab)</value></data>
+  <data name="TabVideoDelay" xml:space="preserve"><value>La vidéo commence 3 secondes après le choix</value></data>
+  <data name="ModeAllFilmHint" xml:space="preserve"><value>En une vidéo</value></data>
+  <data name="PointerVideoTip" xml:space="preserve"><value>Filmer le pointeur de la souris</value></data>
+  <data name="SoundShort" xml:space="preserve"><value>Son</value></data>
+  <data name="KeysShort" xml:space="preserve"><value>Touches</value></data>
+  <data name="VideoFolderTip" xml:space="preserve"><value>Dossier des vidéos</value></data>
+  <data name="SearchVideoHint" xml:space="preserve"><value>Rechercher un nom ou une date</value></data>
+  <data name="VideoEmpty" xml:space="preserve"><value>Aucune vidéo pour le moment. Elles apparaîtront ici.</value></data>
 </root>

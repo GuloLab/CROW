@@ -71,6 +71,9 @@ public sealed record Settings
     /// <summary>Historique par jour affiché dans la fenêtre de CROW.</summary>
     public bool ShowDays { get; init; } = true;
 
+    /// <summary>Dernier onglet ouvert dans la fenêtre de CROW.</summary>
+    public bool VideoTab { get; init; }
+
     /// <summary>Lire le texte des captures, sur ce poste, pour les retrouver par un mot.</summary>
     public bool ReadCaptures { get; init; } = true;
 

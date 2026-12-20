@@ -56,6 +56,7 @@ sealed partial class EditorWindow : Window
     public EditorWindow(Project project, string path)
     {
         InitializeComponent();
+        FollowFilm();
         Begin(project, path, Tool.Arrow);
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         SizeToImage();
@@ -203,6 +204,16 @@ sealed partial class EditorWindow : Window
     }
 
     void OnCapture(object sender, RoutedEventArgs e) => ((App)Application.Current).Capture(this, Overlay.CaptureKind.Zone);
+    void OnFilm(object sender, RoutedEventArgs e) { if (App.IsFilming) ((App)Application.Current).Record(); else ((App)Application.Current).Capture(this, Overlay.CaptureKind.Zone, use: Overlay.CaptureUse.Video); }
+
+    /// <summary>Le même bouton arrête la vidéo en cours.</summary>
+    internal void FollowFilm()
+    {
+        FilmText.Text = App.IsFilming ? Strings.ModeFilmStop : Strings.ModeFilm;
+        FilmDot.Data = System.Windows.Media.Geometry.Parse(App.IsFilming ? "M5 5 H11 V11 H5 Z" : "M4.5 8 A3.5 3.5 0 1 0 11.5 8 A3.5 3.5 0 1 0 4.5 8 Z");
+        FilmButton.ToolTip = App.IsFilming ? null : Strings.ModeFilmTip;
+        System.Windows.Automation.AutomationProperties.SetName(FilmButton, FilmText.Text);
+    }
     void OnAllHistory(object sender, RoutedEventArgs e) => ((App)Application.Current).ShowMain(history: true);
 
     /// <summary>La capture n'existe plus : passe à sa voisine de l'historique, ou se ferme.</summary>

@@ -126,7 +126,7 @@
     </UserControl.Resources>
     <Grid>
         <TextBlock x:Name="Nothing" Text="{x:Static r:Strings.SearchNone}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,48,0,0" AutomationProperties.LiveSetting="Polite" />
-        <TextBlock x:Name="Empty" Text="{x:Static r:Strings.HistoryEmpty}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,48,0,0" />
+        <TextBlock x:Name="Empty" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,48,0,0" />
         <ListBox x:Name="List" IsTextSearchEnabled="False" Foreground="{DynamicResource TextFillColorPrimaryBrush}" AutomationProperties.Name="{x:Static r:Strings.History}"
                  KeyboardNavigation.TabNavigation="Once" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
                  PreviewKeyDown="OnStep" KeyDown="OnKey" PreviewMouseLeftButtonDown="OnPress" PreviewMouseMove="OnMove" PreviewMouseLeftButtonUp="OnReleased" SizeChanged="OnSize" />

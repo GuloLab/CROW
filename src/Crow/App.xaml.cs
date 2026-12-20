@@ -274,7 +274,7 @@ public partial class App : Application
         string? made = null;
         tray!.Recording = true;
         recordingBar = RecordingBar.Show(recorder, target.Zone, frame, () => Pause(recorder?.IsPaused == false), camera);
-        main?.Follow();
+        Follow();
         try
         {
             var video = await recorder.Done;
@@ -289,11 +289,18 @@ public partial class App : Application
         tray.Recording = false;
         recordingBar.Close();
         recordingBar = null;
-        main?.Follow();
+        Follow();
         foreach (Window w in Windows) (w is EditorWindow e ? e.Captures : (w as MainWindow)?.Captures)?.Read(); // le dossier des vidéos vient peut-être d'être créé
         ShowHidden(activate: made is null);
         if (made is not null) OpenVideo(made);
         _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeImages);
+    }
+
+    /// <summary>Filmer, ou arrêter : les boutons suivent.</summary>
+    void Follow()
+    {
+        main?.Follow();
+        foreach (var editor in Windows.OfType<EditorWindow>()) editor.FollowFilm();
     }
 
     /// <summary>Revoir et découper une vidéo, dans sa fenêtre si elle est déjà ouverte.</summary>
@@ -723,7 +730,7 @@ public partial class App : Application
             main.Show();
         }
         if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal;
-        if (history) main.ShowHistory(true);
+        if (history) { main.ShowHistory(true); main.ShowImages(); }
         Foreground.Take(main);
     }
 

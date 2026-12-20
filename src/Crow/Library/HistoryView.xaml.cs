@@ -78,6 +78,9 @@ sealed class Thumbnail : Image
     }
 }
 
+/// <summary>Ce que montre un historique.</summary>
+enum HistoryKind { All, Captures, Videos }
+
 /// <summary>Historique en vignettes. Il lit les dossiers des captures et des vidéos et les suit, seulement tant qu'il est visible.</summary>
 sealed partial class HistoryView : UserControl
 {
@@ -122,6 +125,17 @@ sealed partial class HistoryView : UserControl
 
     /// <summary>Mots cherchés ; vide : tout l'historique (LIB-04).</summary>
     public string Query { get; set { if (field == value) return; field = value; settle.Stop(); settle.Start(); } } = "";
+
+    /// <summary>Captures, vidéos, ou les deux.</summary>
+    public HistoryKind Only { get; set { if (field == value) return; field = value; Read(); } }
+
+    /// <summary>Dossiers lus : celui des vidéos n'est pas ouvert pour rien.</summary>
+    internal static IReadOnlyList<SavedCapture> Saved(HistoryKind only, string library, string videos) => only switch
+    {
+        HistoryKind.Captures => RecentCaptures.All(library),
+        HistoryKind.Videos => [.. RecentCaptures.All(library, videos).Where(c => RecentCaptures.IsVideo(c.Path))],
+        _ => RecentCaptures.All(library, videos),
+    };
 
     void Mark()
     {
@@ -188,8 +202,8 @@ sealed partial class HistoryView : UserControl
         Watch(App.LibraryFolder, RecentCaptures.Extension);
         Watch(App.VideoFolder, LostVideos.Extension);
         int mine = ++turn;
-        string query = Query;
-        var found = await Task.Run(() => App.Index.Find(RecentCaptures.All(App.LibraryFolder, App.VideoFolder), query));
+        var (query, only) = (Query, Only);
+        var found = await Task.Run(() => App.Index.Find(Saved(only, App.LibraryFolder, App.VideoFolder), query));
         if (mine != turn) return;
         bool first = items.Count == 0;
         int at = List.IsKeyboardFocusWithin && Focused is { } focused ? items.IndexOf(focused) : -1;
@@ -199,6 +213,7 @@ sealed partial class HistoryView : UserControl
         else foreach (var item in items) item.IsCurrent = item.Path == Current; // sans ramener en arrière qui fait défiler
         if (Days && at >= 0 && items.Count > 0 && Focused is null) Focus(items[Math.Min(at, items.Count - 1)]); // sa rangée a été refaite
         Nothing.Visibility = query != "" && items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Empty.Text = only == HistoryKind.Videos ? Strings.VideoEmpty : Strings.HistoryEmpty;
         Empty.Visibility = Days && query == "" && items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Changed?.Invoke();
         App.ReadCaptures();

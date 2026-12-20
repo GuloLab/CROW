@@ -10,6 +10,7 @@ using System.Windows.Media;
 using Crow.Capture;
 using Crow.Library;
 using Crow.Overlay;
+using Crow.Record;
 using Crow.Resources;
 using Windows.Win32;
 using PictureImport = Crow.Write.PictureImport;
@@ -20,6 +21,7 @@ namespace Crow.Shell;
 sealed partial class MainWindow : Window
 {
     readonly HistoryView captures = new(days: true);
+    bool Video => Tabs.SelectedItem == VideoTab;
     internal HistoryView Captures => captures;
     const double Share = 0.8; // part de l'écran au-delà de laquelle l'historique défile
     bool chosen; // hauteur réglée à la main : gardée tant que l'historique reste montré
@@ -31,6 +33,9 @@ sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Tabs.SelectedItem = App.Settings.VideoTab ? VideoTab : ImageTab;
+        Tabs.SelectionChanged += OnTab; // après coup : le premier onglet, choisi d'office, effacerait celui retenu
+        ShowTab();
         Host.Child = captures;
         foreach (int s in Countdown.Choices)
         {
@@ -51,7 +56,7 @@ sealed partial class MainWindow : Window
             Palette.PaintTitleBar(this);
             HwndSource.FromHwnd(Handle)!.AddHook(OnMessage);
         };
-        StateChanged += (_, _) => Fit();
+        StateChanged += (_, _) => { Sink(); Fit(); };
         Activated += (_, _) => Follow();
         Deactivated += (_, _) => Message.Text = "";
         ShowHistory(App.Settings.ShowDays);
@@ -65,28 +70,84 @@ sealed partial class MainWindow : Window
     internal void Follow()
     {
         CopyBox.IsChecked = App.Settings.CopyAfterCapture;
-        PointerButton.IsChecked = App.Settings.ShowPointer;
-        AutomationProperties.SetHelpText(ZoneButton, App.Settings.CaptureHotkey?.Display() ?? Strings.ModeZoneHint);
-        AutomationProperties.SetHelpText(LastButton, App.Settings.LastRegionHotkey?.Display() ?? Strings.ModeLastHint);
-        AutomationProperties.SetName(FilmButton, App.IsFilming ? Strings.ModeFilmStop : Strings.ModeFilm);
-        AutomationProperties.SetHelpText(FilmButton, App.Settings.RecordHotkey?.Display() ?? Strings.ModeFilmHint);
-        FilmButton.ToolTip = App.IsFilming ? null : Strings.ModeFilmTip;
-        FilmIcon.Data = Geometry.Parse(App.IsFilming ? "M4 4 H20 V20 H4 Z" : "M2 6 H16 V18 H2 Z M16 10.5 L22 7 V17 L16 13.5");
+        bool film = Video, stop = film && App.IsFilming;
+        AutomationProperties.SetName(ZoneButton, stop ? Strings.ModeFilmStop : Strings.ModeZone);
+        AutomationProperties.SetHelpText(ZoneButton, (film ? App.Settings.RecordHotkey : App.Settings.CaptureHotkey)?.Display() ?? (stop ? "" : Strings.ModeZoneHint));
+        AutomationProperties.SetHelpText(LastButton, (film ? null : App.Settings.LastRegionHotkey)?.Display() ?? Strings.ModeLastHint);
+        AutomationProperties.SetHelpText(AllButton, film ? Strings.ModeAllFilmHint : Strings.ModeAllHint);
+        ZoneIcon.Data = Geometry.Parse(stop ? "M4 4 H20 V20 H4 Z" : "M2 7 V2 H7 M17 2 H22 V7 M22 17 V22 H17 M7 22 H2 V17");
+        foreach (Button tile in Tiles.Children) tile.ToolTip = film && !App.IsFilming ? Strings.TabVideoDelay : tile == ScrollButton ? Strings.ModeScrollTip : null;
+        ScreenButton.IsEnabled = AllButton.IsEnabled = LastButton.IsEnabled = !stop;
+        bool red = film && !SystemParameters.HighContrast; // rouge : réservé à la vidéo, comme dans le sélecteur
+        if (red) (ZoneButton.Background, ZoneButton.Foreground, VideoTab.Background, VideoTab.Tag) = (Mark.Red, Brushes.White, Mark.Red, Brushes.White);
+        foreach (Control lit in red ? [ImageTab] : new Control[] { ZoneButton, ImageTab, VideoTab })
+        {
+            lit.SetResourceReference(BackgroundProperty, "AccentFillColorDefaultBrush");
+            lit.SetResourceReference(lit is TabItem ? TagProperty : ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
+        }
+        PointerButton.IsChecked = App.Settings.ShowPointer || film && App.Settings.ShowClicks;
+        (SoundButton.IsChecked, MicrophoneButton.IsChecked, WebcamButton.IsChecked, ClicksButton.IsChecked, KeysButton.IsChecked) = (App.Settings.RecordSound, App.Settings.RecordMicrophone, App.Settings.ShowWebcam, App.Settings.ShowClicks, App.Settings.ShowKeys);
         captures.Arrange();
     }
 
-    void Capture(CaptureKind mode, CaptureUse use = CaptureUse.Photo) => App.Capture(this, mode, (int)Delays.Children.Cast<RadioButton>().First(d => d.IsChecked == true).Tag, use);
-    void OnZone(object sender, RoutedEventArgs e) => Capture(CaptureKind.Zone);
+    void OnTab(object sender, SelectionChangedEventArgs e)
+    {
+        if (App.Settings.VideoTab != Video) App.Update(App.Settings with { VideoTab = Video });
+        ShowTab();
+        Follow();
+    }
+
+    /// <summary>Ce qui n'a de sens que pour l'un des deux onglets.</summary>
+    void ShowTab()
+    {
+        Visibility image = Video ? Visibility.Collapsed : Visibility.Visible, video = Video ? Visibility.Visible : Visibility.Collapsed;
+        ScrollButton.Visibility = CopyBox.Visibility = NewButton.Visibility = image;
+        SoundButton.Visibility = MicrophoneButton.Visibility = WebcamButton.Visibility = ClicksButton.Visibility = KeysButton.Visibility = VideoButton.Visibility = video;
+        PointerButton.ToolTip = Video ? Strings.PointerVideoTip : Strings.PointerTip;
+        FolderButton.ToolTip = Video ? Strings.VideoFolderTip : Strings.HistoryFolderTip;
+        SearchPrompt.Text = Video ? Strings.SearchVideoHint : Strings.SearchHint;
+        AutomationProperties.SetHelpText(SearchBox, SearchPrompt.Text);
+        Message.Text = "";
+        captures.Only = Video ? HistoryKind.Videos : HistoryKind.Captures;
+    }
+
+    /// <summary>L'historique des captures, d'où que vienne la demande.</summary>
+    public void ShowImages() => Tabs.SelectedItem = ImageTab;
+
+    void Capture(CaptureKind mode, CaptureUse? use = null) => App.Capture(this, mode, (int)Delays.Children.Cast<RadioButton>().First(d => d.IsChecked == true).Tag, use ?? (Video ? CaptureUse.Video : CaptureUse.Photo));
+    void OnZone(object sender, RoutedEventArgs e) { if (Video && App.IsFilming) App.Record(); else Capture(CaptureKind.Zone); }
     void OnScreen(object sender, RoutedEventArgs e) => Capture(CaptureKind.Screen);
     void OnAll(object sender, RoutedEventArgs e) => Capture(CaptureKind.AllScreens);
     void OnScroll(object sender, RoutedEventArgs e) => Capture(CaptureKind.Zone, CaptureUse.Scroll);
     void OnLast(object sender, RoutedEventArgs e) => Capture(CaptureKind.LastZone);
-    void OnFilm(object sender, RoutedEventArgs e) { if (App.IsFilming) App.Record(); else Capture(CaptureKind.Zone, CaptureUse.Video); }
 
     void OnCopy(object sender, RoutedEventArgs e) => App.Update(App.Settings with { CopyAfterCapture = CopyBox.IsChecked == true });
-    void OnPointer(object sender, RoutedEventArgs e) => App.Update(App.Settings with { ShowPointer = PointerButton.IsChecked == true });
+    void OnPointer(object sender, RoutedEventArgs e)
+    {
+        if (Video && App.Settings.ShowClicks) { PointerButton.IsChecked = true; Say(Strings.PointerWithClicks); }
+        else App.Update(App.Settings with { ShowPointer = PointerButton.IsChecked == true });
+    }
+
+    /// <summary>Les mêmes choix que dans le sélecteur et les réglages. Rien ne s'allume : seule la présence d'une webcam est lue.</summary>
+    async void OnOption(object sender, RoutedEventArgs e)
+    {
+        App.Update(App.Settings with { RecordSound = SoundButton.IsChecked == true, RecordMicrophone = MicrophoneButton.IsChecked == true, ShowWebcam = WebcamButton.IsChecked == true, ShowClicks = ClicksButton.IsChecked == true, ShowKeys = KeysButton.IsChecked == true });
+        Follow();
+        Message.Text = "";
+        if (sender == MicrophoneButton && App.Settings.RecordMicrophone && !SoundSource.HasMicrophone) Say(Strings.MicrophoneNone);
+        else if (sender == WebcamButton && App.Settings.ShowWebcam && (await System.Threading.Tasks.Task.Run(Webcam.All)).Count == 0) Say(Strings.WebcamNone);
+    }
     void OnSettings(object sender, RoutedEventArgs e) => App.ShowSettings();
-    void OnFolder(object sender, RoutedEventArgs e) => Process.Start(new ProcessStartInfo(App.LibraryFolder) { UseShellExecute = true })?.Dispose();
+    void OnFolder(object sender, RoutedEventArgs e)
+    {
+        string folder = Video ? App.VideoFolder : App.LibraryFolder;
+        try
+        {
+            Directory.CreateDirectory(folder); // celui des vidéos n'existe pas avant la première
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { Log.Error("Dossier", x); Say(Strings.OpenUnreachable); }
+    }
     void OnVideo(object sender, RoutedEventArgs e)
     {
         var choice = new Microsoft.Win32.OpenFileDialog { Filter = Strings.VideoFilter + "|*.mp4", InitialDirectory = Directory.Exists(App.VideoFolder) ? App.VideoFolder : "" };
@@ -191,6 +252,16 @@ sealed partial class MainWindow : Window
         return 0;
     }
 
+    /// <summary>Agrandie, une fenêtre dépasse de l'écran de chaque côté : son contenu rentre d'autant.</summary>
+    void Sink()
+    {
+        double over = 0;
+        if (WindowState == WindowState.Maximized && PInvoke.GetWindowRect(new(Handle), out var r)) over = Math.Max(0, Screen.Top - r.top / VisualTreeHelper.GetDpi(this).DpiScaleY);
+        double side = Math.Max(0, over - SystemParameters.WindowNonClientFrameThickness.Left);
+        Root.Margin = new(side, over, side, side);
+        Under.Height = over > 0 ? 9 : 7;
+    }
+
     void Say(string text)
     {
         Message.Text = text;
@@ -199,6 +270,7 @@ sealed partial class MainWindow : Window
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (e.Key == Key.Tab && (Keyboard.Modifiers & ~ModifierKeys.Shift) == ModifierKeys.Control) { Tabs.SelectedItem = Video ? ImageTab : VideoTab; e.Handled = true; }
         base.OnKeyDown(e);
         if (e.Handled || Keyboard.Modifiers != ModifierKeys.Control) return;
         if (e.Key == Key.H) ToggleHistory();

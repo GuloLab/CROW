@@ -59,7 +59,8 @@ public sealed record Palette(bool Dark, Color Background, Color Surface, Color T
         var handle = (HWND)new WindowInteropHelper(window).Handle;
         if (handle.IsNull) return;
         static uint Dwm(Color? c) => c is { } x ? (uint)(x.R | x.G << 8 | x.B << 16) : 0xFFFFFFFF; // sinon couleur par défaut de Windows
-        uint caption = Dwm(shown?.Background), text = Dwm(shown?.Text);
+        bool high = SystemParameters.HighContrast; // la barre de la fenêtre principale porte des onglets : même fond que le reste
+        uint caption = Dwm(shown?.Background ?? (high ? SystemColors.WindowColor : null)), text = Dwm(shown?.Text ?? (high ? SystemColors.WindowTextColor : null));
         PInvoke.DwmSetWindowAttribute(handle, DWMWINDOWATTRIBUTE.DWMWA_CAPTION_COLOR, &caption, sizeof(uint));
         PInvoke.DwmSetWindowAttribute(handle, DWMWINDOWATTRIBUTE.DWMWA_TEXT_COLOR, &text, sizeof(uint));
     }

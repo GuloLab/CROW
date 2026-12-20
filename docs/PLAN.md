@@ -862,3 +862,13 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Vérification** : aide et refus essayés avec le vrai programme (codes 0 et 2) ; arguments contrôlés des deux côtés du canal.
 - **Résultat** : conforme.
 - **Choix** : le code de sortie dit que l'ordre est transmis, pas que l'image est prise. Pas de vidéo en ligne de commande.
+
+### [ ] T-506 — Images et vidéos en deux onglets
+- **Objectif** : photographier et filmer avec les mêmes gestes, sans mélanger les deux.
+- **Exigences** : aucune nouvelle ; demande du 20/12/2026.
+- **Étapes** : deux onglets dans la barre de titre ; tuiles communes, « Page qui défile » pour les images seulement ; options de la vidéo, les mêmes que dans le sélecteur ; historique, recherche, compteur et dossier propres à l'onglet ; bouton « Filmer » dans l'éditeur.
+- **Fichiers** : `src/Crow/Shell/MainWindow.xaml(.cs)`, `Theme.cs`, `Settings.cs` ; `Library/HistoryView.xaml(.cs)` ; `Write/EditorWindow.xaml(.cs)` ; `App.xaml.cs` ; `LibraryTests.cs`, `SettingsTests.cs`.
+- **Vérification** : tri et recherche par onglet, onglet retenu (tests) ; sur un bureau caché, demande faite par chaque tuile dans chaque onglet, boutons de Windows et zone de déplacement retrouvés par Windows à leur place, onglets lus comme tels, cinq thèmes, fenêtre agrandie.
+- **Résultat** : conforme sur le bureau caché. Planche : `docs/maquettes/27-onglets.png`.
+- **Choix** : `WindowChrome` de WPF, qui laisse à Windows ses boutons, le déplacement et l'ancrage. « Copier dès la capture » et « Nouveau » ne concernent que les images. Afficher l'onglet n'allume ni la webcam ni le micro.
+- **Reste à faire** : essai sur le vrai bureau : ancrage par `Win` + flèches et par le bouton « Agrandir », contraste élevé.
