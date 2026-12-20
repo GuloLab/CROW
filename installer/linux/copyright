@@ -1,0 +1,12 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: CROW
+
+Files: *
+Copyright: GuloLab
+License: aucune
+ Aucune licence n'a encore été choisie : tous droits réservés.
+
+Files: usr/lib/crow/*
+Comment: composants tiers, tous sous licence MIT ; détail dans
+ THIRD-PARTY-NOTICES.txt, DOTNET-THIRD-PARTY-NOTICES.txt et
+ SKIA-THIRD-PARTY-NOTICES.txt.

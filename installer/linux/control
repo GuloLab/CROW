@@ -1,0 +1,16 @@
+Package: crow
+Version: @VERSION@
+Architecture: amd64
+Maintainer: GuloLab <crow@gulolab.fr>
+Installed-Size: @SIZE@
+Section: graphics
+Priority: optional
+Depends: libc6, libgcc-s1, libstdc++6, libicu74 | libicu72 | libicu76 | libicu70, libfontconfig1, libx11-6, libxext6, libxfixes3, libxrandr2, libxcomposite1, libxi6, libxcursor1, libxtst6, libice6, libsm6, libglib2.0-0t64 | libglib2.0-0
+Recommends: gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly, gstreamer1.0-libav, gstreamer1.0-pipewire, tesseract-ocr, tesseract-ocr-fra, xdg-desktop-portal
+Description: capture d'écran, annotation et vidéo
+ CROW capture une zone, une fenêtre ou l'écran, annote l'image, masque
+ les données sensibles et filme l'écran avec le son. Ses projets .crow
+ s'ouvrent aussi sous Windows et macOS.
+ .
+ GStreamer filme, Tesseract lit le texte des images : sans eux, CROW dit
+ quoi installer.

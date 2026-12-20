@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=CROW
+GenericName=Capture d'écran
+Comment=Capturer, annoter et filmer l'écran
+Exec=crow %F
+Icon=crow
+Terminal=false
+Categories=Graphics;
+Keywords=capture;écran;screenshot;annotation;vidéo;
+MimeType=application/x-crow;
+StartupWMClass=Crow.Desktop

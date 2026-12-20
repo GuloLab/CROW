@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-crow">
+    <comment>Projet CROW</comment>
+    <sub-class-of type="application/zip"/>
+    <icon name="application-x-crow"/>
+    <glob pattern="*.crow"/>
+  </mime-type>
+</mime-info>

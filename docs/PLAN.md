@@ -955,4 +955,10 @@ Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests
 - **Défauts trouvés et corrigés** : en prenant tout l'écran sur une fenêtre aux lignes semblables, la page était mal assemblée (aussi sous Windows) ; sous Wayland, le refus faute de place venait après la question du bureau.
 
 ### [ ] T-608 — Lot 7 : paquets
-- À détailler au début du lot, d'après ce que le lot 6 a montré.
+- **Objectif** : installer CROW sous Linux comme un logiciel ordinaire, et plus tard sur un Mac.
+- **Fichiers** : `installer/linux/` (`build.sh`, `control`, `crow.desktop`, `crow.xml`, `copyright`, `THIRD-PARTY-NOTICES.txt`), `.gitattributes`.
+- [x] Paquet `.deb` pour Debian et Ubuntu : CROW et .NET dans `/usr/lib/crow`, commande `crow`, menu, icônes, type de fichier `.crow`. GStreamer et Tesseract recommandés, pas imposés.
+- [ ] AppImage : l'outil de construction vient du projet AppImage, à télécharger (accord).
+- [ ] `.dmg` signé et notarisé : il faut un Mac, un compte développeur Apple, et d'abord la capture et la vidéo pour macOS.
+- **Vérification** : lintian ; dans un Ubuntu 24.04 minimal à part, installation par `apt` sans les paquets recommandés (28 paquets tirés, aucune bibliothèque manquante), `crow --help`, fenêtre ouverte dans un écran virtuel, second lancement passé au premier, `.crow` associé à CROW, désinstallation sans reste. Noms des paquets recommandés vérifiés dans Ubuntu 24.04.
+- **Défauts trouvés et corrigés** : sur un compte neuf, sans `~/.local/share`, CROW plantait au démarrage et aurait rangé ses réglages et sa corbeille dans le dossier courant.

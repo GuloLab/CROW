@@ -9,7 +9,7 @@ static partial class Trash
     public static void Take(string path)
     {
         if (OperatingSystem.IsMacOS()) Mac(path);
-        else if (OperatingSystem.IsLinux()) Move(path, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Trash"));
+        else if (OperatingSystem.IsLinux()) Move(path, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "Trash"));
         else throw new PlatformNotSupportedException();
     }
 

@@ -26,7 +26,7 @@ sealed partial class App : Application
     static readonly string Place = OperatingSystem.IsWindows() ? "CROW Desktop" : "CROW";
 
     /// <summary>Dossier des réglages et des captures ; les essais en donnent un autre.</summary>
-    internal static string Folder { get; set { (field, index) = (value, null); } } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Place);
+    internal static string Folder { get; set { (field, index) = (value, null); } } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), Place); // sur un compte neuf, ~/.local/share n'existe pas encore : sans DoNotVerify, le chemin serait relatif
     internal static string LibraryFolder => Path.Combine(Folder, "Library");
     internal static string VideoFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos, Environment.SpecialFolderOption.DoNotVerify), Place);
     internal static string TempFolder => Path.Combine(Folder, "temp");

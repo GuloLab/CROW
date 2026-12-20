@@ -782,3 +782,11 @@ flowchart LR
 | Élément d'interface absent | L'application ne fournit pas l'accessibilité | La fenêtre entière ; une étape « Cliquez à l'endroit indiqué » |
 | Tout l'écran sur une fenêtre qui défile | Seule la fenêtre bouge | Le décor autour se répète : prendre la fenêtre |
 | Image de l'étape prise juste après le clic | Le clic est lu après que l'application l'a reçu | Un menu ouvert par ce clic est déjà dans l'image |
+
+### 18.10 Paquets
+
+- **`.deb`** : construit par `installer/linux/build.sh` sous Linux, sans outil de plus que `dpkg-deb`. CROW et .NET (autonome, 106 Mo, 34 Mo compressés) dans `/usr/lib/crow`, lien `/usr/bin/crow`, entrée de menu, icônes `hicolor`, type `application/x-crow`. Les caches du menu et des types de fichier sont mis à jour par les déclencheurs de Debian : aucun script d'installation.
+- **Dépendances** : imposées, les bibliothèques chargées au démarrage (X11, ICU, fontconfig, GLib) ; recommandées, GStreamer, Tesseract et le portail du bureau, dont l'absence est dite par CROW.
+- **Même numéro que la version Windows**, lu dans `Directory.Build.props`, et refusé s'il manque au journal des versions.
+- **Essai** : dans un Ubuntu 24.04 minimal créé par `debootstrap`, à part du système. Il a trouvé un défaut qu'aucun essai n'avait vu, faute de compte neuf : un dossier de données relatif quand `~/.local/share` n'existe pas encore.
+- **lintian** : restent les remarques propres à une application qui embarque .NET (bibliothèques intégrées, fichiers non épurés) et l'absence de page de manuel.

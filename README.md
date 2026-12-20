@@ -178,6 +178,12 @@ L'installeur demande en plus [Inno Setup 6](https://jrsoftware.org/isinfo.php) e
 powershell -ExecutionPolicy Bypass -File installer\build.ps1
 ```
 
+Le paquet pour Debian et Ubuntu, encore à l'essai, se construit sous Linux avec le SDK .NET 10 ; il est créé dans `installer/out` :
+
+```sh
+sh installer/linux/build.sh
+```
+
 CROW est écrit en C# avec WPF, dans un seul programme. Chaque lettre du nom a son dossier dans [`src/Crow`](src/Crow) : `Capture`, `Record`, `Overlay` et `Write`.
 
 | Pour savoir… | Lire |
