@@ -24,7 +24,7 @@ sealed class VideoPlayer : IDisposable
     IDirect3DSurface? surface;
     uint[] pixels = [];
     int width, height;
-    bool queued, closed, seeking;
+    bool queued, closed, seeking, played, detour;
     int? wanted;
     MediaSource? source;
 
@@ -51,7 +51,7 @@ sealed class VideoPlayer : IDisposable
 
     void OnSought(MediaPlaybackSession _, object __) => dispatcher.BeginInvoke(() =>
     {
-        seeking = false;
+        seeking = detour = false;
         if (!closed && wanted is { } next) Seek(next);
     });
 
@@ -59,7 +59,7 @@ sealed class VideoPlayer : IDisposable
 
     public void Play() => player.Play();
 
-    public void Pause() => player.Pause();
+    public void Pause() { player.Pause(); played = true; }
 
     public bool IsSeeking => seeking;
 
@@ -70,6 +70,12 @@ sealed class VideoPlayer : IDisposable
     {
         if (seeking) { wanted = frame; return; }
         (seeking, wanted) = (true, null);
+        if (played && frame > 0)
+        {
+            // Windows garde en réserve les images qui suivent la pause et n'envoie pas celle qu'on y demande : reculer, sans le montrer, vide la réserve.
+            (played, detour, wanted) = (false, true, frame);
+            frame = Math.Max(0, Math.Min(frame, Frame) - 10);
+        }
         session.Position = video.TimeOf(frame) + video.TimeOf(1) / 2; // au milieu de l'image : son début, arrondi, montrerait parfois la précédente
     }
 
@@ -110,7 +116,7 @@ sealed class VideoPlayer : IDisposable
         }
         dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
         {
-            lock (gate) { queued = false; if (!closed) Drawn?.Invoke(pixels, width, height); }
+            lock (gate) { queued = false; if (!closed && !detour) Drawn?.Invoke(pixels, width, height); }
         });
     }
 

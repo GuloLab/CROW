@@ -5,6 +5,7 @@ Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; 
 ## À venir
 
 - Page qui défile : un grand blanc dans une page à pied fixe ne fait plus perdre la suite.
+- Découpe d'une vidéo : après une pause, l'image affichée est toujours celle du repère. Elle pouvait avoir une image de retard, et la flèche « image suivante » ne rien changer.
 
 ## 0.5.5 — 20/12/2026
 

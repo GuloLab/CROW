@@ -205,9 +205,21 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
                 images = 0;
                 player.Play();
                 for (int i = 0; i < 5; i++) { await Task.Delay(300); output.WriteLine($"lecture : image {seen}, position {player.Frame}, {images} montrées"); }
-                player.Pause(); await Wait(() => Math.Abs(player.Frame - seen) <= 1); // le poste peut être chargé
-                output.WriteLine($"pause : image {seen}, position {player.Frame}");
-                Assert.InRange(player.Frame - seen, -1, 1);
+                // À l'arrêt, la position devance l'image d'une ou deux. Le repère, lui, montre toujours la sienne : sur place, aux flèches, et au début.
+                foreach (int start in new[] { 200, 100, 3 })
+                    foreach (int move in new[] { 0, 1, 2, -1, -start })
+                    {
+                        player.Seek(start);
+                        player.Play();
+                        await Task.Delay(150);
+                        player.Pause();
+                        int position = player.Frame, ask = move == -start ? 0 : Math.Max(0, position + move);
+                        player.Seek(ask);
+                        int time = await Wait(() => seen == ask && !player.IsSeeking);
+                        if ((seen, player.Frame) != (ask, ask)) wrong.Add($"pause à {position}, {ask} → {seen}, position {player.Frame}");
+                        output.WriteLine($"pause à {position}, {ask} : {seen}, {time} ms");
+                    }
+                Assert.Empty(wrong);
             }
             var run = Try();
             run.ContinueWith(_ => Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Normal), TaskScheduler.FromCurrentSynchronizationContext());
