@@ -18,6 +18,7 @@ public static class CrowFile
     const int MaxDocument = 50 << 20, MaxImage = 1 << 30, MaxPreview = 4 << 20, PreviewSide = 320;
     /// <summary>De l'image d'origine, et de toutes les images ajoutées réunies.</summary>
     internal const int MaxPixels = 200_000_000;
+    internal const int MaxSide = 32768;
 
     /// <param name="png">Image d'origine : elle contient ce que les masques cachent.</param>
     public static void Write(string path, CrowDocument document, BitmapSource image, byte[] png)
@@ -52,13 +53,16 @@ public static class CrowFile
     /// <exception cref="NotSupportedException">Écrit par une version plus récente de CROW.</exception>
     /// <exception cref="InvalidDataException">Contenu illisible ou incohérent.</exception>
     /// <exception cref="IOException">Fichier absent ou tenu par un autre programme.</exception>
-    public static Project Read(string path)
+    public static Project Read(string path) => Read(path, MaxImage);
+
+    /// <param name="maxAdded">Octets de toutes les images ajoutées réunies : un pixel peut en cacher un milliard.</param>
+    internal static Project Read(string path, int maxAdded)
     {
         using var file = File.OpenRead(path);
         using var zip = new ZipArchive(file, ZipArchiveMode.Read);
         var document = DocumentJson.Read(Entry(zip, "document.json", MaxDocument));
-        byte[] png = ImageEntry(zip, document.Source.Sha256);
-        var image = Decode(png, 32768, MaxPixels);
+        byte[] png = ImageEntry(zip, document.Source.Sha256, MaxImage);
+        var image = Decode(png, MaxSide, MaxPixels);
         var (width, height) = document.Source.Uncut;
         if ((image.PixelWidth, image.PixelHeight) != (document.Source.Turns % 2 == 1 ? (height, width) : (width, height))) throw new InvalidDataException("Dimensions incohérentes.");
 
@@ -68,7 +72,8 @@ public static class CrowFile
         foreach (var (i, picture) in document.Items.Index().Where(a => a.Item is Picture).Select(a => (a.Index, (Picture)a.Item)))
         {
             bool known = pictures.TryGetValue(picture.Sha256, out var content);
-            var full = picture with { Png = content ?? (pictures[picture.Sha256] = ImageEntry(zip, picture.Sha256)) };
+            var full = picture with { Png = content ?? (pictures[picture.Sha256] = ImageEntry(zip, picture.Sha256, maxAdded)) };
+            if (!known) maxAdded -= full.Png.Length;
             if (!known && (pixels += PixelsOf(full)) > MaxPixels) throw new InvalidDataException("Trop d'images.");
             items = items.SetItem(i, full);
         }
@@ -85,10 +90,10 @@ public static class CrowFile
 
     internal static long PixelsOf(Picture p) => DocumentRenderer.ImageOf(p) is var image ? (long)image.PixelWidth * image.PixelHeight : 0;
 
-    static byte[] ImageEntry(ZipArchive zip, string hash)
+    static byte[] ImageEntry(ZipArchive zip, string hash, int max)
     {
         if (hash.Length != 64 || !hash.All(char.IsAsciiHexDigitLower)) throw new InvalidDataException("Empreinte invalide.");
-        byte[] png = Entry(zip, $"images/{hash}.png", MaxImage);
+        byte[] png = Entry(zip, $"images/{hash}.png", max);
         return Convert.ToHexStringLower(SHA256.HashData(png)) == hash ? png : throw new InvalidDataException("Image modifiée.");
     }
 

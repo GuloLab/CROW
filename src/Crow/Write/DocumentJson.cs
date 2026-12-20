@@ -49,6 +49,7 @@ public static class DocumentJson
         {
             if (c is null || c.Size is <= 0 or > 100_000 || c.At < 0 || c.At > (c.Rows ? h : w) || (w += c.Rows ? 0 : c.Size) > 1_000_000 || (h += c.Rows ? c.Size : 0) > 1_000_000) throw new JsonException("Bande invalide.");
         }
+        if (Math.Max(w, h) > Library.CrowFile.MaxSide || w * h > Library.CrowFile.MaxPixels) throw new JsonException("Image trop grande."); // les zones remplies, décodées plus bas, se mesurent à elle
         if (d.Finish is { } f && (f.Border is < 0 or > Finish.MaxBorder || f.Scale is < Finish.MinScale or > Finish.MaxScale || DocumentRenderer.SizeOf(d) is var size && (long)size.Width * size.Height > Library.CrowFile.MaxPixels)) throw new JsonException("Cadre invalide.");
         if (d.Tags is { } tags && (tags.Count is 0 or > CrowDocument.MaxTags || tags.Exists(t => string.IsNullOrWhiteSpace(t) || t.Length > CrowDocument.MaxTag))) throw new JsonException("Étiquette invalide.");
         if (d.Guide is { } step && (step.Title is null || step.Text is null || step.Title.Length > GuideStep.MaxTitle || step.Text.Length > GuideStep.MaxText || step.Number is < 1 or > GuideStep.MaxSteps)) throw new JsonException("Étape de guide invalide.");

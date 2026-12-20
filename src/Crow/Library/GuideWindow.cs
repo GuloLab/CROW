@@ -183,7 +183,7 @@ sealed class GuideWindow : Window
     {
         await Keep();
         Say(Strings.GuideExporting);
-        foreach (var step in steps) App.EditorOf(step.Path)?.Rescue(); // avec ses dernières annotations
+        if (!steps.All(s => App.UpToDate(s.Path))) { Say(Strings.NotUpToDate); return; }
         var (named, all) = (Named, steps.Select(s => (s.Path, s.Text)).ToList());
         try
         {

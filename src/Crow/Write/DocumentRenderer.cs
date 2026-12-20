@@ -32,6 +32,15 @@ public static class DocumentRenderer
         dc.Pop();
     }
 
+    /// <summary>Document dont le dessin prendrait des minutes ou des gigaoctets. L'utilisateur peut l'ouvrir ; CROW ne le dessine pas de lui-même.</summary>
+    internal static bool IsHeavy(CrowDocument document)
+    {
+        var image = new Rect(0, 0, document.Source.Width, document.Source.Height);
+        return document.Items.Count > 20_000 || document.Items.Count(i => i is Lens or Effect { Kind: EffectKind.Spotlight }) > 100
+            || document.Items.OfType<Stroke>().Sum(s => (long)s.Points.Length) > 1_000_000 || document.Items.OfType<TextNote>().Sum(t => (long)t.Text.Length) > 200_000
+            || document.Items.OfType<Effect>().Where(e => e.Kind != EffectKind.Spotlight).Sum(e => Rect.Intersect(PixelBox(e), image) is { IsEmpty: false } r ? r.Width * r.Height : 0) > 500_000_000;
+    }
+
     /// <summary>Annotations de bas en haut : les effets et les zones recouvertes ne touchent que l'image, et rien ne passe au-dessus d'un masque.</summary>
     public static IEnumerable<Annotation> Stacked(this CrowDocument document) => document.Items.OrderBy(a => a switch { Effect { Kind: EffectKind.Spotlight } => 1, Effect or Patch => 0, Redaction => 3, _ => 2 });
 
@@ -48,7 +57,7 @@ public static class DocumentRenderer
         dc.DrawGeometry(Brush(Color.FromArgb((byte)Math.Round(Math.Clamp(first.Strength, 0, 100) * 2.55), 0, 0, 0)), null, Frozen(dark));
     }
 
-    static readonly ConditionalWeakTable<Lens, Tuple<CrowDocument, BitmapSource, Int32Rect>> seen = new();
+    static readonly ConditionalWeakTable<Lens, Tuple<CrowDocument, BitmapSource, Int32Rect, BitmapSource>> seen = new();
 
     /// <summary>Ce que la loupe montre est d'abord fondu pixel par pixel, masques compris : l'agrandir ne laisse rien filtrer à leur bord.</summary>
     static void DrawLens(DrawingContext dc, CrowDocument document, Lens l, BitmapSource source)
@@ -74,8 +83,8 @@ public static class DocumentRenderer
         if (!part.IsEmpty && part.Width >= 1 && part.Height >= 1)
         {
             var r = new Int32Rect((int)part.X, (int)part.Y, (int)Math.Ceiling(part.Right) - (int)part.X, (int)Math.Ceiling(part.Bottom) - (int)part.Y);
-            if (!seen.TryGetValue(l, out var known) || known.Item3 != r || known.Item1.Source != bare.Source || !known.Item1.Items.SequenceEqual(bare.Items))
-                seen.AddOrUpdate(l, known = new(bare, Render(bare with { Crop = new(r.X, r.Y, r.Width, r.Height) }, source), r));
+            if (!seen.TryGetValue(l, out var known) || known.Item3 != r || known.Item4 != source || known.Item1.Source != bare.Source || !known.Item1.Items.SequenceEqual(bare.Items))
+                seen.AddOrUpdate(l, known = new(bare, Render(bare with { Crop = new(r.X, r.Y, r.Width, r.Height) }, source), r, source));
             var group = new DrawingGroup { Children = { new ImageDrawing(known.Item2, new(center + (new Point(r.X, r.Y) - l.Focus) * l.Zoom, new Size(r.Width * l.Zoom, r.Height * l.Zoom))) } };
             RenderOptions.SetBitmapScalingMode(group, BitmapScalingMode.HighQuality);
             dc.DrawDrawing(Frozen(group));

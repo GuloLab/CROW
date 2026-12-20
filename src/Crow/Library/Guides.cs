@@ -20,7 +20,7 @@ static class Guides
         foreach (var file in RecentCaptures.All(folder))
             try { if (CrowFile.Document(file.Path).Guide is { } step && step.Id == id) steps.Add((file.Path, step)); }
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException) { } // une capture abîmée n'empêche pas les autres
-        return [.. steps.OrderBy(s => s.Step.Number).ThenBy(s => s.Path, StringComparer.OrdinalIgnoreCase)];
+        return [.. steps.OrderBy(s => s.Step.Number).ThenBy(s => s.Path, StringComparer.OrdinalIgnoreCase).Take(GuideStep.MaxSteps)]; // au-delà, leur nouveau numéro rendrait les captures illisibles
     }
 
     /// <summary>Capture d'une étape : le clic y est entouré, d'un cercle que l'éditeur peut déplacer ou supprimer.</summary>

@@ -2,6 +2,19 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## 0.5.1 — 20/12/2026
+
+Corrections de la deuxième relecture de sécurité.
+
+- « Reprendre l'image » pouvait garder l'ancienne image dans le fichier, et « Purger » aussi, dans les deux secondes après une capture : elles sont maintenant toujours remplacées.
+- Après « Reprendre l'image », une loupe ne montre plus l'ancienne image.
+- Décocher la lecture du texte des captures l'arrête aussitôt, même en cours. Le texte d'une capture masquée, purgée ou supprimée sort plus tôt de la recherche.
+- Un IBAN suivi d'un autre mot est masqué en entier.
+- Un texte lu à l'écran n'est plus recopié dans la notification de Windows.
+- Copie, glisser, guide et assemblage s'arrêtent si les derniers masques n'ont pas pu être enregistrés.
+- Un projet piégé ne peut plus fermer CROW pendant une recherche, ni occuper l'ordinateur en arrière-plan.
+- Un guide de plus de 200 étapes n'abîme plus les captures suivantes.
+
 ## 0.5.0 — 20/12/2026
 
 Retrouver, documenter, automatiser.

@@ -197,6 +197,7 @@ sealed partial class EditorWindow : Window
         Canvas.Fit();
         Refresh();
         Canvas.Focus();
+        App.ReadCaptures();
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, App.FreeImages); // l'image précédente peut peser 50 Mo
         return true;
     }
@@ -652,6 +653,7 @@ sealed partial class EditorWindow : Window
         session.Restart(purged);
         Canvas.Fit();
         Say(purged, Strings.PurgeDone);
+        App.ReadCaptures(); // l'index aussi oublie l'ancien texte
         FocusWork();
     }
 
@@ -671,6 +673,7 @@ sealed partial class EditorWindow : Window
         session.Restart(renewed);
         Canvas.Fit();
         Say(session.Document, same ? Strings.RenewDone : Strings.RenewMoved);
+        App.ReadCaptures();
         FocusWork();
     }
 
@@ -700,8 +703,8 @@ sealed partial class EditorWindow : Window
     /// <summary>Change ce qui accompagne l'image : étiquettes, place dans un guide.</summary>
     internal void Note(Func<CrowDocument, CrowDocument> change) { session.Note(change); Refresh(); autoSave.Changed(); }
 
-    /// <summary>Dernière chance avant un arrêt imprévu.</summary>
-    public void Rescue() => autoSave.SaveNow();
+    /// <summary>Enregistre tout de suite. Faux si le fichier n'est pas à jour : ses derniers masques y manquent peut-être.</summary>
+    public bool Rescue() => autoSave.SaveNow();
 
     protected override void OnClosing(CancelEventArgs e)
     {
@@ -722,6 +725,7 @@ sealed partial class EditorWindow : Window
         wanted = null;
         autoSave.Release();
         base.OnClosed(e);
+        App.ReadCaptures(); // ce qui vient d'être masqué sort de l'index
     }
 
     void OnSave(object sender, RoutedEventArgs e) => Do(Save);

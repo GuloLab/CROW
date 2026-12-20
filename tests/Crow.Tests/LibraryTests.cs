@@ -116,6 +116,16 @@ public sealed class LibraryTests : IDisposable
         Assert.Throws<NotSupportedException>(() => CrowFile.Read(Altered("document.json", j => Replace(j, "\"formatVersion\":1", "\"formatVersion\":99"))));
 
     [Fact]
+    public void Added_images_share_one_limit_in_bytes()
+    {
+        byte[] a = ImageExporter.Png(Noise(3)), b = ImageExporter.Png(Noise(4));
+        var d = Full with { Items = [Picture.Of(a, new(0, 0), new(9, 9)), Picture.Of(b, new(0, 0), new(9, 9)), Picture.Of(a, new(5, 5), new(9, 9))] };
+        CrowFile.Write(At("i.crow"), d, Noise(1), ImageExporter.Png(Noise(1)));
+        Assert.Equal(3, CrowFile.Read(At("i.crow"), a.Length + b.Length).Document.Items.Count); // la même deux fois ne compte qu'une
+        Assert.Throws<InvalidDataException>(() => CrowFile.Read(At("i.crow"), a.Length + b.Length - 1));
+    }
+
+    [Fact]
     public void Giant_image_is_refused_before_decoding()
     {
         var png = ImageExporter.Png(Noise(1));
@@ -124,6 +134,20 @@ public sealed class LibraryTests : IDisposable
         CrowFile.Write(At("g.crow"), Full, Noise(1), png); // 900 mégapixels annoncés
         Assert.Contains("trop grande", Assert.Throws<InvalidDataException>(() => CrowFile.Read(At("g.crow"))).Message);
     }
+
+    [Fact]
+    public void A_new_image_is_written_even_if_the_document_is_the_same() => Sta(() =>
+    {
+        string path = RecentCaptures.NewPath(folder, Full.Captured);
+        BitmapSource before = Noise(1), after = Noise(2);
+        var now = CrowDocument.Of(before, Full.Captured);
+        var save = new AutoSave(path, new(now, before, null), () => now, _ => { });
+        Assert.True(save.SaveNow());
+        now = CrowDocument.Of(after, Full.Captured);
+        Assert.True(save.Replace(now, after));
+        Assert.Equal(Pixels(after), Pixels(CrowFile.Read(path).Image));
+        save.Release();
+    });
 
     [Fact]
     public void Saves_soon_after_a_change_and_purges_for_good() => Sta(() =>

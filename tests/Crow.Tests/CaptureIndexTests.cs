@@ -47,6 +47,38 @@ public sealed class CaptureIndexTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_from_elsewhere_neither_breaks_the_search_nor_holds_the_index()
+    {
+        Capture("piège", "a\ufffeb");
+        var image = White();
+        var lenses = Enumerable.Range(0, 101).Select(i => (Annotation)new Lens(new(0, 0), new(9, 9), new(5, 5), 2) { Style = new(Colors.Red, 1) });
+        CrowFile.Write(Path.Combine(folder, "lourd.crow"), CrowDocument.Of(image, DateTime.Now) with { Items = [.. lenses] }, image, ImageExporter.Png(image));
+        Capture("mémoire");
+        Capture("bon");
+        int read = 0;
+        var index = new CaptureIndex(folder, Cache, _ => ++read == 1 ? throw new OutOfMemoryException() : Task.FromResult<string?>("mot"));
+        await index.Refresh();
+        Assert.Equal(3, read); // jamais « lourd »
+        Assert.Equal(2, Find(index, "mot").Count());
+        Assert.Single(Find(index, "piege"));
+        await index.Refresh();
+        Assert.Equal(3, read); // rien n'est repris
+    }
+
+    [Fact]
+    public async Task Turning_text_off_stops_the_reading_under_way()
+    {
+        foreach (string name in new[] { "a", "b", "c" }) Capture(name);
+        int read = 0;
+        CaptureIndex? index = null;
+        index = new(folder, Cache, image => { read++; var off = index!.Refresh(withText: false); Assert.True(off.IsCompleted); return Task.FromResult<string?>("secret"); });
+        await index.Refresh();
+        Assert.Equal(1, read);
+        Assert.Empty(Find(index, "secret"));
+        Assert.DoesNotContain("secret", File.ReadAllText(Cache));
+    }
+
+    [Fact]
     public async Task Only_new_or_changed_captures_are_read_again()
     {
         string a = Capture("a"), b = Capture("b");

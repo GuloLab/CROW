@@ -58,10 +58,10 @@ sealed class AutoSave
     {
         lock (gate)
         {
-            var old = (image, png);
-            (image, png) = (flat, null);
+            var old = (image, png, written);
+            (image, png, written) = (flat, null, null); // à écrire même si le document est égal : lui ne dit pas que l'image a changé
             if (Write(document, ++asked)) return true;
-            (image, png) = old;
+            (image, png, written) = old;
             return false;
         }
     }

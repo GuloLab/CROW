@@ -61,19 +61,21 @@ static partial class SensitiveText
     {
         var found = new List<(SensitiveKind Kind, int From, int Length)>();
         string digits = Numbers(line);
-        void Look(SensitiveKind kind, Regex shape, Func<string, bool>? valid = null, bool numbers = false)
+        void Look(SensitiveKind kind, Regex shape, Func<string, bool>? valid = null, bool numbers = false, bool shorten = false)
         {
             foreach (Match m in shape.Matches(numbers ? digits : line))
             {
                 var part = m.Groups["x"].Success ? m.Groups["x"] : m.Groups[0];
-                if ((valid?.Invoke(part.Value) ?? true) && !found.Exists(f => f.From < part.Index + part.Length && part.Index < f.From + f.Length)) found.Add((kind, part.Index, part.Length));
+                int length = part.Length;
+                while (length > 0 && valid?.Invoke(part.Value[..length]) == false) length = shorten ? part.Value.LastIndexOf(' ', length - 1) : -1; // le mot d'à côté, pris avec : « … 189 BIC »
+                if (length > 0 && !found.Exists(f => f.From < part.Index + length && part.Index < f.From + f.Length)) found.Add((kind, part.Index, length));
             }
         }
         Look(SensitiveKind.Email, Email());
         Look(SensitiveKind.Secret, Token());
         Look(SensitiveKind.Secret, Password());
         Look(SensitiveKind.Iban, Iban(), IsIban);
-        Look(SensitiveKind.Iban, Iban(), i => IsIban(i) || ByFour().IsMatch(i), numbers: true); // un chiffre mal lu suffit à fausser la clé
+        Look(SensitiveKind.Iban, Iban(), i => IsIban(i) || ByFour().IsMatch(i), numbers: true, shorten: true); // un chiffre mal lu suffit à fausser la clé
         Look(SensitiveKind.SocialNumber, SocialNumber(), IsSocialNumber, numbers: true);
         Look(SensitiveKind.Card, Card(), IsCard, numbers: true);
         Look(SensitiveKind.Card, FourByFour(), numbers: true); // de même

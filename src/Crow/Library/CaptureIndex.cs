@@ -30,31 +30,34 @@ sealed class CaptureIndex(string folder, string cache, Func<BitmapSource, Task<s
     readonly Func<BitmapSource, Task<string?>> readText = readText ?? ScreenText.Read;
     readonly Lock gate = new();
     Dictionary<string, IndexEntry>? entries; // par nom de fichier
-    bool running, again;
+    bool running, again, withText;
 
     /// <summary>Une capture de plus est connue. Hors du fil d'interface.</summary>
     public event Action? Changed;
 
     /// <summary>Met l'index à jour, une seule fois à la fois. À appeler hors du fil d'interface.</summary>
     /// <param name="busy">Attendre : une vidéo ou une capture est en cours.</param>
-    /// <param name="withText">Lire aussi le texte des images.</param>
+    /// <param name="withText">Lire aussi le texte des images. Le dernier choix vaut aussitôt, même pendant une lecture.</param>
     public async Task Refresh(Func<bool>? busy = null, bool withText = true)
     {
-        lock (gate) { if (running) { again = true; return; } running = true; }
+        lock (gate) { this.withText = withText; if (running) { again = true; return; } running = true; }
         try
         {
             do
             {
                 lock (gate) again = false;
-                await Update(busy, withText).ConfigureAwait(false);
+                await Update(busy).ConfigureAwait(false);
                 lock (gate) if (!again) { running = false; return; }
             } while (true);
         }
         catch { lock (gate) running = false; throw; }
     }
 
-    async Task Update(Func<bool>? busy, bool withText)
+    bool WithText { get { lock (gate) return withText; } }
+
+    async Task Update(Func<bool>? busy)
     {
+        bool withText = WithText;
         var known = Entries();
         var found = RecentCaptures.All(folder);
         var names = found.Select(f => Path.GetFileName(f.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -66,6 +69,7 @@ sealed class CaptureIndex(string folder, string cache, Func<BitmapSource, Task<s
         int unsaved = 0;
         foreach (var file in found) // les plus récentes d'abord
         {
+            if (withText != WithText) break; // choix changé : tout reprendre, ce que Refresh fait aussitôt
             string name = Path.GetFileName(file.Path);
             IndexEntry? before;
             lock (gate) known.TryGetValue(name, out before);
@@ -87,13 +91,14 @@ sealed class CaptureIndex(string folder, string cache, Func<BitmapSource, Task<s
             var project = CrowFile.Read(file.Path);
             var d = project.Document;
             string? text = null;
-            if (withText)
+            if (withText && DocumentRenderer.IsHeavy(d)) text = ""; // personne n'a demandé ce dessin : il ne doit pas occuper le poste
+            else if (withText)
                 try { text = await readText(DocumentRenderer.Final(d, project.Image)).ConfigureAwait(false) ?? ""; }
                 catch (Exception e) { Log.Error("Texte d'une capture", e); text = ""; } // retentée seulement si elle change
             return new(file.Written, [.. d.Tags ?? []], d.Guide is { } g ? $"{g.Title} {g.Text}".Trim() : null, text?[..Math.Min(text.Length, MaxText)]);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; } // tenu par l'éditeur : au prochain passage
-        catch (Exception e) when (e is InvalidDataException or NotSupportedException) { return new(file.Written, [], null, ""); }
+        catch (Exception e) { if (e is not (InvalidDataException or NotSupportedException)) Log.Error("Capture non indexée", e); return new(file.Written, [], null, ""); } // même à court de mémoire : une capture n'arrête pas les autres, et n'est pas relue sans fin
     }
 
     Dictionary<string, IndexEntry> Entries()
@@ -146,7 +151,9 @@ sealed class CaptureIndex(string folder, string cache, Func<BitmapSource, Task<s
     internal static string Fold(string text)
     {
         var plain = new StringBuilder(text.Length);
-        foreach (char c in text.Normalize(NormalizationForm.FormD))
+        try { text = text.Normalize(NormalizationForm.FormD); }
+        catch (ArgumentException) { } // caractère interdit par Unicode, dans un fichier venu d'ailleurs : cherché tel quel
+        foreach (char c in text)
             if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) plain.Append(char.IsWhiteSpace(c) ? ' ' : char.ToLowerInvariant(c));
         return plain.Replace("œ", "oe").Replace("æ", "ae").Replace('’', '\'').ToString();
     }

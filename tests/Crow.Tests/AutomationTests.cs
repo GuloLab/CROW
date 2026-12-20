@@ -51,6 +51,16 @@ public sealed class AutomationTests : IDisposable
     }
 
     [Fact]
+    public void A_guide_stops_at_the_last_number_a_capture_can_bear()
+    {
+        var id = Guid.NewGuid();
+        var shot = new StepShot(Plain(8, 8), new(4, 4), null, false);
+        var png = ImageExporter.Png(shot.Image);
+        for (int i = 0; i < GuideStep.MaxSteps + 3; i++) CrowFile.Write(Path.Combine(folder, $"{i:000}.crow"), Guides.Document(shot, DateTime.Now, new(id, "Copies", 7, "")), shot.Image, png);
+        Assert.Equal(GuideStep.MaxSteps, Guides.Find(folder, id).Count);
+    }
+
+    [Fact]
     public void Eight_steps_become_a_guide_in_order_and_safe_to_open()
     {
         var id = Guid.NewGuid();
@@ -152,6 +162,8 @@ public sealed class AutomationTests : IDisposable
     [InlineData("Tél. +33 6 12 34 56 78", SensitiveKind.Phone, "+33 6 12 34 56 78")]
     [InlineData("Carte 4111 1111 1111 1111 exp 12/30", SensitiveKind.Card, "4111 1111 1111 1111")]
     [InlineData("FR14 2004 1010 0505 0001 3M02 606", SensitiveKind.Iban, "FR14 2004 1010 0505 0001 3M02 606")]
+    [InlineData("IBAN FR76 3000 6000 0112 3456 7890 189 BIC AGRIFRPP", SensitiveKind.Iban, "FR76 3000 6000 0112 3456 7890 189")] // le mot d'à côté
+    [InlineData("DE89 3704 0044 0532 0130 00 EUR", SensitiveKind.Iban, "DE89 3704 0044 0532 0130 00")]
     [InlineData("FR14 2004 1010 0505 0001 3M02 607", SensitiveKind.Iban, "FR14 2004 1010 0505 0001 3M02 607")] // un chiffre mal lu
     [InlineData("N° 2 55 08 14 168 025 38", SensitiveKind.SocialNumber, "2 55 08 14 168 025 38")]
     [InlineData("Serveur 192.168.1.20 en ligne", SensitiveKind.Address, "192.168.1.20")]
@@ -213,6 +225,7 @@ public sealed class AutomationTests : IDisposable
     [InlineData("--capture", "all", "--delay", "-1")]
     [InlineData("--capture", "all", "--delay", "61")]
     [InlineData("--capture", "all", "--output", @"C:\x.exe")]
+    [InlineData("--capture", "all", "--output", @"\\serveur\x.png")] // un partage, pas un fichier
     [InlineData("--capture", "all", "--output", "x.png")] // jamais relatif une fois transmis
     [InlineData("--capture", "all", "--preset", "a")]
     [InlineData("--inconnu")]

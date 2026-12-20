@@ -112,6 +112,14 @@ public class SchemaTests
     }
 
     [Fact]
+    public void A_lens_follows_a_new_image_of_the_same_size()
+    {
+        var d = Document(100, 100, new Lens(new(50, 50), new(90, 90), new(20, 20), 2) { Style = new(Colors.Black, 2) });
+        Assert.Contains(0xFFFF0000u, Pixels(DocumentRenderer.Flatten(d, Image([.. Enumerable.Repeat(0xFFFF0000u, 100 * 100)], 100))));
+        Assert.DoesNotContain(Pixels(DocumentRenderer.Flatten(d, Image([.. Enumerable.Repeat(0xFF0000FFu, 100 * 100)], 100))), p => (p >> 16 & 255) > (p & 255)); // plus rien de l'ancienne, rouge
+    }
+
+    [Fact]
     public void A_spotlight_darkens_the_rest()
     {
         var white = Image(Enumerable.Repeat(0xFFFFFFFFu, 100 * 100).ToArray(), 100);
@@ -185,6 +193,7 @@ public class SchemaTests
         foreach (var bad in new[]
         {
             d with { Source = d.Source with { Cuts = [new(true, 41, 5)] } }, d with { Source = d.Source with { Cuts = [new(true, 0, -5)] } }, d with { Source = d.Source with { Cuts = [.. Enumerable.Repeat(new Cut(true, 0, 100_000), 11)] } },
+            d with { Source = d.Source with { Width = 2_000_000_000, Height = 2_000_000_000 } }, d with { Source = d.Source with { Width = 20_000, Height = 20_000 } },
             d with { Finish = new(5000, Colors.Red, false, 1) }, d with { Finish = new(0, Colors.Red, false, 1000) }, d with { Tags = [] }, d with { Tags = [new('a', 500)] },
             Document(50, 40, new Lens(new(0, 0), new(9, 9), new(1e300, 0), 2) { Style = Red }), Document(50, 40, new Lens(new(0, 0), new(9, 9), new(5, 5), 1e9) { Style = Red }),
         })

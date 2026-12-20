@@ -113,7 +113,7 @@ sealed class TemplateWindow : Window
     {
         create.IsEnabled = false;
         var (paths, what) = (chosen.ToList(), kind);
-        foreach (string path in paths) App.EditorOf(path)?.Rescue(); // avec ses dernières annotations
+        if (!paths.All(App.UpToDate)) { Refresh(); hint.Text = Strings.NotUpToDate; return; }
         try
         {
             var project = await Task.Run(() => Templates.Compose([.. paths.Select(p => CrowFile.Read(p) is var c ? DocumentRenderer.Final(c.Document, c.Image) : null!)], what, DateTime.Now)); // aplaties : ce qu'un masque cache reste dans la capture d'origine

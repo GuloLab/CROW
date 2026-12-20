@@ -338,7 +338,7 @@ sealed partial class HistoryView : UserControl
     async void Copy(string path)
     {
         if (RecentCaptures.IsVideo(path)) { Reported?.Invoke(ClipboardWriter.CopyFile(path) ? Strings.VideoCopied : Strings.ClipboardBusyText); return; }
-        App.EditorOf(path)?.Rescue(); // avec ses dernières annotations
+        if (!App.UpToDate(path)) { Reported?.Invoke(Strings.NotUpToDate); return; }
         try
         {
             var (image, _) = await Task.Run(() => Flat(path));
@@ -384,7 +384,7 @@ sealed partial class HistoryView : UserControl
         List.ReleaseMouseCapture();
         e.Handled = true;
         if (item.IsVideo) { DragDrop.DoDragDrop(List, ClipboardWriter.File(item.Path), DragDropEffects.Copy); return; }
-        App.EditorOf(item.Path)?.Rescue();
+        if (!App.UpToDate(item.Path)) { Reported?.Invoke(Strings.NotUpToDate); return; }
         try
         {
             var (image, taken) = Flat(item.Path);

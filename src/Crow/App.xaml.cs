@@ -401,7 +401,7 @@ public partial class App : Application
     async void Export(System.Windows.Media.Imaging.BitmapSource flat, string path)
     {
         try { await Task.Run(() => { Directory.CreateDirectory(Path.GetDirectoryName(path)!); ImageExporter.Write(path, ImageExporter.For(path, flat, Settings.JpegQuality)); }); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { Log.Error("Image enregistrée", e); tray!.Notify(Strings.PresetFileFailed, Strings.PresetFileFailedText); return; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException) { Log.Error("Image enregistrée", e); tray!.Notify(Strings.PresetFileFailed, Strings.PresetFileFailedText); return; }
         Tell(Strings.PresetFiled, Path.GetFileName(path), path);
     }
 
@@ -542,7 +542,7 @@ public partial class App : Application
         catch (Exception e) { Log.Error("Lecture du texte", e); }
         if (text is null) tray!.Notify(Strings.TextFailedTitle, Strings.TextFailedText);
         else if (text == "") tray!.Notify(Strings.TextNoneTitle, Strings.TextNoneText);
-        else if (ClipboardWriter.CopyText(text)) tray!.Notify(Strings.TextCopied, text.Length > 120 ? text[..120] + "…" : text);
+        else if (ClipboardWriter.CopyText(text)) tray!.Notify(Strings.TextCopied, string.Format(Strings.TextCopiedText, text.Length)); // pas le texte : Windows garde ses notifications
         else tray!.Notify(Strings.CopyFailedTitle, Strings.ClipboardBusyText);
     }
 
@@ -612,6 +612,9 @@ public partial class App : Application
 
     internal static EditorWindow? EditorOf(string path) => Current.Windows.OfType<EditorWindow>().FirstOrDefault(w => !w.IsGone && w.ProjectPath.Equals(path, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Faux si cette capture est ouverte et que ses dernières annotations, masques compris, n'ont pas pu être enregistrées : rien ne doit sortir de son fichier.</summary>
+    internal static bool UpToDate(string path) => EditorOf(path)?.Rescue() ?? true;
+
     static VideoWindow? VideoOf(string path) => Current.Windows.OfType<VideoWindow>().FirstOrDefault(w => w.VideoPath.Equals(path, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Raison à donner à l'utilisateur quand <see cref="CrowFile.Read"/> échoue.</summary>
@@ -638,6 +641,7 @@ public partial class App : Application
         try { FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.DoNothing); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Suppression d'une capture", e); }
         if (File.Exists(path)) return false;
+        ReadCaptures(); // son texte sort de l'index
         open?.Vanish();
         return true;
     }

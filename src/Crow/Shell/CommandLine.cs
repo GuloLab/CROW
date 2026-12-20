@@ -56,7 +56,7 @@ static class CommandLine
                     break;
                 case "--output":
                     string path = Value();
-                    if (!Path.IsPathFullyQualified(path) || !ImageExporter.Formats.Contains(Path.GetExtension(path).ToLowerInvariant())) throw new FormatException(string.Format(Strings.CommandOutput, string.Join(", ", ImageExporter.Formats)));
+                    if (!Path.IsPathFullyQualified(path) || Path.GetDirectoryName(path) is null || !ImageExporter.Formats.Contains(Path.GetExtension(path).ToLowerInvariant())) throw new FormatException(string.Format(Strings.CommandOutput, string.Join(", ", ImageExporter.Formats)));
                     request = request with { Use = CaptureUse.Photo, Target = CaptureTarget.File, Output = path };
                     break;
                 case "--pointer": request = request with { Pointer = One(("yes", true), ("no", false)) }; break;

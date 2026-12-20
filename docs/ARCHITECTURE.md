@@ -404,7 +404,7 @@ Archive ZIP lue et écrite avec `System.IO.Compression` et `System.Text.Json` :
 
 - **Version** : entier, 1 au départ ; 2 pour un projet qui contient un pointeur, 3 s'il contient des tirets ou des pointillés, 4 avec une ombre, une bulle, un texte mis en forme ou une forme ajoutée depuis, 5 avec une zone remplie, 6 avec une image ajoutée ou pivotée, une annotation tournée ou un groupe, 7 avec un lien, un tampon, une loupe, un projecteur, un calque caché ou verrouillé, une bande retirée, un cadre, une étiquette ou une étape de guide. Le fichier porte la plus ancienne version qui sait le lire. Une version plus récente que celle de l'application est refusée avec un message, sans écriture.
 - **Migration** : aucune à faire jusqu'ici. Chaque version ne fait qu'ajouter des champs, dont l'absence a un sens ; les versions 1 à 7 se lisent avec le même code. Le premier changement qui casserait cette règle ajoutera une conversion à l'ouverture.
-- **Contrôles à la lecture** : seules les entrées attendues sont lues, sans extraction sur disque ; document limité à 50 Mo, image à 32 768 pixels par côté et 200 mégapixels ; une zone remplie ne dépasse pas l'image qu'elle recouvre ; images ajoutées limitées à 200 mégapixels en tout.
+- **Contrôles à la lecture** : seules les entrées attendues sont lues, sans extraction sur disque ; document limité à 50 Mo, image à 32 768 pixels par côté et 200 mégapixels ; une zone remplie ne dépasse pas l'image qu'elle recouvre ; images ajoutées limitées à 200 mégapixels et 1 Go en tout.
 
 ### 9.2 Emplacements
 
@@ -477,6 +477,7 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
 | Enregistrement à l'insu de l'utilisateur | Indicateur permanent, pas de démarrage sans action ; verrouiller la session annule le compte à rebours ou met la vidéo en pause ; webcam fermée dès la dernière image |
 | Fichier `.crow` piégé | Contrôles du § 9.1, aucun code ni chemin dans le format |
 | Faux programme posé à côté d'un projet | L'Explorateur est lancé par son chemin complet ; CROW quitte le dossier du projet dès son démarrage |
+| Projet qui coûterait des minutes ou des gigaoctets à dessiner | L'index ne le dessine pas (`DocumentRenderer.IsHeavy`) ; l'ouvrir reste un choix de l'utilisateur, car un refus rendrait illisible une capture très annotée |
 | Texte d'une capture relu dans l'index | Même dossier et mêmes droits que les captures ; masques respectés ; lecture désactivable, textes effacés avec elle |
 | Ordre piégé sur le canal de CROW | Canal réservé au même utilisateur, arguments contrôlés à la réception, fichier de sortie limité aux extensions d'images |
 | Nom de bouton piégé dans un guide | Textes échappés en HTML et en Markdown, aucun script dans la page |

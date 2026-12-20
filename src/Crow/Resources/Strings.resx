@@ -653,4 +653,6 @@ Options :
 
 screen : l’écran où est la souris ; all : tous les écrans ; last : la dernière zone.
 zone et window se choisissent à l’écran.</value></data>
+  <data name="TextCopiedText" xml:space="preserve"><value>{0} caractères, prêts à coller.</value></data>
+  <data name="NotUpToDate" xml:space="preserve"><value>Vos dernières modifications n'ont pas pu être enregistrées. Rien n'est sorti de CROW : réessayez.</value></data>
 </root>
