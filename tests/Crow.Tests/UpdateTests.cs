@@ -144,4 +144,34 @@ public sealed class UpdateTests
         using var user = new CancellationTokenSource();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Get(user.Cancel, user.Token));
     }
+
+    [Fact]
+    public void The_AppImage_is_found_by_its_own_name()
+    {
+        string json = Release(name: "CROW-0.6.0-x86_64.AppImage");
+        Assert.Equal(new Installer("https://github.com/GuloLab/CROW/releases/download/v0.6.0/CROW-0.6.0-x86_64.AppImage", 3, Abc), Updates.InstallerOf(json, "0.6.0", Updates.AppImage));
+        Assert.Null(Updates.InstallerOf(json, "0.6.0"));
+        Assert.Null(Updates.InstallerOf(Release(), "0.6.0", Updates.AppImage));
+    }
+
+    [Theory]
+    [InlineData("abc", true)]
+    [InlineData("abd", false)]
+    public async Task The_AppImage_is_replaced_only_by_the_published_file(string received, bool replaced)
+    {
+        string folder = Directory.CreateTempSubdirectory("crow-").FullName, appImage = Path.Combine(folder, "CROW.AppImage");
+        try
+        {
+            File.WriteAllText(appImage, "old");
+            int asked = 0;
+            var github = new GitHub(() => new(HttpStatusCode.OK) { Content = new StringContent(asked++ == 0 ? Release(name: "CROW-0.6.0-x86_64.AppImage") : received) });
+            var replace = Updates.ReplaceAppImage("0.6.0", appImage, _ => { }, () => { }, Cancel, github);
+            if (replaced) await replace; else await Assert.ThrowsAsync<UpdateException>(() => replace);
+            Assert.Equal(replaced ? received : "old", File.ReadAllText(appImage));
+            Assert.Equal([appImage], Directory.GetFiles(folder)); // rien de laissé à côté
+            if (replaced && !OperatingSystem.IsWindows()) Assert.True(File.GetUnixFileMode(appImage).HasFlag(UnixFileMode.UserExecute));
+            Assert.Equal("https://github.com/GuloLab/CROW/releases/download/v0.6.0/CROW-0.6.0-x86_64.AppImage", github.Requests[^1].RequestUri!.ToString());
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
 }

@@ -100,12 +100,40 @@ public static partial class Updates
         finally { try { File.Delete(path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } } // le dossier est vidé au prochain lancement
     }
 
+    /// <summary>Linux : remplace l'AppImage par celle de la nouvelle version, contrôlée avant. Le fichier en cours d'usage reste lisible jusqu'à l'arrêt de CROW.</summary>
+    /// <param name="ready">Appelée une fois le fichier contrôlé, juste avant le remplacement. Peut lever <see cref="UpdateException"/>.</param>
+    /// <exception cref="UpdateException" />
+    /// <exception cref="OperationCanceledException" />
+    public static async Task ReplaceAppImage(string version, string appImage, Action<int> percent, Action ready, CancellationToken cancel, HttpMessageHandler? handler = null)
+    {
+        string path = appImage + ".nouvelle"; // même dossier : le remplacement est un simple renommage
+        try
+        {
+            var installer = await Find(version, cancel, handler, AppImage);
+            // Gardé ouvert du contrôle au renommage : personne ne peut remplacer le fichier entre les deux.
+            await using var file = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Delete); // Delete : sans lui, Windows refuse de renommer un fichier ouvert
+            await Download(installer, file, percent, cancel, handler);
+            file.Position = 0;
+            await Check(installer, file, cancel);
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, (UnixFileMode)0b111_101_101); // rwxr-xr-x
+            ready();
+            File.Move(path, appImage, overwrite: true);
+            Log.Info($"Mise à jour : {Current} vers {version}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new UpdateException(Strings.UpdateNotWritten, e); }
+        finally { try { File.Delete(path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+    }
+
+    /// <summary>Fin du nom de l'AppImage publiée, après « CROW-numéro ».</summary>
+    internal const string AppImage = "-x86_64.AppImage";
+
     /// <summary>Relu chez GitHub au moment d'installer.</summary>
-    internal static async Task<Installer> Find(string version, CancellationToken cancel, HttpMessageHandler? handler = null)
+    /// <param name="ending">Fin du nom du fichier publié, après « CROW-numéro ».</param>
+    internal static async Task<Installer> Find(string version, CancellationToken cancel, HttpMessageHandler? handler = null, string ending = ".exe")
     {
         if (!IsVersion(version)) throw new UpdateException(Strings.UpdateNoInstaller);
         using var client = Client(handler);
-        return await Network(async () => InstallerOf(await client.GetStringAsync($"{Api}/tags/v{version}", cancel), version), cancel) ?? throw new UpdateException(Strings.UpdateNoInstaller);
+        return await Network(async () => InstallerOf(await client.GetStringAsync($"{Api}/tags/v{version}", cancel), version, ending), cancel) ?? throw new UpdateException(Strings.UpdateNoInstaller);
     }
 
     /// <summary>S'arrête à la taille annoncée. L'empreinte reste à contrôler sur le fichier écrit.</summary>
@@ -162,10 +190,10 @@ public static partial class Updates
         return IsPublished(release.RootElement) && tag.StartsWith('v') && IsNewer(tag[1..], current) ? tag[1..] : null;
     }
 
-    internal static Installer? InstallerOf(string json, string version)
+    internal static Installer? InstallerOf(string json, string version, string ending = ".exe")
     {
         using var release = JsonDocument.Parse(json);
-        var (tag, file) = ($"v{version}", $"CROW-{version}.exe");
+        var (tag, file) = ($"v{version}", $"CROW-{version}{ending}");
         if (!IsVersion(version) || release.RootElement.GetProperty("tag_name").GetString() != tag || !IsPublished(release.RootElement)) return null;
         foreach (var asset in release.RootElement.GetProperty("assets").EnumerateArray())
         {

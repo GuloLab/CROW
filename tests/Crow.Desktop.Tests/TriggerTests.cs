@@ -141,6 +141,23 @@ public class TriggerTests
     });
 
     [Fact]
+    public Task Settings_show_a_new_version_and_how_to_install_it() => Screen.Run(() =>
+    {
+        App.Update(App.Settings with { UpdateFound = "99.0.0" });
+        var window = new SettingsWindow();
+        window.Show();
+        Screen.Jobs();
+        window.All<ScrollViewer>().First().ScrollToEnd();
+        window.Keep("mise-a-jour");
+        Assert.Contains(string.Format(Strings.UpdateFound, "99.0.0") + "\n" + Strings.DeskUpdatePackage, window.All<TextBlock>().Select(t => t.Text));
+        Assert.False(window.All<Button>().Single(b => Equals(b.Content, Strings.UpdateInstall)).IsVisible); // paquet Debian : aucune AppImage à remplacer
+        Assert.True(window.All<Button>().Single(b => Equals(b.Content, Strings.UpdatePage)).IsVisible);
+        App.Update(App.Settings with { UpdateFound = null });
+        window.Close();
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task A_command_sends_the_image_where_it_says() => Screen.Run(async () =>
     {
         string file = Path.Combine(App.Folder, "sortie", "écran.png");

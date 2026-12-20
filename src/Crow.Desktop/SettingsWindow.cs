@@ -13,7 +13,7 @@ using Core = System.Windows.Input;
 namespace Crow.Shell;
 
 /// <summary>Réglages de CROW.</summary>
-sealed class SettingsWindow : Window
+sealed partial class SettingsWindow : Window
 {
     readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap };
     readonly Dictionary<HotkeyAction, (Button Set, Button Clear)> keys = [];
@@ -136,6 +136,7 @@ sealed class SettingsWindow : Window
 
         Section(string.Format(Strings.SettingsVersion, typeof(App).Assembly.GetName().Version?.ToString(3)));
         Note(Strings.SettingsPrivacy);
+        ShowUpdates(all, Option);
         var mail = new Button { Content = "crow@gulolab.fr", Classes = { "flat" } };
         mail.Click += (_, _) => _ = Launcher.LaunchUriAsync(new("mailto:crow@gulolab.fr"));
         var logs = new Button { Content = Strings.SettingsOpenLogs };

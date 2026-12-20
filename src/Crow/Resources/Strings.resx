@@ -713,6 +713,9 @@ Si vous répondez non, le raccourci sera {0}. Il se change à tout moment dans l
   <data name="DeskNoElement" xml:space="preserve"><value>Ce bureau ne dit pas où sont les boutons des autres applications : tracez la zone.</value></data>
   <data name="DeskNoGuide" xml:space="preserve"><value>Sous Wayland, aucune application ne peut savoir où sont les clics : le guide d'étapes demande une session X11.</value></data>
   <data name="DeskNoTray" xml:space="preserve"><value>Ce bureau ne montre pas les icônes de notification : CROW s'arrête quand sa dernière fenêtre se ferme, et ses raccourcis avec lui.</value></data>
+  <data name="DeskUpdateInstalling" xml:space="preserve"><value>CROW va se fermer, puis se rouvrir à jour.</value></data>
+  <data name="DeskUpdateNotice" xml:space="preserve"><value>Ouvrez les réglages de CROW pour l'installer.</value></data>
+  <data name="DeskUpdatePackage" xml:space="preserve"><value>Pour l'installer, téléchargez le nouveau paquet sur GitHub, puis ouvrez-le.</value></data>
   <data name="DeskStartup" xml:space="preserve"><value>_Lancer CROW à l'ouverture de la session</value></data>
   <data name="DeskStartupError" xml:space="preserve"><value>Le fichier de démarrage n'a pas pu être écrit. Le lancement à l'ouverture de la session n'a pas été modifié.</value></data>
   <data name="DeskCommandHelp" xml:space="preserve"><value>Utilisation :

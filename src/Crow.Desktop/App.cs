@@ -61,6 +61,7 @@ sealed partial class App : Application
             if (OperatingSystem.IsLinux()) { DesktopBus.WatchLock(() => Dispatcher.UIThread.Post(Locked)); RecoverVideos(); }
             OpenRequests.Listen(message => Dispatcher.UIThread.Post(() => Receive(message)), Channel);
             Start(desktop.Args ?? []);
+            _ = Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => Dispatcher.UIThread.Post(LookForUpdate), TaskScheduler.Default); // une fois la session ouverte
         }
         base.OnFrameworkInitializationCompleted();
     }
@@ -414,7 +415,7 @@ sealed partial class App : Application
     /// <summary>Montre le fichier dans son dossier ; sous Linux, le dossier seul, faute de commande commune à tous les bureaux.</summary>
     internal static void Reveal(string path)
     {
-        try { (OperatingSystem.IsMacOS() ? System.Diagnostics.Process.Start("/usr/bin/open", ["-R", path]) : OperatingSystem.IsLinux() ? System.Diagnostics.Process.Start("xdg-open", [Path.GetDirectoryName(path)!]) : null)?.Dispose(); }
+        try { (OperatingSystem.IsLinux() ? System.Diagnostics.Process.Start("xdg-open", [Path.GetDirectoryName(path)!]) : null)?.Dispose(); }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { Log.Error("Dossier non ouvert", e); }
     }
 

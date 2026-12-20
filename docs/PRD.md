@@ -352,6 +352,7 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 | Clics et touches montrés (OVL-06, OVL-07) | oui | non | non | Wayland réserve ces informations à l'application active. X11 : un appui plus court qu'une image n'est pas vu |
 | Barre absente de la vidéo (OVL-08) | réduit | réduit | réduit | Linux : barre hors de la zone ; sans place, l'icône, le raccourci ou `crow --record` arrêtent la vidéo |
 | Lancement à l'ouverture de session (TRG-05) | oui | oui | oui | — |
+| Mise à jour depuis GitHub (TRG-09) | oui | oui | oui | AppImage remplacée puis rouverte depuis les réglages ; paquet `.deb` : nouvelle version annoncée, à installer à la main |
 
 Autres bureaux Wayland : au cas par cas. Sans portail de raccourcis, la ligne de commande de CROW se lie à une touche dans les réglages du bureau. Le relais administrateur n'existe que sur Windows.
 

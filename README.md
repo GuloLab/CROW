@@ -192,6 +192,8 @@ L'AppImage se construit ensuite avec [appimagetool](https://github.com/AppImage/
 APPIMAGETOOL=/chemin/appimagetool RUNTIME=/chemin/runtime-x86_64 sh installer/linux/appimage.sh
 ```
 
+Pour que CROW sous Linux trouve une nouvelle version, joindre `CROW-<version>-x86_64.AppImage` et le `.deb` à la version publiée sur GitHub.
+
 CROW est écrit en C# avec WPF, dans un seul programme. Chaque lettre du nom a son dossier dans [`src/Crow`](src/Crow) : `Capture`, `Record`, `Overlay` et `Write`.
 
 | Pour savoir… | Lire |

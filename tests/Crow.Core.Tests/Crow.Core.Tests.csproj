@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../Crow.Tests/ArrangeTests.cs;../Crow.Tests/BubbleTests.cs;../Crow.Tests/CaptureIndexTests.cs;../Crow.Tests/ColorCodeTests.cs;../Crow.Tests/ConnectorTests.cs;../Crow.Tests/CropTests.cs;../Crow.Tests/DocumentJsonTests.cs;../Crow.Tests/EraserAndFillTests.cs;../Crow.Tests/ExportTests.cs;../Crow.Tests/HistoryTests.cs;../Crow.Tests/HitTestTests.cs;../Crow.Tests/InputMarksTests.cs;../Crow.Tests/KeyboardTests.cs;../Crow.Tests/LibraryTests.cs;../Crow.Tests/RedactionTests.cs;../Crow.Tests/RendererTests.cs;../Crow.Tests/SchemaTests.cs;../Crow.Tests/SelectionTests.cs;../Crow.Tests/SoundTests.cs;../Crow.Tests/StepNumberingTests.cs;../Crow.Tests/StitcherTests.cs;../Crow.Tests/StrokeTests.cs;../Crow.Tests/VideoCutTests.cs" LinkBase="Crow" />
+    <Compile Include="../Crow.Tests/ArrangeTests.cs;../Crow.Tests/UpdateTests.cs;../Crow.Tests/BubbleTests.cs;../Crow.Tests/CaptureIndexTests.cs;../Crow.Tests/ColorCodeTests.cs;../Crow.Tests/ConnectorTests.cs;../Crow.Tests/CropTests.cs;../Crow.Tests/DocumentJsonTests.cs;../Crow.Tests/EraserAndFillTests.cs;../Crow.Tests/ExportTests.cs;../Crow.Tests/HistoryTests.cs;../Crow.Tests/HitTestTests.cs;../Crow.Tests/InputMarksTests.cs;../Crow.Tests/KeyboardTests.cs;../Crow.Tests/LibraryTests.cs;../Crow.Tests/RedactionTests.cs;../Crow.Tests/RendererTests.cs;../Crow.Tests/SchemaTests.cs;../Crow.Tests/SelectionTests.cs;../Crow.Tests/SoundTests.cs;../Crow.Tests/StepNumberingTests.cs;../Crow.Tests/StitcherTests.cs;../Crow.Tests/StrokeTests.cs;../Crow.Tests/VideoCutTests.cs" LinkBase="Crow" />
   </ItemGroup>
 
 </Project>

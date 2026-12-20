@@ -41,6 +41,7 @@ Ubuntu propose deux sessions à l'écran de connexion (roue dentée en bas à dr
 | L-18 | les deux | Cocher le lancement à l'ouverture de session, redémarrer | CROW présent après la connexion | |
 | L-19 | les deux | Dix captures fermées, CROW au repos, puis `sh diagnostic.sh mesure` (5 min sans toucher l'ordinateur) | Processeur ≤ 0,5 % ; mémoire ≤ 150 Mo ; aucune connexion réseau | |
 | L-20 | les deux | Désinstaller : `sudo apt remove crow`, ou supprimer l'AppImage | CROW disparaît du menu ; vos captures restent dans `~/.local/share/CROW` | |
+| L-21 | les deux | Quand une version plus récente est publiée avec son AppImage : Réglages, « Chercher une nouvelle version », puis « Télécharger et installer » depuis l'AppImage | CROW se ferme, puis se rouvre dans la nouvelle version, réglages et captures gardés. Avec le `.deb` : la version est annoncée, avec le lien vers GitHub | |
 
 ## 3. Ce qu'il faut renvoyer
 
