@@ -790,4 +790,6 @@ flowchart LR
 - **Dépendances** : imposées, les bibliothèques chargées au démarrage (X11, ICU, fontconfig, GLib) ; recommandées, GStreamer, Tesseract et le portail du bureau, dont l'absence est dite par CROW.
 - **Même numéro que la version Windows**, lu dans `Directory.Build.props`, et refusé s'il manque au journal des versions.
 - **Essai** : dans un Ubuntu 24.04 minimal créé par `debootstrap`, à part du système. Il a trouvé un défaut qu'aucun essai n'avait vu, faute de compte neuf : un dossier de données relatif quand `~/.local/share` n'existe pas encore.
+- **Sur un vrai PC** : [RECETTE-LINUX](RECETTE-LINUX.md) et `installer/linux/diagnostic.sh`, en lecture seule.
+- **Limite `inotify`** : chaque surveillance de dossier en compte une, 128 par utilisateur sous Ubuntu. Si elles sont toutes prises, CROW démarre quand même, mais l'historique et les captures récentes du menu de l'icône ne se mettent plus à jour d'eux-mêmes ; l'historique se relit quand sa fenêtre est rouverte.
 - **lintian** : restent les remarques propres à une application qui embarque .NET (bibliothèques intégrées, fichiers non épurés) et l'absence de page de manuel.

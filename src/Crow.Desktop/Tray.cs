@@ -14,18 +14,22 @@ sealed class Tray
     readonly NativeMenu menu = [];
     readonly TrayIcon icon;
     (bool Filming, bool Paused) shown;
-    readonly FileSystemWatcher captures; // le bureau ne prévient pas avant de montrer le menu : il est tenu à jour
+    readonly FileSystemWatcher? captures; // le bureau ne prévient pas avant de montrer le menu : il est tenu à jour
 
     public Tray(Application app)
     {
         icon = new() { Icon = Ui.Logo(), ToolTipText = Strings.AppName, Menu = menu };
         Fill();
         Directory.CreateDirectory(App.LibraryFolder);
-        captures = new(App.LibraryFolder, "*" + RecentCaptures.Extension) { NotifyFilter = NotifyFilters.FileName, EnableRaisingEvents = true };
         void Later() => Dispatcher.UIThread.Post(Fill, DispatcherPriority.Background);
-        captures.Created += (_, _) => Later();
-        captures.Deleted += (_, _) => Later();
-        captures.Renamed += (_, _) => Later();
+        try
+        {
+            captures = new(App.LibraryFolder, "*" + RecentCaptures.Extension) { NotifyFilter = NotifyFilters.FileName, EnableRaisingEvents = true };
+            captures.Created += (_, _) => Later();
+            captures.Deleted += (_, _) => Later();
+            captures.Renamed += (_, _) => Later();
+        }
+        catch (IOException e) { Log.Error("Suivi des captures récentes", e); } // trop de dossiers suivis sur ce système : le menu n'est plus tenu à jour tout seul
         icon.Clicked += (_, _) => { if (App.IsFilming) App.Record(); else App.Capture(null, new(CaptureKind.Zone)); };
         TrayIcon.SetIcons(app, [icon]);
     }

@@ -143,7 +143,7 @@ La 1.0 sort quand les critères de sortie des cinq jalons sont constatés sur le
 
 **Dépendances** : le lot 1 d'abord. Les lots 1 et 2 se font sur ce poste ; à partir du lot 3, rien ne se conclut sans les machines.
 
-**Critère de sortie**, sur une vraie machine de chaque système : capturer, annoter, masquer, copier, fermer, rouvrir sans perte, filmer 30 secondes avec le son ; mesures du PRD § 8 relevées ; tableau du PRD § 13 sans point d'interrogation.
+**Critère de sortie**, sur une vraie machine de chaque système (Linux : [RECETTE-LINUX](RECETTE-LINUX.md)) : capturer, annoter, masquer, copier, fermer, rouvrir sans perte, filmer 30 secondes avec le son ; mesures du PRD § 8 relevées ; tableau du PRD § 13 sans point d'interrogation.
 
 **Repoussé** : passage de la version Windows à Avalonia, seulement si elle égale WPF sur NFR-01, NFR-02 et NFR-09.
 
