@@ -21,6 +21,18 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
 
     public void Dispose() => Directory.Delete(folder, recursive: true);
 
+    /// <summary>Un fichier piégé peut annoncer une image plus grande que celle qu'il contient.</summary>
+    [Theory]
+    [InlineData(640 * 360 * 3 / 2, 640, 360, true)]
+    [InlineData(640 * 368 * 3 / 2, 640, 368, true)]
+    [InlineData(640 * 360 * 3 / 2 - 1, 640, 360, false)]
+    [InlineData(320 * 180 * 3 / 2, 320, 180, false)]
+    [InlineData(int.MaxValue, 639, 360, false)]
+    [InlineData(int.MaxValue, 640, 359, false)]
+    [InlineData(int.MaxValue, int.MaxValue, int.MaxValue, false)]
+    [InlineData(int.MaxValue, -640, 360, false)]
+    public void Reads_only_inside_the_picture(int length, int pitch, int rows, bool fits) => Assert.Equal(fits, VideoExport.Fits(length, pitch, rows, 640, 360));
+
     /// <summary>Numéro en cases noires et blanches ; un bip de 10 ms toutes les dix images ; rouge en bas.</summary>
     /// <param name="lost">Image non écrite : la précédente est prolongée.</param>
     VideoInfo Film(int count, int fps, int width = 640, int height = 360, bool sound = true, int lost = -1)

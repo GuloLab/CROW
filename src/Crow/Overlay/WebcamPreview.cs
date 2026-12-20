@@ -38,6 +38,7 @@ sealed class WebcamPreview : IDisposable
         if (!PInvoke.SetWindowDisplayAffinity((HWND)source.Handle, WINDOW_DISPLAY_AFFINITY.WDA_EXCLUDEFROMCAPTURE)) { Log.Info("Aperçu de la webcam refusé : il serait filmé"); return; }
         void Follow()
         {
+            if (camera.IsClosed) { Dispose(); return; } // vidéo finie
             var content = target.Window == 0 ? target.Zone : WindowSnapshot.Bounds((HWND)target.Window);
             if (!content.IsEmpty && look.PlaceIn(content) is var now && now != place)
                 PInvoke.SetWindowPos((HWND)source.Handle, (HWND)(nint)(-1), now.X, now.Y, now.Width, now.Height, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW);

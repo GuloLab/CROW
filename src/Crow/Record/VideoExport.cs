@@ -164,6 +164,9 @@ static unsafe class VideoExport
     }
 
     /// <summary>Images de l'original, décodées par la carte graphique si elle le peut.</summary>
+    /// <summary>Le fichier annonce la taille de ses images : la croire ferait lire au-delà de celle qu'il contient.</summary>
+    internal static bool Fits(long length, int pitch, int rows, int width, int height) => pitch >= width && rows >= height && length >= ((long)rows + height / 2 - 1) * pitch + width;
+
     sealed class Source : IDisposable
     {
         readonly VideoInfo video;
@@ -246,9 +249,10 @@ static unsafe class VideoExport
             }
             upload ??= NewTexture(ResourceUsage.Staging, CpuAccessFlags.Write);
             using var whole = picture.ConvertToContiguousBuffer();
-            whole.Lock(out nint data, out _, out _);
+            whole.Lock(out nint data, out _, out int length);
             try
             {
+                if (!Fits(length, coded.Pitch, coded.Rows, width, height)) throw new InvalidDataException("Image plus petite qu'annoncé.");
                 var map = Device.ImmediateContext.Map(upload, 0, MapMode.Write);
                 for (int y = 0; y < height * 3 / 2; y++)
                     new Span<byte>((byte*)data + (nint)(y < height ? y : coded.Rows + y - height) * coded.Pitch, width).CopyTo(new((byte*)map.DataPointer + y * (nint)map.RowPitch, width));

@@ -153,6 +153,8 @@ var
 begin
   User := GetEnv('USERDOMAIN') + '\' + GetUserNameString;
   StringChangeEx(User, '&', '&amp;', True);
+  StringChangeEx(User, '<', '&lt;', True); // une variable d'environnement ne doit pas pouvoir ajouter une action à la tâche
+  StringChangeEx(User, '>', '&gt;', True);
   Xml := '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">' +
     '<Triggers><LogonTrigger><UserId>' + User + '</UserId></LogonTrigger></Triggers>' +
     '<Principals><Principal id="Author"><UserId>' + User + '</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>' +

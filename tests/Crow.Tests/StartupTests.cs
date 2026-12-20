@@ -1,3 +1,4 @@
+using System.IO;
 using Crow.Shell;
 using Microsoft.Win32;
 using Xunit;
@@ -28,6 +29,14 @@ public sealed class StartupTests : IDisposable
         Assert.False(startup.Enabled);
         startup.Enabled = true;
         Assert.True(startup.Enabled);
+    }
+
+    /// <summary>Sans dossier, Windows prendrait d'abord un explorer.exe posé à côté du projet ouvert.</summary>
+    [Fact]
+    public void Explorer_is_the_one_of_Windows()
+    {
+        Assert.True(Path.IsPathFullyQualified(App.Explorer));
+        Assert.True(File.Exists(App.Explorer));
     }
 
     [Fact]

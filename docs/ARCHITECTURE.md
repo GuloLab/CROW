@@ -451,8 +451,10 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
 | Relais administrateur détourné pour obtenir des droits | Aucune entrée hors des combinaisons autorisées, code natif, dossier protégé en écriture ; s'il est compromis par un bogue, le § 5 borne ce qu'il sait faire |
 | Programme ordinaire se faisant passer pour CROW auprès du relais (fenêtre du même nom, mutex pris d'avance) | Il ne reçoit qu'un numéro de combinaison et le droit de passer au premier plan ; au pire `Impr. écran` cesse de marcher. Accepté (revue T-121) |
 | Relais remplacé par un autre programme | Posé par l'installeur dans `Program Files`, modifiable en administrateur seulement ; dossier d'installation imposé |
-| Enregistrement à l'insu de l'utilisateur | Indicateur permanent, pas de démarrage sans action |
+| Enregistrement à l'insu de l'utilisateur | Indicateur permanent, pas de démarrage sans action ; verrouiller la session annule le compte à rebours ou met la vidéo en pause ; webcam fermée dès la dernière image |
 | Fichier `.crow` piégé | Contrôles du § 9.1, aucun code ni chemin dans le format |
+| Faux programme posé à côté d'un projet | L'Explorateur est lancé par son chemin complet ; CROW quitte le dossier du projet dès son démarrage |
+| Vidéo piégée, aux images plus petites qu'annoncé | Taille réelle contrôlée avant toute lecture |
 | Fuite réseau | Aucun code réseau (NFR-08) |
 
 ## 12. Dépôt

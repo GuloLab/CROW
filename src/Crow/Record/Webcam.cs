@@ -26,6 +26,8 @@ sealed class Webcam : IDisposable
     /// <summary>Sans appareil, pour les tests.</summary>
     internal Webcam() { }
 
+    public bool IsClosed => stop.IsCancellationRequested;
+
     /// <summary>Introuvable, occupée, ou refusée par les réglages de confidentialité de Windows.</summary>
     public bool Missing => missing;
 

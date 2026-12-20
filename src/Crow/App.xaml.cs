@@ -39,6 +39,7 @@ public partial class App : Application
     const int FilmDelay = 3; // secondes avant de filmer
     Countdown? countdown;
     CaptureKind planned; // à la fin du compte à rebours
+    bool filmNext; // une vidéo commence à la fin du compte à rebours
     Recorder? recorder;
     RecordingBar? recordingBar;
 
@@ -54,6 +55,7 @@ public partial class App : Application
         bool first;
         bool atStartup = e.Args is [Shell.Startup.Argument];
         string? file = !atStartup && e.Args is [{ Length: > 0 } given] ? Path.GetFullPath(given) : null; // double-clic sur un projet
+        Environment.CurrentDirectory = AppContext.BaseDirectory; // c'était celui du projet ouvert : Windows y chercherait des programmes
         try { showMain = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\CROW.ShowSettings", out first); }
         catch (UnauthorizedAccessException) { first = false; } // instance existante lancée en administrateur
         if (!first)
@@ -171,7 +173,14 @@ public partial class App : Application
     }
 
     // Session verrouillée : il n'y a plus rien à filmer, et ce qui s'entend ne regarde personne.
-    void OnSessionSwitch(object sender, SessionSwitchEventArgs e) { if (e.Reason == SessionSwitchReason.SessionLock) Dispatcher.BeginInvoke(() => Pause(true)); }
+    void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason == SessionSwitchReason.SessionLock) Dispatcher.BeginInvoke(() =>
+        {
+            if (filmNext) countdown?.End(capture: false);
+            Pause(true);
+        });
+    }
 
     async void Film(RecordTarget target)
     {
@@ -179,7 +188,10 @@ public partial class App : Application
         using var frame = target.Window == 0 ? new RecordingFrame(target.Zone) : null; // une fenêtre filmée est encadrée par Windows, qui la suit
         using var camera = Settings.ShowWebcam ? new Webcam(Settings.WebcamId) : null; // dès le compte à rebours : elle met une ou deux secondes à s'allumer
         using var preview = camera is null ? null : new WebcamPreview(camera, Settings.Webcam, target);
-        if (!await Wait(CaptureKind.Zone, FilmDelay)) return;
+        filmNext = true;
+        bool go = await Wait(CaptureKind.Zone, FilmDelay);
+        filmNext = false;
+        if (!go) return;
         var now = DateTime.Now;
         recorder = new Recorder(target, Path.Combine(VideoFolder, ImageExporter.FileName(now) + ".mp4"), Settings.VideoFps, Settings.VideoQuality, Settings.ShowPointer || Settings.ShowClicks, marks: Settings.ShowClicks || Settings.ShowKeys ? new(Settings.ShowClicks, Settings.ShowKeys) : null, camera: camera, look: Settings.Webcam, inputs: [.. Settings.RecordSound ? [new SoundInput(false)] : Array.Empty<SoundInput>(), .. Settings.RecordMicrophone ? [new SoundInput(true)] : Array.Empty<SoundInput>()]);
         string? made = null;
@@ -196,8 +208,6 @@ public partial class App : Application
         }
         catch (Exception e) when (LostVideos.IsFull(e)) { tray.Notify(Strings.VideoFullTitle, Strings.VideoFullText); }
         catch (Exception) { tray.Notify(Strings.VideoFailedTitle, Strings.VideoFailedText); } // déjà dans le journal
-        camera?.Dispose(); // sans attendre : sa lumière s'éteint dès la fin
-        preview?.Dispose();
         recorder = null;
         tray.Recording = false;
         recordingBar.Close();
@@ -260,7 +270,10 @@ public partial class App : Application
         return (title, text, (saved.Count > 0 ? saved : all)[^1].Path);
     }
 
-    internal static void Reveal(string path) => System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose();
+    /// <summary>Avec son dossier : sans lui, un faux explorer.exe posé à côté d'un projet passerait avant le vrai.</summary>
+    internal static readonly string Explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+
+    internal static void Reveal(string path) => System.Diagnostics.Process.Start(Explorer, $"/select,\"{path}\"")?.Dispose();
 
     async void Run(CaptureKind mode, bool filming = false)
     {

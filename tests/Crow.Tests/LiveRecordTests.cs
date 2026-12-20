@@ -180,6 +180,7 @@ public class LiveRecordTests(ITestOutputHelper output)
             double used = (Process.GetCurrentProcess().TotalProcessorTime - cpu).TotalSeconds / 4 / Environment.ProcessorCount;
             recorder.Stop();
             var r = await recorder.Done;
+            Assert.True(camera.IsClosed);
             var (luma, pitch) = Luma(path, 120);
             var place = look.PlaceIn(main);
             int rim = luma[(place.Y + 3) * pitch + place.X + place.Width / 2], center = luma[(place.Y + place.Height / 2) * pitch + place.X + place.Width / 2];

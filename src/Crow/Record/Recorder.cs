@@ -55,7 +55,7 @@ sealed class Recorder
     /// <param name="path">Fichier .mp4 final. Pendant l'enregistrement, la vidéo est à côté, en .part.mp4.</param>
     /// <param name="hardware">Chercher d'abord l'encodeur de la carte graphique.</param>
     /// <param name="marks">Clics et raccourcis à dessiner dans la vidéo.</param>
-    /// <param name="camera">Webcam à incruster. À l'appelant de la fermer.</param>
+    /// <param name="camera">Webcam à incruster. Fermée dès la dernière image : la copie finale peut être longue.</param>
     /// <param name="inputs">Sons à mélanger sur une seule piste ; vide pour une vidéo muette.</param>
     public Recorder(RecordTarget target, string path, int fps, VideoQuality quality, bool pointer, bool hardware = true, InputMarks? marks = null, Webcam? camera = null, WebcamLook? look = null, params SoundInput[] inputs)
     {
@@ -102,6 +102,7 @@ sealed class Recorder
             // À part : un disque lent à répondre ne doit pas faire perdre d'images.
             using var room = new Timer(_ => { if (!stop.IsSet && LostVideos.Free(folder) < LostVideos.Reserve) { end = RecordingEnd.DiskFull; stop.Set(); } }, null, 1000, 1000);
             var (frames, dropped, hard, finished) = Film(part);
+            camera?.Dispose();
             var (kept, ordinary) = Settle(part, finished);
             var length = TimeSpan.FromSeconds((double)(frames + dropped) / fps);
             if (end == RecordingEnd.Failed && ordinary) length = TimeSpan.FromTicks(VideoFile.Length(kept).End); // les dernières images n'ont pas toutes été écrites
