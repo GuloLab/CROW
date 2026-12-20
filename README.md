@@ -184,6 +184,12 @@ Le paquet pour Debian et Ubuntu, encore à l'essai, se construit sous Linux avec
 sh installer/linux/build.sh
 ```
 
+L'AppImage se construit ensuite avec [appimagetool](https://github.com/AppImage/appimagetool) et le [runtime](https://github.com/AppImage/type2-runtime) du projet AppImage :
+
+```sh
+APPIMAGETOOL=/chemin/appimagetool RUNTIME=/chemin/runtime-x86_64 sh installer/linux/appimage.sh
+```
+
 CROW est écrit en C# avec WPF, dans un seul programme. Chaque lettre du nom a son dossier dans [`src/Crow`](src/Crow) : `Capture`, `Record`, `Overlay` et `Write`.
 
 | Pour savoir… | Lire |

@@ -956,9 +956,9 @@ Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests
 
 ### [ ] T-608 — Lot 7 : paquets
 - **Objectif** : installer CROW sous Linux comme un logiciel ordinaire, et plus tard sur un Mac.
-- **Fichiers** : `installer/linux/` (`build.sh`, `control`, `crow.desktop`, `crow.xml`, `copyright`, `THIRD-PARTY-NOTICES.txt`), `.gitattributes`.
+- **Fichiers** : `installer/linux/` (`build.sh`, `appimage.sh`, `AppRun`, `control`, `crow.desktop`, `crow.xml`, `copyright`, `THIRD-PARTY-NOTICES.txt`), `.gitattributes`.
 - [x] Paquet `.deb` pour Debian et Ubuntu : CROW et .NET dans `/usr/lib/crow`, commande `crow`, menu, icônes, type de fichier `.crow`. GStreamer et Tesseract recommandés, pas imposés.
-- [ ] AppImage : l'outil de construction vient du projet AppImage, à télécharger (accord).
+- [x] AppImage pour les autres distributions, avec les mêmes fichiers ; `appimagetool` et le runtime du projet AppImage sont donnés par leurs chemins.
 - [ ] `.dmg` signé et notarisé : il faut un Mac, un compte développeur Apple, et d'abord la capture et la vidéo pour macOS.
-- **Vérification** : lintian ; dans un Ubuntu 24.04 minimal à part, installation par `apt` sans les paquets recommandés (28 paquets tirés, aucune bibliothèque manquante), `crow --help`, fenêtre ouverte dans un écran virtuel, second lancement passé au premier, `.crow` associé à CROW, désinstallation sans reste. Noms des paquets recommandés vérifiés dans Ubuntu 24.04.
+- **Vérification** : lintian ; dans un Ubuntu 24.04 minimal à part, installation par `apt` sans les paquets recommandés (28 paquets tirés, aucune bibliothèque manquante), `crow --help`, fenêtre ouverte dans un écran virtuel, second lancement passé au premier, `.crow` associé à CROW, désinstallation sans reste. Noms des paquets recommandés vérifiés dans Ubuntu 24.04. AppImage dans le même Ubuntu : sans `fusermount`, repli tout seul sur l'image extraite ; avec `fuse3`, montée puis démontée à la fermeture, `APPIMAGE` posée pour le lancement à l'ouverture de session.
 - **Défauts trouvés et corrigés** : sur un compte neuf, sans `~/.local/share`, CROW plantait au démarrage et aurait rangé ses réglages et sa corbeille dans le dossier courant.

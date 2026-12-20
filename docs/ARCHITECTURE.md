@@ -786,6 +786,7 @@ flowchart LR
 ### 18.10 Paquets
 
 - **`.deb`** : construit par `installer/linux/build.sh` sous Linux, sans outil de plus que `dpkg-deb`. CROW et .NET (autonome, 106 Mo, 34 Mo compressés) dans `/usr/lib/crow`, lien `/usr/bin/crow`, entrée de menu, icônes `hicolor`, type `application/x-crow`. Les caches du menu et des types de fichier sont mis à jour par les déclencheurs de Debian : aucun script d'installation.
+- **AppImage** : `installer/linux/appimage.sh` reprend les fichiers préparés pour le `.deb`, avec un `AppRun` qui lance CROW. `appimagetool` et son runtime viennent du projet AppImage ; leur chemin est donné, rien n'est téléchargé pendant la construction. CROW lit `APPIMAGE` pour se relancer à l'ouverture de session depuis le fichier, et non depuis son montage temporaire. 43 Mo.
 - **Dépendances** : imposées, les bibliothèques chargées au démarrage (X11, ICU, fontconfig, GLib) ; recommandées, GStreamer, Tesseract et le portail du bureau, dont l'absence est dite par CROW.
 - **Même numéro que la version Windows**, lu dans `Directory.Build.props`, et refusé s'il manque au journal des versions.
 - **Essai** : dans un Ubuntu 24.04 minimal créé par `debootstrap`, à part du système. Il a trouvé un défaut qu'aucun essai n'avait vu, faute de compte neuf : un dossier de données relatif quand `~/.local/share` n'existe pas encore.
