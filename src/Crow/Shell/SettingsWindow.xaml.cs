@@ -21,6 +21,7 @@ public partial class SettingsWindow : Window
     {
         this.hotkeys = hotkeys;
         InitializeComponent();
+        Shell.Foreground.Fit(this);
         VersionText.Text = string.Format(Strings.SettingsVersion, typeof(App).Assembly.GetName().Version?.ToString(3));
         ThemeBox.ItemsSource = new[] { Strings.ThemeAuto, Strings.ThemePlume, Strings.ThemeInk, Strings.ThemeAmber, Strings.ThemeMonoInk, Strings.ThemeMonoWhite }; // ordre d'AppTheme
         ThemeBox.SelectedIndex = (int)App.Settings.Theme;

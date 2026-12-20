@@ -337,6 +337,20 @@ public sealed class LibraryTests : IDisposable
         Assert.Equal((Full, false, false), (s.Document, s.CanUndo, s.CanRedo));
     }
 
+    [Fact]
+    public void Windows_fit_their_screen() => Sta(() =>
+    {
+        static (double, double) Size(double scale)
+        {
+            var w = new System.Windows.Window { Width = 900, Height = 760 }; // celle d'un guide
+            Crow.Shell.Foreground.Fit(w, new(0, "ESSAI", new(0, 0, 1920, 1080), scale, false, 1));
+            return (w.Width, Math.Round(w.Height));
+        }
+        Assert.Equal((900, 760), Size(1));
+        Assert.Equal((900, 634), Size(1.5));
+        Assert.Equal((900, 475), Size(2)); // 540 moins la barre des tâches
+    });
+
     /// <summary>Fil d'interface d'essai.</summary>
     static void Sta(Action test)
     {

@@ -60,6 +60,7 @@ sealed class TemplateWindow : Window
         DockPanel.SetDock(head, Dock.Top);
         DockPanel.SetDock(bottom, Dock.Bottom);
         Content = new DockPanel { Children = { head, bottom, new ScrollViewer { Content = captures, Padding = new(20, 0, 12, 0), VerticalScrollBarVisibility = ScrollBarVisibility.Auto } } };
+        Shell.Foreground.Fit(this);
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); };
         Fill();

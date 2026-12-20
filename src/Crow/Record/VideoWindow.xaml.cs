@@ -37,6 +37,7 @@ sealed partial class VideoWindow : Window
     {
         this.path = path;
         InitializeComponent();
+        Shell.Foreground.Fit(this);
         Title = $"{Path.GetFileName(path)} – {Strings.AppName}";
         foreach (var size in Enum.GetValues<GifSize>())
         {

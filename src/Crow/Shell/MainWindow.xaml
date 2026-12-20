@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:r="clr-namespace:Crow.Resources"
         Title="{x:Static r:Strings.AppName}" Icon="/Resources/crow.ico"
-        Background="Transparent" Width="1000" MinWidth="1000" Height="420" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
+        Background="Transparent" Width="960" MinWidth="960" Height="420" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
     <!-- Les boutons, le déplacement et l'ancrage restent ceux de Windows : seule la barre devient une surface où poser les onglets. -->
     <WindowChrome.WindowChrome><WindowChrome CaptionHeight="30" GlassFrameThickness="0,36,0,0" NonClientFrameEdges="Left,Right,Bottom" ResizeBorderThickness="6" CornerRadius="0" UseAeroCaptionButtons="True" /></WindowChrome.WindowChrome>
     <Window.Resources>

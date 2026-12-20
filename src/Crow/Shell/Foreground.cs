@@ -25,6 +25,13 @@ static class Foreground
         if (PInvoke.GetForegroundWindow() != handle) Log.Info($"{window.GetType().Name} : clavier refusé par Windows");
     }
 
+    /// <summary>Réduit une fenêtre trop grande pour son écran : à 200 %, un écran de 1080 lignes n'en offre que 540, barre des tâches comprise. À appeler avant de la montrer.</summary>
+    public static void Fit(Window window, Display? on = null)
+    {
+        var display = on ?? Displays.UnderPointer();
+        (window.Width, window.Height) = (Math.Min(window.Width, display.Bounds.Width / display.Scale * 0.95), Math.Min(window.Height, display.Bounds.Height / display.Scale * 0.88));
+    }
+
     /// <summary>Pose une petite fenêtre en haut d'un écran, au centre. Elle ne prend jamais le clavier, même cliquée.</summary>
     /// <param name="top">Distance du haut de l'écran.</param>
     public static void Float(Window window, Display on, double top = 24)

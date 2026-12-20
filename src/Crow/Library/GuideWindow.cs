@@ -61,6 +61,7 @@ sealed class GuideWindow : Window
         DockPanel.SetDock(head, Dock.Top);
         DockPanel.SetDock(bar, Dock.Bottom);
         Content = new DockPanel { Children = { head, bar, new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new(20, 0, 20, 0) } } };
+        Shell.Foreground.Fit(this);
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
         Activated += (_, _) => Look();
         ShowTitle();

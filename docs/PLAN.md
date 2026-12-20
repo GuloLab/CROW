@@ -607,7 +607,7 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Vérification** : numéro et couleurs de chaque image relus dans le fichier, avec les deux encodeurs ; vidéo comparée à une image fixe du même instant ; durée et images perdues sur les vrais écrans.
 - **Résultat** : 30,02 s filmées, 30,03 s dans le fichier, 1 802 images, aucune perdue en 3440 × 1440 à 60 images/s ; processeur 0,2 % avec NVIDIA, 2,1 % en logiciel. Sur deux essais, une image de la vidéo a entre 97,8 et 100 % de ses pixels à moins de 5 niveaux sur 255 de l'image fixe, écran HDR, zone à cheval et fenêtre compris ; l'écran n'était pas figé entre les deux prises. Fin de la vidéo en 0,1 à 0,4 s, copie comprise.
 - **Écarts** : CROW convertit lui-même les couleurs en BT.709 : laissée à Windows, la conversion change de norme avec la taille de l'image, et les petites zones sortaient fausses. Windows ne signale pas la fermeture d'une fenêtre filmée : CROW le vérifie à chaque image.
-- **Reste à faire** : mémoire au repos après une vidéo : elle ne fuit pas, mais se stabilise vers 370 Mo après cinq vidéos dans le programme d'essai, au-dessus de la cible de 150 Mo ; coupure en cours de vidéo (carte graphique réinitialisée, disque plein, écran débranché), codée, essayée en T-205 pour le disque seulement ; encodeurs Intel et AMD.
+- **Reste à faire** : mémoire dix secondes après deux vidéos, fenêtres fermées : environ 200 Mo, dont 64 pour les fenêtres du sélecteur, gardées pour qu'il s'ouvre vite (mesure du 20/12/2026 ; les 350 à 430 Mo relevés avant venaient du programme d'essai, resté en rendu accéléré, et d'une mesure trop tôt) ; coupure en cours de vidéo (carte graphique réinitialisée, disque plein, écran débranché), codée, essayée en T-205 pour le disque seulement ; encodeurs Intel et AMD.
 
 ### [ ] T-202 — E-201 : filmer depuis le sélecteur
 - **Objectif** : choisir, démarrer et arrêter une vidéo.
@@ -637,6 +637,7 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Résultat** : après 2,6 s de pause, les bips joués pendant la pause manquent et les suivants sont à 0,1 ms de leur place ; la durée ne compte pas la pause. Les quatre bandes du cadre sont exclues de la capture, au-dessus des fenêtres et traversées par les clics ([image](maquettes/17-pause-cadre-realise.png)).
 - **Écarts** : une fenêtre filmée est encadrée par Windows, en jaune, sans changement de couleur en pause ; ce cadre est absent de la vidéo.
 - **Complément (0.5.3)** : `Ctrl+Maj+F8` met en pause et reprend ; modifiable dans les réglages, jamais affiché dans la vidéo.
+- **Essai de bout en bout (0.5.3, bureau caché)** : vidéo lancée par la tuile de l'onglet Vidéos, puis par « Filmer » dans l'éditeur ; le raccourci fige la durée, puis la reprend ; 181 images, 3,02 s, 0 perdue à chaque fois.
 - **Reste à faire** : essai à l'écran ; verrouillage de la session, non essayé.
 
 ### [ ] T-205 — E-204 : protection des vidéos
@@ -657,7 +658,7 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Vérification** : images numérotées et bips relus après découpe, avec les deux encodeurs et deux cadences ; GIF relu par le décodeur de Windows ; image montrée comparée à l'image demandée ; fenêtre maniée sur un bureau caché.
 - **Résultat** : chaque image gardée est à sa place, aucune en trop ; son à 0,04 ms de sa place ; original inchangé au bit près. Lecture d'une vidéo de 3440 × 1440 : 59 images/s, environ 1 % du processeur. Export de 353 images de cette taille : 1,4 s en MP4, 1,2 s en GIF ([image](maquettes/18-decoupe-realisee.png)).
 - **Écarts** : la découpe réencode toute la vidéo, avec la qualité choisie dans les réglages : sans cela, elle ne pourrait commencer que toutes les 2 s. Le message « Vidéo enregistrée » ne s'affiche plus qu'en cas de problème, la fenêtre le remplace.
-- **Reste à faire** : essai à l'écran, souris comprise ; mémoire après fermeture stable, entre 350 et 430 Mo dans le programme d'essai, au-dessus de la cible de 150 Mo.
+- **Reste à faire** : essai à l'écran, souris comprise ; mémoire : voir T-202.
 
 ### [ ] T-207 — E-206 : vidéos dans la fenêtre de CROW
 - **Objectif** : filmer et retrouver ses vidéos sans passer par le raccourci ni par l'Explorateur.
@@ -873,4 +874,5 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Résultat** : conforme sur le bureau caché. Planche : `docs/maquettes/27-onglets.png`.
 - **Choix** : `WindowChrome` de WPF, qui laisse à Windows ses boutons, le déplacement et l'ancrage. « Copier dès la capture » et « Nouveau » ne concernent que les images. Afficher l'onglet n'allume ni la webcam ni le micro.
 - **Retour de l'utilisateur (20/12/2026)** : onglets et bouton « Filmer » confirmés bons. Aucune vidéo de la 0.5.2 n'était alors au journal ni dans le dossier : à recouper avec la prochaine vidéo.
+- **Correction (0.5.4)** : largeur la plus petite ramenée de 1 000 à 960, celle d'un écran 1920 × 1080 à 200 % ; les autres fenêtres se réduisent à leur écran (`Foreground.Fit`).
 - **Reste à faire** : essai sur le vrai bureau : ancrage par `Win` + flèches et par le bouton « Agrandir », contraste élevé.
