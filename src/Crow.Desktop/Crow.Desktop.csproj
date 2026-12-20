@@ -24,7 +24,9 @@
   <ItemGroup>
     <Compile Include="../Crow/Write/EditorWindow.Logic.cs;../Crow/Write/EditorCanvas.View.cs;../Crow/Write/ToolFolding.cs" LinkBase="Write" />
     <Compile Include="../Crow/Library/HistoryItems.cs" LinkBase="Library" />
-    <Compile Include="../Crow/Overlay/PinWindow.Logic.cs;../Crow/Overlay/DrawWindow.Logic.cs" LinkBase="Overlay" />
+    <Compile Include="../Crow/Overlay/PinWindow.Logic.cs;../Crow/Overlay/DrawWindow.Logic.cs;../Crow/Overlay/RecordingBar.Logic.cs" LinkBase="Overlay" />
+    <Compile Include="../Crow/Record/VideoWindow.Logic.cs" LinkBase="Record" />
+    <Compile Include="../Crow/App.Videos.cs" />
     <Compile Include="../Crow/Shell/CommandLine.cs;../Crow/Shell/OpenRequests.cs" LinkBase="Shell" />
   </ItemGroup>
 

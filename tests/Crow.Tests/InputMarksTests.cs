@@ -1,6 +1,8 @@
 using Crow.Capture;
 using Crow.Record;
+#if WINDOWS
 using Vortice.Direct3D11;
+#endif
 using Windows.Win32.UI.Input.KeyboardAndMouse;
 using Xunit;
 using static Windows.Win32.UI.Input.KeyboardAndMouse.VIRTUAL_KEY;
@@ -133,6 +135,7 @@ public sealed class InputMarksTests
         Assert.Equal(300, marks.PointerAt(0).X);
     }
 
+#if WINDOWS
     /// <summary>Couleurs relues dans l'image composée : disque au clic, étiquette en bas, le reste intact.</summary>
     [Fact]
     public unsafe void Marks_are_drawn_over_the_picture()
@@ -159,4 +162,5 @@ public sealed class InputMarksTests
         Assert.True((label >> 16) > 100, $"{label:X6}");
         Assert.Equal((0u, 0u), (far, corner));
     }
+#endif
 }

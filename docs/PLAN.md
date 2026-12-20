@@ -931,5 +931,17 @@ Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests
 - **Vérification** : 20 tests sans écran de plus. Vrai programme en Linux virtuel, avec et sans transparence : raccourcis, refus d'une touche déjà prise, clics comptés dans la fenêtre du dessous, menu de l'icône choisi ligne par ligne sur un bureau simulé, arrêt brutal. GNOME 46 et Sway sans écran. Planche : `docs/maquettes/31-portage-epingles-dessin.png`.
 - **Défauts trouvés et corrigés** : souris bloquée après un clic très bref sur une épingle ; menu des captures récentes en retard ; écran noir pendant le dessin sous Sway ; aucun raccourci de capture si le bureau garde Impr. écran.
 
-### [ ] T-606 à T-608 — Lots 5 à 7
+### [ ] T-606 — Lot 5 : vidéo, son, webcam
+- **Objectif** : filmer sous Linux avec les mêmes gestes que sous Windows.
+- **Fichiers** : `src/Crow.Core/Record`, `src/Crow.Desktop/App.Film.cs`, `Capture/X11.Film.cs`, `Capture/Portal.cs`, `Overlay/RecordingBar.cs`, `Record/VideoWindow.cs` ; parts communes `Recording.cs`, `VideoRules.cs`, `VideoWindow.Logic.cs`, `WebcamLayer.cs`, `App.Videos.cs`, `VideoSettings.cs`.
+- [x] Zone, fenêtre, écran, tous les écrans ; compte à rebours, barre, cadre, pause, raccourcis.
+- [x] Son de l'ordinateur et micro, webcam, clics et touches (X11).
+- [x] Reprise après un arrêt brutal, disque presque plein, pause au verrouillage de la session.
+- [x] Découpe, GIF, onglet Vidéos, vignettes, réglages. Ordres `--record` et `--pause`.
+- [ ] Vrai bureau Linux : encodeur de la carte graphique, vrai micro, vraie webcam, KDE, Sway.
+- [ ] macOS.
+- **Vérification** : 36 tests de plus, dont 31 pour le moteur vidéo, lancés dans le Linux virtuel avec des images et des sons fabriqués. Vrai programme en Linux virtuel, avec un son joué dans une sortie virtuelle : zone, fenêtre recouverte, déplacée, agrandie puis fermée, plein écran, verrouillage, arrêt brutal, disque plein, changement de sortie ; sous GNOME 46, par le vrai portail. Mesures : ARCH § 18.8. Planche : `docs/maquettes/32-portage-video.png`.
+- **Défauts trouvés et corrigés** : son en retard de 21 ms ; jusqu'à 2 s perdues après un arrêt brutal ; fenêtre filmée dans un grand cadre noir sous GNOME ; départ retardé par l'essai des encodeurs ; `Ctrl+Tab` sans effet dans la fenêtre de CROW ; copie finale bloquée, et vidéo plus rapide que la réalité, quand l'ordinateur ne suit pas.
+
+### [ ] T-607 et T-608 — Lots 6 et 7
 - À détailler au début de chaque lot, d'après ce que le précédent a montré.

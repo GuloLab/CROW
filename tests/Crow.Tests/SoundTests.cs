@@ -1,8 +1,10 @@
 using System.IO;
 using Crow.Capture;
 using Crow.Record;
+#if WINDOWS
 using Vortice.Direct3D11;
 using Vortice.MediaFoundation;
+#endif
 using Xunit;
 
 namespace Crow.Tests;
@@ -99,6 +101,7 @@ public class SoundTests
         Assert.Equal(8, Onsets(heard, 0.25f).Count);
     }
 
+#if WINDOWS
     /// <summary>Deux bips à des instants connus, relus dans la copie finale : l'encodeur et la recopie ne décalent rien.</summary>
     [Fact]
     public void Sound_is_in_its_place_in_the_file()
@@ -138,6 +141,7 @@ public class SoundTests
         }
         finally { Directory.Delete(folder, recursive: true); }
     }
+#endif
 
     /// <summary>Débuts de signal à gauche, en secondes, séparés d'au moins un cinquième de seconde.</summary>
     internal static List<double> Onsets(float[] sound, float level)
@@ -154,6 +158,7 @@ public class SoundTests
         return found;
     }
 
+#if WINDOWS
     /// <summary>Son du fichier, gauche et droite alternées, placé d'après les heures écrites.</summary>
     internal static unsafe float[] Decode(string path)
     {
@@ -183,4 +188,5 @@ public class SoundTests
             if (flags.HasFlag(SourceReaderFlag.EndOfStream)) return [.. sound];
         }
     }
+#endif
 }

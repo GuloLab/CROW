@@ -33,7 +33,7 @@ CROW réunit les quatre gestes dans une application locale, déclenchée par la 
 - Compte, partage en ligne, synchronisation, collaboration, télémétrie.
 - Montage vidéo multipiste, sous-titres ou résumés par IA.
 - Mobile, Windows 10, Windows ARM64.
-- macOS et Linux ne sont plus écartés : jalon M6, décrit au § 13. L'éditeur, l'historique et la capture sous Linux existent en développement ; aucune version n'est distribuée.
+- macOS et Linux ne sont plus écartés : jalon M6, décrit au § 13. L'éditeur, l'historique, la capture et la vidéo sous Linux existent en développement ; aucune version n'est distribuée.
 - Contournement des protections de contenu (DRM, fenêtres protégées).
 - Système d'extensions.
 - Capture depuis une imprimante virtuelle, un scanner ou en accéléré (time-lapse).
@@ -324,7 +324,7 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 
 **Objectif.** Les mêmes gestes et les mêmes fichiers `.crow` qu'avec Windows, dont la version ne change pas.
 
-**État.** L'éditeur, l'historique, la capture d'image, les raccourcis, l'icône de notification, les épingles et le dessin à l'écran fonctionnent dans un Linux virtuel (X11, GNOME et Sway sans écran). Pour le reste, le tableau dit ce que la documentation permet d'attendre ; **rien n'a été essayé sur un Mac ni sur une vraie machine Linux**.
+**État.** L'éditeur, l'historique, la capture d'image, les raccourcis, l'icône de notification, les épingles, le dessin à l'écran et la vidéo fonctionnent dans un Linux virtuel (X11, GNOME et Sway sans écran ; la vidéo n'a pas pu l'être sous Sway). Pour le reste, le tableau dit ce que la documentation permet d'attendre ; **rien n'a été essayé sur un Mac ni sur une vraie machine Linux**.
 
 **oui** : attendu comme sur Windows. **accord** : oui, après une autorisation demandée par le système. **réduit** : repli indiqué. **non** : impossible sans contourner le système. **?** : à prouver au lot indiqué.
 
@@ -343,11 +343,11 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 | Touche par défaut (TRG-01) | réduit | oui | réduit | réduit | Mac sans touche `Impr. écran` : autre raccourci. X11 : si le bureau garde la touche, `Ctrl+Maj+F11` la remplace. Wayland : commande à lier dans les réglages du bureau ; le portail de raccourcis reste à faire |
 | Épingles, opacité, clic traversant (OVL-02) | oui | oui | oui | ? | Par XWayland ; KDE à essayer. Sway : toujours au centre de l'écran |
 | Dessin à l'écran (OVL-03) | oui | oui | oui | ? | KDE à essayer. Sans transparence, ou sous Sway, i3 et Hyprland : dessin sur l'image figée |
-| Vidéo MP4, GIF, découpe (REC-01, 08, 09) | accord | oui | accord | accord | Encodeur H.264 à trouver sur le système Linux |
+| Vidéo MP4, GIF, découpe (REC-01, 08, 09) | accord | oui | accord | accord | GStreamer à installer sous Linux ; CROW dit ce qui manque. Wayland : la fenêtre à filmer se choisit dans la question du bureau |
 | Son de l'ordinateur, micro (REC-02) | accord | oui | oui | oui | Mac : micro avec l'image à partir de macOS 15 ; avant, à part |
-| Webcam (OVL-05) | accord | oui | oui | oui | — |
-| Clics et touches montrés (OVL-06, OVL-07) | accord | oui | non | non | Wayland réserve ces informations à l'application active ; à confirmer au lot 5 |
-| Barre absente de la vidéo (OVL-08) | oui | réduit | réduit | réduit | Linux : barre hors de la zone, sinon icône seule |
+| Webcam (OVL-05) | accord | oui | oui | oui | Linux : aperçu pendant le compte à rebours seulement, et pas sous Wayland |
+| Clics et touches montrés (OVL-06, OVL-07) | accord | oui | non | non | Wayland réserve ces informations à l'application active. X11 : un appui plus court qu'une image n'est pas vu |
+| Barre absente de la vidéo (OVL-08) | oui | réduit | réduit | réduit | Linux : barre hors de la zone ; sans place, l'icône, le raccourci ou `crow --record` arrêtent la vidéo |
 | Lancement à l'ouverture de session (TRG-05) | oui | oui | oui | oui | — |
 
 Autres bureaux Wayland : au cas par cas. Sans portail de raccourcis, la ligne de commande de CROW se lie à une touche dans les réglages du bureau. Le relais administrateur n'existe que sur Windows.

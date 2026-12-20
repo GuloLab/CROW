@@ -17,7 +17,7 @@ using Windows.Win32.UI.WindowsAndMessaging;
 namespace Crow.Overlay;
 
 /// <summary>Barre de la vidéo en cours : durée, pause et arrêt. Absente de la vidéo (OVL-08), elle se déplace à la souris et ne prend jamais le clavier.</summary>
-sealed class RecordingBar : Window
+sealed partial class RecordingBar : Window
 {
     readonly TextBlock time = new() { Text = Clock(TimeSpan.Zero), FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 0, 0, 0) };
     readonly Action refresh;
@@ -52,7 +52,7 @@ sealed class RecordingBar : Window
             string does = still ? Strings.RecordingResume : Strings.RecordingPause;
             Label(hold, App.PauseHotkey is { Length: > 0 } keys ? $"{does} ({keys})" : does);
             frame?.Paint(filming: !still && recorder.Elapsed > TimeSpan.Zero);
-            string problems = string.Join("\n", new[] { recorder.IsMissing(microphone: true) ? Strings.RecordingMicrophoneTip : recorder.IsMicrophoneMute ? Strings.RecordingMuteTip : null, recorder.IsMissing(microphone: false) ? Strings.RecordingSoundTip : null, camera?.Missing == true ? Strings.RecordingWebcamTip : null, recorder.Hardware == false ? Strings.RecordingSoftwareTip : null }.OfType<string>());
+            string problems = Problems(recorder, camera);
             warning.Visibility = problems == "" ? Visibility.Collapsed : Visibility.Visible;
             ((ToolTip)warning.ToolTip).Content = problems;
             AutomationProperties.SetName(warning, problems);
@@ -108,7 +108,4 @@ sealed class RecordingBar : Window
         bar.timer.Start();
         return bar;
     }
-
-    /// <summary>1:05, ou 1:02:05 au-delà d'une heure.</summary>
-    public static string Clock(TimeSpan t) => t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
 }

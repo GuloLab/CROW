@@ -4,9 +4,6 @@ using NAudio.Wave;
 
 namespace Crow.Record;
 
-/// <param name="Device">Identifiant Windows ; null pour le périphérique par défaut, suivi s'il change.</param>
-readonly record struct SoundInput(bool Microphone, string? Device = null);
-
 /// <summary>Écoute le son de l'ordinateur ou le micro, sans jamais arrêter la vidéo : un périphérique absent ou débranché donne du silence, puis est rouvert (REC-10).</summary>
 sealed class SoundSource : IDisposable
 {

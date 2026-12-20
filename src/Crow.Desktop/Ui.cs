@@ -128,7 +128,26 @@ static class Ui
         };
     }
 
+    public const string SoundIcon = "M1.5 6H4L7.5 3V13L4 10H1.5ZM10 6a3 3 0 0 1 0 4M12 4a5.7 5.7 0 0 1 0 8", MicrophoneIcon = "M8 1.5a2 2 0 0 0-2 2V7.5a2 2 0 0 0 4 0V3.5a2 2 0 0 0-2-2M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12V14.5M5.5 14.5H10.5",
+        WebcamIcon = "M8 1.5a5 5 0 1 0 0 10a5 5 0 1 0 0-10M8 4.7a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6M5.5 11L4 14.5H12L10.5 11", ClicksIcon = "M6.5 6.5V14.5L8.7 12.6L10.2 15L11.6 14.3L10.3 12H13ZM6.5 1V3.5M1 6.5H3.5M2.6 2.6L4.4 4.4M10.4 2.6L8.6 4.4",
+        KeysIcon = "M1.5 3.5H14.5V12.5H1.5ZM4 6.5H4.5M7 6.5H7.5M10 6.5H10.5M12 6.5H12.5M5 9.8H11", PointerIcon = "M4 1.5V12.5L7 9.8L9 14.2L10.9 13.4L9 9.1H13Z";
+
     public static WindowIcon Logo() => new(AssetLoader.Open(new("avares://Crow.Desktop/crow.png")));
+    /// <summary>Le corbeau et une pastille : rouge pendant une vidéo, ambre en pause.</summary>
+    public static WindowIcon Logo(IBrush dot)
+    {
+        using var crow = new Bitmap(AssetLoader.Open(new("avares://Crow.Desktop/crow.png")));
+        var image = new RenderTargetBitmap(new(64, 64));
+        using (var dc = image.CreateDrawingContext()) { dc.DrawImage(crow, new(0, 0, 64, 64)); dc.DrawEllipse(dot, new Pen(Brushes.White, 4), new(46, 46), 15, 15); }
+        return new(image);
+    }
+
+    /// <summary>Remplace les pixels d'une image de la même taille.</summary>
+    public static unsafe void Put(WriteableBitmap image, ReadOnlySpan<byte> pixels)
+    {
+        using var at = image.Lock();
+        for (int y = 0; y < at.Size.Height; y++) pixels.Slice(y * at.Size.Width * 4, at.Size.Width * 4).CopyTo(new Span<byte>((void*)(at.Address + y * at.RowBytes), at.Size.Width * 4));
+    }
 
     public const string Background = "CrowBackground", Surface = "CrowSurface", Text = "CrowText", Accent = "CrowAccent", OnAccent = "CrowOnAccent", Marked = "CrowMark";
 
@@ -176,6 +195,12 @@ static class Ui
         }
         foreach (string state in (string[])[":checked", ":checked:pointerover", ":checked:pressed"])
             Style(x => Part<ContentPresenter>(state.Split(':', StringSplitOptions.RemoveEmptyEntries).Aggregate(x.OfType<ToggleButton>().Class("tool"), (s, c) => s.Class(":" + c))), (ContentPresenter.BackgroundProperty, accent), (ContentPresenter.ForegroundProperty, onAccent));
+        var red = Brush(System.Windows.Media.Color.FromRgb(0xD3, 0x2F, 0x33)); // celui de l'enregistrement, réservé à la vidéo
+        foreach (string state in (string[])[":checked", ":checked:pointerover", ":checked:pressed"])
+            Style(x => Part<ContentPresenter>(state.Split(':', StringSplitOptions.RemoveEmptyEntries).Aggregate(x.OfType<ToggleButton>().Class("film"), (s, c) => s.Class(":" + c))), (ContentPresenter.BackgroundProperty, red), (ContentPresenter.ForegroundProperty, Brushes.White));
+        Style(x => x.OfType<Button>().Class("film"), (TemplatedControl.BackgroundProperty, red), (TemplatedControl.ForegroundProperty, Brushes.White));
+        foreach (string state in (string[])[":pointerover", ":pressed"])
+            Style(x => Part<ContentPresenter>(x.OfType<Button>().Class("film").Class(state)), (ContentPresenter.BackgroundProperty, red), (ContentPresenter.ForegroundProperty, Brushes.White));
         Style(x => x.OfType<TextBlock>().Class("small"), (TextBlock.FontSizeProperty, 12d));
     }
 }

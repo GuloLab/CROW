@@ -432,6 +432,10 @@ sealed partial class EditorWindow
             ToolTip.SetTip(capture, Strings.EditorCapture);
             capture.Margin = new(0, 0, 6, 0);
             top.Children.Insert(1, capture);
+            filmButton.Click += (_, _) => { if (App.IsFilming) App.Record(); else App.Capture(this, new(Overlay.CaptureKind.Zone, Overlay.CaptureUse.Video)); };
+            filmButton.Margin = new(0, 0, 12, 0);
+            FollowFilm();
+            top.Children.Insert(2, filmButton);
         }
 
         var groups = new ToolGroups(imageGroup, toolsGroup, shapesGroup, styleGroup, colorsGroup, arrangeGroup).Tinted(Border.BackgroundProperty, Ui.Surface);
@@ -581,5 +585,15 @@ sealed partial class EditorWindow
         if (box.SelectedItem is double now && now == value) return;
         box.ItemsSource = usual.Contains(value) ? usual : usual.Append(value).Order().ToArray();
         box.SelectedItem = value;
+    }
+
+    readonly Button filmButton = new();
+    /// <summary>Filmer, ou arrêter la vidéo en cours.</summary>
+    internal void FollowFilm()
+    {
+        string name = App.IsFilming ? Strings.ModeFilmStop : Strings.ModeFilm;
+        filmButton.Content = Ui.Row(8, new Panel { Children = { Ui.Icon("M1.5 8 A6.5 6.5 0 1 0 14.5 8 A6.5 6.5 0 1 0 1.5 8 Z"), Ui.Icon(App.IsFilming ? "M5 5 H11 V11 H5 Z" : "M4.5 8 A3.5 3.5 0 1 0 11.5 8 A3.5 3.5 0 1 0 4.5 8 Z", 0, filled: true) } }, new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center });
+        AutomationProperties.SetName(filmButton, name);
+        ToolTip.SetTip(filmButton, App.IsFilming ? null : Strings.ModeFilmTip);
     }
 }

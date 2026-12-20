@@ -7,13 +7,11 @@ using Vortice.MediaFoundation;
 
 namespace Crow.Record;
 
-public enum VideoQuality { Light, Normal, High }
-
 /// <summary>Image de la vidéo en préparation, réutilisée une fois encodée.</summary>
 sealed record VideoFrame(ID3D11Texture2D Texture, ID3D11RenderTargetView Luma, ID3D11RenderTargetView Chroma, int Idle);
 
 /// <summary>Fichier vidéo en cours d'écriture : H.264 dans un MP4 fragmenté, lisible même après un arrêt brutal (P-05).</summary>
-sealed unsafe class VideoFile : IDisposable
+sealed unsafe partial class VideoFile : IDisposable
 {
     const int Frames = 12; // sans perte avec ce nombre (P-05)
     readonly int width, height, fps;
@@ -76,10 +74,6 @@ sealed unsafe class VideoFile : IDisposable
             catch (Exception e) { Shell.Log.Error("Encodeur de la carte graphique, repli logiciel", e); }
         return new(path, device, width, height, fps, quality, hardware: false, withSound, fragmented);
     }
-
-    /// <summary>Bits par seconde : texte net et défilement fluide en normal.</summary>
-    internal static uint Bitrate(int width, int height, int fps, VideoQuality quality) =>
-        (uint)Math.Max(1_000_000, (double)width * height * fps * quality switch { VideoQuality.Light => 0.05, VideoQuality.Normal => 0.1, _ => 0.2 });
 
     IMFMediaType VideoType(Guid format)
     {

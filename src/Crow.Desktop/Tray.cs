@@ -12,10 +12,13 @@ namespace Crow.Shell;
 sealed class Tray
 {
     readonly NativeMenu menu = [];
+    readonly TrayIcon icon;
+    (bool Filming, bool Paused) shown;
     readonly FileSystemWatcher captures; // le bureau ne prévient pas avant de montrer le menu : il est tenu à jour
 
     public Tray(Application app)
     {
+        icon = new() { Icon = Ui.Logo(), ToolTipText = Strings.AppName, Menu = menu };
         Fill();
         Directory.CreateDirectory(App.LibraryFolder);
         captures = new(App.LibraryFolder, "*" + RecentCaptures.Extension) { NotifyFilter = NotifyFilters.FileName, EnableRaisingEvents = true };
@@ -23,16 +26,23 @@ sealed class Tray
         captures.Created += (_, _) => Later();
         captures.Deleted += (_, _) => Later();
         captures.Renamed += (_, _) => Later();
-        var icon = new TrayIcon { Icon = Ui.Logo(), ToolTipText = Strings.AppName, Menu = menu };
-        icon.Clicked += (_, _) => App.Capture(null, new(CaptureKind.Zone));
+        icon.Clicked += (_, _) => { if (App.IsFilming) App.Record(); else App.Capture(null, new(CaptureKind.Zone)); };
         TrayIcon.SetIcons(app, [icon]);
     }
 
     /// <summary>Refait dès que change ce qu'il montre.</summary>
     internal void Fill()
     {
+        if (shown != (App.IsFilming, App.IsPaused))
+        {
+            shown = (App.IsFilming, App.IsPaused);
+            icon.Icon = !App.IsFilming ? Ui.Logo() : Ui.Logo((App.IsPaused ? Mark.Amber : Mark.Red).Screen());
+            icon.ToolTipText = !App.IsFilming ? Strings.AppName : App.IsPaused ? Strings.TrayPaused : Strings.TrayRecording;
+        }
         menu.Items.Clear();
         Add(menu, Strings.TrayCapture, () => App.Capture(null, new(CaptureKind.Zone)));
+        Add(menu, App.IsFilming ? Strings.TrayStop : Strings.TrayRecord, App.Record);
+        if (App.IsFilming) Add(menu, App.IsPaused ? Strings.TrayResume : Strings.TrayPause, () => App.Pause(!App.IsPaused));
         Add(menu, Strings.TrayDraw, App.Draw);
         var recent = Sub(Strings.TrayRecent);
         foreach (string path in RecentCaptures.List(App.LibraryFolder)) Add(recent, RecentCaptures.Title(path).Replace("_", "__"), () => App.OpenProject(path, null));
@@ -76,9 +86,22 @@ static class DesktopBus
         }
     }
 
-    public static async void Notify(string title, string text)
+    /// <param name="path">Fichier que montre un clic sur le message ; null : le clic ne fait rien.</param>
+    public static async void Notify(string title, string text, string? path)
     {
-        try { using var bus = await Connect(); await bus.CallMethodAsync(Ask(bus)).WaitAsync(TimeSpan.FromSeconds(3)); }
+        const string Server = "org.freedesktop.Notifications", At = "/org/freedesktop/Notifications";
+        try
+        {
+            using var bus = await Connect();
+            uint mine = 0;
+            var clicked = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (path is not null)
+                foreach (string signal in (string[])["ActionInvoked", "NotificationClosed"])
+                    await bus.WatchSignalAsync(Server, At, Server, signal, static (Message m, object? _) => m.GetBodyReader().ReadUInt32(), (Notification<uint> id) => { if (id.HasValue && id.Value == mine) clicked.TrySetResult(signal == "ActionInvoked"); }, ObserverFlags.None, emitOnCapturedContext: false);
+            mine = await bus.CallMethodAsync(Ask(bus), static (Message m, object? _) => m.GetBodyReader().ReadUInt32()).WaitAsync(TimeSpan.FromSeconds(3));
+            if (path is not null && await clicked.Task.WaitAsync(TimeSpan.FromMinutes(2))) App.Reveal(path);
+        }
+        catch (TimeoutException) { } // personne n'a cliqué
         catch (Exception e) { Log.Error("Notification", e); }
 
         MessageBuffer Ask(DBusConnection bus)
@@ -90,11 +113,22 @@ static class DesktopBus
             w.WriteString("");
             w.WriteString(title);
             w.WriteString(text.Replace("&", "&amp;").Replace("<", "&lt;")); // certains bureaux y lisent des balises
-            w.WriteArray(Array.Empty<string>());
+            w.WriteArray(path is null ? Array.Empty<string>() : ["default", Strings.DeskNoticeOpen]);
             w.WriteDictionary(new Dictionary<string, VariantValue>());
             w.WriteInt32(-1);
             return w.CreateMessage();
         }
+    }
+
+    /// <summary>Prévient quand la session se verrouille : GNOME, KDE et les autres émettent le même signal, sous des noms différents.</summary>
+    public static async void WatchLock(Action locked)
+    {
+        try
+        {
+            var bus = await Connect(); // gardé jusqu'à l'arrêt de CROW
+            await bus.AddMatchAsync(new MatchRule { Type = MessageType.Signal, Member = "ActiveChanged" }, static (Message m, object? _) => m.SignatureAsString == "b" && m.GetBodyReader().ReadBool(), (Notification<bool> on) => { if (on.HasValue && on.Value) locked(); }, false, ObserverFlags.None);
+        }
+        catch (Exception e) { Log.Error("Verrouillage de la session", e); }
     }
 
     static async Task<DBusConnection> Connect()

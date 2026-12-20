@@ -16,6 +16,12 @@ sealed record Desk(BitmapSource Image, PixelRect Bounds, IReadOnlyList<PixelRect
     /// <summary>Déplace la souris avec les flèches ; null si le système ne le permet pas.</summary>
     public Action<int, int>? MoveMouse { get; init; }
 
+    /// <summary>Identifiants des <see cref="Windows"/>, dans le même ordre ; vide si rien ne permet de les filmer seules.</summary>
+    public IReadOnlyList<nuint> Handles { get; init; } = [];
+    /// <summary>Choisir une fenêtre à filmer revient au bureau.</summary>
+    public static readonly nuint Ask = nuint.MaxValue;
+    public bool Asks { get; init; }
+
     /// <summary>Pixels de l'image par pixel où se placent les fenêtres : plus de 1 sous Wayland, quand un écran est agrandi.</summary>
     public double Scale { get; init; } = 1;
 
@@ -43,6 +49,9 @@ sealed record Desk(BitmapSource Image, PixelRect Bounds, IReadOnlyList<PixelRect
         : new(new(p.X - zone.X, p.Y - zone.Y), new(p.Right - zone.X, p.Bottom - zone.Y), Write.ImageExporter.Png(look)) { Style = new(default, 0) };
 
     public PixelRect ScreenAt((int X, int Y) at) => Screens.FirstOrDefault(s => s.Contains(at.X, at.Y), Screens[0]);
+
+    /// <summary>Identifiant de la fenêtre sous ce point ; 0 sur le bureau.</summary>
+    public nuint HandleAt((int X, int Y) at) => Windows.Zip(Handles).FirstOrDefault(w => w.First.Contains(at.X, at.Y)).Second;
 
     /// <summary>Fenêtre sous ce point, réduite à sa partie à l'écran ; sur le bureau, l'écran entier.</summary>
     public PixelRect Under((int X, int Y) at) => Windows.FirstOrDefault(w => w.Contains(at.X, at.Y)) is { IsEmpty: false } window ? window.Intersect(Bounds) : ScreenAt(at);

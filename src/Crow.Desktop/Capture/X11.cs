@@ -30,7 +30,7 @@ sealed unsafe partial class X11 : IDisposable
         var bounds = new PixelRect(0, 0, w.Width, w.Height);
         var pointer = Pointer(); // avant l'image : la lire prend quelques millisecondes
         var windows = Windows();
-        return new(Read(bounds), bounds, Monitors() is { Count: > 0 } all ? all : [bounds], windows, pointer, Mouse());
+        return new(Read(bounds), bounds, Monitors() is { Count: > 0 } all ? all : [bounds], [.. windows.Select(w => w.Place)], pointer, Mouse()) { Handles = [.. windows.Select(w => w.Id)] };
     }
 
     /// <summary>Les écrans, celui de la souris, et si le bureau sait montrer une fenêtre transparente.</summary>
@@ -131,9 +131,9 @@ sealed unsafe partial class X11 : IDisposable
     }
 
     /// <summary>Cadres des fenêtres à l'écran, de la plus haute à la plus basse.</summary>
-    List<PixelRect> Windows()
+    List<(nuint Id, PixelRect Place)> Windows()
     {
-        var found = new List<PixelRect>();
+        var found = new List<(nuint, PixelRect)>();
         nuint here = Values(root, "_NET_CURRENT_DESKTOP") is [var now, ..] ? now : 0;
         nuint hidden = Atom("_NET_WM_STATE_HIDDEN"), desktop = Atom("_NET_WM_WINDOW_TYPE_DESKTOP");
         foreach (nuint window in Values(root, "_NET_CLIENT_LIST_STACKING").Reverse())
@@ -142,16 +142,22 @@ sealed unsafe partial class X11 : IDisposable
             if (XGetWindowAttributes(display, window, &w) == 0 || w.MapState != Viewable) continue;
             if (Values(window, "_NET_WM_STATE").Contains(hidden) || Values(window, "_NET_WM_WINDOW_TYPE").Contains(desktop)) continue;
             if (Values(window, "_NET_WM_DESKTOP") is [var on, ..] && on != here && (uint)on != uint.MaxValue) continue; // autre bureau virtuel
-            int x, y;
-            nuint child;
-            if (XTranslateCoordinates(display, window, root, 0, 0, &x, &y, &child) == 0) continue;
-            var r = new PixelRect(x, y, w.Width, w.Height);
-            // Barre de titre dessinée par le bureau, en plus ; ombre dessinée par l'application, en moins.
-            if (Values(window, "_GTK_FRAME_EXTENTS") is [var l, var o, var t, var b]) r = PixelRect.FromEdges(r.X + (int)l, r.Y + (int)t, r.Right - (int)o, r.Bottom - (int)b);
-            else if (Values(window, "_NET_FRAME_EXTENTS") is [var l2, var r2, var t2, var b2]) r = PixelRect.FromEdges(r.X - (int)l2, r.Y - (int)t2, r.Right + (int)r2, r.Bottom + (int)b2);
-            if (!r.IsEmpty) found.Add(r);
+            if (Bounds(window, w) is { } place) found.Add((window, place));
         }
         return found;
+    }
+
+    /// <summary>Cadre d'une fenêtre, tel qu'on le voit ; null si elle vient de disparaître.</summary>
+    PixelRect? Bounds(nuint window, Window w)
+    {
+        int x, y;
+        nuint child;
+        if (XTranslateCoordinates(display, window, root, 0, 0, &x, &y, &child) == 0) return null;
+        var r = new PixelRect(x, y, w.Width, w.Height);
+        // Barre de titre dessinée par le bureau, en plus ; ombre dessinée par l'application, en moins.
+        if (Values(window, "_GTK_FRAME_EXTENTS") is [var l, var o, var t, var b]) r = PixelRect.FromEdges(r.X + (int)l, r.Y + (int)t, r.Right - (int)o, r.Bottom - (int)b);
+        else if (Values(window, "_NET_FRAME_EXTENTS") is [var l2, var r2, var t2, var b2]) r = PixelRect.FromEdges(r.X - (int)l2, r.Y - (int)t2, r.Right + (int)r2, r.Bottom + (int)b2);
+        return r.IsEmpty ? null : r;
     }
 
     nuint Atom(string name) => XInternAtom(display, name, 0);

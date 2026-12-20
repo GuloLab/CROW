@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.IO;
 using Crow.Shell;
+#if WINDOWS
 using Windows.Win32;
+#endif
 
 namespace Crow.Record;
 
@@ -23,7 +25,11 @@ static class LostVideos
     /// <summary>Octets libres pour l'utilisateur dans un dossier, même en réseau ; le maximum si Windows ne sait pas. Remplaçable dans les tests.</summary>
     internal static Func<string, long> Free = folder => Available(folder);
 
+#if WINDOWS
     static long Available(string folder) => PInvoke.GetDiskFreeSpaceEx(folder, out ulong free, out _, out _) ? (long)free : long.MaxValue;
+#else
+    static long Available(string folder) { try { return new DriveInfo(Path.GetFullPath(folder)).AvailableFreeSpace; } catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return long.MaxValue; } }
+#endif
 
     /// <summary>L'erreur dit que le disque est plein, qu'elle vienne de .NET ou de Media Foundation.</summary>
     public static bool IsFull(Exception e) => (uint)e.HResult is 0x80070070 or 0x80070027;
@@ -84,7 +90,11 @@ static class LostVideos
     static (Outcome, string, TimeSpan) Recovered(string path) => (Outcome.Recovered, path, TimeSpan.FromTicks(VideoFile.Length(path).End));
 
     /// <summary>Le contenu est en cause, et non le disque ou l'accès au fichier : recommencer ne servirait à rien.</summary>
-    static bool IsDamage(Exception e) => e is InvalidDataException || e is SharpGen.Runtime.SharpGenException && (uint)e.HResult >> 16 != 0x8007;
+    static bool IsDamage(Exception e) => e is InvalidDataException
+#if WINDOWS
+        || e is SharpGen.Runtime.SharpGenException && (uint)e.HResult >> 16 != 0x8007
+#endif
+        ;
 
     static bool HasImage(string path)
     {

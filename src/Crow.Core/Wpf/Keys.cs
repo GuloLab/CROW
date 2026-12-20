@@ -1,5 +1,5 @@
-namespace System.Windows.Input;
-
+namespace System.Windows.Input
+{
 /// <summary>Les touches de WPF, avec les mêmes noms, enregistrés dans les réglages, et les mêmes valeurs, qui sont aussi celles d'Avalonia.</summary>
 public enum Key
 {
@@ -26,3 +26,39 @@ public enum Key
 
 [Flags]
 public enum ModifierKeys { None = 0, Alt = 1, Control = 2, Shift = 4, Windows = 8 }
+
+/// <summary>Touche d'un code de Windows, pour celles que montrent les vidéos.</summary>
+public static class KeyInterop
+{
+    public static Key KeyFromVirtualKey(int code) => code switch
+    {
+        8 => Key.Back, 9 => Key.Tab, 13 => Key.Enter, 27 => Key.Escape,
+        >= 0x20 and <= 0x28 => Key.Space + (code - 0x20), // espace, pages, fin, début, flèches
+        0x2D => Key.Insert, 0x2E => Key.Delete,
+        >= '0' and <= '9' => Key.D0 + (code - '0'),
+        >= 'A' and <= 'Z' => Key.A + (code - 'A'),
+        >= 0x60 and <= 0x6F => Key.NumPad0 + (code - 0x60),
+        >= 0x70 and <= 0x87 => Key.F1 + (code - 0x70),
+        >= 0xBA and <= 0xC0 => Key.Oem1 + (code - 0xBA),
+        >= 0xDB and <= 0xDF => Key.Oem4 + (code - 0xDB),
+        0xE2 => Key.Oem102,
+        _ => Key.None,
+    };
+}
+}
+
+namespace Windows.Win32.UI.Input.KeyboardAndMouse
+{
+    /// <summary>Codes des boutons et des touches que lit <see cref="Crow.Record.InputMarks"/>, avec les noms de Windows.</summary>
+    public enum VIRTUAL_KEY
+    {
+        VK_LBUTTON = 1, VK_RBUTTON = 2, VK_MBUTTON = 4, VK_BACK = 8, VK_TAB = 9, VK_RETURN = 13, VK_SHIFT = 16, VK_CONTROL = 17, VK_MENU = 18, VK_ESCAPE = 27,
+        VK_SPACE = 32, VK_PRIOR, VK_NEXT, VK_END, VK_HOME, VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN, VK_INSERT = 45, VK_DELETE = 46,
+        VK_0 = 48, VK_1, VK_2, VK_3, VK_4, VK_5, VK_6, VK_7, VK_8, VK_9,
+        VK_A = 65, VK_B, VK_C, VK_D, VK_E, VK_F, VK_G, VK_H, VK_I, VK_J, VK_K, VK_L, VK_M, VK_N, VK_O, VK_P, VK_Q, VK_R, VK_S, VK_T, VK_U, VK_V, VK_W, VK_X, VK_Y, VK_Z, VK_LWIN, VK_RWIN,
+        VK_NUMPAD0 = 96, VK_NUMPAD1, VK_NUMPAD2, VK_NUMPAD3, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6, VK_NUMPAD7, VK_NUMPAD8, VK_NUMPAD9, VK_MULTIPLY, VK_ADD, VK_SEPARATOR, VK_SUBTRACT, VK_DECIMAL, VK_DIVIDE,
+        VK_F1, VK_F2, VK_F3, VK_F4, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9, VK_F10, VK_F11, VK_F12, VK_F24 = 135,
+        VK_LSHIFT = 160, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL, VK_LMENU, VK_RMENU,
+        VK_OEM_1 = 186, VK_OEM_PLUS, VK_OEM_COMMA, VK_OEM_MINUS, VK_OEM_PERIOD, VK_OEM_2, VK_OEM_3, VK_OEM_4 = 219, VK_OEM_5, VK_OEM_6, VK_OEM_7, VK_OEM_8, VK_OEM_102 = 226,
+    }
+}

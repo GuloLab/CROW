@@ -34,16 +34,22 @@ static class Screen
         App.Pass = (window, on) => Asked.Add($"traverser {on}");
         App.Active = () => 42;
         App.Activate = window => Asked.Add($"clavier {window}");
-        App.Tell = (title, _) => Asked.Add(title);
+        App.Notify = (title, _, _) => Asked.Add(title);
         App.Hotkeys = new(_ => { }, h => h.Key != System.Windows.Input.Key.F12, h => Asked.Add($"rendre {h}")); // F12 : prise par une autre application
     }
 
+    static readonly SemaphoreSlim alone = new(1);
     public static async Task Run(Func<Task> test)
     {
-        NewFolder();
-        string folder = App.Folder;
-        await session.Value.Dispatch(async () => { await test(); return 0; }, default);
-        try { Directory.Delete(folder, true); } catch (IOException) { } // une lecture s'achève encore
+        await alone.WaitAsync(); // un seul App, pour tous les essais
+        try
+        {
+            NewFolder();
+            string folder = App.Folder;
+            await session.Value.Dispatch(async () => { await test(); return 0; }, default);
+            try { Directory.Delete(folder, true); } catch (IOException) { } // une lecture s'achève encore
+        }
+        finally { alone.Release(); }
     }
 
     /// <summary>Image unie et opaque, avec un carré bleu de 10 pixels en (20, 20).</summary>

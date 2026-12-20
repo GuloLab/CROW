@@ -12,7 +12,7 @@ using Windows.Win32.UI.WindowsAndMessaging;
 namespace Crow.Overlay;
 
 /// <summary>Cadre de la zone filmée, absent de la vidéo. Quatre bandes plutôt qu'une grande fenêtre transparente : rien ne couvre la zone, et les clics passent au travers.</summary>
-sealed class RecordingFrame : IDisposable
+sealed partial class RecordingFrame : IDisposable
 {
     readonly List<HwndSource> sides = [];
     readonly List<Border> cores = [];
@@ -44,18 +44,6 @@ sealed class RecordingFrame : IDisposable
 
     /// <param name="filming">Rouge pendant que l'on filme ; ambre avant le départ et en pause.</param>
     public void Paint(bool filming) { foreach (var c in cores) c.Background = filming ? Mark.Red : Mark.Amber; }
-
-    /// <summary>Haut, bas, gauche, droite. Autour de la zone ; à l'intérieur là où elle touche le bord de son écran, car dehors il n'y a rien, ou un autre écran.</summary>
-    internal static PixelRect[] Sides(PixelRect z, PixelRect[] displays, int thick)
-    {
-        PixelRect[] mine = [.. displays.Where(d => !d.Intersect(z).IsEmpty)];
-        int Out(PixelRect strip) => Array.Exists(mine, d => !d.Intersect(strip).IsEmpty) ? thick : 0;
-        var outer = PixelRect.FromEdges(
-            z.X - Out(new(z.X - thick, z.Y, thick, z.Height)), z.Y - Out(new(z.X, z.Y - thick, z.Width, thick)),
-            z.Right + Out(new(z.Right, z.Y, thick, z.Height)), z.Bottom + Out(new(z.X, z.Bottom, z.Width, thick)));
-        int tall = Math.Max(1, outer.Height - 2 * thick);
-        return [new(outer.X, outer.Y, outer.Width, thick), new(outer.X, outer.Bottom - thick, outer.Width, thick), new(outer.X, outer.Y + thick, thick, tall), new(outer.Right - thick, outer.Y + thick, thick, tall)];
-    }
 
     public void Dispose()
     {

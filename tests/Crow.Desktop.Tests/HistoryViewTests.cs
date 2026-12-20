@@ -11,7 +11,6 @@ using Xunit;
 namespace Crow.Tests;
 
 /// <summary>L'historique et la fenêtre de CROW, sur un dossier provisoire.</summary>
-[Collection("Interface")] // un seul fil d'interface
 public sealed class HistoryViewTests
 {
     static HomeWindow Home(double width = 820)

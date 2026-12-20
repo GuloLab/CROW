@@ -1,8 +1,10 @@
 using System.Windows.Input;
 using Crow.Trigger;
-using Windows.Win32;
 using Windows.Win32.UI.Input.KeyboardAndMouse;
+#if WINDOWS
+using Windows.Win32;
 using Windows.Win32.UI.WindowsAndMessaging;
+#endif
 
 namespace Crow.Record;
 
@@ -11,9 +13,11 @@ namespace Crow.Record;
 /// <param name="Pointer">En pixels du bureau.</param>
 sealed record InputSource(Func<VIRTUAL_KEY, (bool Down, bool Pressed)> Key, Func<(int X, int Y)> Pointer)
 {
+#if WINDOWS
     public static readonly InputSource Windows = new(
         key => PInvoke.GetAsyncKeyState((int)key) is var s ? (s < 0, (s & 1) != 0) : default,
         () => PInvoke.GetCursorPos(out var p) ? (p.X, p.Y) : default);
+#endif
 }
 
 /// <param name="Main">Bouton principal : un disque ; les autres, un anneau.</param>
@@ -22,7 +26,7 @@ readonly record struct ClickMark(bool Main, double X, double Y, double Size, dou
 
 /// <summary>Clics et raccourcis à montrer dans la vidéo (OVL-06, OVL-07). Le texte tapé n'est jamais retenu : sans Ctrl, Alt ou Win, seules les touches de fonction sont lues.</summary>
 /// <param name="own">Raccourci de CROW qui suspend la vidéo : il resterait affiché à la reprise.</param>
-sealed class InputMarks(bool clicks, bool keys, InputSource? source = null, Hotkey? own = null)
+sealed class InputMarks(bool clicks, bool keys, InputSource source, Hotkey? own = null)
 {
     static readonly TimeSpan ClickEnd = TimeSpan.FromMilliseconds(350), KeysStay = TimeSpan.FromMilliseconds(1300), KeysEnd = TimeSpan.FromMilliseconds(200);
     static readonly VIRTUAL_KEY[] Functions = Range(VIRTUAL_KEY.VK_F1, VIRTUAL_KEY.VK_F24);
@@ -32,7 +36,6 @@ sealed class InputMarks(bool clicks, bool keys, InputSource? source = null, Hotk
 
     sealed class Click { public bool Main; public double X, Y; public TimeSpan? Up; }
 
-    readonly InputSource source = source ?? InputSource.Windows;
     readonly List<(long Time, int X, int Y)> path = []; // où était le pointeur, depuis une seconde
     readonly Click?[] held = new Click?[3];
     readonly List<Click> all = [];
@@ -92,7 +95,11 @@ sealed class InputMarks(bool clicks, bool keys, InputSource? source = null, Hotk
     }
     readonly bool[] ignored = new bool[3];
 
+#if WINDOWS
     static bool Swapped => PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_SWAPBUTTON) != 0; // souris de gaucher
+#else
+    const bool Swapped = false; // X11 donne les boutons déjà échangés
+#endif
 
     void ReadKeys(TimeSpan at, bool typing, bool resumed)
     {

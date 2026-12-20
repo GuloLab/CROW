@@ -12,14 +12,8 @@ using Vortice.MediaFoundation;
 
 namespace Crow.Record;
 
-/// <summary>Léger, normal ou grand : largeur et images par seconde.</summary>
-public enum GifSize { Small, Normal, Large }
-
-/// <param name="Frames">À cadence constante ; une image perdue à l'enregistrement compte, la précédente étant prolongée.</param>
-public sealed record VideoInfo(string Path, int Width, int Height, int Fps, int Frames, bool HasSound)
+public sealed partial record VideoInfo
 {
-    public TimeSpan TimeOf(int frame) => TimeSpan.FromTicks(frame * TimeSpan.TicksPerSecond / Fps);
-
     /// <exception cref="Exception">Fichier illisible, ou sans image.</exception>
     public static VideoInfo Read(string path)
     {
@@ -35,12 +29,8 @@ public sealed record VideoInfo(string Path, int Width, int Height, int Fps, int 
 }
 
 /// <summary>Écrit la vidéo découpée dans un nouveau fichier, en MP4 (REC-08) ou en GIF (REC-09). L'original n'est que lu.</summary>
-static unsafe class VideoExport
+static unsafe partial class VideoExport
 {
-    const int Fade = SoundTrack.Rate / 200; // 5 ms : un son coupé net claque
-
-    public static (int Width, int Fps) Of(GifSize size) => size switch { GifSize.Small => (480, 10), GifSize.Normal => (800, 10), _ => (1200, 15) };
-
     /// <summary>Réencodée : une vidéo ne peut être coupée telle quelle que toutes les deux secondes.</summary>
     /// <param name="progress">De 0 à 1.</param>
     public static void ToMp4(VideoInfo video, VideoCut cut, string path, VideoQuality quality, Action<double> progress, CancellationToken stop, bool hardware = true) => Write(path, temporary =>
@@ -92,18 +82,6 @@ static unsafe class VideoExport
         gif.Finish((int)(cut.KeptFrames * 100L / video.Fps));
     });
 
-    /// <summary>Le nom final n'apparaît qu'une fois le fichier complet.</summary>
-    static void Write(string path, Action<string> write)
-    {
-        string temporary = path + ".tmp" + Path.GetExtension(path);
-        try
-        {
-            write(temporary);
-            File.Move(temporary, path);
-        }
-        catch { try { File.Delete(temporary); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } throw; }
-    }
-
     /// <summary>Moyenne de Windows, qui garde le texte lisible.</summary>
     static void Reduce(uint[] from, int w, int h, uint[] to, int width, int height)
     {
@@ -112,7 +90,6 @@ static unsafe class VideoExport
         scaled.CopyPixels(new Int32Rect(0, 0, Math.Min(width, scaled.PixelWidth), Math.Min(height, scaled.PixelHeight)), to, width * 4, 0);
     }
 
-    /// <summary>Son gardé, bout à bout, en morceaux de gauche et droite alternées. Ce qui manque est en silence : il finit avec l'image.</summary>
     static IEnumerable<float[]> Sound(VideoInfo video, VideoCut cut)
     {
         using var reader = Mf.Reader(video.Path);
@@ -127,33 +104,18 @@ static unsafe class VideoExport
             reader.SetStreamSelection(SourceReaderIndex.FirstAudioStream, true);
             reader.SetCurrentMediaType(SourceReaderIndex.FirstAudioStream, type);
         }
-        foreach (var range in cut.Kept)
+        foreach (var piece in Sound(video, cut, Read)) yield return piece;
+
+        IEnumerable<(long, float[])> Read(long from)
         {
-            long from = (long)range.From * SoundTrack.Rate / video.Fps, to = (long)range.To * SoundTrack.Rate / video.Fps, at = from;
-            float Level(long p) => Math.Min(range.From == 0 ? 1 : Math.Min(1, (p - from + 1f) / Fade), range.To == video.Frames ? 1 : Math.Min(1, (float)(to - p) / Fade));
-            reader.SetCurrentPosition(Math.Max(0, from * TimeSpan.TicksPerSecond / SoundTrack.Rate - TimeSpan.TicksPerSecond / 10)); // un bloc d'AAC s'appuie sur le précédent
-            while (at < to)
+            reader.SetCurrentPosition(from * TimeSpan.TicksPerSecond / SoundTrack.Rate);
+            while (true)
             {
                 using var sample = reader.ReadSample(SourceReaderIndex.FirstAudioStream, SourceReaderControlFlag.None, out _, out var flags, out _);
-                if (flags.HasFlag(SourceReaderFlag.EndOfStream)) break;
-                if (sample is null) continue;
-                long start = (long)Math.Round(sample.SampleTime * (double)SoundTrack.Rate / TimeSpan.TicksPerSecond);
-                var data = Floats(sample);
-                if (start > at) { long gap = Math.Min(start, to) - at; foreach (var s in Silence(gap)) yield return s; at += gap; }
-                int skip = (int)Math.Min(at - start, data.Length / 2), take = (int)Math.Min(data.Length / 2 - skip, to - at);
-                if (take <= 0) continue;
-                var piece = data[(skip * 2)..((skip + take) * 2)];
-                for (int i = 0; i < take; i++) { float level = Level(at + i); piece[i * 2] *= level; piece[i * 2 + 1] *= level; }
-                yield return piece;
-                at += take;
+                if (flags.HasFlag(SourceReaderFlag.EndOfStream)) yield break;
+                if (sample is not null) yield return ((long)Math.Round(sample.SampleTime * (double)SoundTrack.Rate / TimeSpan.TicksPerSecond), Floats(sample));
             }
-            foreach (var s in Silence(to - at)) yield return s;
         }
-    }
-
-    static IEnumerable<float[]> Silence(long samples)
-    {
-        for (; samples > 0; samples -= SoundTrack.Rate) yield return new float[Math.Min(samples, SoundTrack.Rate) * 2];
     }
 
     static float[] Floats(IMFSample sample)

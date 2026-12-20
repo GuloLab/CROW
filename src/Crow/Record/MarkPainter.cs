@@ -3,9 +3,14 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Crow.Overlay;
+#if WINDOWS
 using Vortice.Direct3D11;
 using Vortice.DXGI;
 using Vortice.Mathematics;
+using Picture = Vortice.Direct3D11.ID3D11ShaderResourceView;
+#else
+using Picture = SkiaSharp.SKImage;
+#endif
 
 namespace Crow.Record;
 
@@ -14,15 +19,16 @@ namespace Crow.Record;
 sealed unsafe class MarkPainter : IDisposable
 {
     const double Radius = 28, Widest = 1.6; // rayon du disque, et sa taille en disparaissant
-    readonly ID3D11Device device;
+    readonly Func<uint[], int, int, Picture> keep;
     readonly int width, height;
     readonly double radius, font;
-    readonly ID3D11ShaderResourceView halo, disc, ring;
-    (string Text, ID3D11ShaderResourceView Image, int Width, int Height)? label;
+    readonly Picture halo, disc, ring;
+    (string Text, Picture Image, int Width, int Height)? label;
 
-    public MarkPainter(ID3D11Device device, int width, int height, double scale)
+    /// <param name="keep">Garde une image là où la vidéo se dessine : pixels aux couleurs prémultipliées, largeur, hauteur.</param>
+    public MarkPainter(Func<uint[], int, int, Picture> keep, int width, int height, double scale)
     {
-        (this.device, this.width, this.height, radius, font) = (device, width, height, Radius * scale, Math.Max(18 * scale, height * 0.026));
+        (this.keep, this.width, this.height, radius, font) = (keep, width, height, Radius * scale, Math.Max(18 * scale, height * 0.026));
         double side = Math.Ceiling(2 * radius * Widest), r = side / 2 - 2; // dessinés à leur plus grande taille
         halo = Image((int)side, (int)side, d => d.DrawEllipse(Fill(Mark.AmberColor, 0.35), null, new(side / 2, side / 2), r, r));
         // Bords sombre et clair : la marque se voit sur toute couleur.
@@ -35,7 +41,7 @@ sealed unsafe class MarkPainter : IDisposable
 
     /// <param name="pointer">Pour le halo, dans l'image filmée ; null sans pointeur.</param>
     /// <param name="whole">Place dans la vidéo de ce qui est filmé, à l'échelle <paramref name="scale"/>.</param>
-    public IEnumerable<(ID3D11ShaderResourceView Image, Viewport Place, float Opacity)> Draw(InputMarks marks, TimeSpan at, (double X, double Y)? pointer, Viewport whole, double scale)
+    public IEnumerable<(Picture Image, Viewport Place, float Opacity)> Draw(InputMarks marks, TimeSpan at, (double X, double Y)? pointer, Viewport whole, double scale)
     {
         Viewport Around(double x, double y, double size)
         {
@@ -51,7 +57,7 @@ sealed unsafe class MarkPainter : IDisposable
         yield return (image, new(MathF.Round((width - w * fit) / 2), MathF.Round(Math.Max(0, height - bottom - h * fit)), w * fit, h * fit), (float)opacity);
     }
 
-    (ID3D11ShaderResourceView Image, int Width, int Height) Label(string text)
+    (Picture Image, int Width, int Height) Label(string text)
     {
         if (label is { } kept && kept.Text == text) return (kept.Image, kept.Width, kept.Height);
         label?.Image.Dispose();
@@ -66,7 +72,7 @@ sealed unsafe class MarkPainter : IDisposable
         return (image, w, h);
     }
 
-    ID3D11ShaderResourceView Image(int w, int h, Action<DrawingContext> draw)
+    Picture Image(int w, int h, Action<DrawingContext> draw)
     {
         var visual = new DrawingVisual();
         using (var d = visual.RenderOpen()) draw(d);
@@ -74,12 +80,19 @@ sealed unsafe class MarkPainter : IDisposable
         bitmap.Render(visual);
         var pixels = new uint[w * h];
         bitmap.CopyPixels(pixels, w * 4, 0);
+        return keep(pixels, w, h);
+    }
+
+#if WINDOWS
+    public MarkPainter(ID3D11Device device, int width, int height, double scale) : this((pixels, w, h) =>
+    {
         fixed (uint* p = pixels)
         {
             using var texture = device.CreateTexture2D(new Texture2DDescription { Width = (uint)w, Height = (uint)h, MipLevels = 1, ArraySize = 1, Format = Format.B8G8R8A8_UNorm, SampleDescription = new(1, 0), BindFlags = BindFlags.ShaderResource }, [new SubresourceData((nint)p, (uint)w * 4)]);
             return device.CreateShaderResourceView(texture);
         }
-    }
+    }, width, height, scale) { }
+#endif
 
     public void Dispose() { halo.Dispose(); disc.Dispose(); ring.Dispose(); label?.Image.Dispose(); }
 }

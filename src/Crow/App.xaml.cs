@@ -271,7 +271,7 @@ public partial class App : Application
         filmNext = false;
         if (!go) return;
         var now = DateTime.Now;
-        recorder = new Recorder(target, Path.Combine(VideoFolder, ImageExporter.FileName(now) + ".mp4"), Settings.VideoFps, Settings.VideoQuality, Settings.ShowPointer || Settings.ShowClicks, marks: Settings.ShowClicks || Settings.ShowKeys ? new(Settings.ShowClicks, Settings.ShowKeys, own: Settings.PauseHotkey) : null, camera: camera, look: Settings.Webcam, inputs: [.. Settings.RecordSound ? [new SoundInput(false)] : Array.Empty<SoundInput>(), .. Settings.RecordMicrophone ? [new SoundInput(true)] : Array.Empty<SoundInput>()]);
+        recorder = new Recorder(target, Path.Combine(VideoFolder, ImageExporter.FileName(now) + ".mp4"), Settings.VideoFps, Settings.VideoQuality, Settings.ShowPointer || Settings.ShowClicks, marks: Settings.ShowClicks || Settings.ShowKeys ? new(Settings.ShowClicks, Settings.ShowKeys, InputSource.Windows, own: Settings.PauseHotkey) : null, camera: camera, look: Settings.Webcam, inputs: [.. Settings.RecordSound ? [new SoundInput(false)] : Array.Empty<SoundInput>(), .. Settings.RecordMicrophone ? [new SoundInput(true)] : Array.Empty<SoundInput>()]);
         string? made = null;
         tray!.Recording = true;
         recordingBar = RecordingBar.Show(recorder, target.Zone, frame, () => Pause(recorder?.IsPaused == false), camera);
@@ -320,20 +320,6 @@ public partial class App : Application
 
     internal void Tell(string title, string text, string path) => tray!.Notify(title, text, () => Reveal(path));
 
-    /// <summary>Images perdues, en pour cent.</summary>
-    static double Lost(Recording video) => 100.0 * video.Dropped / Math.Max(1, video.Frames + video.Dropped);
-
-    /// <summary>Message de fin, le plus important d'abord : Windows n'en montre que 255 caractères.</summary>
-    internal static string About(Recording video)
-    {
-        string text = string.Format(Strings.VideoSavedText, Path.GetFileName(video.Path), RecordingBar.Clock(video.Length));
-        if (video.End != RecordingEnd.Normal) text = $"{(video.End == RecordingEnd.DiskFull ? Strings.VideoFullStopText : Strings.VideoCutText)} {text}";
-        if (video.Path.EndsWith(LostVideos.Part)) text += " " + Strings.VideoUnsettledText;
-        if (Lost(video) > 1) text += " " + string.Format(Strings.VideoLostText, Math.Ceiling(Lost(video)));
-        if (video.SoundLost) text += " " + Strings.VideoSoundLostText;
-        return text;
-    }
-
     /// <summary>Remet en état, sans rien demander, les vidéos qu'un arrêt brutal a coupées (REC-06).</summary>
     async void RecoverVideos()
     {
@@ -343,18 +329,6 @@ public partial class App : Application
         var (title, text, shown) = About(all);
         Tell(title, text, shown);
         _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeImages);
-    }
-
-    internal static (string Title, string Text, string Shown) About(List<(LostVideos.Outcome Outcome, string Path, TimeSpan Length)> all)
-    {
-        var saved = all.FindAll(v => v.Outcome == LostVideos.Outcome.Recovered);
-        var (title, text) = (Strings.VideoRecoveredTitle, "");
-        if (saved.Count == 1) text = string.Format(Strings.VideoSavedText, Path.GetFileName(saved[0].Path), RecordingBar.Clock(saved[0].Length));
-        else if (saved.Count > 1) text = string.Format(Strings.VideoRecoveredMany, saved.Count);
-        else title = Strings.VideoLostTitle;
-        if (all.Find(v => v.Outcome != LostVideos.Outcome.Recovered) is { Path: not null } lost)
-            text += (text == "" ? "" : "\n") + string.Format(lost.Outcome == LostVideos.Outcome.Damaged ? Strings.VideoDamagedText : Strings.VideoWaitingText, Path.GetFileName(lost.Path));
-        return (title, text, (saved.Count > 0 ? saved : all)[^1].Path);
     }
 
     /// <summary>Avec son dossier : sans lui, un faux explorer.exe posé à côté d'un projet passerait avant le vrai.</summary>

@@ -16,22 +16,9 @@ namespace Crow.Record;
 /// <summary>Revoir une vidéo, en retirer des passages et l'enregistrer en MP4 ou en GIF. L'original n'est jamais modifié.</summary>
 sealed partial class VideoWindow : Window
 {
-    const int LongGif = 30; // secondes
     static readonly Geometry PlayShape = Geometry.Parse("M4 2.5 L13 8 L4 13.5 Z"), PauseShape = Geometry.Parse("M4.5 2.5 V13.5 M11.5 2.5 V13.5");
-    readonly string path;
-    VideoInfo? video;
-    VideoSession? session;
-    VideoPlayer? player;
     WriteableBitmap? image;
-    string? saved; // dernier fichier écrit
-    bool playing, closed;
-    CancellationTokenSource? export;
-    Task? writing;
-
     static App App => (App)Application.Current;
-
-    public string VideoPath => path;
-    public bool IsExporting => writing is not null;
 
     public VideoWindow(string path)
     {
@@ -118,70 +105,8 @@ sealed partial class VideoWindow : Window
             Picture.Source = image = new(width, height, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Bgr32, null);
         }
         image.WritePixels(new(0, 0, width, height), pixels, width * 4, 0);
-        if (!playing || player!.IsSeeking) return;
-        int frame = player.Frame;
-        if (session!.Cut.NextKept(frame) is not { } next) { Halt(); session.Follow(session.Cut.Span.To); }
-        else
-        {
-            if (next > frame) player.Seek(next); // passage retiré
-            session.Follow(next);
-        }
-        Refresh();
+        Advance();
     }
-
-    /// <summary>Montre l'image du repère ; à la fin, la dernière.</summary>
-    void Show(bool holding = false)
-    {
-        if (session is null) return;
-        bool end = session.Position == session.Cut.Span.To || session.Position == session.Frames;
-        player?.Seek(end ? session.Position - 1 : session.Position);
-        Refresh(holding);
-    }
-
-    void Halt()
-    {
-        if (!playing) return;
-        playing = false;
-        player!.Pause();
-    }
-
-    void Toggle()
-    {
-        if (session is null || player is null) return;
-        if (playing)
-        {
-            Halt();
-            session.Follow(player.Frame);
-            Show();
-            return;
-        }
-        int from = session.Cut.NextKept(session.Position) ?? session.Cut.Span.From;
-        session.Follow(from);
-        player.Seek(from);
-        player.Play();
-        playing = true;
-        Refresh();
-    }
-
-    void Move(int frames, bool extend)
-    {
-        if (session is null) return;
-        Halt();
-        session.MoveTo(session.Position + frames, extend);
-        Show();
-    }
-
-    void Change(Action<VideoSession> what)
-    {
-        if (session is null) return;
-        Halt();
-        what(session);
-        Show();
-    }
-
-    static string Size(long bytes) => bytes < 1_000_000 ? string.Format(Strings.Kilobytes, Math.Max(1, bytes / 1000)) : string.Format(Strings.Megabytes, (bytes / 1e6).ToString("0.0"));
-
-    static string Clock(TimeSpan t) => $"{RecordingBar.Clock(t)},{t.Milliseconds / 10:00}";
 
     void Refresh(bool holding = false)
     {
@@ -212,59 +137,17 @@ sealed partial class VideoWindow : Window
         UIElementAutomationPeer.CreatePeerForElement(Message).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged); // lecteur d'écran
     }
 
-    void SaveMp4()
+    void Later(Action act) => Dispatcher.BeginInvoke(act);
+
+    void Tell(string title, string text, string shown) => App.Tell(title, text, shown);
+
+    void Written()
     {
-        if (Mp4Button.IsEnabled) Export("_coupée", ".mp4", (v, cut, to, progress, stop) => VideoExport.ToMp4(v, cut, to, App.Settings.VideoQuality, progress, stop));
+        if (closed) Application.Current.Exit -= OnExit;
+        else _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, App.FreeImages);
     }
 
-    void SaveGif(GifSize size) => Export("", ".gif", (v, cut, to, progress, stop) => VideoExport.ToGif(v, cut, to, size, progress, stop));
-
-    async void Export(string suffix, string extension, Action<VideoInfo, VideoCut, string, Action<double>, CancellationToken> write)
-    {
-        if (video is null || session is null || export is not null) return;
-        Halt();
-        var (v, cut, stop) = (video, session.Cut, export = new());
-        string to = LostVideos.Unused(Path.ChangeExtension(path, null) + suffix, extension), name = Path.GetFileName(to);
-        int shown = -1;
-        Progress.Value = 0;
-        bool heavy = extension == ".gif" && v.TimeOf(cut.KeptFrames).TotalSeconds > LongGif;
-        Say(heavy ? Strings.VideoSavingLongGif : string.Format(Strings.VideoSaving, name));
-        Refresh();
-        string told;
-        try
-        {
-            writing = Task.Run(() => write(v, cut, to, p =>
-            {
-                if ((int)(p * 200) == shown) return;
-                shown = (int)(p * 200);
-                Dispatcher.BeginInvoke(() => Progress.Value = p);
-            }, stop.Token));
-            await writing;
-            saved = to;
-            told = string.Format(Strings.VideoExported, name, Size(new FileInfo(to).Length));
-            if (closed) App.Tell(Strings.VideoExportedTitle, told, to);
-        }
-        catch (OperationCanceledException) { told = Strings.VideoExportStopped; }
-        catch (Exception e)
-        {
-            Log.Error("Export d'une vidéo", e);
-            told = LostVideos.IsFull(e) ? Strings.VideoExportFull : Strings.VideoExportFailed;
-            if (closed) App.Tell(Strings.VideoExportFailedTitle, told, path);
-        }
-        (export, writing) = (null, null);
-        stop.Dispose();
-        if (closed) { Application.Current.Exit -= OnExit; return; }
-        Say(told);
-        Refresh();
-        _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, App.FreeImages);
-    }
-
-    /// <summary>CROW se ferme : l'export s'arrête et efface son fichier de travail.</summary>
-    void OnExit(object sender, ExitEventArgs e)
-    {
-        export?.Cancel();
-        try { writing?.Wait(3000); } catch (AggregateException) { }
-    }
+    void OnExit(object sender, ExitEventArgs e) => Abandon();
 
     void OnPlay(object sender, RoutedEventArgs e) => Toggle();
     void OnBack(object sender, RoutedEventArgs e) => Move(-1, extend: false);
@@ -284,22 +167,7 @@ sealed partial class VideoWindow : Window
         base.OnPreviewKeyDown(e);
         if (e.Handled || session is null) return;
         bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0, control = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
-        int step = control ? video!.Fps : 1;
-        Action? act = e.Key switch
-        {
-            Key.Space when Keyboard.FocusedElement is not ButtonBase => Toggle,
-            Key.Left => () => Move(-step, shift),
-            Key.Right => () => Move(step, shift),
-            Key.Home => () => Move(-session.Position, shift),
-            Key.End => () => Move(session.Frames - session.Position, shift),
-            Key.Delete or Key.Back => () => Change(s => s.Remove()),
-            Key.Escape when session.Selection is not null => () => Change(s => s.MoveTo(s.Position)),
-            Key.Z when control => () => Change(s => s.Undo()),
-            Key.Y when control => () => Change(s => s.Redo()),
-            Key.S when control => SaveMp4,
-            _ => null,
-        };
-        if (act is null) return;
+        if (e.Key == Key.Space && Keyboard.FocusedElement is ButtonBase || Act(e.Key, shift, control) is not { } act) return;
         act();
         e.Handled = true;
     }

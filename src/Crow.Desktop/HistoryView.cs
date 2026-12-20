@@ -98,7 +98,16 @@ sealed class HistoryCell : Border
         shown = true;
         Item.PropertyChanged += Follow;
         Follow(null, new(null));
-        if (Item.IsVideo) return; // première image d'une vidéo : lot 5
+        if (Item.IsVideo)
+        {
+            await Task.Delay(50); // déjà repartie en défilant vite
+            if (!shown) return;
+            var video = await VideoPreview.Read(Item.Path);
+            if (!shown || video.Image is null) return;
+            picture.Source = Ui.Bitmap(video.Image);
+            (Item.Size, Item.Length) = ($"{video.Width} × {video.Height}", Overlay.RecordingBar.Clock(video.Length));
+            return;
+        }
         var (image, size) = await Task.Run(() => Volatile.Read(ref shown) && CrowFile.Preview(Item.Path, out var size) is { } preview ? (Ui.Bitmap(preview), size) : default); // déjà repartie en défilant vite
         if (!shown || image is null) { image?.Dispose(); return; }
         picture.Source = image;
@@ -167,6 +176,9 @@ sealed partial class HistoryView : UserControl
 
     public bool Days { get; }
     public int Captures => items.Count(i => !i.IsVideo);
+    public int Videos => items.Count(i => i.IsVideo);
+    /// <summary>Captures, vidéos, ou les deux.</summary>
+    public HistoryKind Only { get; set { if (field == value) return; field = value; Read(); } }
     /// <summary>Le dossier a été relu.</summary>
     public event Action? Changed;
     /// <summary>L'utilisateur veut ouvrir cette capture.</summary>
@@ -238,8 +250,8 @@ sealed partial class HistoryView : UserControl
         Watch(App.LibraryFolder, RecentCaptures.Extension);
         Watch(App.VideoFolder, LostVideos.Extension);
         int mine = ++turn;
-        var (query, index, library, videos) = (Query, App.Index, App.LibraryFolder, App.VideoFolder);
-        var found = await Task.Run(() => index.Find(Saved(HistoryKind.All, library, videos), query));
+        var (query, index, library, videos, only) = (Query, App.Index, App.LibraryFolder, App.VideoFolder, Only);
+        var found = await Task.Run(() => index.Find(Saved(only, library, videos), query));
         if (mine != turn) return;
         bool first = items.Count == 0;
         int at = Focused is { } focused ? items.IndexOf(focused) : -1;
@@ -248,7 +260,7 @@ sealed partial class HistoryView : UserControl
         if (first) Mark();
         else foreach (var item in items) item.IsCurrent = item.Path == Current; // sans ramener en arrière qui fait défiler
         if (at >= 0 && items.Count > 0 && Focused is null) Focus(items[Math.Min(at, items.Count - 1)]); // sa vignette a été refaite
-        nothing.Text = query == "" ? Strings.HistoryEmpty : Strings.SearchNone;
+        nothing.Text = query != "" ? Strings.SearchNone : only == HistoryKind.Videos ? Strings.VideoEmpty : Strings.HistoryEmpty;
         nothing.IsVisible = items.Count == 0 && (Days || query != "");
         Changed?.Invoke();
         App.ReadCaptures();
@@ -281,7 +293,7 @@ sealed partial class HistoryView : UserControl
 
     internal void Open(HistoryItem item)
     {
-        if (item.IsVideo) TopLevel.GetTopLevel(this)?.Launcher.LaunchFileInfoAsync(new(item.Path)); // lecteur du système, jusqu'au lot 5
+        if (item.IsVideo) App.OpenVideo(item.Path);
         else Opened?.Invoke(item.Path);
     }
 
@@ -353,7 +365,7 @@ sealed partial class HistoryView : UserControl
         if (Math.Abs(moved.X) < 4 && Math.Abs(moved.Y) < 4) return;
         pressed = null;
         e.Handled = true;
-        if (p.Item.IsVideo) return;
+        if (p.Item.IsVideo) { await App.Drag(p.Press, Owner, p.Item.Path); return; }
         if (!App.UpToDate(p.Item.Path)) { Reported?.Invoke(Strings.NotUpToDate); return; }
         try
         {

@@ -15,7 +15,6 @@ using Xunit;
 namespace Crow.Tests;
 
 /// <summary>L'éditeur d'Avalonia, par la souris et le clavier simulés de son bureau sans écran.</summary>
-[Collection("Interface")] // un seul fil d'interface
 public sealed class EditorTests
 {
     const RawInputModifiers Ctrl = RawInputModifiers.Control;

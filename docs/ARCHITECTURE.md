@@ -585,7 +585,7 @@ CROW/
 
 ## 18. macOS et Linux (M6)
 
-État : `Crow.Core`, l'éditeur Avalonia et la capture sous Linux passent leurs tests sous Windows et dans un **Linux virtuel** (Ubuntu 24.04 dans WSL, écrans simulés). Aucun essai sur une vraie machine Linux. Pour macOS, le code se compile mais n'a jamais été exécuté, et la capture n'est pas écrite. La vidéo et le reste sont à l'étude. Résultats des prototypes : [SPIKES](SPIKES.md), P-07 et P-08.
+État : `Crow.Core`, l'éditeur Avalonia et la capture sous Linux passent leurs tests sous Windows et dans un **Linux virtuel** (Ubuntu 24.04 dans WSL, écrans simulés). Aucun essai sur une vraie machine Linux. Pour macOS, le code se compile mais n'a jamais été exécuté, et ni la capture ni la vidéo ne sont écrites. Le lot 6 est à l'étude. Résultats des prototypes : [SPIKES](SPIKES.md), P-07 et P-08.
 
 ```mermaid
 flowchart TD
@@ -643,7 +643,7 @@ flowchart TD
 | [GStreamer](https://gstreamer.freedesktop.org/documentation/frequently-asked-questions/licensing.html) | celle du système | LGPL | Vidéo sous Linux | Utilisé s'il est installé, non distribué avec CROW |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) | celle du système | Apache 2.0 | Texte sous Linux | Idem |
 
-**H.264 sous Linux** : CROW n'en distribue pas l'encodeur. Il prend celui du système et dit ce qui manque s'il n'y en a pas. Les droits et les encodeurs disponibles sont à vérifier au lot 5.
+**H.264 sous Linux** : CROW n'en distribue pas l'encodeur. Il prend celui du système et dit ce qui manque s'il n'y en a pas (§ 18.8).
 
 **Statistiques d'Avalonia** : le paquet `Avalonia.BuildServices` envoie des données anonymes à son éditeur à chaque compilation, jamais depuis l'application. Il est exclu du projet (`ExcludeAssets="all"`), sans effet constaté sur le résultat. Sans licence Avalonia, ce refus est permis par son éditeur. Les modules payants d'Avalonia ne sont pas utilisés.
 
@@ -731,3 +731,38 @@ flowchart TD
 | Épingle au centre sous Sway | Ce bureau place lui-même les fenêtres | À déplacer à la souris |
 | Image copiée perdue à l'arrêt de CROW | Sous X11, elle reste dans le programme qui la copie | CROW reste allumé après une copie par la ligne de commande |
 | Disposition du clavier changée en cours de route | Non suivie | Relancer CROW |
+
+### 18.8 Vidéo sous Linux
+
+```mermaid
+flowchart LR
+    X["X11.Film<br/>mémoire partagée"] --> S["IScene"]
+    P["Portal.Film<br/>portail et PipeWire"] --> S
+    S --> R["Recorder<br/>horloge, pause, marques, webcam"]
+    A["SoundSource<br/>PulseAudio ou PipeWire"] --> R
+    R --> F["VideoFile<br/>H.264 et AAC, MP4 fragmenté"]
+    F --> L["LostVideos<br/>MP4 ordinaire, ou reprise"]
+```
+
+- **Commun avec Windows** : l'horloge, la pause, le mixage, la place sur le disque, la reprise après un arrêt brutal, les marques, la place de la webcam, la découpe et les textes. Seuls changent la prise de vue, l'encodage et les fenêtres.
+- **GStreamer**, appelé directement, sans bibliothèque de liaison. Les chemins ne passent jamais par le texte de la chaîne. Encodeurs essayés dans l'ordre : carte graphique, puis x264 ou OpenH264 ; celui de la carte doit d'abord encoder trois images, pendant le compte à rebours.
+- **X11** : l'image est lue par mémoire partagée. Une fenêtre est lue dans son image à part (`XComposite`) : recouverte ou déplacée, elle reste filmée seule. Les clics et les touches sont relevés à chaque image, sans écouter la frappe.
+- **Wayland** : portail ScreenCast. L'accord pour les écrans est gardé, et demandé de nouveau si la zone est sur un autre écran. GNOME donne une fenêtre dans un coin d'une image de la taille de l'écran : CROW la retrouve par sa transparence.
+- **Barre et cadre** : Linux ne sait pas les retirer de l'image. Ils se tiennent hors de la zone.
+- **Son** : la sortie par défaut est suivie si elle change. L'encodeur AAC ajoute un silence au début ; il est mesuré et retranché.
+
+| Mesure en virtuel | Résultat |
+|---|---|
+| Son et image, dans le moteur | 0,04 ms d'écart |
+| Son et image, vidéo jouée à l'écran puis filmée | 25 ms, constants sur 10 s et après un changement de sortie |
+| Perdu après un arrêt brutal | 1 s au plus |
+| 1080p à 60 images par seconde, sans carte graphique | aucune image perdue ; 0,8 cœur, 670 Mo de mémoire |
+| 4K, sans carte graphique | 39 images par seconde ; durée juste, et CROW signale les images perdues |
+
+| Limite | Cause | Effet |
+|---|---|---|
+| Plein écran sur un seul écran : ni barre ni cadre | Ils seraient filmés | Raccourci, icône ou `crow --record` pour arrêter |
+| Pas de cadre sous Wayland | Aucune place garantie pour une fenêtre | La barre reste ; l'indicateur du bureau aussi |
+| Les 21 premières millisecondes de son manquent | Silence de l'encodeur, retranché | Inaudible |
+| Barre de dessin visible dans la vidéo | Comme la barre de la vidéo | La poser hors de la zone |
+| Écran X11 à distance refusé | Pas de mémoire partagée | CROW le dit |

@@ -681,6 +681,14 @@ zone et window se choisissent à l’écran.</value></data>
 Si vous répondez non, le raccourci sera {0}. Il se change à tout moment dans les réglages.</value></data>
   <data name="DeskKeyInstead" xml:space="preserve"><value>{0} : déjà pris par le bureau ou par une autre application. Pour capturer, appuyez sur {1}. Vous pouvez choisir d'autres touches dans les réglages de CROW.</value></data>
   <data name="DeskKeys" xml:space="preserve"><value>Sous Wayland, seul le bureau peut donner un raccourci à CROW. Dans ses réglages du clavier, ajoutez un raccourci personnalisé pour chacune de ces commandes :</value></data>
+  <data name="DeskMicrophoneTip" xml:space="preserve"><value>Micro introuvable : la vidéo continue sans lui, et il reviendra dès que possible.</value></data>
+  <data name="DeskMuteTip" xml:space="preserve"><value>Le micro n'a encore rien entendu. Vérifiez qu'il n'est pas coupé, ou choisissez-en un autre dans les réglages de son.</value></data>
+  <data name="DeskWebcamTip" xml:space="preserve"><value>Webcam introuvable, ou prise par un autre programme : la vidéo continue sans elle, et elle reviendra dès que possible.</value></data>
+  <data name="DeskSoundHint" xml:space="preserve"><value>CROW prend le micro et la sortie audio choisis par défaut sur ce bureau, et suit le changement si vous en choisissez d'autres en cours de vidéo.</value></data>
+  <data name="DeskKeysHint" xml:space="preserve"><value>Seuls les raccourcis avec Ctrl, Alt ou Super et les touches F1 à F24 sont affichés. Le texte que vous tapez, mots de passe compris, ne l'est pas.</value></data>
+  <data name="DeskNoMarks" xml:space="preserve"><value>Sous Wayland, aucune application ne peut savoir où sont les clics ni quelles touches sont enfoncées.</value></data>
+  <data name="DeskVideoMissing" xml:space="preserve"><value>Il manque à ce système de quoi filmer : {0}. Installez GStreamer et ses modules « base », « good », « bad », « ugly » et « libav ».</value></data>
+  <data name="DeskNoticeOpen" xml:space="preserve"><value>Voir dans le dossier</value></data>
   <data name="DeskNoTray" xml:space="preserve"><value>Ce bureau ne montre pas les icônes de notification : CROW s'arrête quand sa dernière fenêtre se ferme, et ses raccourcis avec lui.</value></data>
   <data name="DeskStartup" xml:space="preserve"><value>_Lancer CROW à l'ouverture de la session</value></data>
   <data name="DeskStartupError" xml:space="preserve"><value>Le fichier de démarrage n'a pas pu être écrit. Le lancement à l'ouverture de la session n'a pas été modifié.</value></data>
@@ -688,6 +696,8 @@ Si vous répondez non, le raccourci sera {0}. Il se change à tout moment dans l
   crow --capture zone|window|screen|all|last [options]
   crow --draw      dessiner à l’écran, ou rendre la souris en gardant les traits
   crow --pins      laisser passer les clics à travers les épingles, ou les reprendre
+  crow --record    filmer, ou arrêter la vidéo
+  crow --pause     mettre la vidéo en pause, ou la reprendre
   crow --show      ouvrir la fenêtre de CROW
 
 Options de --capture :
