@@ -189,4 +189,4 @@ CROW est écrit en C# avec WPF, dans un seul programme. Chaque lettre du nom a s
 
 ## Licence
 
-CROW est un projet de [GuloLab](https://github.com/GuloLab). Aucune licence n'a encore été choisie : tous droits réservés pour l'instant. Les composants tiers et leurs licences sont listés dans [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+CROW est un projet de [GuloLab](https://github.com/GuloLab) ([gulolab@gulolab.fr](mailto:gulolab@gulolab.fr)). Aucune licence n'a encore été choisie : tous droits réservés pour l'instant. Les composants tiers et leurs licences sont listés dans [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
