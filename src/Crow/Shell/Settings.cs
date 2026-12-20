@@ -47,6 +47,10 @@ public sealed record Settings
     public Hotkey? PinsHotkey { get; init; } = DefaultPins;
     internal static readonly Hotkey DefaultPins = new(System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift, System.Windows.Input.Key.F9);
 
+    /// <summary>Suspendre la vidéo en cours, ou la reprendre.</summary>
+    public Hotkey? PauseHotkey { get; init; } = DefaultPause;
+    internal static readonly Hotkey DefaultPause = new(System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift, System.Windows.Input.Key.F8);
+
     /// <summary>Captures préparées, cinq au plus, avec leur raccourci.</summary>
     public ValueList<Preset> Presets { get; init; } = [];
 
@@ -122,6 +126,7 @@ public sealed record Settings
         HotkeyAction.LastRegion => LastRegionHotkey,
         HotkeyAction.Draw => FirstRunDone ? DrawHotkey : null,
         HotkeyAction.Pins => FirstRunDone ? PinsHotkey : null,
+        HotkeyAction.Pause => FirstRunDone ? PauseHotkey : null,
         >= HotkeyAction.Preset1 => action - HotkeyAction.Preset1 is var i && i < Presets.Count ? Presets[i].Hotkey : null,
         _ => FirstRunDone ? RecordHotkey : null, // pas avant l'accord donné au premier lancement
     };
@@ -131,6 +136,7 @@ public sealed record Settings
         HotkeyAction.LastRegion => this with { FirstRunDone = true, LastRegionHotkey = hotkey },
         HotkeyAction.Draw => this with { FirstRunDone = true, DrawHotkey = hotkey },
         HotkeyAction.Pins => this with { FirstRunDone = true, PinsHotkey = hotkey },
+        HotkeyAction.Pause => this with { FirstRunDone = true, PauseHotkey = hotkey },
         >= HotkeyAction.Preset1 => this with { Presets = [.. Presets.Select((p, i) => i == action - HotkeyAction.Preset1 ? p with { Hotkey = hotkey } : p)] },
         _ => this with { FirstRunDone = true, RecordHotkey = hotkey },
     };

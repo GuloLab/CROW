@@ -139,6 +139,7 @@ public partial class App : Application
             if (action == HotkeyAction.Record) { Record(); return; }
             if (action == HotkeyAction.Draw) { Draw(); return; }
             if (action == HotkeyAction.Pins) { PinWindow.ToggleThrough(); return; }
+            if (action == HotkeyAction.Pause) { Pause(recorder?.IsPaused == false); return; }
             if (action >= HotkeyAction.Preset1) { Start(Settings.Presets[action - HotkeyAction.Preset1]); return; }
             if (action == HotkeyAction.Capture) firstRun?.Received();
             Run(new(action == HotkeyAction.Capture ? CaptureKind.Zone : CaptureKind.LastZone));
@@ -270,7 +271,7 @@ public partial class App : Application
         filmNext = false;
         if (!go) return;
         var now = DateTime.Now;
-        recorder = new Recorder(target, Path.Combine(VideoFolder, ImageExporter.FileName(now) + ".mp4"), Settings.VideoFps, Settings.VideoQuality, Settings.ShowPointer || Settings.ShowClicks, marks: Settings.ShowClicks || Settings.ShowKeys ? new(Settings.ShowClicks, Settings.ShowKeys) : null, camera: camera, look: Settings.Webcam, inputs: [.. Settings.RecordSound ? [new SoundInput(false)] : Array.Empty<SoundInput>(), .. Settings.RecordMicrophone ? [new SoundInput(true)] : Array.Empty<SoundInput>()]);
+        recorder = new Recorder(target, Path.Combine(VideoFolder, ImageExporter.FileName(now) + ".mp4"), Settings.VideoFps, Settings.VideoQuality, Settings.ShowPointer || Settings.ShowClicks, marks: Settings.ShowClicks || Settings.ShowKeys ? new(Settings.ShowClicks, Settings.ShowKeys, own: Settings.PauseHotkey) : null, camera: camera, look: Settings.Webcam, inputs: [.. Settings.RecordSound ? [new SoundInput(false)] : Array.Empty<SoundInput>(), .. Settings.RecordMicrophone ? [new SoundInput(true)] : Array.Empty<SoundInput>()]);
         string? made = null;
         tray!.Recording = true;
         recordingBar = RecordingBar.Show(recorder, target.Zone, frame, () => Pause(recorder?.IsPaused == false), camera);
@@ -395,6 +396,7 @@ public partial class App : Application
         window.Resume();
     }
 
+    internal static string PauseHotkey => (Current as App)?.hotkeys?[HotkeyAction.Pause]?.Display() ?? "";
     internal static string PinsHotkey => (Current as App)?.hotkeys?[HotkeyAction.Pins]?.Display() ?? "";
 
     /// <param name="path">Projet à ouvrir pour l'éditer.</param>

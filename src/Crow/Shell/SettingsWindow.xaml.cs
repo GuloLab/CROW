@@ -105,7 +105,7 @@ public partial class SettingsWindow : Window
         presets.Refresh();
     }
 
-    public static string NameOf(HotkeyAction action) => action switch { >= HotkeyAction.Preset1 => App.Settings.Presets.ElementAtOrDefault(action - HotkeyAction.Preset1)?.Name ?? Strings.SettingsPresets, HotkeyAction.Capture => Strings.ActionCapture, HotkeyAction.LastRegion => Strings.ActionLastRegion, HotkeyAction.Draw => Strings.ActionDraw, HotkeyAction.Pins => Strings.ActionPins, _ => Strings.ActionRecord };
+    public static string NameOf(HotkeyAction action) => action switch { >= HotkeyAction.Preset1 => App.Settings.Presets.ElementAtOrDefault(action - HotkeyAction.Preset1)?.Name ?? Strings.SettingsPresets, HotkeyAction.Capture => Strings.ActionCapture, HotkeyAction.LastRegion => Strings.ActionLastRegion, HotkeyAction.Draw => Strings.ActionDraw, HotkeyAction.Pins => Strings.ActionPins, HotkeyAction.Pause => Strings.ActionPause, _ => Strings.ActionRecord };
 
     void AddRow(HotkeyAction action)
     {

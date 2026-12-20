@@ -92,6 +92,9 @@ public class HotkeyTests
         Assert.Null(new Settings().HotkeyOf(HotkeyAction.Pins));
         Assert.Equal("Control+Shift+PrintScreen", s.HotkeyOf(HotkeyAction.Draw).ToString()); // PRD § 7
         Assert.Equal("Control+Shift+F9", s.HotkeyOf(HotkeyAction.Pins).ToString());
+        Assert.Null(new Settings().HotkeyOf(HotkeyAction.Pause));
+        Assert.Equal("Control+Shift+F8", s.HotkeyOf(HotkeyAction.Pause).ToString());
+        Assert.Null(s.With(HotkeyAction.Pause, null).HotkeyOf(HotkeyAction.Pause));
         Assert.Null(s.With(HotkeyAction.Draw, null).HotkeyOf(HotkeyAction.Draw));
         Assert.Null(s.With(HotkeyAction.Pins, null).HotkeyOf(HotkeyAction.Pins));
         s = s.With(HotkeyAction.Record, null);

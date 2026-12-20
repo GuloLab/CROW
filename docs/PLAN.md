@@ -636,7 +636,8 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Vérification** : bips joués à travers une pause et relus dans le fichier ; arrêt pendant une pause ; place du cadre au bord d'un écran et à cheval ; parcours complet sur un bureau caché.
 - **Résultat** : après 2,6 s de pause, les bips joués pendant la pause manquent et les suivants sont à 0,1 ms de leur place ; la durée ne compte pas la pause. Les quatre bandes du cadre sont exclues de la capture, au-dessus des fenêtres et traversées par les clics ([image](maquettes/17-pause-cadre-realise.png)).
 - **Écarts** : une fenêtre filmée est encadrée par Windows, en jaune, sans changement de couleur en pause ; ce cadre est absent de la vidéo.
-- **Reste à faire** : essai à l'écran ; verrouillage de la session, non essayé ; raccourci clavier pour la pause, à décider ; vidéo depuis la fenêtre de CROW.
+- **Complément (0.5.3)** : `Ctrl+Maj+F8` met en pause et reprend ; modifiable dans les réglages, jamais affiché dans la vidéo.
+- **Reste à faire** : essai à l'écran ; verrouillage de la session, non essayé.
 
 ### [ ] T-205 — E-204 : protection des vidéos
 - **Objectif** : ne pas perdre une vidéo quand CROW, l'ordinateur ou le disque s'arrête.
@@ -871,4 +872,5 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Vérification** : tri et recherche par onglet, onglet retenu (tests) ; sur un bureau caché, demande faite par chaque tuile dans chaque onglet, boutons de Windows et zone de déplacement retrouvés par Windows à leur place, onglets lus comme tels, cinq thèmes, fenêtre agrandie.
 - **Résultat** : conforme sur le bureau caché. Planche : `docs/maquettes/27-onglets.png`.
 - **Choix** : `WindowChrome` de WPF, qui laisse à Windows ses boutons, le déplacement et l'ancrage. « Copier dès la capture » et « Nouveau » ne concernent que les images. Afficher l'onglet n'allume ni la webcam ni le micro.
+- **Retour de l'utilisateur (20/12/2026)** : onglets et bouton « Filmer » confirmés bons. Aucune vidéo de la 0.5.2 n'était alors au journal ni dans le dossier : à recouper avec la prochaine vidéo.
 - **Reste à faire** : essai sur le vrai bureau : ancrage par `Win` + flèches et par le bouton « Agrandir », contraste élevé.

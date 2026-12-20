@@ -21,7 +21,8 @@ sealed record InputSource(Func<VIRTUAL_KEY, (bool Down, bool Pressed)> Key, Func
 readonly record struct ClickMark(bool Main, double X, double Y, double Size, double Opacity);
 
 /// <summary>Clics et raccourcis à montrer dans la vidéo (OVL-06, OVL-07). Le texte tapé n'est jamais retenu : sans Ctrl, Alt ou Win, seules les touches de fonction sont lues.</summary>
-sealed class InputMarks(bool clicks, bool keys, InputSource? source = null)
+/// <param name="own">Raccourci de CROW qui suspend la vidéo : il resterait affiché à la reprise.</param>
+sealed class InputMarks(bool clicks, bool keys, InputSource? source = null, Hotkey? own = null)
 {
     static readonly TimeSpan ClickEnd = TimeSpan.FromMilliseconds(350), KeysStay = TimeSpan.FromMilliseconds(1300), KeysEnd = TimeSpan.FromMilliseconds(200);
     static readonly VIRTUAL_KEY[] Functions = Range(VIRTUAL_KEY.VK_F1, VIRTUAL_KEY.VK_F24);
@@ -108,7 +109,7 @@ sealed class InputMarks(bool clicks, bool keys, InputSource? source = null)
             if (!Down(key)) { down.Remove(key); continue; }
             bool function = key is >= VIRTUAL_KEY.VK_F1 and <= VIRTUAL_KEY.VK_F24;
             // Une lettre déjà enfoncée quand Ctrl arrive faisait partie du texte.
-            if (down.Add(key) && (function ? known : before) && !IsCharacter(key, modifiers)) Show(key, new Hotkey(modifiers, KeyInterop.KeyFromVirtualKey((int)key)).Display(), at);
+            if (down.Add(key) && (function ? known : before) && !IsCharacter(key, modifiers) && new Hotkey(modifiers, KeyInterop.KeyFromVirtualKey((int)key)) is var pressed && pressed != own) Show(key, pressed.Display(), at);
             if (key == last) until = at + KeysStay;
         }
     }

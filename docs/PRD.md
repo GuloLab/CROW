@@ -243,6 +243,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 | `Maj+Impr. écran` | Dernière zone | M1 |
 | `Ctrl+Impr. écran` | Démarrer ou arrêter l'enregistrement | M2 |
 | `Ctrl+Maj+Impr. écran` | Dessin en direct | M3 |
+| `Ctrl+Maj+F8` | Mettre la vidéo en pause, ou la reprendre | M2 |
 | `Ctrl+Maj+F9` | Captures épinglées : laisser passer les clics, ou les reprendre | M3 |
 | `Alt+Impr. écran`, `Win+Impr. écran`, `Win+Maj+S` | Laissés à Windows | — |
 

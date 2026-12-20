@@ -49,7 +49,8 @@ sealed class RecordingBar : Window
             bool still = recorder.IsPaused;
             light.Fill = still ? paused : filming;
             symbol.Data = still ? play : bars;
-            Label(hold, still ? Strings.RecordingResume : Strings.RecordingPause);
+            string does = still ? Strings.RecordingResume : Strings.RecordingPause;
+            Label(hold, App.PauseHotkey is { Length: > 0 } keys ? $"{does} ({keys})" : does);
             frame?.Paint(filming: !still && recorder.Elapsed > TimeSpan.Zero);
             string problems = string.Join("\n", new[] { recorder.IsMissing(microphone: true) ? Strings.RecordingMicrophoneTip : recorder.IsMicrophoneMute ? Strings.RecordingMuteTip : null, recorder.IsMissing(microphone: false) ? Strings.RecordingSoundTip : null, camera?.Missing == true ? Strings.RecordingWebcamTip : null, recorder.Hardware == false ? Strings.RecordingSoftwareTip : null }.OfType<string>());
             warning.Visibility = problems == "" ? Visibility.Collapsed : Visibility.Visible;

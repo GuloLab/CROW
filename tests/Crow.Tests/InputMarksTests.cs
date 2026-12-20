@@ -15,7 +15,18 @@ public sealed class InputMarksTests
     (int X, int Y) mouse;
     int frame;
 
-    public InputMarksTests() => marks = new(clicks: true, keys: true, new(k => { asked.Add(k); return (down.Contains(k), pressed.Remove(k)); }, () => mouse));
+    public InputMarksTests() => marks = new(clicks: true, keys: true, new(k => { asked.Add(k); return (down.Contains(k), pressed.Remove(k)); }, () => mouse), own: Crow.Shell.Settings.DefaultPause);
+
+    [Fact]
+    public void The_pause_hotkey_is_not_in_the_video()
+    {
+        Next([]);
+        Next([VK_CONTROL, VK_SHIFT]);
+        Assert.Null(Next([VK_CONTROL, VK_SHIFT, VK_F8]));
+        Next([]);
+        Next([VK_CONTROL]);
+        Assert.NotNull(Next([VK_CONTROL, VK_F8])); // un autre raccourci avec la même touche se voit
+    }
 
     TimeSpan Now => TimeSpan.FromSeconds(frame / 60.0);
 

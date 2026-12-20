@@ -2,6 +2,10 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## 0.5.3 — 20/12/2026
+
+- `Ctrl+Maj+F8` met la vidéo en pause, puis la reprend. Le raccourci se change ou se retire dans les réglages, et n'apparaît jamais dans la vidéo.
+
 ## 0.5.2 — 20/12/2026
 
 - La fenêtre de CROW a deux onglets, « Images » et « Vidéos », dans sa barre de titre. Chacun a ses tuiles, ses options et son historique ; `Ctrl+Tab` passe de l'un à l'autre, et le dernier choisi est retenu.
