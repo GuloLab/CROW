@@ -462,6 +462,8 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
 ```text
 CROW/
 ├─ Crow.slnx
+├─ Directory.Build.props  version de CROW, du relais et de l'installeur
+├─ CHANGELOG.md           ce qui change à chaque version
 ├─ docs/                  PRD, ARCHITECTURE, ROADMAP, PLAN, SPIKES
 ├─ installer/crow.iss
 ├─ spikes/                prototypes M0, hors de l'application
@@ -481,6 +483,7 @@ CROW/
 - **Installeur** : Inno Setup, dans `Program Files`, avec accord administrateur : le relais l'exige. CROW lui-même tourne sans droits particuliers.
 - **Signature** : aucune pour l'usage personnel ; SmartScreen peut avertir à l'installation. Certificat nécessaire avant toute diffusion.
 - **Compilation** : `installer/build.ps1`, avec Inno Setup 6. Résultat : `installer/out/CROW-<version>.exe`, 54 Mo.
+- **Version** : un seul numéro, dans `Directory.Build.props`. Le deuxième nombre suit le jalon, le troisième avance à chaque mise à jour installée. Étiquette Git `v<version>` sur le commit installé. `build.ps1` refuse un numéro absent de `CHANGELOG.md`, ou déjà étiqueté sur un autre commit.
 - **Habillage** : thème sombre d'Inno Setup, fond encre, `cote.png` et `coin.png` tirés de `branding/svg`. Deux bandes remplacent la barre de progression de Windows, qui n'accepte pas de couleur. En contraste élevé, la barre de Windows reste.
 - **Mise à jour** : nouvelle installation par-dessus. Aucune vérification en ligne. L'installeur signale `Local\CROW.Quit` : CROW s'arrête comme par « Quitter », éditeurs enregistrés.
 - **Fichiers `.crow`** : associés à CROW. Si CROW tourne déjà, la seconde instance lui donne le chemin par un canal nommé réservé au même utilisateur (`OpenRequests`), puis s'arrête.

@@ -14,7 +14,6 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
     <OptimizationPreference>Size</OptimizationPreference>
-    <Version>0.1.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

@@ -8,6 +8,11 @@ $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inn
 if (-not $iscc) { throw 'Inno Setup 6 est absent.' }
 $env:PATH += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
 
+$version = ([xml](Get-Content "$root\Directory.Build.props" -Raw -Encoding utf8)).Project.PropertyGroup.Version
+if (-not (Select-String "$root\CHANGELOG.md" -Pattern "^## $([regex]::Escape($version)) " -Quiet)) { throw "CHANGELOG.md ne dit rien de la version $version." }
+$tagged = git -C $root tag --list "v$version" --format '%(if)%(*objectname)%(then)%(*objectname)%(else)%(objectname)%(end)'
+if ($tagged -and $tagged -ne (git -C $root rev-parse HEAD)) { throw "La version $version est déjà sortie : augmenter le numéro dans Directory.Build.props." }
+
 if (Test-Path $app) { Remove-Item $app -Recurse } # aucun reste d'une compilation précédente dans l'installeur
 dotnet publish "$root\src\Crow" -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -o $app -v q -nologo
 if ($LASTEXITCODE) { throw 'CROW ne compile pas.' }
@@ -17,7 +22,6 @@ Copy-Item "$out\relay\Crow.Relay.exe" $app
 $net = ((Get-Content "$app\Crow.runtimeconfig.json" -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks | Where-Object name -eq 'Microsoft.NETCore.App').version
 Copy-Item "$env:USERPROFILE\.nuget\packages\microsoft.netcore.app.runtime.win-x64\$net\THIRD-PARTY-NOTICES.TXT" "$app\DOTNET-THIRD-PARTY-NOTICES.txt"
 
-$version = (Get-Item "$app\Crow.exe").VersionInfo.FileVersion -replace '\.0$'
 & $iscc /Q "/DVersion=$version" "$PSScriptRoot\crow.iss"
 if ($LASTEXITCODE) { throw 'Inno Setup a échoué.' }
 Get-Item "$out\CROW-$version.exe"

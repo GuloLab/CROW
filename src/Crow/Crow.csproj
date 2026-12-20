@@ -12,7 +12,6 @@
     <ApplicationIcon>..\..\branding\crow.ico</ApplicationIcon>
     <NeutralLanguage>fr</NeutralLanguage>
     <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
-    <Version>0.1.0</Version>
     <!-- ThemeMode, encore marqué expérimental : styles Windows 11 clairs, sombres et contraste élevé fournis par WPF. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>

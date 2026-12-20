@@ -1,0 +1,27 @@
+# Versions de CROW
+
+Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
+
+## 0.2.0 — 20/12/2026
+
+Filmer l'écran.
+
+- Vidéo d'une zone, d'une fenêtre ou d'un écran, à 30 ou 60 images par seconde, en MP4.
+- Son de l'ordinateur et du micro.
+- Webcam dans un coin de la vidéo : place, taille et forme au choix.
+- Clics et raccourcis clavier visibles dans la vidéo.
+- Pause, et cadre autour de la zone filmée. Verrouiller la session met la vidéo en pause ou annule le départ.
+- Aperçu, découpe et export en GIF.
+- Vidéo reprise après un arrêt brutal, et gardée si le disque se remplit.
+- Vidéos dans l'historique, et bouton Filmer dans la fenêtre de CROW.
+- Sécurité : un faux programme posé à côté d'un projet ne peut plus être lancé ; une vidéo piégée ne peut plus faire lire hors de l'image ; la tâche administrateur ne dépend plus d'un nom trafiqué.
+
+## 0.1.0 — 19/12/2026
+
+Capturer et annoter.
+
+- Capture d'une zone, d'une fenêtre, d'un écran ou de tous, avec `Impr. écran`, même devant un programme administrateur.
+- Loupe, sélection au clavier, pointeur dans l'image, écrans HDR.
+- Éditeur : formes, texte, étapes, surligneur, flou, gomme, remplissage, ordre, groupes, rotation et images ajoutées.
+- Copie, export, projets `.crow`, sauvegarde automatique et historique.
+- Installeur, cinq thèmes.
