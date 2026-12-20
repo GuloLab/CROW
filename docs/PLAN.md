@@ -877,7 +877,9 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Correction (0.5.4)** : largeur la plus petite ramenée de 1 000 à 960, celle d'un écran 1920 × 1080 à 200 % ; les autres fenêtres se réduisent à leur écran (`Foreground.Fit`).
 - **Reste à faire** : essai sur le vrai bureau : ancrage par `Win` + flèches et par le bouton « Agrandir », contraste élevé.
 
-## M6 — macOS et Linux
+## M6 — Linux
+
+macOS, prévu au départ, est écarté le 20/12/2026 : sans Mac, ni sa capture ni sa vidéo ne peuvent être écrites et essayées. Ce qui le concernait a été retiré du code ; les tâches déjà faites gardent leur compte rendu d'origine.
 
 Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests sans fenêtre visible, sans son, sans souris ni clavier pilotés ; images et sons fabriqués.
 
@@ -912,7 +914,6 @@ Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests
 - **Fichiers** : `src/Crow.Desktop/Capture`, `src/Crow.Desktop/Overlay`, `App.cs`, `HomeWindow.cs` ; parts communes sorties de `Settings`, `CaptureRequest` et `SelectionMarks`.
 - [x] Linux X11 : image, écrans, fenêtres avec leur cadre, pointeur, sélecteur, tuiles, bouton de l'éditeur.
 - [x] Wayland : image par le portail du bureau.
-- [ ] macOS : non écrit. Il faut un Mac.
 - [ ] Vrai bureau Linux.
 - **Vérification** : 13 tests sans écran. Vrai programme dans un Linux virtuel à deux écrans, à 100 et 150 % : six sortes de capture sans un pixel d'écart avec l'écran. GNOME 46 et Sway sans écran : zone à cheval sur deux écrans, autorisation refusée puis donnée. Planche : `docs/maquettes/30-portage-capture.png`.
 - **Défauts trouvés et corrigés** : sélecteur décalé sous la barre de GNOME ; mauvais écran montré sous Sway ; page qui défile coupée après un grand blanc quand elle a un pied fixe (aussi sous Windows).
@@ -927,7 +928,7 @@ Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests
 - [x] Dessin en direct ; sur l'image figée quand le bureau ne sait pas montrer une fenêtre transparente.
 - [x] Réglages. Ordres `--capture`, `--draw`, `--pins`, `--show`.
 - [ ] Portail de raccourcis de Wayland : il faut GNOME 48 ou KDE.
-- [ ] macOS, vrai bureau Linux, KDE.
+- [ ] Vrai bureau Linux, KDE.
 - **Vérification** : 20 tests sans écran de plus. Vrai programme en Linux virtuel, avec et sans transparence : raccourcis, refus d'une touche déjà prise, clics comptés dans la fenêtre du dessous, menu de l'icône choisi ligne par ligne sur un bureau simulé, arrêt brutal. GNOME 46 et Sway sans écran. Planche : `docs/maquettes/31-portage-epingles-dessin.png`.
 - **Défauts trouvés et corrigés** : souris bloquée après un clic très bref sur une épingle ; menu des captures récentes en retard ; écran noir pendant le dessin sous Sway ; aucun raccourci de capture si le bureau garde Impr. écran.
 
@@ -939,7 +940,6 @@ Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests
 - [x] Reprise après un arrêt brutal, disque presque plein, pause au verrouillage de la session.
 - [x] Découpe, GIF, onglet Vidéos, vignettes, réglages. Ordres `--record` et `--pause`.
 - [ ] Vrai bureau Linux : encodeur de la carte graphique, vrai micro, vraie webcam, KDE, Sway.
-- [ ] macOS.
 - **Vérification** : 36 tests de plus, dont 31 pour le moteur vidéo, lancés dans le Linux virtuel avec des images et des sons fabriqués. Vrai programme en Linux virtuel, avec un son joué dans une sortie virtuelle : zone, fenêtre recouverte, déplacée, agrandie puis fermée, plein écran, verrouillage, arrêt brutal, disque plein, changement de sortie ; sous GNOME 46, par le vrai portail. Mesures : ARCH § 18.8. Planche : `docs/maquettes/32-portage-video.png`.
 - **Défauts trouvés et corrigés** : son en retard de 21 ms ; jusqu'à 2 s perdues après un arrêt brutal ; fenêtre filmée dans un grand cadre noir sous GNOME ; départ retardé par l'essai des encodeurs ; `Ctrl+Tab` sans effet dans la fenêtre de CROW ; copie finale bloquée, et vidéo plus rapide que la réalité, quand l'ordinateur ne suit pas.
 
@@ -950,16 +950,15 @@ Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests
 - [x] Page qui défile : CROW fait défiler sous X11, l'utilisateur sous Wayland.
 - [x] Guide d'étapes et élément d'interface sous X11 ; reprise d'une image sous ses annotations.
 - [x] Préréglages : réglages, icône de notification, `crow --preset`. Accueil : bouton « Nouveau ».
-- [ ] Vrai bureau Linux, KDE ; macOS.
+- [ ] Vrai bureau Linux, KDE.
 - **Vérification** : 15 essais de plus, dont 11 de l'interface sans écran et une vraie lecture par Tesseract. Vrai programme en Linux virtuel, avec et sans compositeur : page de 120 lignes assemblée au pixel près (même image dans les deux cas), tout l'écran avec la barre effacée, adresse lue puis collée, guide de 4 étapes nommées (bouton, menu, élément de menu), élément « Enregistrer » pris seul ; sous GNOME 46, défilement à la main et refus sans place. Planche : `docs/maquettes/33-portage-outils.png`.
 - **Défauts trouvés et corrigés** : en prenant tout l'écran sur une fenêtre aux lignes semblables, la page était mal assemblée (aussi sous Windows) ; sous Wayland, le refus faute de place venait après la question du bureau.
 
 ### [ ] T-608 — Lot 7 : paquets
-- **Objectif** : installer CROW sous Linux comme un logiciel ordinaire, et plus tard sur un Mac.
+- **Objectif** : installer CROW sous Linux comme un logiciel ordinaire.
 - **Fichiers** : `installer/linux/` (`build.sh`, `appimage.sh`, `AppRun`, `control`, `crow.desktop`, `crow.xml`, `copyright`, `THIRD-PARTY-NOTICES.txt`), `.gitattributes`.
 - [x] Paquet `.deb` pour Debian et Ubuntu : CROW et .NET dans `/usr/lib/crow`, commande `crow`, menu, icônes, type de fichier `.crow`. GStreamer et Tesseract recommandés, pas imposés.
 - [x] AppImage pour les autres distributions, avec les mêmes fichiers ; `appimagetool` et le runtime du projet AppImage sont donnés par leurs chemins.
 - [x] Recette sur un vrai PC : [RECETTE-LINUX](RECETTE-LINUX.md), 20 essais, et `installer/linux/diagnostic.sh`, qui relève le système, ce qui manque à CROW et les mesures au repos, sans rien modifier ni envoyer.
-- [ ] `.dmg` signé et notarisé : il faut un Mac, un compte développeur Apple, et d'abord la capture et la vidéo pour macOS.
 - **Vérification** : lintian ; dans un Ubuntu 24.04 minimal à part, installation par `apt` sans les paquets recommandés (28 paquets tirés, aucune bibliothèque manquante), `crow --help`, fenêtre ouverte dans un écran virtuel, second lancement passé au premier, `.crow` associé à CROW, désinstallation sans reste. Noms des paquets recommandés vérifiés dans Ubuntu 24.04. AppImage dans le même Ubuntu : sans `fusermount`, repli tout seul sur l'image extraite ; avec `fuse3`, montée puis démontée à la fermeture, `APPIMAGE` posée pour le lancement à l'ouverture de session.
 - **Défauts trouvés et corrigés** : sur un compte neuf, sans `~/.local/share`, CROW plantait au démarrage et aurait rangé ses réglages et sa corbeille dans le dossier courant. Quand le système ne permet plus de surveiller un dossier de plus (limite `inotify`), CROW plantait aussi : il démarre désormais, et le note au journal.

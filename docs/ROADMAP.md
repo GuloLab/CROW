@@ -13,7 +13,7 @@ flowchart LR
     M1 --> M4["M4 · Write complet<br/>L"]
     M3 --> M5["M5 · Bibliothèque et<br/>automatisation<br/>L"]
     M4 --> M5
-    M5 -. code commun .-> M6["M6 · macOS et Linux<br/>XL"]
+    M5 -. code commun .-> M6["M6 · Linux<br/>XL"]
 ```
 
 | Jalon | Version | Ce que l'utilisateur peut faire |
@@ -24,7 +24,7 @@ flowchart LR
 | M3 | 0.3 | Épingler, dessiner à l'écran, capturer une page entière |
 | M4 | 0.4 | Réaliser des schémas reliés, thèmes, exports WebP et PDF |
 | M5 | 0.5, puis 1.0 | Classer, rechercher, automatiser, produire des guides |
-| M6 | à fixer au lot 7 | Retrouver CROW sur un Mac ou sous Linux, avec les mêmes fichiers |
+| M6 | à fixer au lot 7 | Retrouver CROW sous Linux, avec les mêmes fichiers |
 
 La 1.0 sort quand les critères de sortie des cinq jalons sont constatés sur le poste de l'utilisateur ; d'ici là, M5 porte le numéro 0.5. M6 n'attend pas la 1.0 et ne change pas le numéro de la version Windows.
 
@@ -126,24 +126,24 @@ La 1.0 sort quand les critères de sortie des cinq jalons sont constatés sur le
 
 **Repoussé** : toute fonction en ligne (non-objectif).
 
-## M6 — macOS et Linux (XL)
+## M6 — Linux (XL)
 
-**Objectif.** Les mêmes gestes et les mêmes fichiers sur trois systèmes, sans abîmer la version Windows. Fonctions et replis : PRD § 13 ; construction : ARCH § 18.
+**Objectif.** Les mêmes gestes et les mêmes fichiers sous Linux, sans abîmer la version Windows. macOS n'est plus visé (20/12/2026) : il faudrait un Mac pour écrire et essayer la capture. Fonctions et replis : PRD § 13 ; construction : ARCH § 18.
 
 | Lot | Contenu | Ce qu'il faut pour le conclure | Taille |
 |---|---|---|---|
 | 0 | Étude, prototypes P-07 et P-08 | **Fait** sous Windows | S |
 | 1 | Code commun `Crow.Core` : document, historique, `.crow`, rendu, recherche, guides | **Fait**, testé sous Windows et Linux virtuel | L |
 | 2 | Éditeur, historique et exports en Avalonia | **Fait**, testé sans écran sous Windows et Linux virtuel | XL |
-| 3 | Capture | Linux : **écrite**, testée en virtuel. Restent un vrai Linux et un Mac | L |
-| 4 | Raccourcis, notification, démarrage, épingles, dessin | Linux : **écrit**, testé en virtuel. Restent un vrai Linux et un Mac | L |
-| 5 | Vidéo, son, webcam | Linux : **écrits**, testés en virtuel. Restent un vrai Linux et un Mac | XL |
-| 6 | Texte d'une image, données sensibles, défilement, guides, ligne de commande | Linux : **écrits**, testés en virtuel. Restent un vrai Linux et un Mac | M |
-| 7 | Paquets : `.dmg` signé, AppImage, `.deb` | `.deb` et AppImage **faits**, essayés dans un Ubuntu minimal. Pour le `.dmg` : un Mac et un compte développeur Apple | M |
+| 3 | Capture | Linux : **écrite**, testée en virtuel. Reste un vrai Linux | L |
+| 4 | Raccourcis, notification, démarrage, épingles, dessin | Linux : **écrit**, testé en virtuel. Reste un vrai Linux | L |
+| 5 | Vidéo, son, webcam | Linux : **écrits**, testés en virtuel. Reste un vrai Linux | XL |
+| 6 | Texte d'une image, données sensibles, défilement, guides, ligne de commande | Linux : **écrits**, testés en virtuel. Reste un vrai Linux | M |
+| 7 | Paquets : AppImage, `.deb` | **Faits**, essayés dans un Ubuntu minimal | M |
 
-**Dépendances** : le lot 1 d'abord. Les lots 1 et 2 se font sur ce poste ; à partir du lot 3, rien ne se conclut sans les machines.
+**Dépendances** : le lot 1 d'abord. Les lots 1 et 2 se font sur ce poste ; à partir du lot 3, rien ne se conclut sans un vrai PC Linux.
 
-**Critère de sortie**, sur une vraie machine de chaque système (Linux : [RECETTE-LINUX](RECETTE-LINUX.md)) : capturer, annoter, masquer, copier, fermer, rouvrir sans perte, filmer 30 secondes avec le son ; mesures du PRD § 8 relevées ; tableau du PRD § 13 sans point d'interrogation.
+**Critère de sortie**, sur un vrai PC Linux ([RECETTE-LINUX](RECETTE-LINUX.md)) : capturer, annoter, masquer, copier, fermer, rouvrir sans perte, filmer 30 secondes avec le son ; mesures du PRD § 8 relevées ; tableau du PRD § 13 sans point d'interrogation.
 
 **Repoussé** : passage de la version Windows à Avalonia, seulement si elle égale WPF sur NFR-01, NFR-02 et NFR-09.
 

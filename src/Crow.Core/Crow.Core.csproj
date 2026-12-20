@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Le document, son dessin et ses fichiers, pour macOS et Linux (ARCH § 18). Ce sont les fichiers de src/Crow, compilés sur la couche de Wpf/, qui remplace WPF par SkiaSharp.
+  <!-- Le document, son dessin et ses fichiers, pour Linux (ARCH § 18). Ce sont les fichiers de src/Crow, compilés sur la couche de Wpf/, qui remplace WPF par SkiaSharp.
        La version Windows n'utilise pas ce projet. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

@@ -19,7 +19,7 @@ using Image = System.Windows.Media.Imaging.BitmapSource;
 
 namespace Crow;
 
-/// <summary>CROW sur macOS et Linux. Les noms sont ceux de l'application Windows : les fichiers communs aux deux les appellent.</summary>
+/// <summary>CROW sous Linux. Les noms sont ceux de l'application Windows : les fichiers communs aux deux les appellent.</summary>
 sealed partial class App : Application
 {
     // Sous Windows, ce programme ne sert qu'à la mise au point : il ne touche pas aux captures ni aux réglages du vrai CROW.

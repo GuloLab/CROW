@@ -70,7 +70,7 @@ Les dépendances vont dans le sens des flèches, sans cycle. Les appels sont dir
 
 Les encodeurs H.264 et AAC sont ceux de Windows ou du pilote graphique, appelés par Media Foundation : CROW ne redistribue aucun codec. FFmpeg n'est pas utilisé. L'OCR est celui de Windows.
 
-Les dépendances étudiées pour macOS et Linux sont au § 18 ; aucune n'est dans CROW.
+Les dépendances étudiées pour Linux sont au § 18 ; aucune n'est dans CROW.
 
 Une nouvelle dépendance doit être ajoutée à ce tableau avec la raison pour laquelle Windows ou .NET ne suffit pas.
 
@@ -504,7 +504,7 @@ CROW/
 │  └─ Resources/          Strings.resx, thèmes, icônes
 ├─ src/Crow.Relay/        relais administrateur, Native AOT
 ├─ src/Crow.Core/         fichiers communs de src/Crow, sans WPF (§ 18.5)
-├─ src/Crow.Desktop/      fenêtres Avalonia de macOS et Linux, non distribuées
+├─ src/Crow.Desktop/      fenêtres Avalonia de Linux, non distribuées
 └─ tests/                 Crow.Tests, Crow.Core.Tests, Crow.Desktop.Tests
 ```
 
@@ -583,22 +583,20 @@ CROW/
 - Configuration de référence : RTX 4070 Ti SUPER, Intel UHD 770, trois écrans à 100 %, dont un en coordonnées négatives (x = −2560) et le principal en mode HDR.
 - L'OCR Windows fonctionne sans empaquetage : constaté sur ce poste (français et anglais installés, limite de 10 000 pixels par côté).
 
-## 18. macOS et Linux (M6)
+## 18. Linux (M6)
 
-État : `Crow.Core`, l'éditeur Avalonia et la capture sous Linux passent leurs tests sous Windows et dans un **Linux virtuel** (Ubuntu 24.04 dans WSL, écrans simulés). Aucun essai sur une vraie machine Linux. Pour macOS, le code se compile mais n'a jamais été exécuté, et ni la capture ni la vidéo ne sont écrites. Le lot 6 (texte, défilement, guides, préréglages) est écrit pour Linux. Résultats des prototypes : [SPIKES](SPIKES.md), P-07 et P-08.
+État : `Crow.Core`, l'éditeur Avalonia et la capture sous Linux passent leurs tests sous Windows et dans un **Linux virtuel** (Ubuntu 24.04 dans WSL, écrans simulés). Aucun essai sur une vraie machine Linux. macOS n'est plus visé. Le lot 6 (texte, défilement, guides, préréglages) est écrit pour Linux. Résultats des prototypes : [SPIKES](SPIKES.md), P-07 et P-08.
 
 ```mermaid
 flowchart TD
     Src["Fichiers communs de src/Crow<br/>document, annulation, .crow, rendu,<br/>recherche, guides, décisions de l'éditeur"]
     Core["Crow.Core (net10.0)<br/>types de remplacement, SkiaSharp"]
     Win["Crow (WPF)<br/>Windows"]
-    Desk["Crow.Desktop (Avalonia)<br/>fenêtres de macOS et Linux"]
-    Mac["macOS<br/>ScreenCaptureKit, AVFoundation, Vision"]
+    Desk["Crow.Desktop (Avalonia)<br/>fenêtres de Linux"]
     Lin["Linux<br/>X11, portails xdg, PipeWire, GStreamer, Tesseract"]
     Win -->|compile| Src
     Core -->|compile| Src
     Desk --> Core
-    Desk --> Mac
     Desk --> Lin
 ```
 
@@ -606,28 +604,24 @@ flowchart TD
 
 | Sujet | Choix | Écarté | Raison |
 |---|---|---|---|
-| Interface de macOS et Linux | Avalonia 12 | .NET MAUI ; deux interfaces natives ; moteur de navigateur | MAUI ne couvre pas Linux ; deux interfaces de plus à tenir ; Avalonia reprend XAML, C# et SkiaSharp, déjà là |
+| Interface de Linux | Avalonia 12 | .NET MAUI ; interface native ; moteur de navigateur | MAUI ne couvre pas Linux ; Avalonia reprend XAML, C# et SkiaSharp, déjà là |
 | Interface de Windows | WPF conservé | Avalonia partout | Version en service, mesurée et réglée (NFR-01, 02, 09) |
-| Code commun | Les mêmes fichiers source, compilés deux fois : avec WPF par `Crow`, avec ses remplaçants par `Crow.Core` | Deux copies du modèle ; réécrire le modèle sur de nouveaux types | Une correction vaut pour les trois systèmes, et la version Windows ne change pas (§ 18.5) |
-| Rendu | SkiaSharp et HarfBuzz sur macOS et Linux, à l'écran comme à l'export | Dessin par Avalonia | Export sans fenêtre, même résultat partout |
+| Code commun | Les mêmes fichiers source, compilés deux fois : avec WPF par `Crow`, avec ses remplaçants par `Crow.Core` | Deux copies du modèle ; réécrire le modèle sur de nouveaux types | Une correction vaut pour les deux systèmes, et la version Windows ne change pas (§ 18.5) |
+| Rendu | SkiaSharp et HarfBuzz sous Linux, à l'écran comme à l'export | Dessin par Avalonia | Export sans fenêtre, même résultat partout |
 | Rendu de Windows | WPF, comparé à SkiaSharp par les scènes de P-07 devenues des tests | Bascule immédiate | Un seul rendu est le but ; la bascule attend NFR-09 mesurée et un accord |
-| Accès au système | Une interface C# par besoin, dans `Crow.Desktop` seulement | Couche générale pour les trois | Deux implémentations réelles, macOS et Linux : la règle du § 1 est respectée, et Windows garde ses appels directs |
+| Accès au système | Une interface C# par besoin, dans `Crow.Desktop` seulement | Couche générale pour les deux | Une seule implémentation, Linux : la règle du § 1 est respectée, et Windows garde ses appels directs |
 | Linux | X11 d'abord, puis Wayland par les portails | Wayland seul | X11 permet presque tout ; Wayland passe par l'accord du système |
 
-### 18.2 Ce que fournit chaque système
+### 18.2 Ce que fournit Linux
 
-| Besoin | macOS | Linux |
-|---|---|---|
-| Image de l'écran | `SCScreenshotManager` ([macOS 14](https://developer.apple.com/documentation/screencapturekit/scscreenshotmanager)) | X11 direct ; portail [Screenshot](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Screenshot.html) |
-| Vidéo | `SCStream`, `AVAssetWriter` | X11 ou portail [ScreenCast](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.ScreenCast.html) et PipeWire ; GStreamer |
-| Exclure ses propres fenêtres | Filtre [`SCContentFilter`](https://developer.apple.com/documentation/screencapturekit/sccontentfilter). `sharingType` ne suffit plus : [des développeurs](https://developer.apple.com/forums/thread/792152) le voient ignoré depuis macOS 15.4 | Aucun moyen général |
-| Raccourcis | `RegisterEventHotKey`, à confirmer au lot 4 | `XGrabKey` ; portail [GlobalShortcuts](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html), complet [depuis GNOME 48](https://release.gnome.org/48/developers/), présent dans KDE |
-| Fenêtre au-dessus des autres, à une place donnée | Oui | X11 oui ; Wayland : seulement par [layer-shell](https://wayland.app/protocols/wlr-layer-shell-unstable-v1), présent dans KDE, noté absent de GNOME |
-| Texte d'une image | Vision | Tesseract |
-
-**Accès aux API d'Apple** : la liaison .NET officielle [contient ScreenCaptureKit](https://github.com/dotnet/macios/blob/main/src/screencapturekit.cs). Aucun programme d'aide en Swift n'est donc prévu. La cible `net10.0-macos` demande un composant du SDK non installé ici, et sans doute un Mac pour produire l'application. Piste plus simple pour les images, à essayer sur un Mac : la commande du système `/usr/sbin/screencapture`, sans cette liaison ni ce composant.
-
-**Autorisation de macOS** : elle suit la signature de l'application. Avec une signature improvisée, chaque compilation peut la faire redemander ; un certificat stable est nécessaire dès les essais du lot 3.
+| Besoin | Linux |
+|---|---|
+| Image de l'écran | X11 direct ; portail [Screenshot](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Screenshot.html) |
+| Vidéo | X11 ou portail [ScreenCast](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.ScreenCast.html) et PipeWire ; GStreamer |
+| Exclure ses propres fenêtres | Aucun moyen général |
+| Raccourcis | `XGrabKey` ; portail [GlobalShortcuts](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html), complet [depuis GNOME 48](https://release.gnome.org/48/developers/), présent dans KDE |
+| Fenêtre au-dessus des autres, à une place donnée | X11 oui ; Wayland : seulement par [layer-shell](https://wayland.app/protocols/wlr-layer-shell-unstable-v1), présent dans KDE, noté absent de GNOME |
+| Texte d'une image | Tesseract |
 
 **Wayland dans Avalonia** : facultatif depuis la 12.1 et [annoncé à un stade précoce](https://docs.avaloniaui.net/docs/platform-specific-guides/linux). Par défaut, Avalonia passe par XWayland : les fenêtres s'affichent, mais la capture doit quand même utiliser les portails.
 
@@ -639,7 +633,7 @@ flowchart TD
 | Avalonia.Headless | 12.2.2 | MIT | Tests sans écran | Non distribué |
 | SkiaSharp | 4.159.0 | MIT | Rendu | Déjà dans CROW |
 | SkiaSharp.HarfBuzz, HarfBuzzSharp | 4.159.0, 15.0.0 | MIT | Crénage du texte | Sans lui, les textes s'élargissent |
-| [Selawik](https://github.com/microsoft/Selawik) | 1.01 | SIL OFL 1.1 | Remplacer Segoe UI, absente de macOS et Linux | Adoptée : mêmes largeurs, interligne de Segoe UI imposé, italique obtenu par inclinaison |
+| [Selawik](https://github.com/microsoft/Selawik) | 1.01 | SIL OFL 1.1 | Remplacer Segoe UI, absente de Linux | Adoptée : mêmes largeurs, interligne de Segoe UI imposé, italique obtenu par inclinaison |
 | [GStreamer](https://gstreamer.freedesktop.org/documentation/frequently-asked-questions/licensing.html) | celle du système | LGPL | Vidéo sous Linux | Utilisé s'il est installé, non distribué avec CROW |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) | celle du système | Apache 2.0 | Texte sous Linux | Idem |
 
@@ -672,7 +666,7 @@ flowchart TD
 - **À respecter** : un fichier commun n'appelle que les types présents dans `Wpf/`. Sinon `Crow.Core` ne compile plus, et la suite le dit tout de suite.
 - **Surface de l'éditeur** : le document est enregistré dans le fil de l'interface, puis rejoué tel quel par celui du rendu. À 100 %, un pixel de l'image vaut un pixel de l'écran, aussi à 150 et 200 %.
 - **Presse-papiers** : l'image copiée n'est pas libérée. Linux ne la demande qu'au moment du collage, et elle disparaît quand CROW se ferme, sauf si le bureau la conserve.
-- **Corbeille** : `NSFileManager` sur macOS ; sous Linux, celle du dossier personnel, selon freedesktop.org. Seule la seconde est testée, sur un dossier d'essai.
+- **Corbeille** : celle du dossier personnel, selon freedesktop.org, testée sur un dossier d'essai.
 - **Polices** : une police absente garde son nom dans le document. Selawik, embarquée, remplace Segoe UI ; le système remplace les autres. Cinq des onze scènes de référence contiennent du texte : leur version Selawik est dans `tests/Crow.Tests/References/Selawik`.
 - **Sous Windows**, `Crow.Desktop` ne sert qu'à la mise au point. Il a son propre dossier, « CROW Desktop », et ne touche ni aux captures ni aux réglages de CROW.
 

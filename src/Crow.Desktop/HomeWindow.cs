@@ -69,10 +69,10 @@ sealed class HomeWindow : Window
         DragDrop.AddDropHandler(this, (_, e) => { foreach (string path in Given(e)) App.OpenFile(path, this); });
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key == Key.O && e.KeyModifiers == Ui.Command) _ = Video ? App.PickVideo(this) : App.PickFile(this);
-            else if (e.Key == Key.F && e.KeyModifiers == Ui.Command) Search.Focus();
-            else if (e.Key == Key.N && e.KeyModifiers == Ui.Command && !Video) App.New(Templates.Blank());
-            else if (e.Key == Key.V && e.KeyModifiers == Ui.Command && !Video && e.Source is not TextBox) Paste();
+            if (e.Key == Key.O && e.KeyModifiers == KeyModifiers.Control) _ = Video ? App.PickVideo(this) : App.PickFile(this);
+            else if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control) Search.Focus();
+            else if (e.Key == Key.N && e.KeyModifiers == KeyModifiers.Control && !Video) App.New(Templates.Blank());
+            else if (e.Key == Key.V && e.KeyModifiers == KeyModifiers.Control && !Video && e.Source is not TextBox) Paste();
             else if (e.Key == Key.Tab && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.Control && App.Freeze is not null) Turn(!Video);
             else return;
             e.Handled = true;
@@ -95,8 +95,8 @@ sealed class HomeWindow : Window
             item.Click += (_, _) => act();
             menu.Items.Add(item);
         }
-        Add(Strings.NewCanvas, () => App.New(Templates.Blank()), Ui.Mac ? "Cmd+N" : "Ctrl+N");
-        Add(Strings.NewPaste, Paste, Ui.Mac ? "Cmd+V" : "Ctrl+V");
+        Add(Strings.NewCanvas, () => App.New(Templates.Blank()), "Ctrl+N");
+        Add(Strings.NewPaste, Paste, "Ctrl+V");
         Add(Strings.NewFile, () => _ = App.PickFile(this));
         menu.Items.Add(new Separator());
         Add(Strings.NewTemplate, () => new TemplateWindow().Show(this), tip: Strings.NewTemplateTip);

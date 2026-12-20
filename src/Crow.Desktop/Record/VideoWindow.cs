@@ -40,7 +40,7 @@ sealed partial class VideoWindow : Window
             var b = icon is null ? new Button { Content = name } : Ui.Labeled(icon, name, () => { });
             b.Click += (_, _) => click();
             AutomationProperties.SetName(b, name);
-            ToolTip.SetTip(b, Ui.Keys(tip));
+            ToolTip.SetTip(b, tip);
             ToolTip.SetShowOnDisabled(b, true);
             return b;
         }
@@ -152,7 +152,7 @@ sealed partial class VideoWindow : Window
 
     void OnKey(object? sender, KeyEventArgs e)
     {
-        bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift), control = e.KeyModifiers.HasFlag(Ui.Command);
+        bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift), control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         if (e.Key is Key.Space or Key.Enter && e.Source is Button || Act((System.Windows.Input.Key)(int)e.Key, shift, control) is not { } act) return;
         act();
         e.Handled = true;

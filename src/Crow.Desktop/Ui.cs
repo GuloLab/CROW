@@ -24,11 +24,6 @@ namespace Crow.Shell;
 /// <summary>Boutons, couleurs de la charte et conversions entre Avalonia et les types du cœur.</summary>
 static class Ui
 {
-    public static readonly bool Mac = OperatingSystem.IsMacOS();
-    /// <summary>Ctrl, ou Commande sur un Mac.</summary>
-    public static readonly KeyModifiers Command = Mac ? KeyModifiers.Meta : KeyModifiers.Control;
-    public static string Keys(string text) => Mac ? text.Replace("Ctrl+", "⌘").Replace("Ctrl", "⌘") : text;
-
     public static System.Windows.Point Core(this Point p) => new(p.X, p.Y);
     public static Color Screen(this Tint c) => Color.FromArgb(c.A, c.R, c.G, c.B);
     /// <summary>Un pinceau uni du code commun.</summary>
@@ -55,7 +50,7 @@ static class Ui
     public static void Describe(Control control, string name, string? keys = null, string? hint = null)
     {
         AutomationProperties.SetName(control, name);
-        ToolTip.SetTip(control, Keys((keys is null ? name : $"{name} ({keys})") + (hint is null ? "" : "\n" + hint)));
+        ToolTip.SetTip(control, (keys is null ? name : $"{name} ({keys})") + (hint is null ? "" : "\n" + hint));
         ToolTip.SetShowOnDisabled(control, true);
     }
 
@@ -80,7 +75,7 @@ static class Ui
     {
         var button = new Button { Content = Row(8, Icon(icon), new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center }) };
         AutomationProperties.SetName(button, text);
-        if (keys is not null) ToolTip.SetTip(button, Keys(keys));
+        if (keys is not null) ToolTip.SetTip(button, keys);
         button.Click += (_, _) => click();
         return button;
     }

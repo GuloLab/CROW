@@ -1,15 +1,13 @@
 using System.Globalization;
-using System.Runtime.InteropServices;
 
 namespace Crow.Library;
 
-/// <summary>Corbeille de macOS et de Linux.</summary>
-static partial class Trash
+/// <summary>Corbeille de Linux.</summary>
+static class Trash
 {
     public static void Take(string path)
     {
-        if (OperatingSystem.IsMacOS()) Mac(path);
-        else if (OperatingSystem.IsLinux()) Move(path, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "Trash"));
+        if (OperatingSystem.IsLinux()) Move(path, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "Trash"));
         else throw new PlatformNotSupportedException();
     }
 
@@ -30,22 +28,4 @@ static partial class Trash
             catch { File.Delete(note); throw; }
         }
     }
-
-    /// <summary>[NSFileManager.defaultManager trashItemAtURL:resultingItemURL:error:]. L'appelant vérifie que le fichier est parti.</summary>
-    static void Mac(string path)
-    {
-        static nint Class(string name) => objc_getClass(name);
-        static nint Name(string name) => sel_registerName(name);
-        nint text = SendText(Class("NSString"), Name("stringWithUTF8String:"), path);
-        nint url = Send(Class("NSURL"), Name("fileURLWithPath:"), text);
-        Send(Send(Class("NSFileManager"), Name("defaultManager")), Name("trashItemAtURL:resultingItemURL:error:"), url, 0, 0);
-    }
-
-    const string Objc = "/usr/lib/libobjc.A.dylib";
-    [LibraryImport(Objc, StringMarshalling = StringMarshalling.Utf8)] private static partial nint objc_getClass(string name);
-    [LibraryImport(Objc, StringMarshalling = StringMarshalling.Utf8)] private static partial nint sel_registerName(string name);
-    [LibraryImport(Objc, EntryPoint = "objc_msgSend")] private static partial nint Send(nint on, nint message);
-    [LibraryImport(Objc, EntryPoint = "objc_msgSend")] private static partial nint Send(nint on, nint message, nint a);
-    [LibraryImport(Objc, EntryPoint = "objc_msgSend")] private static partial nint Send(nint on, nint message, nint a, nint b, nint c);
-    [LibraryImport(Objc, EntryPoint = "objc_msgSend", StringMarshalling = StringMarshalling.Utf8)] private static partial nint SendText(nint on, nint message, string text);
 }

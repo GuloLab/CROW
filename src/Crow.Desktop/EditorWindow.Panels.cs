@@ -248,7 +248,7 @@ sealed partial class EditorWindow
         PrepareMenus();
         PrepareLayers();
         AutomationProperties.SetName(Canvas, Strings.EditorSurface);
-        AutomationProperties.SetHelpText(Canvas, Ui.Keys(Strings.EditorKeys));
+        AutomationProperties.SetHelpText(Canvas, Strings.EditorKeys);
         AutomationProperties.SetName(TextEditor, Strings.ToolText);
         AutomationProperties.SetLiveSetting(message, AutomationLiveSetting.Polite);
         TextEditor.Template = new FuncControlTemplate<TextBox>((box, scope) => new Panel
@@ -456,15 +456,15 @@ sealed partial class EditorWindow
         pointerPanel.Opacity = 0;
         selectionPanel = Fact("M2 5V2H5M11 2H14V5M14 11V14H11M5 14H2V11", selectionText, 132);
         var fit = new Button { Content = Strings.EditorFit };
-        ToolTip.SetTip(fit, Ui.Keys("Ctrl+0"));
+        ToolTip.SetTip(fit, "Ctrl+0");
         fit.Click += (_, _) => Do(Canvas.Fit);
-        historyButton = Ui.Labeled("M4 10 L8 6 L12 10", Strings.History, () => Do(ToggleHistory), Ui.Mac ? null : "Ctrl+H");
+        historyButton = Ui.Labeled("M4 10 L8 6 L12 10", Strings.History, () => Do(ToggleHistory), "Ctrl+H");
         AutomationProperties.SetName(historyButton, Strings.HistoryShow);
         var tools = Ui.Row(4, historyButton, purgeButton, fit, actualButton, zoomOutButton, zoomSlider, zoomInButton);
         DockPanel.SetDock(tools, Dock.Right);
         var bottom = new DockPanel { Margin = new(12, 4), Children = { tools, pointerPanel, selectionPanel, Fact("M1.5 3.5 H14.5 V12.5 H1.5 Z", sizeText), effectNote, message } };
 
-        var hide = Ui.Labeled("M4 6 L8 10 L12 6", Strings.Hide, () => Do(ToggleHistory), Ui.Mac ? null : "Ctrl+H");
+        var hide = Ui.Labeled("M4 6 L8 10 L12 6", Strings.Hide, () => Do(ToggleHistory), "Ctrl+H");
         AutomationProperties.SetName(hide, Strings.HistoryHide);
         var all = new Button { Content = Strings.HistoryAll };
         Ui.Describe(all, Strings.HistoryAll, null, Strings.HistoryAllHint);

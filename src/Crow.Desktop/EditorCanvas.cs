@@ -70,10 +70,10 @@ public sealed partial class EditorCanvas : Control
     }
     void Rescaled(object? sender, EventArgs e) => Place();
 
-    // Molette : défilement, horizontal avec Maj, zoom sous le pointeur avec Ctrl ou Commande. Bouton du milieu : déplacement.
+    // Molette : défilement, horizontal avec Maj, zoom sous le pointeur avec Ctrl. Bouton du milieu : déplacement.
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
-        if ((e.KeyModifiers & (KeyModifiers.Control | Ui.Command)) != 0) SetZoom(Zoom * Math.Pow(1.25, e.Delta.Y), e.GetPosition(this).Core());
+        if ((e.KeyModifiers & KeyModifiers.Control) != 0) SetZoom(Zoom * Math.Pow(1.25, e.Delta.Y), e.GetPosition(this).Core());
         else Pan(e.KeyModifiers.HasFlag(KeyModifiers.Shift) && e.Delta.X == 0 ? new(e.Delta.Y * 48, 0) : new(e.Delta.X * 48, e.Delta.Y * 48));
         e.Handled = true;
     }

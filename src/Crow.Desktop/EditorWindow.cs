@@ -125,7 +125,7 @@ sealed partial class EditorWindow : Window
         if (session.Typing is not null) session.Commit(); // cliquer ailleurs termine la saisie, rien de plus
         else if (e.ClickCount == 2 && session.Tool != Tool.Crop && session.Document.Hit(at, Reach) is TextNote note) session.Type(note);
         else if (session.Tool == Tool.Fill) session.FillAt(at, Reach, style => PatchMask.Around(DocumentRenderer.Oriented(source, session.Document.Source), at, style));
-        else { pressing = true; session.Magnetic = !Has(e.KeyModifiers, Ui.Command); session.Press(at, Reach, add: Has(e.KeyModifiers, KeyModifiers.Shift | Ui.Command)); }
+        else { pressing = true; session.Magnetic = !Has(e.KeyModifiers, KeyModifiers.Control); session.Press(at, Reach, add: Has(e.KeyModifiers, KeyModifiers.Shift | KeyModifiers.Control)); }
         Refresh();
         if (session.Typing is null) Canvas.Focus();
     }
@@ -135,7 +135,7 @@ sealed partial class EditorWindow : Window
         var at = At(e);
         if (pressing)
         {
-            session.Magnetic = !Has(e.KeyModifiers, Ui.Command);
+            session.Magnetic = !Has(e.KeyModifiers, KeyModifiers.Control);
             session.MoveTo(at, Has(e.KeyModifiers, KeyModifiers.Shift), e.GetIntermediatePoints(Canvas).Select(p => Canvas.ToImage(p.Position.Core())));
             Refresh();
         }
@@ -346,15 +346,15 @@ sealed partial class EditorWindow : Window
     // Sur l'image seulement : ailleurs, les flèches passent d'un bouton à l'autre.
     void OnCanvasKey(object? sender, KeyEventArgs e)
     {
-        bool shift = e.KeyModifiers == KeyModifiers.Shift || e.KeyModifiers == (KeyModifiers.Shift | Ui.Command), grow = Has(e.KeyModifiers, Ui.Command);
+        bool shift = e.KeyModifiers == KeyModifiers.Shift || e.KeyModifiers == (KeyModifiers.Shift | KeyModifiers.Control), grow = Has(e.KeyModifiers, KeyModifiers.Control);
         e.Handled = true;
         if (e.Key == Key.Enter && session.Tool == Tool.Crop) ApplyCrop();
         else if (e.Key is Key.Enter or Key.F2 && session.Selected is TextNote note) session.Type(note);
         else if (e.Key == Key.Enter) session.Place(Canvas.ToImage(Middle), Canvas.ImageLength(160));
-        else if (e.Key is Key.PageDown or Key.PageUp && e.KeyModifiers == Ui.Command) session.Reorder(front: e.Key == Key.PageUp);
+        else if (e.Key is Key.PageDown or Key.PageUp && e.KeyModifiers == KeyModifiers.Control) session.Reorder(front: e.Key == Key.PageUp);
         else if (e.Key is Key.Left or Key.Right && e.KeyModifiers == KeyModifiers.Alt) session.Turn(e.Key == Key.Left ? -15 : 15);
         else if (e.Key is Key.PageDown or Key.PageUp) { session.SelectNext(e.Key == Key.PageDown ? 1 : -1); Reveal(); }
-        else if (Direction(e.Key) is { Length: > 0 } step && (e.KeyModifiers & ~(KeyModifiers.Shift | Ui.Command)) == 0)
+        else if (Direction(e.Key) is { Length: > 0 } step && (e.KeyModifiers & ~(KeyModifiers.Shift | KeyModifiers.Control)) == 0)
         {
             if (session.Selection.Count == 0 && session.Frame is null) { if (!grow) Canvas.Pan(step * -48); } // rien à déplacer : l'image elle-même
             else if (grow) session.Grow(step * (shift ? 10 : 1));
@@ -370,7 +370,7 @@ sealed partial class EditorWindow : Window
     {
         if (e.Handled || e.Source is ComboBox or ComboBoxItem || (e.Source is TextBox box && box != TextEditor)) return;
         if (picking && e.Key == Key.Escape) { SetPicking(false); e.Handled = true; return; } // avant la saisie d'un texte, qu'Échap terminerait
-        if (e.KeyModifiers == Ui.Command && e.Key is Key.B or Key.I && lookPanel.IsVisible)
+        if (e.KeyModifiers == KeyModifiers.Control && e.Key is Key.B or Key.I && lookPanel.IsVisible)
         {
             var button = e.Key == Key.B ? boldButton : italicButton;
             button.IsChecked = button.IsChecked != true;
@@ -380,18 +380,18 @@ sealed partial class EditorWindow : Window
         }
         if (TextEditor.IsFocused) // les lettres et les raccourcis vont au texte
         {
-            if (e.Key != Key.Escape && (e.Key, e.KeyModifiers) != (Key.Enter, Ui.Command)) return;
+            if (e.Key != Key.Escape && (e.Key, e.KeyModifiers) != (Key.Enter, KeyModifiers.Control)) return;
             Do(session.Commit);
             e.Handled = true;
             return;
         }
-        bool command = e.KeyModifiers == Ui.Command, none = e.KeyModifiers == KeyModifiers.None;
+        bool command = e.KeyModifiers == KeyModifiers.Control, none = e.KeyModifiers == KeyModifiers.None;
         Action? action = e.Key switch
         {
             Key.I when none && pickButton.IsEnabled => () => SetPicking(!picking),
             Key.Z when command => session.Undo,
             Key.Y when command => session.Redo,
-            Key.Z when e.KeyModifiers == (Ui.Command | KeyModifiers.Shift) => session.Redo,
+            Key.Z when e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) => session.Redo,
             Key.D when command => session.Duplicate,
             Key.A when command => session.SelectAll,
             Key.G when command => session.ToggleGroup,
@@ -401,13 +401,12 @@ sealed partial class EditorWindow : Window
             Key.C when command => Copy,
             Key.E when command && App.Freeze is not null => Pin,
             Key.S when command => Save,
-            Key.H when command && !Ui.Mac => ToggleHistory, // sur un Mac, Commande+H masque l'application
+            Key.H when command => ToggleHistory,
             Key.D0 or Key.NumPad0 when command => Canvas.Fit,
             Key.D1 or Key.NumPad1 when command => () => Zoom(1),
             Key.OemPlus or Key.Add when command => () => Zoom(Canvas.Zoom * 1.25),
             Key.OemMinus or Key.D6 or Key.Subtract when command => () => Zoom(Canvas.Zoom / 1.25), // D6 : « - » d'un clavier français
             Key.Delete when none => session.Delete,
-            Key.Back when none && Ui.Mac => session.Delete, // la touche « effacer » des claviers Apple
             Key.Escape when none => session.Cancel,
             _ when none && Tools.FirstOrDefault(t => t.Key == e.Key) is { Key: not null } found => () => { if (picking) SetPicking(false); session.Tool = found.Tool; },
             _ => null,

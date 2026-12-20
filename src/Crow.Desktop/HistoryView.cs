@@ -65,7 +65,7 @@ sealed class HistoryCell : Border
         var menu = new ContextMenu();
         void Add(string text, Action act, KeyGesture? keys = null) { var entry = new MenuItem { Header = text, InputGesture = keys }; entry.Click += (_, _) => act(); menu.Items.Add(entry); }
         Add(Strings.HistoryOpen, () => owner.Open(Item), new(Key.Enter));
-        Add(Strings.EditorCopy, () => owner.Copy(Item.Path), new(Key.C, Ui.Command));
+        Add(Strings.EditorCopy, () => owner.Copy(Item.Path), new(Key.C, KeyModifiers.Control));
         Add(Strings.TrayOpenFolder, () => App.Reveal(Item.Path));
         if (!Item.IsVideo) Add(Strings.TagsMenu, () => owner.Tag(Item.Path));
         if (!Item.IsVideo)
@@ -290,8 +290,8 @@ sealed partial class HistoryView : UserControl
     {
         if (Focused is not { } item) return;
         if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None) Open(item);
-        else if (e.Key == Key.C && e.KeyModifiers == Ui.Command) Copy(item.Path);
-        else if ((e.Key == Key.Delete || (Ui.Mac && e.Key == Key.Back)) && e.KeyModifiers == KeyModifiers.None) Delete(item);
+        else if (e.Key == Key.C && e.KeyModifiers == KeyModifiers.Control) Copy(item.Path);
+        else if (e.Key == Key.Delete && e.KeyModifiers == KeyModifiers.None) Delete(item);
         else if (e.KeyModifiers == KeyModifiers.None && Next(Days ? rows : [new(null, items)], item, e.Key) is { } to) Focus(to);
         else return;
         e.Handled = true; // sans quoi l'éditeur agirait aussi sur son image

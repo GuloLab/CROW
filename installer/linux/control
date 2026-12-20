@@ -10,7 +10,7 @@ Recommends: gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-p
 Description: capture d'écran, annotation et vidéo
  CROW capture une zone, une fenêtre ou l'écran, annote l'image, masque
  les données sensibles et filme l'écran avec le son. Ses projets .crow
- s'ouvrent aussi sous Windows et macOS.
+ s'ouvrent aussi sous Windows.
  .
  GStreamer filme, Tesseract lit le texte des images : sans eux, CROW dit
  quoi installer.

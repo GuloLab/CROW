@@ -33,7 +33,7 @@ CROW réunit les quatre gestes dans une application locale, déclenchée par la 
 - Compte, partage en ligne, synchronisation, collaboration, télémétrie.
 - Montage vidéo multipiste, sous-titres ou résumés par IA.
 - Mobile, Windows 10, Windows ARM64.
-- macOS et Linux ne sont plus écartés : jalon M6, décrit au § 13. L'éditeur, l'historique, la capture et la vidéo sous Linux existent en développement ; aucune version n'est distribuée.
+- Linux n'est plus écarté : jalon M6, décrit au § 13. macOS l'est de nouveau (20/12/2026) : sans Mac, ni la capture ni la vidéo ne peuvent y être écrites et essayées. L'éditeur, l'historique, la capture et la vidéo sous Linux existent en développement ; aucune version n'est distribuée.
 - Contournement des protections de contenu (DRM, fenêtres protégées).
 - Système d'extensions.
 - Capture depuis une imprimante virtuelle, un scanner ou en accéléré (time-lapse).
@@ -317,49 +317,49 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 - Le son système et le micro sont mixés sur une seule piste.
 
 **Questions ouvertes** (ne bloquent ni M0 ni M1)
-- macOS et Linux : sur quelles machines réelles essayer ? Sans elles, ces versions restent « compilées », jamais « compatibles ».
+- Linux : sur quelle machine réelle essayer ? Sans elle, cette version reste « testée en virtuel », jamais « compatible ».
 - Le logiciel sera-t-il distribué à d'autres personnes ? Si oui, une signature de code payante devient nécessaire.
 
-## 13. macOS et Linux (M6)
+## 13. Linux (M6)
 
 **Objectif.** Les mêmes gestes et les mêmes fichiers `.crow` qu'avec Windows, dont la version ne change pas.
 
-**État.** L'éditeur, l'historique, la capture d'image, les raccourcis, l'icône de notification, les épingles, le dessin à l'écran, la vidéo, le texte d'une image, la page qui défile, les guides et les préréglages fonctionnent dans un Linux virtuel (X11, GNOME et Sway sans écran ; la vidéo n'a pas pu l'être sous Sway). Pour le reste, le tableau dit ce que la documentation permet d'attendre ; **rien n'a été essayé sur un Mac ni sur une vraie machine Linux**.
+**État.** L'éditeur, l'historique, la capture d'image, les raccourcis, l'icône de notification, les épingles, le dessin à l'écran, la vidéo, le texte d'une image, la page qui défile, les guides et les préréglages fonctionnent dans un Linux virtuel (X11, GNOME et Sway sans écran ; la vidéo n'a pas pu l'être sous Sway). Pour le reste, le tableau dit ce que la documentation permet d'attendre ; **rien n'a été essayé sur une vraie machine Linux**. macOS n'est pas visé.
 
 **oui** : attendu comme sur Windows. **accord** : oui, après une autorisation demandée par le système. **réduit** : repli indiqué. **non** : impossible sans contourner le système. **?** : à prouver au lot indiqué.
 
-| Fonction | macOS | Linux X11 | Wayland GNOME | Wayland KDE | Repli ou condition |
-|---|---|---|---|---|---|
-| Éditeur, schémas, masques, exports, `.crow`, historique, recherche, guides | oui | oui | oui | oui | Code commun. Une police absente est remplacée : le texte change de largeur |
-| Zone, écran, tous les écrans, dernière zone (CAP-01, 03 à 05) | accord | oui | accord | accord | Wayland : le portail du système fournit l'image |
-| Fenêtre au survol (CAP-02) | accord | oui | réduit | réduit | Wayland ne donne pas la liste des fenêtres : zone à tracer |
-| Fenêtre recouverte (CAP-17) | accord | réduit | réduit | réduit | Linux : ce qui est visible |
-| Élément d'interface (CAP-11) | accord | oui | non | non | X11 : par l'accessibilité du bureau ; une application qui ne la fournit pas ne montre que sa fenêtre. Wayland : zone libre, et le sélecteur le dit avec `I` |
-| Défilement (CAP-12) | accord | oui | réduit | réduit | X11 : CROW fait défiler, la barre est effacée de l'image si elle est sur la zone. Wayland : l'utilisateur fait défiler ; la barre se tient hors de la zone, sinon CROW refuse avant la question du bureau |
-| Guide d'étapes (CAP-20) | accord | oui | non | non | X11 : chaque clic est une étape, nommée par l'accessibilité (bouton, menu). Wayland ne dit pas où l'on clique : « Guide d'étapes » grisé, avec la raison |
-| Préréglages (CAP-16) | oui | oui | réduit | réduit | Wayland : `crow --preset NOM` à lier à une touche dans les réglages du bureau |
-| Pointeur à part (CAP-14) | ? Mac | oui | non | non | Wayland : sans pointeur, et CROW le dit |
-| HDR (CAP-10) | ? Mac | non | non | non | Image SDR du système |
-| Contenus protégés signalés (CAP-09) | ? Mac | non | non | non | Zone noire sans message |
-| Texte d'une zone, données sensibles (CAP-19, WRT-24) | oui | oui | oui | oui | Mac : Vision. Linux : Tesseract et ses langues à installer ; sans lui, CROW dit quoi installer et cache la lecture des captures |
-| Touche par défaut (TRG-01) | réduit | oui | réduit | réduit | Mac sans touche `Impr. écran` : autre raccourci. X11 : si le bureau garde la touche, `Ctrl+Maj+F11` la remplace. Wayland : commande à lier dans les réglages du bureau ; le portail de raccourcis reste à faire |
-| Épingles, opacité, clic traversant (OVL-02) | oui | oui | oui | ? | Par XWayland ; KDE à essayer. Sway : toujours au centre de l'écran |
-| Dessin à l'écran (OVL-03) | oui | oui | oui | ? | KDE à essayer. Sans transparence, ou sous Sway, i3 et Hyprland : dessin sur l'image figée |
-| Vidéo MP4, GIF, découpe (REC-01, 08, 09) | accord | oui | accord | accord | GStreamer à installer sous Linux ; CROW dit ce qui manque. Wayland : la fenêtre à filmer se choisit dans la question du bureau |
-| Son de l'ordinateur, micro (REC-02) | accord | oui | oui | oui | Mac : micro avec l'image à partir de macOS 15 ; avant, à part |
-| Webcam (OVL-05) | accord | oui | oui | oui | Linux : aperçu pendant le compte à rebours seulement, et pas sous Wayland |
-| Clics et touches montrés (OVL-06, OVL-07) | accord | oui | non | non | Wayland réserve ces informations à l'application active. X11 : un appui plus court qu'une image n'est pas vu |
-| Barre absente de la vidéo (OVL-08) | oui | réduit | réduit | réduit | Linux : barre hors de la zone ; sans place, l'icône, le raccourci ou `crow --record` arrêtent la vidéo |
-| Lancement à l'ouverture de session (TRG-05) | oui | oui | oui | oui | — |
+| Fonction | Linux X11 | Wayland GNOME | Wayland KDE | Repli ou condition |
+|---|---|---|---|---|
+| Éditeur, schémas, masques, exports, `.crow`, historique, recherche, guides | oui | oui | oui | Code commun. Une police absente est remplacée : le texte change de largeur |
+| Zone, écran, tous les écrans, dernière zone (CAP-01, 03 à 05) | oui | accord | accord | Wayland : le portail du système fournit l'image |
+| Fenêtre au survol (CAP-02) | oui | réduit | réduit | Wayland ne donne pas la liste des fenêtres : zone à tracer |
+| Fenêtre recouverte (CAP-17) | réduit | réduit | réduit | Linux : ce qui est visible |
+| Élément d'interface (CAP-11) | oui | non | non | X11 : par l'accessibilité du bureau ; une application qui ne la fournit pas ne montre que sa fenêtre. Wayland : zone libre, et le sélecteur le dit avec `I` |
+| Défilement (CAP-12) | oui | réduit | réduit | X11 : CROW fait défiler, la barre est effacée de l'image si elle est sur la zone. Wayland : l'utilisateur fait défiler ; la barre se tient hors de la zone, sinon CROW refuse avant la question du bureau |
+| Guide d'étapes (CAP-20) | oui | non | non | X11 : chaque clic est une étape, nommée par l'accessibilité (bouton, menu). Wayland ne dit pas où l'on clique : « Guide d'étapes » grisé, avec la raison |
+| Préréglages (CAP-16) | oui | réduit | réduit | Wayland : `crow --preset NOM` à lier à une touche dans les réglages du bureau |
+| Pointeur à part (CAP-14) | oui | non | non | Wayland : sans pointeur, et CROW le dit |
+| HDR (CAP-10) | non | non | non | Image SDR du système |
+| Contenus protégés signalés (CAP-09) | non | non | non | Zone noire sans message |
+| Texte d'une zone, données sensibles (CAP-19, WRT-24) | oui | oui | oui | Tesseract et ses langues à installer ; sans lui, CROW dit quoi installer et cache la lecture des captures |
+| Touche par défaut (TRG-01) | oui | réduit | réduit | X11 : si le bureau garde la touche, `Ctrl+Maj+F11` la remplace. Wayland : commande à lier dans les réglages du bureau ; le portail de raccourcis reste à faire |
+| Épingles, opacité, clic traversant (OVL-02) | oui | oui | ? | Par XWayland ; KDE à essayer. Sway : toujours au centre de l'écran |
+| Dessin à l'écran (OVL-03) | oui | oui | ? | KDE à essayer. Sans transparence, ou sous Sway, i3 et Hyprland : dessin sur l'image figée |
+| Vidéo MP4, GIF, découpe (REC-01, 08, 09) | oui | accord | accord | GStreamer à installer sous Linux ; CROW dit ce qui manque. Wayland : la fenêtre à filmer se choisit dans la question du bureau |
+| Son de l'ordinateur, micro (REC-02) | oui | oui | oui | — |
+| Webcam (OVL-05) | oui | oui | oui | Linux : aperçu pendant le compte à rebours seulement, et pas sous Wayland |
+| Clics et touches montrés (OVL-06, OVL-07) | oui | non | non | Wayland réserve ces informations à l'application active. X11 : un appui plus court qu'une image n'est pas vu |
+| Barre absente de la vidéo (OVL-08) | réduit | réduit | réduit | Linux : barre hors de la zone ; sans place, l'icône, le raccourci ou `crow --record` arrêtent la vidéo |
+| Lancement à l'ouverture de session (TRG-05) | oui | oui | oui | — |
 
 Autres bureaux Wayland : au cas par cas. Sans portail de raccourcis, la ligne de commande de CROW se lie à une touche dans les réglages du bureau. Le relais administrateur n'existe que sur Windows.
 
 **Règles du portage**
-- Un projet `.crow` s'ouvre sur les trois systèmes sans perdre une annotation ; il n'est jamais réécrit seulement parce qu'une police manque.
-- Un masque reste irréversible dans tous les exports de tous les systèmes.
+- Un projet `.crow` s'ouvre sous Windows et Linux sans perdre une annotation ; il n'est jamais réécrit seulement parce qu'une police manque.
+- Un masque reste irréversible dans tous les exports, sur les deux systèmes.
 - Une fonction absente est cachée ou expliquée, jamais en échec silencieux.
-- « Compatible macOS » ou « compatible Linux » s'écrit après un essai sur une vraie machine, pas après une compilation.
+- « Compatible Linux » s'écrit après un essai sur une vraie machine, pas après une compilation.
 
-**Versions les plus anciennes visées** : macOS 14, pour la capture d'image de ScreenCaptureKit ; Ubuntu 24.04, confirmé en virtuel.
+**Version la plus ancienne visée** : Ubuntu 24.04, confirmé en virtuel.
 
-**Coûts extérieurs** : 99 dollars par an pour le [compte développeur Apple](https://developer.apple.com/support/enrollment), nécessaire pour que macOS ouvre l'application sans avertissement ; un Mac ; éventuellement des compilations sur GitHub, payantes au-delà du forfait pour un dépôt privé (0,062 dollar la minute sur macOS, 0,006 sur Linux, [tarif](https://docs.github.com/en/billing/reference/actions-runner-pricing)).
+**Coûts extérieurs** : un PC Linux pour la recette ; éventuellement des compilations sur GitHub, payantes au-delà du forfait pour un dépôt privé (0,006 dollar la minute sous Linux, [tarif](https://docs.github.com/en/billing/reference/actions-runner-pricing)).

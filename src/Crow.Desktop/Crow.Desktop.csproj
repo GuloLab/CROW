@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- CROW pour macOS et Linux, en Avalonia (docs/ARCHITECTURE.md, § 18). Ce que l'éditeur et l'historique décident vient des fichiers de src/Crow, compilés ici aussi. -->
+  <!-- CROW pour Linux, en Avalonia (docs/ARCHITECTURE.md, § 18). Ce que l'éditeur et l'historique décident vient des fichiers de src/Crow, compilés ici aussi. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
