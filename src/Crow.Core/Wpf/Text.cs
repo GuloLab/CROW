@@ -23,14 +23,18 @@ public sealed class FormattedText
         Brush = brush;
         var style = new SKFontStyle(typeface.Weight.Value, (int)SKFontStyleWidth.Normal, typeface.Style.Slanted ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
         // Police absente de ce système : celle que le système propose à la place. Le document, lui, garde le nom d'origine.
-        var face = SKFontManager.Default.MatchFamily(typeface.Family.Source, style) ?? SKTypeface.FromFamilyName(null, style) ?? SKTypeface.Default;
+        var face = SKFontManager.Default.MatchFamily(typeface.Family.Source, style) ?? (typeface.Family.Source == "Segoe UI" ? own[typeface.Weight.Value switch { >= 700 => 2, >= 600 => 1, _ => 0 }].Value : null) ?? SKTypeface.FromFamilyName(null, style) ?? SKTypeface.Default;
         using var font = Font(face, size);
         font.GetFontMetrics(out var m);
-        (ascent, step) = (-m.Ascent, m.Descent - m.Ascent + m.Leading);
+        (ascent, step) = own.Any(o => o.IsValueCreated && o.Value == face) ? (size * 1.0791, size * 1.3301) : (-m.Ascent, m.Descent - m.Ascent + m.Leading); // celles de Segoe UI
         lines = text.Length == 0 ? [] : [.. text.ReplaceLineEndings("\n").Split('\n').Select(l => Line(l, face, style, size))];
     }
 
-    static SKFont Font(SKTypeface face, double size) => new(face, (float)size) { Hinting = SKFontHinting.None, Subpixel = true, LinearMetrics = true };
+    // Selawik a les largeurs de Segoe UI : les textes d'un projet venu de Windows gardent leur place.
+    static readonly Lazy<SKTypeface>[] own = [new(() => Own("Selawik")), new(() => Own("Selawik-Semibold")), new(() => Own("Selawik-Bold"))];
+    static SKTypeface Own(string name) { using var file = typeof(FormattedText).Assembly.GetManifestResourceStream(name + ".ttf")!; return SKTypeface.FromStream(file); }
+
+    static SKFont Font(SKTypeface face, double size, bool slanted = false) => new(face, (float)size) { Hinting = SKFontHinting.None, Subpixel = true, LinearMetrics = true, SkewX = slanted && !face.IsItalic ? -0.2f : 0 }; // penchée à la main si la police n'a pas d'italique
 
     /// <summary>Une ligne, découpée en morceaux quand un caractère manque à la police.</summary>
     static (SKPath, double, double) Line(string text, SKTypeface main, SKFontStyle style, double size)
@@ -39,7 +43,7 @@ public sealed class FormattedText
         double x = 0;
         foreach (var (part, face) in Parts(text, main, style))
         {
-            using var font = Font(face, size);
+            using var font = Font(face, size, style.Slant != SKFontStyleSlant.Upright);
             using var shaper = new SKShaper(face);
             var shaped = shaper.Shape(part, font); // crénage et liaisons
             for (int i = 0; i < shaped.Codepoints.Length; i++)

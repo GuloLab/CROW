@@ -256,7 +256,7 @@ sealed partial class EditorWindow
                     Name = "PART_TextPresenter",
                     [!!TextPresenter.TextProperty] = box[!!TextBox.TextProperty], [!!TextPresenter.CaretIndexProperty] = box[!!TextBox.CaretIndexProperty],
                     [!TextPresenter.SelectionStartProperty] = box[!TextBox.SelectionStartProperty], [!TextPresenter.SelectionEndProperty] = box[!TextBox.SelectionEndProperty],
-                    [!TextPresenter.TextAlignmentProperty] = box[!TextBox.TextAlignmentProperty], [!TextPresenter.CaretBrushProperty] = box[!TextBox.CaretBrushProperty], [!TextPresenter.SelectionBrushProperty] = box[!TextBox.SelectionBrushProperty],
+                    [!TextPresenter.LineHeightProperty] = box[!TextBox.LineHeightProperty], [!TextPresenter.TextAlignmentProperty] = box[!TextBox.TextAlignmentProperty], [!TextPresenter.CaretBrushProperty] = box[!TextBox.CaretBrushProperty], [!TextPresenter.SelectionBrushProperty] = box[!TextBox.SelectionBrushProperty],
                 }.RegisterInNameScope(scope),
             },
         });
@@ -425,6 +425,13 @@ sealed partial class EditorWindow
         var right = Ui.Row(4, saveButton, handle, copy);
         DockPanel.SetDock(right, Dock.Right);
         var top = new DockPanel { Margin = new(12, 8), Children = { right, Ui.Row(4, undoButton, redoButton) } };
+        if (App.Freeze is not null)
+        {
+            var capture = Ui.Labeled("M1.5 4.5 H4.5 L6 2.5 H10 L11.5 4.5 H14.5 V13 H1.5 Z M5.4 8.6 A2.6 2.6 0 1 0 10.6 8.6 A2.6 2.6 0 1 0 5.4 8.6 Z", Strings.ActionCapture, () => App.Capture(this, new(Overlay.CaptureKind.Zone)));
+            ToolTip.SetTip(capture, Strings.EditorCapture);
+            capture.Margin = new(0, 0, 6, 0);
+            top.Children.Insert(1, capture);
+        }
 
         var groups = new ToolGroups(imageGroup, toolsGroup, shapesGroup, styleGroup, colorsGroup, arrangeGroup).Tinted(Border.BackgroundProperty, Ui.Surface);
         var line = new Border { Height = 1, Opacity = 0.2 }.Tinted(Border.BackgroundProperty, Ui.Text);

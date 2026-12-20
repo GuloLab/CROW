@@ -27,7 +27,7 @@ sealed class SelectionFrame : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         if (shown.Zone.IsEmpty || shown.Pixel == 0) return;
-        foreach (var (brush, r) in Lines(shown.Zone, shown.Pixel))
+        foreach (var (brush, r) in Mark.Frame(shown.Zone, shown.Pixel))
         {
             if (brush != Mark.Plume) { dc.DrawRectangle(brush, null, r); continue; }
             // Tirets blancs sur l'encre, qui reste continue : le cadre se voit sur tout fond.
@@ -42,42 +42,6 @@ sealed class SelectionFrame : FrameworkElement
         var center = new Point(a.Right ? z.Right + 5 * t : z.X - 5 * t, a.Bottom ? z.Bottom + 5 * t : z.Y - 5 * t);
         dc.DrawEllipse(Mark.Ink, null, center, 6.5 * t, 6.5 * t);
         dc.DrawEllipse(Mark.Amber, null, center, 5.5 * t, 5.5 * t);
-    }
-
-    internal static IEnumerable<(Brush Brush, Rect Rect)> Lines(Rect z, double pixel)
-    {
-        double t = Math.Max(1, Math.Round(1 / pixel)) * pixel;
-        foreach (var r in Around(z, 0, 2 * t)) yield return (Mark.Ink, r);
-        foreach (var r in Around(z, 0, t)) yield return (Mark.Plume, r);
-
-        double w = Math.Min(20 * t, z.Width / 3), h = Math.Min(20 * t, z.Height / 3);
-        // Repères du milieu : absents d'un petit côté, où ils toucheraient les crochets.
-        double length = 20 * t, midX = Middle(z.X, z.Width), midY = Middle(z.Y, z.Height);
-        double Middle(double from, double side) => Math.Round((from + (side - length) / 2) / pixel) * pixel;
-        foreach (var (brush, thick, edge) in new[] { (Mark.Ink, 4 * t, t), (Mark.Amber, 3 * t, 0.0) })
-        {
-            if (z.Width >= 4 * length)
-                foreach (double y in new[] { z.Y - thick, z.Bottom }) yield return (brush, new(midX - edge, y, length + 2 * edge, thick));
-            if (z.Height >= 4 * length)
-                foreach (double x in new[] { z.X - thick, z.Right }) yield return (brush, new(x, midY - edge, thick, length + 2 * edge));
-            foreach (bool right in new[] { false, true })
-                foreach (bool bottom in new[] { false, true })
-                {
-                    double x = right ? z.Right : z.X - thick, y = bottom ? z.Bottom : z.Y - thick;
-                    yield return (brush, new Rect(right ? z.Right - w - edge : z.X - thick, y, w + thick + edge, thick));
-                    yield return (brush, new Rect(x, bottom ? z.Bottom - h - edge : z.Y - thick, thick, h + thick + edge));
-                }
-        }
-    }
-
-    /// <summary>Les quatre côtés d'un anneau autour de la zone.</summary>
-    static IEnumerable<Rect> Around(Rect z, double gap, double thick)
-    {
-        double o = gap + thick;
-        yield return new(z.X - o, z.Y - o, z.Width + 2 * o, thick);
-        yield return new(z.X - o, z.Bottom + gap, z.Width + 2 * o, thick);
-        yield return new(z.X - o, z.Y - o, thick, z.Height + 2 * o);
-        yield return new(z.Right + gap, z.Y - o, thick, z.Height + 2 * o);
     }
 }
 

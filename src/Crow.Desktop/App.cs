@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
+using Crow.Capture;
 using Crow.Library;
+using Crow.Overlay;
 using Crow.Resources;
 using Crow.Shell;
 using Crow.Write;
@@ -29,6 +31,7 @@ sealed class App : Application
     internal static Settings Settings { get; set; } = new();
 
     static readonly List<Window> windows = [];
+    internal static IReadOnlyList<Window> Windows => windows;
     static HomeWindow? home;
 
     public override void Initialize() { Name = Strings.AppName; Ui.Dress(this); }
@@ -77,6 +80,48 @@ sealed class App : Application
         var index = Index;
         try { await Task.Run(() => index.Refresh(withText: false)); }
         catch (Exception e) { Log.Error("Lecture des captures", e); }
+    }
+
+    /// <summary>Fige le bureau ; null où la capture n'existe pas encore. Les essais donnent un bureau fabriqué.</summary>
+    internal static Func<Task<Desk>>? Freeze { get; set; } = OperatingSystem.IsLinux() ? Linux : null;
+    static bool capturing;
+
+    static Task<Desk> Linux() => Portal.Needed ? Task.Run(async () => { var image = await Portal.Shoot(); using var x = new X11(); return x.Around(image); })
+        : Task.Run(() => { using var x = new X11(); return x.Freeze() with { MoveMouse = MoveMouse }; });
+    static void MoveMouse(int x, int y) { using var screen = new X11(); screen.MoveMouse(x, y); }
+
+    /// <summary>Les fenêtres de CROW quittent l'écran, puis la zone se choisit. L'image s'ouvre dans l'éditeur qui l'a demandée, sinon dans un nouveau.</summary>
+    internal static async void Capture(Window from, CaptureRequest request, int delay = 0)
+    {
+        if (capturing || Freeze is null) return;
+        capturing = true;
+        (Window Window, PixelPoint Place)[] hidden = [.. windows.Where(w => w.IsVisible).Select(w => (w, w.Position))];
+        foreach (var (window, _) in hidden) window.Hide();
+        (Image Image, Pointer? Pointer)? shot = null;
+        bool failed = false;
+        try
+        {
+            do
+            {
+                if (delay > 0 && !await Countdown.Run(delay)) break;
+                await Task.Delay(250); // ponytail: durée fixe, celle des fondus de GNOME et de KDE ; aucun signal ne dit que l'écran est redessiné
+                var desk = await Freeze();
+                (var zone, bool pointer, delay) = await Selector.Choose(desk, request);
+                if (zone is { } z) shot = (desk.Crop(z), pointer ? desk.PointerIn(z) : null);
+            } while (delay > 0);
+        }
+        catch (OperationCanceledException) { } // refusée au bureau par l'utilisateur
+        catch (Exception e) { Log.Error("Capture", e); failed = true; }
+        foreach (var (window, place) in hidden) { window.Show(); window.Position = place; }
+        from.Activate();
+        capturing = false;
+        if (failed) { await Ui.Ask(from, Strings.CaptureFailedTitle, Strings.CaptureRefused, question: false); return; }
+        if (shot is not var (image, drawn)) return;
+        var document = CrowDocument.Of(image, DateTime.Now, drawn);
+        var (project, path) = (new Project(document, image, null), RecentCaptures.NewPath(LibraryFolder, document.Captured));
+        if (from is EditorWindow { IsGone: false } editor) editor.TryReplace(project, path); // la même fenêtre sert à la suite
+        else Show(from = new EditorWindow(project, path));
+        if (Settings.CopyAfterCapture && !await Copy(from, DocumentRenderer.Final(document, image))) await Ui.Ask(from, Strings.CaptureFailedTitle, Strings.ClipboardBusyText, question: false);
     }
 
     internal static EditorWindow? EditorOf(string path) => windows.OfType<EditorWindow>().FirstOrDefault(w => !w.IsGone && w.ProjectPath == path);

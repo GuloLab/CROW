@@ -133,9 +133,9 @@ La 1.0 sort quand les critères de sortie des cinq jalons sont constatés sur le
 | Lot | Contenu | Ce qu'il faut pour le conclure | Taille |
 |---|---|---|---|
 | 0 | Étude, prototypes P-07 et P-08 | **Fait** sous Windows | S |
-| 1 | Code commun `Crow.Core` : document, historique, `.crow`, rendu, recherche, guides | **Fait**, testé sous Windows | L |
-| 2 | Éditeur, historique et exports en Avalonia | **Fait**, testé sans écran sous Windows | XL |
-| 3 | Capture | Un Mac et un Linux | L |
+| 1 | Code commun `Crow.Core` : document, historique, `.crow`, rendu, recherche, guides | **Fait**, testé sous Windows et Linux virtuel | L |
+| 2 | Éditeur, historique et exports en Avalonia | **Fait**, testé sans écran sous Windows et Linux virtuel | XL |
+| 3 | Capture | Linux : **écrite**, testée en virtuel. Restent un vrai Linux et un Mac | L |
 | 4 | Raccourcis, notification, démarrage, épingles, dessin | Les mêmes | L |
 | 5 | Vidéo, son, webcam | Les mêmes | XL |
 | 6 | Texte d'une image, données sensibles, défilement, guides, ligne de commande | Les mêmes | M |

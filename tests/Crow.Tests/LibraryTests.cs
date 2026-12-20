@@ -173,6 +173,7 @@ public sealed class LibraryTests : IDisposable
         Assert.Empty(RecentCaptures.Interrupted(folder));
 
         now = Full with { Crop = new(0, 0, 10, 10) };
+        if (OperatingSystem.IsWindows()) // ailleurs, lire un fichier n'empêche pas de le remplacer
         using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read)) // fichier tenu par un autre programme
         {
             Assert.False(save.SaveNow());
@@ -323,9 +324,9 @@ public sealed class LibraryTests : IDisposable
         Assert.Equal(Enumerable.Range(2, 10).Reverse().Select(i => At($"CROW_2026-12-19_0000{i:00}.crow")), RecentCaptures.List(folder));
         Assert.Empty(RecentCaptures.Interrupted(folder)); // marqueur sans projet
         Assert.Equal(12, Directory.GetFiles(folder).Length);
-        Assert.Equal(new DateTime(2026, 12, 19, 1, 2, 3).ToString("g"), RecentCaptures.Title(@"C:\x\CROW_2026-12-19_010203_2.crow"));
-        Assert.Equal(new DateTime(2026, 12, 19, 1, 2, 3).ToString("g") + ", coupée 2", RecentCaptures.Title(@"C:\x\CROW_2026-12-19_010203_coupée_2.mp4"));
-        Assert.Equal("Facture", RecentCaptures.Title(@"C:\x\Facture.crow"));
+        Assert.Equal(new DateTime(2026, 12, 19, 1, 2, 3).ToString("g"), RecentCaptures.Title(At("CROW_2026-12-19_010203_2.crow")));
+        Assert.Equal(new DateTime(2026, 12, 19, 1, 2, 3).ToString("g") + ", coupée 2", RecentCaptures.Title(At("CROW_2026-12-19_010203_coupée_2.mp4")));
+        Assert.Equal("Facture", RecentCaptures.Title(At("Facture.crow")));
     }
 
     [Fact]

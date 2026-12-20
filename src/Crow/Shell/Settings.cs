@@ -36,18 +36,6 @@ public sealed partial record Settings
     /// <summary>Captures préparées, cinq au plus, avec leur raccourci.</summary>
     public ValueList<Preset> Presets { get; init; } = [];
 
-    /// <summary>Dernière zone ou fenêtre capturée, en pixels du bureau.</summary>
-    public PixelRect? LastRegion { get; init; }
-
-    /// <summary>Loupe du sélecteur ; la touche M change ce choix.</summary>
-    public bool ShowMagnifier { get; init; } = true;
-
-    /// <summary>Mettre le pointeur de la souris dans l'image ; la touche P du sélecteur change ce choix.</summary>
-    public bool ShowPointer { get; init; }
-
-    /// <summary>Copier l'image dès la capture, avant toute annotation.</summary>
-    public bool CopyAfterCapture { get; init; } = true;
-
     /// <summary>Dernier onglet ouvert dans la fenêtre de CROW.</summary>
     public bool VideoTab { get; init; }
 

@@ -129,7 +129,7 @@ public sealed class CaptureIndexTests : IDisposable
     {
         var all = Enumerable.Range(0, 1000).Select(i => new SavedCapture(Path.Combine(folder, $"{i}.crow"), DateTime.Today.AddDays(-i), false, DateTime.UnixEpoch)).ToList();
         string page = string.Concat(Enumerable.Repeat("mot de passe oublié sur la page ", 60));
-        var saved = all.ToDictionary(f => Path.GetFileName(f.Path), f => new { Written = DateTime.UnixEpoch, Tags = Array.Empty<string>(), Guide = (string?)null, Text = page + (f.Path.EndsWith("\\712.crow") ? "perroquet" : "") });
+        var saved = all.ToDictionary(f => Path.GetFileName(f.Path), f => new { Written = DateTime.UnixEpoch, Tags = Array.Empty<string>(), Guide = (string?)null, Text = page + (Path.GetFileName(f.Path) == "712.crow" ? "perroquet" : "") });
         File.WriteAllText(Cache, System.Text.Json.JsonSerializer.Serialize(new { Version = 1, Captures = saved }));
         var watch = Stopwatch.StartNew();
         Assert.Equal("712.crow", Path.GetFileName(Assert.Single(new CaptureIndex(folder, Cache).Find(all, "Perroquet")).Path));

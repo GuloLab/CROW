@@ -894,7 +894,8 @@ Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests
 - **Choix** : au lieu de déplacer le modèle et d'écrire un second rendu, `Crow.Core` compile les mêmes fichiers sur une couche qui remplace les types de WPF (ARCH § 18.5). Rien n'est en double, et les tests existants jugent la couche.
 - **Vérification** : suite Windows inchangée ; 245 tests passent aussi sur `Crow.Core`. Les onze scènes de référence restent dans la tolérance de l'ARCH § 18.4 ; les masques sont contrôlés dans tous les exports.
 - **Défauts trouvés et corrigés dans la couche** : pointe très aiguë supprimée par Skia, hauteur d'un texte vide, arrondi de l'opacité dans les PNG.
-- **Limites** : testé sous Windows seulement ; compilé pour Linux et macOS, jamais exécuté. Restent propres à Windows : presse-papiers et relecture d'un PDF. Temps de rendu non mesurés.
+- **Sous Linux virtuel** (Ubuntu 24.04 dans WSL, pendant le lot 3) : 250 tests passent. Police Selawik embarquée à la place de Segoe UI ; cinq scènes avec texte ont leur propre référence.
+- **Limites** : compilé pour macOS, jamais exécuté. Restent propres à Windows : presse-papiers et relecture d'un PDF. Temps de rendu non mesurés.
 
 ### [x] T-603 — Lot 2 : éditeur, historique et exports
 - **Objectif** : annoter et retrouver ses captures avec les gestes de Windows.
@@ -903,12 +904,19 @@ Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests
 - **Vérification** : 32 tests sans écran. Dessin, texte, masque, recadrage, calques, couleurs, copier et coller, zoom net à 100, 150 et 200 %, fenêtre de 640 à 1 800 pixels, historique et recherche, étiquettes, corbeille de Linux, nom de chaque bouton, contraste des textes d'au moins 4,5. Planche : `docs/maquettes/29-portage-editeur.png`.
 - **Défauts trouvés et corrigés** : image copiée libérée avant le collage ; textes blancs sur l'ambre.
 - **Absents exprès** : capturer, filmer, épingler, reprendre l'image, données sensibles, fenêtre des réglages. Ils viennent avec leur lot. Une vidéo s'ouvre dans le lecteur du système.
-- **Limites** : jamais exécuté sur un Mac ni sous Linux. Corbeille de macOS, glisser vers une autre application, fenêtres d'ouverture et d'enregistrement, lecteurs d'écran : non essayés.
+- **Sous Linux virtuel** : les mêmes tests passent ; le vrai programme copie une image dans le presse-papiers de l'écran virtuel.
+- **Limites** : jamais exécuté sur un Mac ni sur un vrai bureau Linux. Corbeille de macOS, glisser vers une autre application, fenêtres d'ouverture et d'enregistrement, lecteurs d'écran : non essayés.
 
 ### [ ] T-604 — Lot 3 : capture
-- **Objectif** : zone, fenêtre et écran, avec le sélecteur de P-08.
-- **Il faut** : un Linux et un Mac pour conclure. Un Linux virtuel sur ce poste permet X11 et la lecture des portails, pas un vrai bureau.
-- À détailler à son début.
+- **Objectif** : zone, fenêtre, écran, tous les écrans, dernière zone, mesure, délai et pointeur, avec les gestes de Windows.
+- **Fichiers** : `src/Crow.Desktop/Capture`, `src/Crow.Desktop/Overlay`, `App.cs`, `HomeWindow.cs` ; parts communes sorties de `Settings`, `CaptureRequest` et `SelectionMarks`.
+- [x] Linux X11 : image, écrans, fenêtres avec leur cadre, pointeur, sélecteur, tuiles, bouton de l'éditeur.
+- [x] Wayland : image par le portail du bureau.
+- [ ] macOS : non écrit. Il faut un Mac.
+- [ ] Vrai bureau Linux.
+- **Vérification** : 13 tests sans écran. Vrai programme dans un Linux virtuel à deux écrans, à 100 et 150 % : six sortes de capture sans un pixel d'écart avec l'écran. GNOME 46 et Sway sans écran : zone à cheval sur deux écrans, autorisation refusée puis donnée. Planche : `docs/maquettes/30-portage-capture.png`.
+- **Défauts trouvés et corrigés** : sélecteur décalé sous la barre de GNOME ; mauvais écran montré sous Sway ; page qui défile coupée après un grand blanc quand elle a un pied fixe (aussi sous Windows).
+- **Non essayés** : KDE, vrai matériel, écrans de tailles différentes sous Wayland, carte graphique, lecteurs d'écran.
 
 ### [ ] T-605 à T-608 — Lots 4 à 7
 - À détailler au début de chaque lot, d'après ce que le précédent a montré.

@@ -24,6 +24,11 @@
   <ItemGroup>
     <Compile Include="../Crow/Write/EditorWindow.Logic.cs;../Crow/Write/EditorCanvas.View.cs;../Crow/Write/ToolFolding.cs" LinkBase="Write" />
     <Compile Include="../Crow/Library/HistoryItems.cs" LinkBase="Library" />
+    <Compile Include="../Crow/Overlay/CaptureRequest.cs" LinkBase="Overlay" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="../Crow.Core/Fonts/*.ttf" Link="Fonts/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

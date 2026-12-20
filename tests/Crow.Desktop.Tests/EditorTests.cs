@@ -67,12 +67,14 @@ public sealed class EditorTests
         w.Click(w.On(60, 80));
         Assert.True(w.TextEditor.IsFocused);
         w.KeyTextInput("Trop large");
+        w.Press(Key.Enter);
+        w.KeyTextInput("sur deux lignes");
         Screen.Jobs();
         var typing = Ink(w);
         w.Keep("saisie");
         w.Press(Key.Escape);
         Assert.False(w.TextEditor.IsVisible);
-        Assert.Equal("Trop large", Assert.IsType<TextNote>(Assert.Single(w.Document.Items)).Text);
+        Assert.Equal("Trop large\nsur deux lignes", Assert.IsType<TextNote>(Assert.Single(w.Document.Items)).Text.ReplaceLineEndings("\n"));
         w.Press(Key.Escape); // sans sa sélection, dont les poignées se verraient
         var drawn = Ink(w);
         w.Keep("texte");
@@ -85,7 +87,7 @@ public sealed class EditorTests
         {
             Screen.Jobs();
             using var frame = w.CaptureRenderedFrame()!;
-            var (from, to) = (w.On(62, 84), w.On(395, 130));
+            var (from, to) = (w.On(62, 84), w.On(395, 170));
             double left = 1e9, top = 1e9, right = 0, bottom = 0;
             for (int y = (int)from.Y; y < to.Y; y++)
                 for (int x = (int)from.X; x < to.X; x++)

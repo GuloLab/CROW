@@ -76,6 +76,8 @@ public sealed class Stitcher
             rich++;
             if (b.Cells[i] != a.Cells[i]) moved.Add((i / Strips, i));
         }
+        int foot = 0; // bas resté en place : ce qui en sort n'y était pas visible, et ne dit rien du déplacement
+        while (foot < height && Same(a, height - 1 - foot, b, height - 1 - foot)) foot++;
         bool still = moved.Count <= rich / 50; // un curseur qui clignote
         var scores = new (int Same, int Seen)[height];
         Parallel.For(1, Math.Max(1, height - height / 12), d =>
@@ -83,7 +85,7 @@ public sealed class Stitcher
             int same = 0, seen = 0;
             foreach (var (row, cell) in moved)
             {
-                if (row + d >= height) break; // rangées dans l'ordre
+                if (row + d >= height - foot) break; // rangées dans l'ordre
                 seen++;
                 if (a.Cells[cell + d * Strips] == b.Cells[cell]) same++;
             }

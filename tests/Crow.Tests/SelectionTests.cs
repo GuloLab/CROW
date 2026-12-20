@@ -153,7 +153,6 @@ public class SelectionTests
         Assert.Equal(new PixelRect(10, 10, 31, 41), c.Selection);
     }
 
-#if WINDOWS
     [Theory]
     [InlineData(1, 300, 200)]
     [InlineData(1.5, 300, 200)]
@@ -161,7 +160,7 @@ public class SelectionTests
     public void Frame_never_covers_the_zone(double scale, int width, int height)
     {
         var zone = new System.Windows.Rect(100 / scale, 80 / scale, width / scale, height / scale);
-        var lines = SelectionFrame.Lines(zone, 1 / scale).ToList();
+        var lines = Mark.Frame(zone, 1 / scale).ToList();
         Assert.Contains(lines, l => l.Brush == Mark.Amber);
         foreach (var (_, r) in lines)
         {
@@ -176,12 +175,13 @@ public class SelectionTests
     [InlineData(300, 60, 10)] // côtés courts : sans repère, il toucherait les crochets
     public void Sides_are_marked_in_the_middle(int width, int height, int expected)
     {
-        var amber = SelectionFrame.Lines(new(100, 80, width, height), 1).Where(l => l.Brush == Mark.Amber).Select(l => l.Rect).ToList();
+        var amber = Mark.Frame(new(100, 80, width, height), 1).Where(l => l.Brush == Mark.Amber).Select(l => l.Rect).ToList();
         Assert.Equal(expected, amber.Count);
         Assert.Equal(2, amber.Count(r => r.X + r.Width / 2 == 100 + width / 2));
         Assert.Equal(expected - 10, amber.Count(r => r.Y + r.Height / 2 == 80 + height / 2));
     }
 
+#if WINDOWS
     [Theory]
     [InlineData(100, 100, 400, 300, 100, 72)] // au-dessus
     [InlineData(100, 5, 400, 300, 100, 313)] // en dessous

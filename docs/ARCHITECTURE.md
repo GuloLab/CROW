@@ -585,7 +585,7 @@ CROW/
 
 ## 18. macOS et Linux (M6)
 
-État : `Crow.Core` et l'éditeur Avalonia existent et passent leurs tests **sous Windows seulement**. Ils se compilent pour Linux et macOS, où rien n'a encore été exécuté. La capture, la vidéo et le reste sont à l'étude. Résultats des prototypes : [SPIKES](SPIKES.md), P-07 et P-08.
+État : `Crow.Core`, l'éditeur Avalonia et la capture sous Linux passent leurs tests sous Windows et dans un **Linux virtuel** (Ubuntu 24.04 dans WSL, écrans simulés). Aucun essai sur une vraie machine Linux. Pour macOS, le code se compile mais n'a jamais été exécuté, et la capture n'est pas écrite. La vidéo et le reste sont à l'étude. Résultats des prototypes : [SPIKES](SPIKES.md), P-07 et P-08.
 
 ```mermaid
 flowchart TD
@@ -625,7 +625,7 @@ flowchart TD
 | Fenêtre au-dessus des autres, à une place donnée | Oui | X11 oui ; Wayland : seulement par [layer-shell](https://wayland.app/protocols/wlr-layer-shell-unstable-v1), présent dans KDE, noté absent de GNOME |
 | Texte d'une image | Vision | Tesseract |
 
-**Accès aux API d'Apple** : la liaison .NET officielle [contient ScreenCaptureKit](https://github.com/dotnet/macios/blob/main/src/screencapturekit.cs). Aucun programme d'aide en Swift n'est donc prévu. La cible `net10.0-macos` demande un composant du SDK non installé ici, et sans doute un Mac pour produire l'application : à confirmer au lot 3.
+**Accès aux API d'Apple** : la liaison .NET officielle [contient ScreenCaptureKit](https://github.com/dotnet/macios/blob/main/src/screencapturekit.cs). Aucun programme d'aide en Swift n'est donc prévu. La cible `net10.0-macos` demande un composant du SDK non installé ici, et sans doute un Mac pour produire l'application. Piste plus simple pour les images, à essayer sur un Mac : la commande du système `/usr/sbin/screencapture`, sans cette liaison ni ce composant.
 
 **Autorisation de macOS** : elle suit la signature de l'application. Avec une signature improvisée, chaque compilation peut la faire redemander ; un certificat stable est nécessaire dès les essais du lot 3.
 
@@ -639,7 +639,7 @@ flowchart TD
 | Avalonia.Headless | 12.2.2 | MIT | Tests sans écran | Non distribué |
 | SkiaSharp | 4.159.0 | MIT | Rendu | Déjà dans CROW |
 | SkiaSharp.HarfBuzz, HarfBuzzSharp | 4.159.0, 15.0.0 | MIT | Crénage du texte | Sans lui, les textes s'élargissent |
-| [Selawik](https://learn.microsoft.com/en-us/typography/font-list/selawik) | — | SIL OFL 1.1 | Remplacer Segoe UI, absente de macOS et Linux | Mêmes largeurs que Segoe UI, crénage différent ; non essayée |
+| [Selawik](https://github.com/microsoft/Selawik) | 1.01 | SIL OFL 1.1 | Remplacer Segoe UI, absente de macOS et Linux | Adoptée : mêmes largeurs, interligne de Segoe UI imposé, italique obtenu par inclinaison |
 | [GStreamer](https://gstreamer.freedesktop.org/documentation/frequently-asked-questions/licensing.html) | celle du système | LGPL | Vidéo sous Linux | Utilisé s'il est installé, non distribué avec CROW |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) | celle du système | Apache 2.0 | Texte sous Linux | Idem |
 
@@ -673,5 +673,33 @@ flowchart TD
 - **Surface de l'éditeur** : le document est enregistré dans le fil de l'interface, puis rejoué tel quel par celui du rendu. À 100 %, un pixel de l'image vaut un pixel de l'écran, aussi à 150 et 200 %.
 - **Presse-papiers** : l'image copiée n'est pas libérée. Linux ne la demande qu'au moment du collage, et elle disparaît quand CROW se ferme, sauf si le bureau la conserve.
 - **Corbeille** : `NSFileManager` sur macOS ; sous Linux, celle du dossier personnel, selon freedesktop.org. Seule la seconde est testée, sur un dossier d'essai.
-- **Polices** : une police absente garde son nom dans le document ; le système la remplace à l'écran et à l'export.
+- **Polices** : une police absente garde son nom dans le document. Selawik, embarquée, remplace Segoe UI ; le système remplace les autres. Cinq des onze scènes de référence contiennent du texte : leur version Selawik est dans `tests/Crow.Tests/References/Selawik`.
 - **Sous Windows**, `Crow.Desktop` ne sert qu'à la mise au point. Il a son propre dossier, « CROW Desktop », et ne touche ni aux captures ni aux réglages de CROW.
+
+### 18.6 Capture sous Linux
+
+```mermaid
+flowchart TD
+    Ask["App.Capture<br/>cache les fenêtres de CROW"] --> Kind{"Session Wayland ?"}
+    Kind -->|non| X["X11.cs<br/>image, écrans, fenêtres, pointeur"]
+    Kind -->|oui| P["Portal.cs<br/>le bureau fournit l'image"]
+    X --> Desk["Desk<br/>le bureau figé"]
+    P --> Desk
+    Desk --> Sel["Selector<br/>une fenêtre par écran"]
+    Sel --> Ed["Éditeur"]
+```
+
+- **Un seul objet** : `Desk` réunit l'image figée, les écrans, les fenêtres et le pointeur. Le sélecteur ne connaît que lui ; les essais lui en donnent un fabriqué.
+- **Code commun** : `SelectionCursor`, `ZoneShape`, `CaptureRequest` et le tracé du cadre (`Mark.Frame`) viennent de `src/Crow`. Les gestes et les touches sont donc ceux de Windows.
+- **X11** : bibliothèques du système appelées directement (`libX11`, `libXfixes`, `libXrandr`), sans dépendance nouvelle. CROW lit, sans rien installer ni écouter.
+- **Wayland** : le portail `Screenshot` écrit un fichier ; CROW le lit, puis l'efface. GNOME demande une autorisation la première fois. Un refus affiche un message et rend la fenêtre.
+- **Écran agrandi sous Wayland** : l'image peut avoir plus de pixels que la place donnée aux fenêtres. `Desk.Scale` tient ce rapport ; la capture garde tous les pixels.
+- **XWayland nécessaire** : sans lui, Avalonia ne démarre pas.
+
+| Limite | Cause | Effet |
+|---|---|---|
+| Fenêtres inconnues sous Wayland | Le bureau ne les donne pas | Un clic prend l'écran ; le sélecteur le dit avec `F` |
+| Pointeur absent sous Wayland | Le portail ne le donne pas à part | Le sélecteur le dit avec `P` |
+| Un seul écran montré sous Sway | Ce bureau place lui-même les fenêtres | Zone dans l'écran actif ; « Tous les écrans » reste possible |
+| Fenêtre recouverte | Non cherchée | Ce qui est visible |
+| Attente fixe de 0,25 s avant l'image | Aucun signal ne dit que l'écran est redessiné | À régler sur une vraie machine |

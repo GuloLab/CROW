@@ -33,7 +33,7 @@ CROW réunit les quatre gestes dans une application locale, déclenchée par la 
 - Compte, partage en ligne, synchronisation, collaboration, télémétrie.
 - Montage vidéo multipiste, sous-titres ou résumés par IA.
 - Mobile, Windows 10, Windows ARM64.
-- macOS et Linux ne sont plus écartés : jalon M6, décrit au § 13. L'éditeur et l'historique existent en développement ; aucune version n'est distribuée.
+- macOS et Linux ne sont plus écartés : jalon M6, décrit au § 13. L'éditeur, l'historique et la capture sous Linux existent en développement ; aucune version n'est distribuée.
 - Contournement des protections de contenu (DRM, fenêtres protégées).
 - Système d'extensions.
 - Capture depuis une imprimante virtuelle, un scanner ou en accéléré (time-lapse).
@@ -324,7 +324,7 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 
 **Objectif.** Les mêmes gestes et les mêmes fichiers `.crow` qu'avec Windows, dont la version ne change pas.
 
-**État.** Étude et deux prototypes (P-07, P-08), exécutés sous Windows seulement. Le tableau dit ce que la documentation permet d'attendre ; **rien n'a été essayé sur un Mac ni sous Linux**.
+**État.** L'éditeur, l'historique et la capture d'image fonctionnent dans un Linux virtuel (X11, GNOME et Sway sans écran). Pour le reste, le tableau dit ce que la documentation permet d'attendre ; **rien n'a été essayé sur un Mac ni sur une vraie machine Linux**.
 
 **oui** : attendu comme sur Windows. **accord** : oui, après une autorisation demandée par le système. **réduit** : repli indiqué. **non** : impossible sans contourner le système. **?** : à prouver au lot indiqué.
 
@@ -332,13 +332,13 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 |---|---|---|---|---|---|
 | Éditeur, schémas, masques, exports, `.crow`, historique, recherche, guides | oui | oui | oui | oui | Code commun. Une police absente est remplacée : le texte change de largeur |
 | Zone, écran, tous les écrans, dernière zone (CAP-01, 03 à 05) | accord | oui | accord | accord | Wayland : le portail du système fournit l'image |
-| Fenêtre au survol (CAP-02) | accord | oui | réduit | réduit | Wayland ne donne pas la liste des fenêtres : choix dans la boîte du système |
-| Fenêtre recouverte (CAP-17) | accord | ? lot 3 | ? lot 3 | ? lot 3 | Sinon, ce qui est visible |
+| Fenêtre au survol (CAP-02) | accord | oui | réduit | réduit | Wayland ne donne pas la liste des fenêtres : zone à tracer |
+| Fenêtre recouverte (CAP-17) | accord | réduit | réduit | réduit | Linux : ce qui est visible |
 | Élément d'interface (CAP-11) | accord | ? lot 6 | non | non | Zone libre |
 | Défilement (CAP-12) | accord | oui | réduit | réduit | Wayland : défilement manuel |
-| Pointeur à part (CAP-14) | ? lot 3 | oui | ? lot 3 | ? lot 3 | Sinon, sans pointeur |
-| HDR (CAP-10) | ? lot 3 | non | non | non | Image SDR du système |
-| Contenus protégés signalés (CAP-09) | ? lot 3 | non | non | non | Zone noire sans message |
+| Pointeur à part (CAP-14) | ? Mac | oui | non | non | Wayland : sans pointeur, et CROW le dit |
+| HDR (CAP-10) | ? Mac | non | non | non | Image SDR du système |
+| Contenus protégés signalés (CAP-09) | ? Mac | non | non | non | Zone noire sans message |
 | Texte d'une zone, données sensibles (CAP-19, WRT-24) | oui | oui | oui | oui | Vision ; Tesseract, langues à installer |
 | Touche par défaut (TRG-01) | réduit | oui | accord | accord | Mac sans touche `Impr. écran` : autre raccourci. Wayland : le système fait confirmer la touche |
 | Épingles, opacité, clic traversant (OVL-02) | oui | oui | réduit | ? lot 4 | GNOME : fenêtre ordinaire, placée et mise au premier plan par l'utilisateur |
@@ -358,6 +358,6 @@ Autres bureaux Wayland : au cas par cas. Sans portail de raccourcis, la ligne de
 - Une fonction absente est cachée ou expliquée, jamais en échec silencieux.
 - « Compatible macOS » ou « compatible Linux » s'écrit après un essai sur une vraie machine, pas après une compilation.
 
-**Versions les plus anciennes visées** : macOS 14, pour la capture d'image de ScreenCaptureKit ; Ubuntu 24.04, à confirmer au lot 3.
+**Versions les plus anciennes visées** : macOS 14, pour la capture d'image de ScreenCaptureKit ; Ubuntu 24.04, confirmé en virtuel.
 
 **Coûts extérieurs** : 99 dollars par an pour le [compte développeur Apple](https://developer.apple.com/support/enrollment), nécessaire pour que macOS ouvre l'application sans avertissement ; un Mac ; éventuellement des compilations sur GitHub, payantes au-delà du forfait pour un dépôt privé (0,062 dollar la minute sur macOS, 0,006 sur Linux, [tarif](https://docs.github.com/en/billing/reference/actions-runner-pricing)).

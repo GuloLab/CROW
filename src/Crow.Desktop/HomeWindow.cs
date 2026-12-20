@@ -1,17 +1,19 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Crow.Library;
+using Crow.Overlay;
 using Crow.Resources;
 using Crow.Write;
 
 namespace Crow.Shell;
 
-/// <summary>Fenêtre de CROW : toutes les captures, par jour. Les tuiles de capture viendront avec elle (lot 3).</summary>
+/// <summary>Fenêtre de CROW : capturer, puis toutes les captures, par jour.</summary>
 sealed class HomeWindow : Window
 {
     internal readonly HistoryView Captures = new(days: true);
@@ -33,7 +35,9 @@ sealed class HomeWindow : Window
         DockPanel.SetDock(top, Dock.Top);
         var bottom = new Border { Padding = new(16, 6), Child = count };
         DockPanel.SetDock(bottom, Dock.Bottom);
-        Content = new DockPanel { Children = { top, bottom, new Border { Padding = new(8, 4, 0, 0), Child = Captures }.Tinted(Border.BackgroundProperty, Ui.Surface) } };
+        var capture = App.Freeze is null ? new Panel() : CapturePanel();
+        DockPanel.SetDock(capture, Dock.Top);
+        Content = new DockPanel { Children = { capture, top, bottom, new Border { Padding = new(8, 4, 0, 0), Child = Captures }.Tinted(Border.BackgroundProperty, Ui.Surface) } };
 
         Captures.Opened += path => App.OpenProject(path, this);
         Captures.Reported += text => message.Text = text;
@@ -49,6 +53,54 @@ sealed class HomeWindow : Window
             else return;
             e.Handled = true;
         };
+    }
+
+    /// <summary>Une tuile par sorte de capture, et leurs réglages.</summary>
+    Control CapturePanel()
+    {
+        int wait = 0;
+        void Take(CaptureKind kind) => App.Capture(this, new(kind), wait);
+        Button Tile(string icon, string name, string hint, CaptureKind kind)
+        {
+            var drawing = Ui.Icon(icon);
+            (drawing.Width, drawing.Height, drawing.HorizontalAlignment) = (24, 24, HorizontalAlignment.Left);
+            var tile = new Button
+            {
+                Margin = new(5, 0), Padding = new(15, 14, 8, 14), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+                Content = new StackPanel { Spacing = 3, Children = { drawing, new TextBlock { Text = name, FontSize = 15, FontWeight = FontWeight.SemiBold, Margin = new(0, 7, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis }, new TextBlock { Text = hint, TextTrimming = TextTrimming.CharacterEllipsis } } },
+            };
+            AutomationProperties.SetName(tile, name);
+            AutomationProperties.SetHelpText(tile, hint);
+            tile.Click += (_, _) => Take(kind);
+            return tile;
+        }
+        var zone = Tile("M2 7 V2 H7 M17 2 H22 V7 M22 17 V22 H17 M7 22 H2 V17", Strings.ModeZone, Strings.ModeZoneHint, CaptureKind.Zone);
+        zone.Classes.Add("accent");
+        var last = Tile("M3 12 A9 9 0 1 0 6 5.3 L3 8 M3 3 V8 H8 M12 7 V12.5 L15.5 14.5", Strings.ModeLast, Strings.ModeLastHint, CaptureKind.LastZone);
+        var tiles = new UniformGrid { Rows = 1, Margin = new(11, 12, 11, 0), Children = { zone, Tile("M2 4 H22 V17 H2 Z M12 17 V21 M7 21 H17", Strings.ModeScreen, Strings.ModeScreenHint, CaptureKind.Screen), Tile("M1 5 H12 V16 H1 Z M15 8 H23 V16 H15 Z M4 19.5 H9 M17 19.5 H21", Strings.ModeAll, Strings.ModeAllHint, CaptureKind.AllScreens), last } };
+
+        var delays = Ui.Row(0);
+        foreach (int s in Countdown.Choices)
+        {
+            string text = s == 0 ? Strings.DelayNone : string.Format(Strings.DelaySeconds, s);
+            var choice = new RadioButton { Content = text, IsChecked = s == 0, MinWidth = 0, Margin = new(0, 0, 12, 0) };
+            AutomationProperties.SetName(choice, $"{Strings.Delay} : {text}");
+            choice.Click += (_, _) => wait = s;
+            delays.Children.Add(choice);
+        }
+        CheckBox Option(string text, string tip, Func<bool, Settings> with)
+        {
+            var box = new CheckBox { Content = text.Replace("_", ""), MinWidth = 0, Margin = new(0, 0, 16, 0) };
+            ToolTip.SetTip(box, tip);
+            box.Click += (_, _) => App.Update(with(box.IsChecked == true));
+            return box;
+        }
+        var pointer = Option(Strings.Pointer, Strings.PointerTip, on => App.Settings with { ShowPointer = on });
+        var copy = Option(Strings.CopyNow, Strings.CopyNowTip, on => App.Settings with { CopyAfterCapture = on });
+        void Follow() => (pointer.IsChecked, copy.IsChecked, last.IsEnabled) = (App.Settings.ShowPointer, App.Settings.CopyAfterCapture, App.Settings.LastRegion is not null);
+        Follow();
+        Activated += (_, _) => Follow(); // le sélecteur change aussi ces choix
+        return new StackPanel { Children = { tiles, new WrapPanel { Margin = new(16, 10, 16, 0), Children = { new TextBlock { Text = Strings.Delay, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 10, 0) }, delays, pointer, copy } } } };
     }
 }
 

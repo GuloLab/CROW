@@ -171,7 +171,7 @@ sealed partial class EditorWindow : Window
     }
 
     /// <summary>Rien ne change si l'utilisateur préfère garder la capture ouverte, qui n'a pas pu être enregistrée.</summary>
-    async void TryReplace(Project project, string path)
+    internal async void TryReplace(Project project, string path)
     {
         if (!await Leave()) return;
         autoSave.Release();
@@ -313,8 +313,10 @@ sealed partial class EditorWindow : Window
         Avalonia.Controls.Canvas.SetLeft(TextEditor, at.X);
         Avalonia.Controls.Canvas.SetTop(TextEditor, at.Y);
         TextEditor.Tag = new Thickness(-DocumentRenderer.PaddingOf(note) * scale);
-        TextEditor.FontFamily = new(note.Font);
+        bool own = note.Font == DocumentRenderer.DefaultFont && !DocumentRenderer.InstalledFonts.ContainsKey(note.Font); // remplacée, comme sur l'image
+        TextEditor.FontFamily = new(own ? "avares://Crow.Desktop/Fonts#Selawik" : note.Font);
         TextEditor.FontSize = note.Size * scale;
+        TextEditor.LineHeight = own ? note.Size * scale * 1.3301 : double.NaN;
         (TextEditor.FontWeight, TextEditor.FontStyle) = (note.Bold ? FontWeight.Bold : FontWeight.Normal, note.Italic ? FontStyle.Italic : FontStyle.Normal);
         TextEditor.TextAlignment = note.Align switch { TextAlign.Center => TextAlignment.Center, TextAlign.Right => TextAlignment.Right, _ => TextAlignment.Left };
         bool drawn = note.Balloon is not null; // la surface montre déjà la bulle et son texte : ici, seulement le curseur

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Crow.Capture;
 using Crow.Write;
 
 namespace Crow.Shell;
@@ -14,7 +15,7 @@ public sealed class ValueList<T> : List<T>
     public override int GetHashCode() => Count;
 }
 
-/// <summary>Réglages de l'éditeur et de l'historique, communs à Windows et à Avalonia, avec la lecture et l'écriture du fichier.</summary>
+/// <summary>Réglages de la capture d'image, de l'éditeur et de l'historique, communs à Windows et à Avalonia, avec la lecture et l'écriture du fichier.</summary>
 public sealed partial record Settings
 {
     static readonly JsonSerializerOptions Json = new()
@@ -26,6 +27,18 @@ public sealed partial record Settings
     };
 
     public int FormatVersion { get; init; } = 1;
+
+    /// <summary>Dernière zone ou fenêtre capturée, en pixels du bureau.</summary>
+    public PixelRect? LastRegion { get; init; }
+
+    /// <summary>Loupe du sélecteur ; la touche M change ce choix.</summary>
+    public bool ShowMagnifier { get; init; } = true;
+
+    /// <summary>Mettre le pointeur de la souris dans l'image ; la touche P du sélecteur change ce choix.</summary>
+    public bool ShowPointer { get; init; }
+
+    /// <summary>Copier l'image dès la capture, avant toute annotation.</summary>
+    public bool CopyAfterCapture { get; init; } = true;
 
     /// <summary>Thèmes enregistrés dans l'éditeur, dix au plus.</summary>
     public ValueList<StyleTheme> Themes { get; init; } = [];

@@ -150,7 +150,9 @@ public class RendererTests
     public void Matches_the_reference_image(string name)
     {
         var image = DocumentRenderer.Flatten(Named(name), Source(320, 200));
-        string path = Path.Combine(Folder(), "References", name + ".png");
+        // Sans Segoe UI, les textes sont en Selawik : mêmes largeurs, lettres un peu différentes. Ces scènes ont leurs propres images.
+        bool other = !DocumentRenderer.InstalledFonts.ContainsKey(DocumentRenderer.DefaultFont) && name is ("textes" or "traits" or "bulles" or "ombres" or "rotations");
+        string path = Path.Combine(Folder(), "References", other ? "Selawik" : "", name + ".png");
         if (Environment.GetEnvironmentVariable("CROW_REFERENCES") == "1")
         {
             var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(image) } };

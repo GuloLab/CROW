@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Media;
 
 namespace Crow.Overlay;
@@ -15,4 +16,42 @@ static class Mark
 
     /// <summary>Épaisseur d'un trait en pixels physiques : impaire, pour qu'il soit centré sur le pixel visé.</summary>
     public static int Core(double scale) => scale < 2 ? 1 : 3;
+
+    /// <summary>Cadre, crochets d'angle et repères du milieu, à l'extérieur de la zone.</summary>
+    /// <param name="pixel">Taille d'un pixel physique.</param>
+    internal static IEnumerable<(Brush Brush, Rect Rect)> Frame(Rect z, double pixel)
+    {
+        double t = Math.Max(1, Math.Round(1 / pixel)) * pixel;
+        foreach (var r in Around(z, 0, 2 * t)) yield return (Ink, r);
+        foreach (var r in Around(z, 0, t)) yield return (Plume, r);
+
+        double w = Math.Min(20 * t, z.Width / 3), h = Math.Min(20 * t, z.Height / 3);
+        // Repères du milieu : absents d'un petit côté, où ils toucheraient les crochets.
+        double length = 20 * t, midX = Middle(z.X, z.Width), midY = Middle(z.Y, z.Height);
+        double Middle(double from, double side) => Math.Round((from + (side - length) / 2) / pixel) * pixel;
+        foreach (var (brush, thick, edge) in new[] { (Ink, 4 * t, t), (Amber, 3 * t, 0.0) })
+        {
+            if (z.Width >= 4 * length)
+                foreach (double y in new[] { z.Y - thick, z.Bottom }) yield return (brush, new(midX - edge, y, length + 2 * edge, thick));
+            if (z.Height >= 4 * length)
+                foreach (double x in new[] { z.X - thick, z.Right }) yield return (brush, new(x, midY - edge, thick, length + 2 * edge));
+            foreach (bool right in new[] { false, true })
+                foreach (bool bottom in new[] { false, true })
+                {
+                    double x = right ? z.Right : z.X - thick, y = bottom ? z.Bottom : z.Y - thick;
+                    yield return (brush, new Rect(right ? z.Right - w - edge : z.X - thick, y, w + thick + edge, thick));
+                    yield return (brush, new Rect(x, bottom ? z.Bottom - h - edge : z.Y - thick, thick, h + thick + edge));
+                }
+        }
+    }
+
+    /// <summary>Les quatre côtés d'un anneau autour de la zone.</summary>
+    static IEnumerable<Rect> Around(Rect z, double gap, double thick)
+    {
+        double o = gap + thick;
+        yield return new(z.X - o, z.Y - o, z.Width + 2 * o, thick);
+        yield return new(z.X - o, z.Bottom + gap, z.Width + 2 * o, thick);
+        yield return new(z.X - o, z.Y - o, thick, z.Height + 2 * o);
+        yield return new(z.Right + gap, z.Y - o, thick, z.Height + 2 * o);
+    }
 }

@@ -674,4 +674,6 @@ zone et window se choisissent à l’écran.</value></data>
   <data name="OpenFile" xml:space="preserve"><value>Ouvrir</value></data>
   <data name="OpenFileHint" xml:space="preserve"><value>Ouvrir une image ou une capture CROW</value></data>
   <data name="OpenFileFilter" xml:space="preserve"><value>Images et captures CROW</value></data>
+  <data name="CaptureRefused" xml:space="preserve"><value>Le bureau refuse la capture. S'il demande une autorisation, elle se donne dans ses réglages de confidentialité.</value></data>
+  <data name="WindowsUnknown" xml:space="preserve"><value>Ce bureau ne dit pas où sont les fenêtres : tracez la zone.</value></data>
 </root>

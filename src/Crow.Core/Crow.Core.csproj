@@ -30,6 +30,7 @@
     <Compile Include="../Crow/Record/GifWriter.cs;../Crow/Record/RecordClock.cs;../Crow/Record/VideoCut.cs;../Crow/Record/VideoSession.cs" LinkBase="Record" />
     <Compile Include="../Crow/Shell/EditorSettings.cs;../Crow/Shell/Log.cs" LinkBase="Shell" />
     <Compile Include="../Crow/Write/AnnotationEditing.cs;../Crow/Write/Annotations.cs;../Crow/Write/ColorCode.cs;../Crow/Write/Connectors.cs;../Crow/Write/CrowDocument.cs;../Crow/Write/DocumentJson.cs;../Crow/Write/DocumentRenderer.cs;../Crow/Write/EditorSession.cs;../Crow/Write/History.cs;../Crow/Write/ImageExporter.cs;../Crow/Write/PatchMask.cs;../Crow/Write/PictureImport.cs;../Crow/Write/PixelEffects.cs;../Crow/Write/SensitiveText.cs;../Crow/Write/StyleTheme.cs;../Crow/Write/Templates.cs" LinkBase="Write" />
+    <EmbeddedResource Include="Fonts/*.ttf" LogicalName="%(Filename)%(Extension)" />
     <!-- Classe Strings générée à la compilation, comme dans Crow.csproj. -->
     <EmbeddedResource Include="../Crow/Resources/Strings.resx" Link="Resources/Strings.resx">
       <Generator>MSBuild:Compile</Generator>

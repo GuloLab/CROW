@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Crow.Capture;
 using Crow.Library;
 using Crow.Write;
 using Pixels = System.Windows.Media.Imaging.BitmapSource;
@@ -21,7 +22,7 @@ static class Screen
     /// <summary>Avant tout essai : aucun ne doit pouvoir toucher aux vraies captures ni aux vrais réglages.</summary>
     [ModuleInitializer]
     internal static void Isolate() => NewFolder();
-    static void NewFolder() { App.Folder = Directory.CreateTempSubdirectory("crow-desktop").FullName; App.VideoFolder = Path.Combine(App.Folder, "videos"); App.Settings = new(); Directory.CreateDirectory(App.LibraryFolder); }
+    static void NewFolder() { App.Folder = Directory.CreateTempSubdirectory("crow-desktop").FullName; App.VideoFolder = Path.Combine(App.Folder, "videos"); App.Settings = new(); App.Freeze = () => Task.FromResult(Desk()); Directory.CreateDirectory(App.LibraryFolder); }
 
     public static async Task Run(Func<Task> test)
     {
@@ -37,6 +38,18 @@ static class Screen
         var p = new uint[width * height];
         for (int i = 0; i < p.Length; i++) p[i] = i % width is >= 20 and < 30 && i / width is >= 20 and < 30 ? 0xFF1E73E8 : color;
         return Pixels.Create(width, height, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, p, width * 4);
+    }
+
+    /// <summary>Deux écrans côte à côte, de couleurs différentes ; deux fenêtres qui se chevauchent sur le premier, et un pointeur rouge de 10 pixels en (500, 400).</summary>
+    public static Desk Desk()
+    {
+        const int Width = 2400, Height = 800;
+        var p = new uint[Width * Height];
+        for (int i = 0; i < p.Length; i++) p[i] = (i % Width, i / Width) switch { ( >= 300 and < 700, >= 200 and < 500) => 0xFFF4F6FA, ( >= 600 and < 1000, >= 300 and < 700) => 0xFF2E9E44, ( < 1400, _) => 0xFF3A5A8C, _ => 0xFF8C5A3A };
+        var arrow = new uint[100];
+        Array.Fill(arrow, 0xFFE03030);
+        return new(Pixels.Create(Width, Height, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, p, Width * 4), new(0, 0, Width, Height), [new(0, 0, 1400, 800), new(1400, 0, 1000, 800)], [new(300, 200, 400, 300), new(600, 300, 400, 400)],
+            (new(500, 400, 10, 10), Pixels.Create(10, 10, 96, 96, System.Windows.Media.PixelFormats.Pbgra32, null, arrow, 40)), (500, 400));
     }
 
     public static string Saved(string name, Pixels image, Func<CrowDocument, CrowDocument>? change = null)
@@ -80,7 +93,7 @@ static class Screen
     }
     public static void Click(this Window w, Point at, int count = 1) { w.MouseMove(at); for (; count > 0; count--) { w.MouseDown(at, MouseButton.Left); w.MouseUp(at, MouseButton.Left); } Jobs(); }
     public static void Click(this Window w, Control control) => w.Click(control.TranslatePoint(new(control.Bounds.Width / 2, control.Bounds.Height / 2), w)!.Value);
-    public static void Press(this Window w, Key key, RawInputModifiers keys = default) { w.KeyPress(key, keys, PhysicalKey.None, null); w.KeyRelease(key, keys, PhysicalKey.None, null); Jobs(); }
+    public static void Press(this Window w, Key key, RawInputModifiers keys = default) { w.KeyPress(key, keys, PhysicalKey.None, null); if (w.IsVisible) w.KeyRelease(key, keys, PhysicalKey.None, null); Jobs(); }
     public static IEnumerable<T> All<T>(this Visual of) where T : Visual => of.GetVisualDescendants().OfType<T>();
 
     /// <summary>Couleur affichée, 0xAARRGGBB.</summary>

@@ -31,6 +31,8 @@ static class Ui
 
     public static System.Windows.Point Core(this Point p) => new(p.X, p.Y);
     public static Color Screen(this Tint c) => Color.FromArgb(c.A, c.R, c.G, c.B);
+    /// <summary>Un pinceau uni du code commun.</summary>
+    public static IBrush Screen(this System.Windows.Media.Brush brush) => new Avalonia.Media.Immutable.ImmutableSolidColorBrush(((System.Windows.Media.SolidColorBrush)brush).Color.Screen());
     public static IBrush Brush(Tint c) => new SolidColorBrush(c.Screen());
 
     public static unsafe Bitmap Bitmap(Image image)

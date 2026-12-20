@@ -2,6 +2,10 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## À venir
+
+- Page qui défile : un grand blanc dans une page à pied fixe ne fait plus perdre la suite.
+
 ## 0.5.5 — 20/12/2026
 
 - L'adresse d'assistance, crow@gulolab.fr, est dans les réglages, sous le numéro de version. Un clic ouvre un message dans votre messagerie.

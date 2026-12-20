@@ -143,6 +143,7 @@ public class ExportTests
             Assert.Equal("CROW_2026-12-19_080509.png", Path.GetFileName(path));
             ImageExporter.Write(path, [1]);
             ImageExporter.Write(path, [2, 3]);
+            if (OperatingSystem.IsWindows()) // ailleurs, lire un fichier n'empêche pas de le remplacer
             using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read)) // ouvert ailleurs
                 Assert.ThrowsAny<Exception>(() => ImageExporter.Write(path, [4]));
             Assert.Equal([2, 3], File.ReadAllBytes(path));
