@@ -56,7 +56,6 @@ fr.FinishedLabelNoIcons=CROW se place près de l'horloge, dans la barre des tâc
 fr.ClickFinish=
 
 [CustomMessages]
-fr.Open=Ouvrir CROW
 fr.StillRunning=CROW est encore ouvert. Fermez-le depuis son icône, près de l'horloge, puis réessayez.
 fr.DeleteData=Supprimer aussi vos captures enregistrées et vos réglages ?%n%nNon : ils restent dans votre profil et seront repris si vous réinstallez CROW.
 fr.Project=Projet CROW
@@ -82,11 +81,6 @@ Root: HKCU; Subkey: Software\Microsoft\Windows\CurrentVersion\Explorer\StartupAp
 ; Le dossier lui-même, s'il existait avant la première installation.
 [UninstallDelete]
 Type: dirifempty; Name: {app}
-
-[Run]
-; Par une tâche sans droits administrateur, retirée aussitôt : l'Explorateur, demandé par l'installeur, ignorait parfois la demande, et
-; runasoriginaluser laisserait à CROW les droits administrateur d'un installeur lancé « en tant qu'administrateur ».
-Filename: {sys}\schtasks.exe; Parameters: "/Run /TN ""{#Opener}"""; Description: {cm:Open}; Flags: postinstall runhidden skipifsilent; BeforeInstall: AddOpener; AfterInstall: RemoveOpener
 
 [Code]
 const
@@ -176,31 +170,28 @@ begin
   AddTask('{#Task}', 'Crow.Relay.exe', 'HighestAvailable', True).Run('');
 end;
 
-procedure AddOpener;
-begin
-  try
-    AddTask('{#Opener}', 'Crow.exe', 'LeastPrivilege', False);
-  except
-    Log('Ouverture : ' + GetExceptionMessage); // CROW reste à ouvrir à la main
-  end;
-end;
-
-// CROW ouvert, sa tâche ne sert plus ; la retirer ne le ferme pas.
-procedure RemoveOpener;
+// Toujours, sans case à cocher : déjà cochée, un clic de trop la décochait et CROW restait fermé.
+// Par une tâche, retirée aussitôt : lancé d'ici, CROW aurait les droits administrateur. La retirer ne le ferme pas.
+procedure OpenCrow;
 var
   Event: THandle;
   I: Integer;
 begin
-  for I := 1 to 50 do begin
-    Event := OpenEvent(SYNCHRONIZE, False, 'Local\CROW.ShowSettings');
-    if Event <> 0 then break;
-    Sleep(100);
-  end;
-  if Event <> 0 then CloseHandle(Event) else Log('CROW ne s''est pas ouvert');
   try
+    AddTask('{#Opener}', 'Crow.exe', 'LeastPrivilege', False).Run('');
+    for I := 1 to 50 do begin
+      Event := OpenEvent(SYNCHRONIZE, False, 'Local\CROW.ShowSettings');
+      if Event <> 0 then break;
+      Sleep(100);
+    end;
+    if Event <> 0 then begin
+      CloseHandle(Event);
+      Log('CROW est ouvert');
+    end
+    else Log('CROW ne s''est pas ouvert');
     Tasks.DeleteTask('{#Opener}', 0);
   except
-    Log('Ouverture : ' + GetExceptionMessage);
+    Log('Ouverture de CROW : ' + GetExceptionMessage);
   end;
 end;
 
@@ -267,6 +258,7 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then StartRelay;
+  if (CurStep = ssDone) and not WizardSilent then OpenCrow;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

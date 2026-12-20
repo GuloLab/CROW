@@ -2,6 +2,10 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## 0.3.2 — 20/12/2026
+
+- L'installeur ouvre toujours CROW à la fin : la case « Ouvrir CROW », déjà cochée, se décochait d'un clic.
+
 ## 0.3.1 — 20/12/2026
 
 Dessin en direct sur l'écran.
