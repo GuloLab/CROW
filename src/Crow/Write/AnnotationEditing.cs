@@ -117,12 +117,12 @@ public static class AnnotationEditing
         var image = new Rect(0, 0, width, height);
         IEnumerable<Annotation> items = d.Items.Where(a => a is not Pointer && (same || a is not Patch p || image.Contains(new Rect(p.From, p.To))));
         if (!same) items = items.Select(Inside);
-        return d with
+        return (d with
         {
             Source = same ? new("", d.Source.Width, d.Source.Height) { Cuts = whole ? d.Source.Cuts : null } : new("", width, height),
             Crop = same ? d.Crop : new(0, 0, width, height),
             Items = pointer is null ? [.. items] : [pointer, .. items],
-        };
+        }).Bounded();
 
         Annotation Inside(Annotation a)
         {

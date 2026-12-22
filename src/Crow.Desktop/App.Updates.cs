@@ -8,7 +8,11 @@ namespace Crow;
 partial class App
 {
     /// <summary>AppImage d'où CROW s'est ouvert ; null pour le paquet Debian, que seul le gestionnaire de paquets remplace.</summary>
-    internal static string? AppImage { get; } = Environment.GetEnvironmentVariable("APPIMAGE") is { } path && File.Exists(path) ? path : null;
+    internal static string? AppImage { get; } = ImageOf(Environment.GetEnvironmentVariable("APPIMAGE"), Environment.GetEnvironmentVariable("APPDIR"), AppContext.BaseDirectory);
+
+    /// <summary>L'AppImage, si ce programme est bien dans le dossier où elle s'est ouverte : lancé d'une autre AppImage, un terminal par exemple, il hérite des variables de celle-ci.</summary>
+    internal static string? ImageOf(string? image, string? opened, string program) =>
+        File.Exists(image) && Path.GetFileName(opened?.TrimEnd('/')) is { Length: > 0 } name && program.Split('/').Contains(name) ? image : null; // le nom seul : le dossier provisoire peut être atteint par un lien
 
     /// <summary>Une vidéo se filme ou s'exporte : remplacer CROW maintenant l'interromprait.</summary>
     internal static bool IsWritingVideo => IsFilming || windows.OfType<VideoWindow>().Any(w => w.IsExporting);

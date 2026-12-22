@@ -39,7 +39,7 @@ sealed partial class SettingsWindow : Window
         if (Portal.Needed)
         {
             Note(Strings.DeskKeys);
-            string program = Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath ?? "crow";
+            string program = App.AppImage ?? Environment.ProcessPath ?? "crow";
             foreach (var (name, order) in new[] { (Strings.ActionCapture, "--capture zone"), (Strings.ActionLastRegion, "--capture last"), (Strings.ActionRecord, "--record"), (Strings.ActionPause, "--pause"), (Strings.ActionDraw, "--draw"), (Strings.ActionPins, "--pins") })
             {
                 all.Children.Add(new TextBlock { Text = name, TextWrapping = TextWrapping.Wrap, Margin = new(0, 4, 0, 0) });
@@ -227,7 +227,7 @@ sealed partial class SettingsWindow : Window
         Control hotkey;
         if (Portal.Needed) // seul le bureau donne les raccourcis : voici la commande à lui confier
         {
-            hotkey = new TextBox { Text = $"\"{Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath ?? "crow"}\" --preset \"{Now().Name}\"", IsReadOnly = true, MinWidth = 380 };
+            hotkey = new TextBox { Text = $"\"{App.AppImage ?? Environment.ProcessPath ?? "crow"}\" --preset \"{Now().Name}\"", IsReadOnly = true, MinWidth = 380 };
             AutomationProperties.SetName(hotkey, Strings.PresetHotkey);
         }
         else { var (set, clear) = KeyButtons(HotkeyAction.Preset1 + index); hotkey = Ui.Row(4, set, clear); }

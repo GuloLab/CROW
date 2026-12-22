@@ -47,7 +47,7 @@ sealed partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             Log.Start(Path.Combine(Folder, "logs"));
-            Settings = Settings.Load(SettingsPath).Settings;
+            (Settings, var state) = Settings.Load(SettingsPath);
             try { Directory.Delete(TempFolder, recursive: true); } // images glissées la dernière fois
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown; // l'icône de notification et les raccourcis survivent à la dernière fenêtre
@@ -57,6 +57,7 @@ sealed partial class App : Application
                 if (!Portal.Needed) { X11Keys keys = new(h => Dispatcher.UIThread.Post(() => Hotkeys.Press(h))); Hotkeys = new(Run, keys.Take, keys.Give); }
                 string refused = Portal.Needed ? "" : string.Join(", ", Bound.Where(a => Settings.HotkeyOf(a) is { } h && Hotkeys.Set(a, h) == HotkeyResult.UsedElsewhere).Select(a => Settings.HotkeyOf(a)!.Value.Display()));
                 if (refused != "") Tell(Strings.HotkeyStartTitle, string.Format(Strings.HotkeyStartText, refused));
+                if (state != SettingsState.Ok) Tell(Strings.SettingsResetTitle, state == SettingsState.Reset ? Strings.SettingsResetText : Strings.SettingsLockedText);
             }
             if (OperatingSystem.IsLinux()) { DesktopBus.WatchLock(() => Dispatcher.UIThread.Post(Locked)); RecoverVideos(); }
             OpenRequests.Listen(message => Dispatcher.UIThread.Post(() => Receive(message)), Channel);
@@ -455,10 +456,13 @@ static class Program
         string? order = Order(args);
         try { if (order is not null && !IsOwn(order)) CommandLine.Unpack(order); }
         catch (FormatException e) { CommandLine.Tell($"{e.Message}\n\n{Strings.DeskCommandHelp}"); return 2; }
-        if (IsFirst()) return Build().StartWithClassicDesktopLifetime(args);
-        string[] files = [.. args.Where(File.Exists).Select(Path.GetFullPath)];
-        if (order is not null) files = [order];
-        else if (files.Length == 0) files = args is [Startup.Argument] ? [] : ["--show"];
+        string[] files = order is not null ? [order] : [.. args.Where(File.Exists).Select(Path.GetFullPath)];
+        if (IsFirst())
+        {
+            if (OperatingSystem.IsLinux()) Environment.CurrentDirectory = "/"; // c'était celui du projet ouvert : .NET y chercherait des programmes avant ceux du système
+            return Build().StartWithClassicDesktopLifetime(files.Length > 0 ? files : args);
+        }
+        if (files.Length == 0) files = args is [Startup.Argument] ? [] : ["--show"];
         foreach (string message in files) OpenRequests.Send(message, App.Channel);
         return 0;
     }

@@ -223,6 +223,38 @@ public class SchemaTests
     }
 
     [Fact]
+    public void An_enlarged_frame_stays_readable()
+    {
+        var small = Document(1920, 7000) with { Crop = new(0, 0, 600, 400) };
+        var s = new EditorSession(small, Red);
+        s.SetFinish(Finish.None with { Scale = 4 });
+        Assert.Equal(4, s.Document.Finish!.Scale);
+        s.Tool = Tool.Crop;
+        s.ResetFrame();
+        Assert.Equal(s.Document.Whole, s.Document.Crop);
+        Assert.InRange(s.Document.Finish!.Scale, 1, 3.9);
+        Assert.Equal(s.Document.Finish, DocumentJson.Read(DocumentJson.Write(s.Document)).Finish);
+        s.Undo();
+        Assert.Equal((small.Crop, 4), (s.Document.Crop, s.Document.Finish!.Scale));
+
+        Assert.True(Pixels(small.On(1920, 7000)) <= CrowFile.MaxPixels);
+        Assert.True(Pixels((small with { Finish = new(0, Colors.Lime, false, 4) }).On(1900, 7000)) <= CrowFile.MaxPixels); // image reprise, d'une autre taille
+        static long Pixels(CrowDocument d) => DocumentRenderer.SizeOf(d) is var (w, h) ? (long)w * h : 0;
+    }
+
+    [Theory]
+    [InlineData(1920, 7000, 0, 4)] // enregistré par CROW jusqu'à 0.5.7
+    [InlineData(20000, 9990, 200, 1)] // le cadre seul dépasse
+    public void A_file_whose_output_is_too_large_is_reduced_not_refused(int width, int height, int border, double scale)
+    {
+        var d = DocumentJson.Read(DocumentJson.Write(Document(width, height) with { Finish = new(border, Colors.Lime, false, scale) }));
+        var (w, h) = DocumentRenderer.SizeOf(d);
+        Assert.InRange((long)w * h, 1, CrowFile.MaxPixels);
+        Assert.Equal((border, Colors.Lime), (d.Finish!.Border, d.Finish.Color));
+        Assert.True(d.Finish.Scale > 0.9);
+    }
+
+    [Fact]
     public void A_theme_recolours_everything_but_what_has_a_meaning()
     {
         var mask = new Redaction(new(0, 0), new(9, 9)) { Style = Red };

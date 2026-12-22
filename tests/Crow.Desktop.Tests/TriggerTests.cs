@@ -158,6 +158,19 @@ public class TriggerTests
     });
 
     [Fact]
+    public void Only_its_own_AppImage_is_replaced()
+    {
+        string image = typeof(TriggerTests).Assembly.Location; // un fichier qui existe
+        Assert.Equal(image, App.ImageOf(image, "/tmp/.mount_CROWab12", "/tmp/.mount_CROWab12/usr/lib/crow/"));
+        Assert.Equal(image, App.ImageOf(image, "/lien/.mount_CROWab12/", "/tmp/.mount_CROWab12/usr/lib/crow/")); // dossier provisoire atteint par un lien
+        Assert.Null(App.ImageOf(image, "/tmp/.mount_codeXY34", "/usr/lib/crow/")); // paquet Debian, lancé du terminal d'une autre AppImage
+        Assert.Null(App.ImageOf(image, null, "/usr/lib/crow/"));
+        Assert.Null(App.ImageOf(image, "/", "/usr/lib/crow/"));
+        Assert.Null(App.ImageOf(image + ".absente", "/tmp/.mount_CROWab12", "/tmp/.mount_CROWab12/usr/lib/crow/"));
+        Assert.Null(App.ImageOf(null, null, "/usr/lib/crow/"));
+    }
+
+    [Fact]
     public Task A_command_sends_the_image_where_it_says() => Screen.Run(async () =>
     {
         string file = Path.Combine(App.Folder, "sortie", "écran.png");

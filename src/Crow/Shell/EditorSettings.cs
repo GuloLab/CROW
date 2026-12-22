@@ -68,30 +68,42 @@ public sealed partial record Settings
     /// <summary>Liste des calques affichée dans l'éditeur.</summary>
     public bool ShowLayers { get; init; }
 
+    /// <summary>Valeurs par défaut prises faute d'avoir pu lire le fichier : elles ne valent que pour la session, et ne le remplacent pas.</summary>
+    bool unread;
+
     /// <summary>Ne lève jamais : un fichier illisible est gardé en .bak et les valeurs par défaut sont rendues.</summary>
     public static (Settings Settings, SettingsState State) Load(string path)
     {
         try
         {
-            return (JsonSerializer.Deserialize<Settings>(File.ReadAllBytes(path), Json) ?? throw new JsonException(), SettingsState.Ok);
+            return (JsonSerializer.Deserialize<Settings>(Bytes(path), Json) ?? throw new JsonException(), SettingsState.Ok);
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return (new(), SettingsState.Ok); }
         catch (JsonException e)
         {
             Log.Error("Réglages illisibles", e);
             try { File.Move(path, path + ".bak", overwrite: true); return (new(), SettingsState.Reset); }
-            catch (Exception m) when (m is IOException or UnauthorizedAccessException) { Log.Error("Réglages illisibles, copie impossible", m); return (new(), SettingsState.Locked); }
+            catch (Exception m) when (m is IOException or UnauthorizedAccessException) { Log.Error("Réglages illisibles, copie impossible", m); return (new() { unread = true }, SettingsState.Locked); }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Log.Error("Réglages inaccessibles", e);
-            return (new(), SettingsState.Locked);
+            return (new() { unread = true }, SettingsState.Locked);
         }
     }
 
+    static byte[] Bytes(string path)
+    {
+        for (int tries = 0; ; tries++)
+            try { return File.ReadAllBytes(path); }
+            catch (IOException e) when (e is not (FileNotFoundException or DirectoryNotFoundException) && tries < 10) { Thread.Sleep(100); } // tenu un instant par une sauvegarde ou un antivirus
+    }
+
     /// <summary>Écrit à côté puis remplace : une coupure laisse l'ancien fichier ou le nouveau, jamais un fichier tronqué.</summary>
+    /// <exception cref="IOException">Écriture impossible, ou fichier que cette session n'a pas pu lire : il est gardé tel quel.</exception>
     public void Save(string path)
     {
+        if (unread) throw new IOException("Réglages non lus au démarrage : fichier gardé.");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string temp = path + ".tmp";
         using (var f = new FileStream(temp, FileMode.Create))

@@ -78,6 +78,15 @@ public sealed record CrowDocument(ImageRef Source, PixelRect Crop, ImmutableList
     public static CrowDocument Of(BitmapSource image, DateTime captured, Pointer? pointer = null) =>
         new(new("", image.PixelWidth, image.PixelHeight), new(0, 0, image.PixelWidth, image.PixelHeight), pointer is null ? [] : [pointer]) { Captured = captured };
 
+    /// <summary>Le même, dont l'image de sortie tient dans ce que CROW sait relire : un cadre agrandi garderait sinon l'échelle choisie pour un petit.</summary>
+    internal CrowDocument Bounded()
+    {
+        const int most = Library.CrowFile.MaxPixels;
+        if (Finish is not { } f || DocumentRenderer.SizeOf(this) is var (w, h) && (long)w * h <= most) return this;
+        double pixels = (Crop.Width + 2.0 * f.Margin) * (Crop.Height + 2.0 * f.Margin);
+        return this with { Finish = f with { Scale = pixels > most ? 0.999 * Math.Sqrt(most / pixels) : Math.Max(1, Math.Sqrt(most / 2 / pixels)) } }; // 0,999 : les côtés sont arrondis
+    }
+
     /// <summary>Cadre de l'image entière.</summary>
     [JsonIgnore] public PixelRect Whole => new(0, 0, Source.Width, Source.Height);
 

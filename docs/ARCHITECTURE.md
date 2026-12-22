@@ -427,6 +427,7 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
 - **Suppression** : vers la Corbeille de Windows, après confirmation. Un projet ouvert laisse sa place à son voisin et n'est plus enregistré ; la fenêtre d'une vidéo se ferme, sauf pendant un export, où la suppression est refusée.
 - **Vidéos** : MP4 dans `Vidéos\CROW`, hors de la bibliothèque ; `.part.mp4` pendant l'enregistrement.
 - **Réglages illisibles** : fichier renommé en `.bak`, valeurs par défaut, message.
+- **Réglages tenus par un autre programme** au démarrage : nouveaux essais pendant 1 s, puis valeurs par défaut et message ; la session n'écrit alors rien, et le fichier est gardé tel quel.
 
 ## 10. Fils d'exécution et ressources
 

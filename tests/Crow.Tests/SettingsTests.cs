@@ -45,6 +45,28 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void Settings_that_could_not_be_read_are_never_overwritten()
+    {
+        new Settings { JpegQuality = 42 }.Save(Path1);
+        Settings session;
+        using (new FileStream(Path1, FileMode.Open, FileAccess.Read, FileShare.None)) (session, _) = Settings.Load(Path1);
+        Assert.Throws<IOException>(() => (session with { LastRegion = new(1, 2, 3, 4) }).Save(Path1)); // la première capture
+        Assert.Equal(42, Settings.Load(Path1).Settings.JpegQuality);
+    }
+
+    [Fact]
+    public async Task Settings_held_for_a_moment_are_still_read()
+    {
+        new Settings { JpegQuality = 42 }.Save(Path1);
+        var held = new FileStream(Path1, FileMode.Open, FileAccess.Read, FileShare.None);
+        var load = Task.Run(() => Settings.Load(Path1));
+        await Task.Delay(150, TestContext.Current.CancellationToken);
+        held.Dispose();
+        var (settings, state) = await load;
+        Assert.Equal((42, SettingsState.Ok), (settings.JpegQuality, state));
+    }
+
+    [Fact]
     public void Log_rotates_and_never_writes_exception_messages()
     {
         Log.Start(folder, maxBytes: 200);

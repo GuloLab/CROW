@@ -10,7 +10,7 @@ public sealed class Startup(string? folder = null, string? program = null)
 
     static string Config => Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } own && Path.IsPathRooted(own) ? own : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
     readonly string path = Path.Combine(folder ?? Path.Combine(Config, "autostart"), "crow.desktop");
-    readonly string command = $"Exec={Quote(program ?? Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath!)} {Argument}"; // APPIMAGE : le paquet, et non le dossier provisoire où il s'ouvre
+    readonly string command = $"Exec={Quote(program ?? App.AppImage ?? Environment.ProcessPath!)} {Argument}"; // l'AppImage, et non le dossier provisoire où il s'ouvre
 
     /// <summary>Deux écritures l'une dans l'autre : celle de la commande, entre guillemets, puis celle du fichier, qui double les barres obliques inverses.</summary>
     static string Quote(string path) => '"' + string.Concat(path.Select(c => c is '"' or '`' or '$' or '\\' ? $"\\{c}" : $"{c}")).Replace("\\", "\\\\").Replace("%", "%%") + '"';
