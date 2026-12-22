@@ -10,6 +10,7 @@ Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; 
 - « Quitter » respecte votre réponse : si une capture n'a pas pu être enregistrée et que vous choisissez de la garder, CROW reste ouvert. Les derniers mots tapés dans un guide sont enregistrés avant l'arrêt.
 - Mesurer une zone ne change plus la « dernière zone ».
 - Un service audio ou webcam de Windows arrêté ne ferme plus CROW quand vous choisissez le micro ou la webcam.
+- Découpe d'une vidéo : l'image affichée est toujours celle du repère. Il arrivait que Windows ne l'envoie pas, et l'ancienne restait à l'écran.
 - Linux : démarrage et mise à jour plus sûrs, et un message quand les réglages n'ont pas pu être lus.
 - Linux : après une erreur imprévue, les captures ouvertes sont enregistrées et un message le dit. « Quitter » n'est plus sans effet quand un guide vient d'être modifié. Un préréglage ne change plus le choix habituel du pointeur.
 
