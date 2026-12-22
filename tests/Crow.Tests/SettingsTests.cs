@@ -72,6 +72,7 @@ public sealed class SettingsTests : IDisposable
         Log.Start(folder, maxBytes: 200);
         for (int i = 0; i < 60; i++) Log.Info($"ligne {i} {new string('x', 50)}");
         Log.Error("échec", new InvalidOperationException(@"C:\Users\secret", new IOException("secret")));
+        Log.Start(Environment.ProcessPath!); // un fichier, donc plus aucune écriture : les autres essais partagent ce journal et le feraient tourner pendant la lecture
         var files = Directory.GetFiles(folder);
         Assert.Equal(5, files.Length);
         string all = string.Concat(files.Select(File.ReadAllText));
