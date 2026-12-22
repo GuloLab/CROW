@@ -75,6 +75,7 @@ SelectObject
 SetCursorPos
 SetForegroundWindow
 SetProp
+SetThreadExecutionState
 SetTimer
 SetWaitableTimer
 SetWindowDisplayAffinity

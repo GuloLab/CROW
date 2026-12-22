@@ -35,7 +35,11 @@ sealed class SoundSource : IDisposable
 
     public static bool HasMicrophone
     {
-        get { using var devices = new MMDeviceEnumerator(); return devices.HasDefaultAudioEndpoint(DataFlow.Capture, Role.Console); }
+        get
+        {
+            try { using var devices = new MMDeviceEnumerator(); return devices.HasDefaultAudioEndpoint(DataFlow.Capture, Role.Console); }
+            catch (Exception e) { Log.Error("Recherche d'un micro", e); return false; } // service audio de Windows arrêté
+        }
     }
 
     MMDevice Find(MMDeviceEnumerator devices) => input.Device is { } id ? devices.GetDevice(id) : devices.GetDefaultAudioEndpoint(input.Microphone ? DataFlow.Capture : DataFlow.Render, Role.Console);

@@ -128,11 +128,11 @@ public partial class App : Application
         Palette.Apply(Settings.Theme);
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
         SystemEvents.SessionSwitch += OnSessionSwitch;
-        tray = new TrayIcon(Start, () => { if (IsFilming) recorder!.Stop(); else Run(new(CaptureKind.Zone)); }, Record, () => Pause(recorder?.IsPaused == false), LibraryFolder, OpenProject, () => ShowMain(), ShowSettings, Shutdown);
+        tray = new TrayIcon(Start, () => { if (IsFilming) recorder!.Stop(); else Run(new(CaptureKind.Zone)); }, Record, () => Pause(recorder?.IsPaused == false), LibraryFolder, OpenProject, () => ShowMain(), ShowSettings, Quit);
         selector = new SelectionSession(Use, Film, () => ShowHidden(activate: true), Later);
         selector.Prepare();
         ThreadPool.RegisterWaitForSingleObject(showMain!, (_, _) => Dispatcher.BeginInvoke(() => ShowMain()), null, Timeout.Infinite, executeOnlyOnce: false);
-        ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => Dispatcher.BeginInvoke(() => Shutdown()), null, Timeout.Infinite, executeOnlyOnce: true);
+        ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => Dispatcher.BeginInvoke(Quit), null, Timeout.Infinite, executeOnlyOnce: false); // l'installeur peut redemander après un refus
         OpenRequests.Listen(message => Dispatcher.BeginInvoke(() => { if (CommandLine.Is(message)) Obey(message); else OpenProject(message); }));
         hotkeys = new HotkeyService(action =>
         {
@@ -715,6 +715,23 @@ public partial class App : Application
         if (settingsWindow.WindowState == WindowState.Minimized) settingsWindow.WindowState = WindowState.Normal;
         if (hotkeysPage) settingsWindow.Tabs.SelectedItem = settingsWindow.HotkeysTab;
         Foreground.Take(settingsWindow);
+    }
+
+    bool quitting;
+
+    /// <summary>Quitte CROW, sauf si l'utilisateur garde une capture qui n'a pas pu être enregistrée : un arrêt déjà commencé ne lui laisserait plus ce choix.</summary>
+    async void Quit()
+    {
+        if (quitting) return;
+        quitting = true;
+        foreach (var guide in Windows.OfType<GuideWindow>()) await guide.Keep();
+        foreach (var editor in Windows.OfType<EditorWindow>())
+        {
+            try { editor.Close(); }
+            catch (InvalidOperationException) { } // sa question est déjà à l'écran
+            if (Windows.OfType<EditorWindow>().Contains(editor)) { quitting = false; return; }
+        }
+        Shutdown();
     }
 
     protected override void OnExit(ExitEventArgs e)

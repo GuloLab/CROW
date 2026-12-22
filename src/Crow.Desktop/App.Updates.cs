@@ -30,8 +30,10 @@ partial class App
         var start = new ProcessStartInfo("/bin/sh") { UseShellExecute = false };
         foreach (string a in (string[])["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$2\"", "crow", Environment.ProcessId.ToString(), appImage]) start.ArgumentList.Add(a);
         foreach (string name in (string[])["APPDIR", "APPIMAGE", "ARGV0", "OWD"]) start.Environment.Remove(name); // posées à nouveau par la nouvelle AppImage
-        try { Process.Start(start)?.Dispose(); }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { Log.Error("Réouverture après la mise à jour", e); }
-        Quit();
+        Quit(() =>
+        {
+            try { Process.Start(start)?.Dispose(); }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { Log.Error("Réouverture après la mise à jour", e); }
+        });
     }
 }

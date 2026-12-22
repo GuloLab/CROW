@@ -56,7 +56,7 @@ sealed partial class GuideWindow
     }
 
     /// <summary>Enregistre dans les captures ce qui a changé, l'une après l'autre.</summary>
-    Task Keep()
+    internal Task Keep()
     {
         var wanted = steps.Select((s, i) => (Step: s, Guide: new GuideStep(Id, Named, i + 1, s.Text))).ToList();
         return keeping = After(keeping);

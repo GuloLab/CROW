@@ -1,3 +1,4 @@
+using Crow.Shell;
 using System.IO;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Devices.Enumeration;
@@ -12,7 +13,11 @@ namespace Crow.Record;
 sealed partial class Webcam
 {
     /// <summary>Les vraies d'abord : la première sert de choix par défaut, et Windows ajoute parfois une caméra virtuelle. N'en allume aucune.</summary>
-    public static async Task<IReadOnlyList<(string Id, string Name)>> All() => [.. (await DeviceInformation.FindAllAsync(DeviceClass.VideoCapture)).OrderBy(d => d.Id.Contains("#SWD#", StringComparison.OrdinalIgnoreCase)).Select(d => (d.Id, d.Name))];
+    public static async Task<IReadOnlyList<(string Id, string Name)>> All()
+    {
+        try { return [.. (await DeviceInformation.FindAllAsync(DeviceClass.VideoCapture)).OrderBy(d => d.Id.Contains("#SWD#", StringComparison.OrdinalIgnoreCase)).Select(d => (d.Id, d.Name))]; }
+        catch (Exception e) { Log.Error("Liste des webcams", e); return []; } // service de Windows arrêté : comme s'il n'y en avait pas
+    }
 
     /// <summary>Jusqu'à la fermeture. Lève si l'appareil manque ou ne répond plus.</summary>
     async Task Film(string? id)

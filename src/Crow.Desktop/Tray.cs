@@ -65,7 +65,7 @@ sealed class Tray
         menu.Items.Add(new NativeMenuItemSeparator());
         Add(menu, Strings.TrayOpen, App.ShowMain);
         Add(menu, Strings.TraySettings, App.ShowSettings);
-        Add(menu, Strings.TrayQuit, App.Quit);
+        Add(menu, Strings.TrayQuit, () => App.Quit());
 
         static void Add(NativeMenu to, string text, Action? act) { var item = new NativeMenuItem(text) { IsEnabled = act is not null }; item.Click += (_, _) => act?.Invoke(); to.Items.Add(item); }
         NativeMenu Sub(string text) { var sub = new NativeMenu(); menu.Items.Add(new NativeMenuItem(text) { Menu = sub }); return sub; }
@@ -138,6 +138,29 @@ static class DesktopBus
             await bus.AddMatchAsync(new MatchRule { Type = MessageType.Signal, Member = "ActiveChanged" }, static (Message m, object? _) => m.SignatureAsString == "b" && m.GetBodyReader().ReadBool(), (Notification<bool> on) => { if (on.HasValue && on.Value) locked(); }, false, ObserverFlags.None);
         }
         catch (Exception e) { Log.Error("Verrouillage de la session", e); }
+    }
+
+    /// <summary>Empêche la veille et l'extinction de l'écran jusqu'à la fermeture de ce qui est rendu ; null si le bureau ne sait pas faire.</summary>
+    public static async Task<IDisposable?> StayAwake()
+    {
+        const string Server = "org.freedesktop.ScreenSaver";
+        DBusConnection? bus = null;
+        try
+        {
+            bus = await Connect(); // le bureau oublie la demande avec la connexion
+            await bus.CallMethodAsync(Ask(bus)).WaitAsync(TimeSpan.FromSeconds(3));
+            return bus;
+        }
+        catch (Exception e) { Log.Error("Veille non retenue", e); bus?.Dispose(); return null; }
+
+        static MessageBuffer Ask(DBusConnection bus)
+        {
+            using var w = bus.GetMessageWriter();
+            w.WriteMethodCallHeader(Server, "/org/freedesktop/ScreenSaver", Server, "Inhibit", "ss");
+            w.WriteString(Strings.AppName);
+            w.WriteString(Strings.ModeVideo);
+            return w.CreateMessage();
+        }
     }
 
     static async Task<DBusConnection> Connect()

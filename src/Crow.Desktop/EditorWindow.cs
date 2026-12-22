@@ -174,6 +174,7 @@ sealed partial class EditorWindow : Window
     internal async void TryReplace(Project project, string path)
     {
         if (!await Leave()) return;
+        wanted = path; // une lecture en cours ne la remplacera pas
         autoSave.Release();
         Begin(project, path, session.Tool is Tool.Crop ? Tool.Arrow : session.Tool);
         Canvas.Fit();
@@ -198,14 +199,23 @@ sealed partial class EditorWindow : Window
         return autoSave.SaveNow() || await Ui.Ask(this, Title!, Strings.CloseUnsaved);
     }
 
-    protected override async void OnClosing(WindowClosingEventArgs e)
+    protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
         if (leaving || IsGone) return;
         session.Commit();
         if (autoSave.SaveNow()) return;
         e.Cancel = true; // la question ne peut pas attendre ici sa réponse
-        if (await Ui.Ask(this, Title!, Strings.CloseUnsaved)) { leaving = true; Close(); }
+        _ = TryClose();
+    }
+
+    /// <summary>Faux si l'utilisateur préfère garder cette capture, qui n'a pas pu être enregistrée.</summary>
+    internal async Task<bool> TryClose()
+    {
+        if (!await Leave()) return false;
+        leaving = true;
+        Close();
+        return true;
     }
 
     protected override void OnClosed(EventArgs e)

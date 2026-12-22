@@ -61,6 +61,32 @@ public class LiveRecordTests(ITestOutputHelper output)
         finally { Directory.Delete(folder, recursive: true); }
     }
 
+    [System.Runtime.InteropServices.DllImport("powrprof.dll")]
+    static extern int CallNtPowerInformation(int level, nint input, uint inputSize, out uint state, uint size);
+
+    /// <summary>Filmer sans toucher à rien ne laisse pas l'ordinateur s'endormir ni l'écran s'éteindre ; une pause, si.</summary>
+    [Fact(Explicit = true)]
+    public async Task Filming_keeps_the_computer_awake()
+    {
+        static bool Awake() { Assert.Equal(0, CallNtPowerInformation(16, 0, 0, out uint state, 4)); return (state & 3) == 3; } // ce que demandent tous les programmes réunis
+        static async Task Until(bool awake) { for (int i = 0; Awake() != awake; i++) { Assert.True(i < 100, $"veille retenue : {!awake}"); await Task.Delay(50, TestContext.Current.CancellationToken); } }
+        Assert.SkipWhen(Awake(), "Un autre programme empêche déjà la veille.");
+        string folder = Directory.CreateTempSubdirectory("crow-film-").FullName;
+        try
+        {
+            var recorder = new Recorder(new(new(100, 100, 21, 13)), Path.Combine(folder, "essai.mp4"), 30, VideoQuality.Light, pointer: false);
+            await Until(true);
+            recorder.Pause();
+            await Until(false);
+            recorder.Resume();
+            await Until(true);
+            recorder.Stop();
+            await recorder.Done;
+            await Until(false);
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
     /// <summary>Mêmes pixels qu'une photo prise au même moment : place, échelle et couleurs, écran HDR compris.</summary>
     [Theory(Explicit = true)]
     [InlineData("principal")]

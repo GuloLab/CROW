@@ -135,6 +135,20 @@ public sealed class ToolTests
     });
 
     [Fact]
+    public Task Quitting_keeps_the_last_words_of_a_guide() => Screen.Run(async () =>
+    {
+        var id = Guid.NewGuid();
+        string path = Screen.Saved("a", Screen.Page(), d => d with { Guide = new(id, "Avant", 1, "") });
+        App.OpenGuide(id);
+        GuideWindow? guide = null;
+        await Screen.Until(() => (guide = App.Windows.OfType<GuideWindow>().SingleOrDefault()) is not null, "guide");
+        guide!.All<TextBox>().First(t => t.Text == "Avant").Text = "Après";
+        App.Quit();
+        await Screen.Until(() => App.Windows.Count == 0, "guide fermé");
+        Assert.Equal("Après", CrowFile.Read(path).Document.Guide!.Title);
+    });
+
+    [Fact]
     public Task The_selector_offers_an_element_a_page_and_its_text() => Screen.Run(async () =>
     {
         var desk = Screen.Desk() with { ElementAt = _ => Task.FromResult<PixelRect?>(new PixelRect(310, 210, 60, 24)) };

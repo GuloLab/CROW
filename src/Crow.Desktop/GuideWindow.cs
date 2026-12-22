@@ -119,10 +119,11 @@ sealed partial class GuideWindow : Window
         base.OnClosing(e);
         if (closing || e.Cancel) return;
         e.Cancel = true; // le temps d'enregistrer les derniers mots
-        Finish();
+        _ = Finish();
     }
 
-    async void Finish()
+    /// <summary>Enregistre, puis ferme.</summary>
+    internal async Task Finish()
     {
         await Keep();
         closing = true;

@@ -268,8 +268,9 @@ sealed class SelectionSession(Action<Shot> selected, Action<RecordTarget> film, 
     void FinishSelection()
     {
         var zone = cursor!.Selection;
+        bool measured = Use == CaptureUse.Measure;
         Finish(zone, Aim is Aim.Zone or Aim.Window && cursor.Picked is { } at ? WindowSnapshot.At(visible, at) : null);
-        if (zone != App.Settings.LastRegion) App.Update(App.Settings with { LastRegion = zone });
+        if (!measured && zone != App.Settings.LastRegion) App.Update(App.Settings with { LastRegion = zone });
     }
 
     /// <param name="window">Fenêtre choisie d'un clic : une vidéo la suit.</param>

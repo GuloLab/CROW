@@ -83,6 +83,43 @@ public sealed class HistoryViewTests
     });
 
     [Fact]
+    public Task A_late_reading_does_not_replace_a_new_capture() => Screen.Run(async () =>
+    {
+        string a = Screen.Saved("a", Screen.Page()), b = Screen.Saved("b", Screen.Page()), taken = Screen.Saved("c", Screen.Page());
+        var w = Screen.Open(a);
+        await Screen.Until(() => Cells(w).Count == 3, "trois vignettes");
+        w.Click(Cells(w).First(c => c.Item.Path == b)); // sa lecture commence
+        w.TryReplace(CrowFile.Read(taken), taken);
+        Assert.Equal(taken, w.ProjectPath);
+        w.Replace(CrowFile.Read(b), b); // et finit
+        Assert.Equal(taken, w.ProjectPath);
+        w.Close();
+    });
+
+    [Fact]
+    public Task Quitting_keeps_a_capture_that_could_not_be_saved() => Screen.Run(async () =>
+    {
+        string path = Screen.Saved("a", Screen.Page());
+        App.OpenProject(path, null);
+        await Screen.Until(() => App.EditorOf(path) is not null, "éditeur");
+        var w = App.EditorOf(path)!;
+        (w.Width, w.Height) = (1500, 900);
+        Screen.Jobs();
+        w.Press(Key.R);
+        w.Drag(100, 100, 200, 160);
+        File.Delete(path);
+        Directory.CreateDirectory(path); // rien ne peut s'écrire à sa place
+        App.Quit();
+        await Screen.Until(() => w.OwnedWindows.Count == 1, "question");
+        w.OwnedWindows[0].Press(Key.Escape); // non
+        Assert.Contains(w, App.Windows);
+        App.Quit();
+        await Screen.Until(() => w.OwnedWindows.Count == 1, "question à nouveau");
+        w.OwnedWindows[0].Click(w.OwnedWindows[0].All<Button>().First(b => b.Content as string == Strings.Yes));
+        await Screen.Until(() => App.Windows.Count == 0, "éditeur fermé");
+    });
+
+    [Fact]
     public Task Hiding_the_history_stops_following_the_folder() => Screen.Run(async () =>
     {
         var w = Screen.Open(Screen.Saved("a", Screen.Page()));

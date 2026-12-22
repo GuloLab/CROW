@@ -69,14 +69,10 @@ public partial class SettingsWindow : Window
     /// <summary>Seuls les noms sont lus : aucune webcam ne s'allume.</summary>
     async void ListCameras()
     {
-        try
-        {
-            var all = (await Record.Webcam.All()).Select(c => new { c.Id, c.Name }).ToList();
-            CameraBox.ItemsSource = all;
-            CameraBox.Visibility = all.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-            CameraBox.SelectedValue = (all.Find(c => c.Id == App.Settings.WebcamId) ?? all.FirstOrDefault())?.Id;
-        }
-        catch (Exception e) { Log.Error("Liste des webcams", e); }
+        var all = (await Record.Webcam.All()).Select(c => new { c.Id, c.Name }).ToList();
+        CameraBox.ItemsSource = all;
+        CameraBox.Visibility = all.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        CameraBox.SelectedValue = (all.Find(c => c.Id == App.Settings.WebcamId) ?? all.FirstOrDefault())?.Id;
         listing = false;
     }
 

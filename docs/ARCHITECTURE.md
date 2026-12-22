@@ -281,6 +281,7 @@ L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documen
 | Cadence | Constante. WGC ne livre une image que si l'écran change ; CROW répète la dernière |
 | Horloge | `QueryPerformanceCounter` unique pour image et son (`RecordClock`) |
 | Pause | Retirée de l'horloge : les images ne sont plus écrites, et un bloc de son capté pendant la pause est jeté. Automatique si la session est verrouillée |
+| Veille | Empêchée tant que des images sont écrites, écran compris (`SetThreadExecutionState`) ; permise de nouveau pendant une pause |
 | Taille | Figée au départ, dimensions paires. Une fenêtre redimensionnée est ajustée avec bandes. Réduite au-delà de 4096 pixels de côté ou de 4096 × 2304 en surface ; au moins 160 × 96, avec des bandes |
 | Couleurs | Composition en RVB, puis conversion en NV12 BT.709 (16 à 235) par les shaders de `Compositor`. Laissée à Windows, la conversion passe en BT.601 pour les petites images, sans le dire. Écran HDR : mêmes règles que pour une image fixe (§ 4.3) |
 | Qualité | 0,05, 0,1 ou 0,2 bit par pixel et par image : environ 11, 22 ou 44 Mbit/s en 1440p à 60 images/s |
@@ -462,7 +463,7 @@ Le dossier Images n'est pas utilisé par défaut : OneDrive peut le synchroniser
 
 ## 11. Erreurs, journal et sécurité
 
-**Erreurs.** Une opération échouée est interceptée au niveau de l'action (capturer, exporter, enregistrer) : message en français avec cause et geste possible, détail technique au journal. Une exception imprévue déclenche une sauvegarde du document ouvert avant la fermeture.
+**Erreurs.** Une opération échouée est interceptée au niveau de l'action (capturer, exporter, enregistrer) : message en français avec cause et geste possible, détail technique au journal. Une exception imprévue déclenche une sauvegarde du document ouvert avant la fermeture. « Quitter » ferme d'abord les éditeurs : si l'un n'a pas pu être enregistré et que l'utilisateur le garde, CROW reste ouvert.
 
 **Thème.** Cinq thèmes tirés de `branding/charte.html` : Plume, Encre, Ambre, et deux à une seule couleur. « Automatique », par défaut, choisit Plume ou Encre selon Windows. Chacun pose une dizaine de couleurs (`Shell/Theme.cs`) sur les styles Windows 11 fournis par `ThemeMode`, API de WPF encore marquée expérimentale. Le contraste élevé de Windows passe avant la charte.
 
@@ -495,6 +496,7 @@ CROW/
 ├─ Crow.slnx
 ├─ Directory.Build.props  version de CROW, du relais et de l'installeur
 ├─ CHANGELOG.md           ce qui change à chaque version
+├─ CLAUDE.md              consignes pour l'agent de développement
 ├─ docs/                  PRD, ARCHITECTURE, ROADMAP, PLAN, SPIKES
 ├─ installer/crow.iss
 ├─ spikes/                prototypes M0, hors de l'application
@@ -506,7 +508,7 @@ CROW/
 │  └─ Resources/          Strings.resx, thèmes, icônes
 ├─ src/Crow.Relay/        relais administrateur, Native AOT
 ├─ src/Crow.Core/         fichiers communs de src/Crow, sans WPF (§ 18.5)
-├─ src/Crow.Desktop/      fenêtres Avalonia de Linux, non distribuées
+├─ src/Crow.Desktop/      fenêtres Avalonia de Linux, distribuées à l'essai (§ 18.10)
 └─ tests/                 Crow.Tests, Crow.Core.Tests, Crow.Desktop.Tests
 ```
 
@@ -745,6 +747,7 @@ flowchart LR
 - **X11** : l'image est lue par mémoire partagée. Une fenêtre est lue dans son image à part (`XComposite`) : recouverte ou déplacée, elle reste filmée seule. Les clics et les touches sont relevés à chaque image, sans écouter la frappe.
 - **Wayland** : portail ScreenCast. L'accord pour les écrans est gardé, et demandé de nouveau si la zone est sur un autre écran. GNOME donne une fenêtre dans un coin d'une image de la taille de l'écran : CROW la retrouve par sa transparence.
 - **Barre et cadre** : Linux ne sait pas les retirer de l'image. Ils se tiennent hors de la zone.
+- **Veille** : empêchée du compte à rebours à la fin de la vidéo, pauses comprises, par `org.freedesktop.ScreenSaver`. Un bureau qui ne le propose pas peut éteindre l'écran ; le journal le note.
 - **Son** : la sortie par défaut est suivie si elle change. L'encodeur AAC ajoute un silence au début ; il est mesuré et retranché.
 
 | Mesure en virtuel | Résultat |

@@ -47,6 +47,9 @@ sealed partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             Log.Start(Path.Combine(Folder, "logs"));
+            Dispatcher.UIThread.UnhandledException += (_, x) => { x.Handled = true; Crash(x.Exception); };
+            AppDomain.CurrentDomain.UnhandledException += (_, x) => Log.Error("Exception imprévue hors du fil d'interface", (Exception)x.ExceptionObject);
+            TaskScheduler.UnobservedTaskException += (_, x) => { Log.Error("Tâche en échec", x.Exception); x.SetObserved(); };
             (Settings, var state) = Settings.Load(SettingsPath);
             try { Directory.Delete(TempFolder, recursive: true); } // images glissées la dernière fois
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
@@ -65,6 +68,22 @@ sealed partial class App : Application
             _ = Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => Dispatcher.UIThread.Post(LookForUpdate), TaskScheduler.Default); // une fois la session ouverte
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    static bool crashed;
+
+    /// <summary>Après une exception imprévue : les captures ouvertes sont enregistrées, et proposées au prochain démarrage.</summary>
+    static async void Crash(Exception e)
+    {
+        Log.Error("Exception imprévue", e);
+        if (crashed) return; // l'arrêt est en cours
+        crashed = true;
+        foreach (var editor in windows.OfType<EditorWindow>())
+            try { editor.Rescue(); }
+            catch (Exception x) { Log.Error("Sauvegarde avant l'arrêt", x); }
+        Tell(Strings.AppName, Strings.UnexpectedError);
+        await Task.Delay(1000); // le temps que le message parte
+        Environment.Exit(1);
     }
 
     /// <summary>Ce que le bureau peut déclencher, dans l'ordre des réglages.</summary>

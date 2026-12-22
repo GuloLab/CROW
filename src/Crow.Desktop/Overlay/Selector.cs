@@ -24,6 +24,7 @@ enum Aim { Zone, Window, Element, Fixed }
 sealed class Selector
 {
     readonly Desk desk;
+    readonly bool preset; // le pointeur y est choisi d'avance
     readonly SelectionCursor cursor;
     readonly List<SelectorWindow> windows;
     readonly TaskCompletionSource<(PixelRect? Zone, int Again, nuint Window)> done = new(TaskCreationOptions.RunContinuationsAsynchronously); // la suite attend que tout soit fermé
@@ -33,7 +34,7 @@ sealed class Selector
 
     internal Selector(Desk desk, CaptureRequest request)
     {
-        (this.desk, Shape, ShowPointer) = (desk, request.Shape, request.Pointer ?? App.Settings.ShowPointer);
+        (this.desk, Shape, ShowPointer, preset) = (desk, request.Shape, request.Pointer ?? App.Settings.ShowPointer, request.Pointer is not null);
         Aim = request.Kind == CaptureKind.Window ? Aim.Window : Shape is { Fixed: true } ? Aim.Fixed : Aim.Zone;
         Use = request.Use;
         Hint = request.Kind == CaptureKind.LastZone ? NoLastZone : "";
@@ -150,7 +151,7 @@ sealed class Selector
             case Key.P when Filming && App.Settings.ShowClicks && !Portal.Needed: Hint = Strings.PointerWithClicks; Refresh(); return true; // le pointeur va avec ses clics
             case Key.P:
                 ShowPointer = !ShowPointer;
-                App.Update(App.Settings with { ShowPointer = ShowPointer });
+                if (!preset) App.Update(App.Settings with { ShowPointer = ShowPointer });
                 Hint = ShowPointer && desk.Pointer is null ? Strings.PointerNone : "";
                 Refresh();
                 return true;

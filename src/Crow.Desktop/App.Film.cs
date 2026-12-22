@@ -77,6 +77,7 @@ partial class App
         catch (OperationCanceledException) { return Free(); } // refusée au bureau par l'utilisateur
         catch (Exception e) { Log.Error("Vidéo", e); Tell(Strings.VideoFailedTitle, Strings.CaptureRefused); return Free(); }
         using var hold = stage.Hold;
+        using var awake = OperatingSystem.IsLinux() ? await DesktopBus.StayAwake() : null; // filmer sans toucher à rien ne laisse pas l'écran s'éteindre
         using var frame = stage.Frame;
         using var camera = Settings.ShowWebcam ? new Webcam(Settings.WebcamId) : null; // dès le compte à rebours : elle met une ou deux secondes à s'allumer
         var (wide, high) = Recorder.SizeOf(target.Zone.Width, target.Zone.Height);
@@ -145,9 +146,18 @@ partial class App
         Tell(title, text, shown);
     }
 
-    /// <summary>Quitte CROW. La vidéo en cours est gardée.</summary>
-    internal static async void Quit()
+    static bool quitting;
+
+    /// <summary>Quitte CROW, sauf si l'utilisateur garde une capture qui n'a pas pu être enregistrée. La vidéo en cours est gardée.</summary>
+    /// <param name="last">À faire une fois l'arrêt certain.</param>
+    internal static async void Quit(Action? last = null)
     {
+        if (quitting) return;
+        quitting = true;
+        foreach (var guide in windows.OfType<GuideWindow>().ToList()) await guide.Finish(); // tant qu'une fenêtre retient sa fermeture, l'arrêt est refusé
+        foreach (var editor in windows.OfType<EditorWindow>().ToList())
+            if (!await editor.TryClose()) { quitting = false; return; }
+        last?.Invoke();
         if (recorder is { } film)
         {
             film.Stop();
@@ -155,5 +165,6 @@ partial class App
         }
         foreach (var w in windows.OfType<VideoWindow>().ToList()) w.Abandon();
         (Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.TryShutdown();
+        quitting = false;
     }
 }

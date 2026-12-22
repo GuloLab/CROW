@@ -132,6 +132,15 @@ public class CaptureTests
     });
 
     [Fact]
+    public Task A_preset_does_not_change_the_usual_pointer() => Screen.Run(async () =>
+    {
+        App.Settings = App.Settings with { ShowPointer = false };
+        var chosen = await Choose(new(CaptureKind.Zone, Pointer: false), (w, _) => { w.Press(Key.P); w.Press(Key.E); });
+        Assert.True(chosen.Pointer);
+        Assert.False(App.Settings.ShowPointer);
+    });
+
+    [Fact]
     public Task Capturing_from_the_main_window_opens_the_picture() => Screen.Run(async () =>
     {
         App.Settings = App.Settings with { ShowPointer = true };

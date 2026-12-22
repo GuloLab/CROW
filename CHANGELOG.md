@@ -6,7 +6,12 @@ Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; 
 
 - Des réglages que CROW n'a pas pu lire à son lancement, parce qu'un antivirus ou une sauvegarde tenait le fichier, ne sont plus jamais remplacés par ceux d'origine.
 - Une grande capture recadrée, agrandie, puis remise en entier se rouvre normalement. Celles que CROW disait abîmées pour cette raison s'ouvrent à nouveau.
+- Pendant une vidéo, l'ordinateur ne se met plus en veille et l'écran reste allumé, même sans toucher à rien. Sous Windows, une pause le laisse de nouveau s'endormir.
+- « Quitter » respecte votre réponse : si une capture n'a pas pu être enregistrée et que vous choisissez de la garder, CROW reste ouvert. Les derniers mots tapés dans un guide sont enregistrés avant l'arrêt.
+- Mesurer une zone ne change plus la « dernière zone ».
+- Un service audio ou webcam de Windows arrêté ne ferme plus CROW quand vous choisissez le micro ou la webcam.
 - Linux : démarrage et mise à jour plus sûrs, et un message quand les réglages n'ont pas pu être lus.
+- Linux : après une erreur imprévue, les captures ouvertes sont enregistrées et un message le dit. « Quitter » n'est plus sans effet quand un guide vient d'être modifié. Un préréglage ne change plus le choix habituel du pointeur.
 
 ## 0.5.7 — 20/12/2026
 

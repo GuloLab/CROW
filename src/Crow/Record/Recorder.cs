@@ -12,6 +12,7 @@ using Windows.Graphics.DirectX;
 using Windows.Graphics.DirectX.Direct3D11;
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.System.Power;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Crow.Record;
@@ -70,7 +71,12 @@ sealed partial class Recorder
                 {
                     do
                     {
-                        while (IsPaused && !stop.IsSet && !IsGone(0)) { resumed = true; stop.Wait(10); }
+                        while (IsPaused && !stop.IsSet && !IsGone(0))
+                        {
+                            if (!resumed) StayAwake(false);
+                            resumed = true;
+                            stop.Wait(10);
+                        }
                         timer.Wait(Elapsed, n);
                     }
                     while (IsPaused && !stop.IsSet && !IsGone(0)); // pause demandée pendant l'attente
@@ -86,6 +92,7 @@ sealed partial class Recorder
                             Drawn(drawings, content, width, height).Concat(painter is null ? [] : Mark(painter, sources, TimeSpan.FromSeconds((double)n / fps), content, width, height, resumed)),
                             layer?.Now() is var (face, shape) ? (face, PlaceIn(content, look.PlaceIn(content), width, height), shape) : null);
                     }
+                    if (resumed) StayAwake(true);
                     resumed = false;
                     file.Write(frame, n);
                     frames++;
@@ -109,6 +116,9 @@ sealed partial class Recorder
             device.ImmediateContext.Flush();
         }
     }
+
+    /// <summary>Filmer sans toucher à rien ne laisse pas l'ordinateur s'endormir ni l'écran s'éteindre. Propre à ce fil : Windows l'oublie avec lui.</summary>
+    static void StayAwake(bool on) => PInvoke.SetThreadExecutionState(EXECUTION_STATE.ES_CONTINUOUS | (on ? EXECUTION_STATE.ES_SYSTEM_REQUIRED | EXECUTION_STATE.ES_DISPLAY_REQUIRED : 0));
 
     /// <summary>Ajoute les dessins ouverts depuis l'image précédente, retire ceux qui sont fermés.</summary>
     void Follow(Dictionary<nint, Source?> drawings, ID3D11Device device, IDirect3DDevice winrt)
