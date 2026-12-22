@@ -6,6 +6,7 @@ Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; 
 
 - Des réglages que CROW n'a pas pu lire à son lancement, parce qu'un antivirus ou une sauvegarde tenait le fichier, ne sont plus jamais remplacés par ceux d'origine.
 - Une grande capture recadrée, agrandie, puis remise en entier se rouvre normalement. Celles que CROW disait abîmées pour cette raison s'ouvrent à nouveau.
+- Découpe d'une vidéo : l'image affichée est toujours celle du repère. Il arrivait que Windows ne l'envoie pas, et l'ancienne restait à l'écran.
 - Linux : démarrage et mise à jour plus sûrs, et un message quand les réglages n'ont pas pu être lus.
 
 ## 0.5.7 — 20/12/2026
