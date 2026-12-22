@@ -960,7 +960,7 @@ Lots : ROADMAP, M6. Un lot ne commence que si le précédent est accepté. Tests
 - **Vérification** : 15 essais de plus, dont 11 de l'interface sans écran et une vraie lecture par Tesseract. Vrai programme en Linux virtuel, avec et sans compositeur : page de 120 lignes assemblée au pixel près (même image dans les deux cas), tout l'écran avec la barre effacée, adresse lue puis collée, guide de 4 étapes nommées (bouton, menu, élément de menu), élément « Enregistrer » pris seul ; sous GNOME 46, défilement à la main et refus sans place. Planche : `docs/maquettes/33-portage-outils.png`.
 - **Défauts trouvés et corrigés** : en prenant tout l'écran sur une fenêtre aux lignes semblables, la page était mal assemblée (aussi sous Windows) ; sous Wayland, le refus faute de place venait après la question du bureau.
 
-### [ ] T-608 — Lot 7 : paquets
+### [x] T-608 — Lot 7 : paquets
 - **Objectif** : installer CROW sous Linux comme un logiciel ordinaire.
 - **Fichiers** : `installer/linux/` (`build.sh`, `appimage.sh`, `AppRun`, `control`, `crow.desktop`, `crow.xml`, `copyright`, `THIRD-PARTY-NOTICES.txt`), `.gitattributes`.
 - [x] Paquet `.deb` pour Debian et Ubuntu : CROW et .NET dans `/usr/lib/crow`, commande `crow`, menu, icônes, type de fichier `.crow`. GStreamer et Tesseract recommandés, pas imposés.

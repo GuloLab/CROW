@@ -151,7 +151,7 @@ $crow = "$env:ProgramFiles\CROW\Crow.exe"
 
 ## Ce que CROW ne fait pas
 
-- Pas de version pour Windows 10, ARM, macOS ou Linux.
+- Pas de version pour Windows 10, ARM ou macOS. La version Linux jointe aux [versions publiées](https://github.com/GuloLab/CROW/releases) est à l'essai : elle n'a encore tourné que dans un Linux virtuel.
 - Pas de partage en ligne ni de montage vidéo à plusieurs pistes.
 - Les contenus protégés, comme certains films en streaming, ne se capturent pas. L'image est noire ou incomplète, et CROW vous prévient.
 - Certains logiciels lisent le clavier directement, comme Steam en jeu : ils réagiront aussi à `Impr. écran`.
