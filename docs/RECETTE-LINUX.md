@@ -11,8 +11,8 @@ Ce qu'il faut essayer pour écrire « fonctionne sous Linux », au lieu de « te
 1. Copier sur le PC, par une clé USB par exemple, le contenu de `installer/out/linux` : le paquet `.deb`, l'AppImage, `diagnostic.sh` et `SHA256SUMS`.
 2. Vérifier les fichiers : `sha256sum -c SHA256SUMS`, qui doit répondre « OK » pour chacun.
 3. Installer **une** des deux formes :
-   - Debian, Ubuntu et dérivées : `sudo apt install ./crow_0.5.9_amd64.deb`. GStreamer et Tesseract viennent avec, comme paquets recommandés.
-   - Autres distributions : `chmod +x CROW-0.5.9-x86_64.AppImage`, puis la lancer. Filmer demande GStreamer et ses modules « base », « good », « bad », « ugly » et « libav » ; lire le texte demande Tesseract et sa langue française.
+   - Debian, Ubuntu et dérivées : `sudo apt install ./crow_0.5.10_amd64.deb`. GStreamer et Tesseract viennent avec, comme paquets recommandés.
+   - Autres distributions : `chmod +x CROW-0.5.10-x86_64.AppImage`, puis la lancer. Filmer demande GStreamer et ses modules « base », « good », « bad », « ugly » et « libav » ; lire le texte demande Tesseract et sa langue française.
 4. Lancer `sh diagnostic.sh` une première fois, CROW fermé. Il écrit `crow-diagnostic.txt` sans rien modifier ni envoyer.
 
 Ubuntu propose deux sessions à l'écran de connexion (roue dentée en bas à droite) : « Ubuntu » (Wayland) et « Ubuntu sur Xorg » (X11). Les essais marqués **X11** ne se font que dans la seconde ; les autres, dans les deux si possible.

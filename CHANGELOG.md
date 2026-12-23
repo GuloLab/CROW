@@ -2,7 +2,7 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
-## À venir
+## 0.5.10 — 23/12/2026
 
 - Linux, sous Wayland : filmer « Tous les écrans » ne laisse plus un écran noir sans rien dire. Si un écran de la zone n'est pas partagé, CROW repose la question du bureau, puis vous prévient s'il en manque encore un.
 - Découpe d'une vidéo : il arrivait encore, surtout sur un ordinateur chargé, que l'image suivante s'affiche à la place de celle du repère. CROW s'en aperçoit et remet la bonne.
