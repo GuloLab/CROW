@@ -761,7 +761,7 @@ flowchart LR
 Testé en virtuel avec x264, x265 et SVT-AV1. Les encodeurs de carte graphique n'ont pas pu l'être.
 
 - **X11** : l'image est lue par mémoire partagée. Une fenêtre est lue dans son image à part (`XComposite`) : recouverte ou déplacée, elle reste filmée seule. Les clics et les touches sont relevés à chaque image, sans écouter la frappe.
-- **Wayland** : portail ScreenCast. L'accord pour les écrans est gardé, et demandé de nouveau si la zone est sur un autre écran. GNOME donne une fenêtre dans un coin d'une image de la taille de l'écran : CROW la retrouve par sa transparence.
+- **Wayland** : portail ScreenCast. L'accord pour les écrans est gardé, et demandé de nouveau s'il manque un des écrans de la zone. S'il en manque encore un, CROW le dit : cet écran sera noir. GNOME donne une fenêtre dans un coin d'une image de la taille de l'écran : CROW la retrouve par sa transparence.
 - **Barre et cadre** : Linux ne sait pas les retirer de l'image. Ils se tiennent hors de la zone.
 - **Veille** : empêchée du compte à rebours à la fin de la vidéo, pauses comprises, par `org.freedesktop.ScreenSaver`. Un bureau qui ne le propose pas peut éteindre l'écran ; le journal le note.
 - **Son** : la sortie par défaut est suivie si elle change. L'encodeur AAC ajoute un silence au début ; il est mesuré et retranché.

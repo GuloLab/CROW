@@ -43,6 +43,7 @@ Ubuntu propose deux sessions à l'écran de connexion (roue dentée en bas à dr
 | L-20 | les deux | Désinstaller : `sudo apt remove crow`, ou supprimer l'AppImage | CROW disparaît du menu ; vos captures restent dans `~/.local/share/CROW` | |
 | L-21 | les deux | Quand une version plus récente est publiée avec son AppImage : Réglages, « Chercher une nouvelle version », puis « Télécharger et installer » depuis l'AppImage | CROW se ferme, puis se rouvre dans la nouvelle version, réglages et captures gardés. Avec le `.deb` : la version est annoncée, avec le lien vers GitHub | |
 | L-22 | les deux | Dans la découpe d'une vidéo, « Exporter… » : un fichier par format proposé, avec l'encodeur « Carte graphique » s'il n'est pas grisé | Chaque fichier s'ouvre dans un lecteur ; le poids est proche de celui annoncé | |
+| L-23 | Wayland, deux écrans | Filmer « Tous les écrans » en ne partageant qu'un écran ; recommencer et partager les deux ; recommencer encore | 1 : message « Un écran n'est pas partagé ». 2 : le bureau repose la question, les deux écrans sont dans la vidéo. 3 : plus de question, les deux écrans y sont | |
 
 ## 3. Ce qu'il faut renvoyer
 

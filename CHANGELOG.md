@@ -2,6 +2,10 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## À venir
+
+- Linux, sous Wayland : filmer « Tous les écrans » ne laisse plus un écran noir sans rien dire. Si un écran de la zone n'est pas partagé, CROW repose la question du bureau, puis vous prévient s'il en manque encore un.
+
 ## 0.5.9 — 23/12/2026
 
 - Vidéo : « Exporter… » (`Ctrl+E`) permet de choisir le format (H.264, HEVC, AV1, GIF ou son seul), la compression (qualité, débit ou taille de fichier à ne pas dépasser), la taille de l'image, la cadence et le son. La taille du fichier est annoncée avant l'export, et quatre réglages tout prêts évitent de chercher. « Enregistrer la découpe » reprend vos derniers choix.

@@ -102,17 +102,20 @@ partial class App
         return result.Image;
     }
 
-    /// <summary>Écrans à filmer, que le bureau fait choisir ; l'accord gardé ne vaut que s'il montre cette zone.</summary>
+    /// <summary>Écrans à filmer, que le bureau fait choisir ; l'accord gardé ne vaut que s'il montre toute la zone.</summary>
     /// <param name="window">Une fenêtre, que le bureau fait choisir.</param>
     static async Task<Portal.Cast> Cast(bool window, bool pointer, PixelRect zone, double scale)
     {
         var cast = await Portal.Cast.Open(window, pointer, window ? null : Settings.ScreenCastToken);
-        if (!window && Settings.ScreenCastToken is not null && cast.Streams.All(s => s.Place is { } p && zone.Intersect(new((int)(p.X * scale), (int)(p.Y * scale), (int)(p.Width * scale), (int)(p.Height * scale))).IsEmpty))
+        if (window) return cast;
+        var screens = Layout().Screens;
+        if (Settings.ScreenCastToken is not null && !Portal.Shows(zone, screens, cast.Streams, scale))
         {
-            cast.Dispose(); // l'accord gardé vaut pour un autre écran
+            cast.Dispose(); // il manque un écran à l'accord gardé
             cast = await Portal.Cast.Open(false, pointer, null);
         }
-        if (!window && cast.Token != Settings.ScreenCastToken) Update(Settings with { ScreenCastToken = cast.Token });
+        if (!Portal.Shows(zone, screens, cast.Streams, scale)) Tell(Strings.DeskScreenMissingTitle, Strings.DeskScreenMissing);
+        if (cast.Token != Settings.ScreenCastToken) Update(Settings with { ScreenCastToken = cast.Token });
         return cast;
     }
 

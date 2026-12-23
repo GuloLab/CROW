@@ -66,6 +66,18 @@ static class Portal
         return code == 0 ? results : throw new InvalidOperationException($"{member} refusé par le bureau ({code}).");
     }
 
+    /// <summary>Vrai si chaque écran que touche la zone est partagé : un écran oublié serait noir dans l'image.</summary>
+    /// <param name="zone">En pixels de l'image du bureau.</param>
+    /// <param name="screens">À l'échelle des fenêtres, comme la place des images.</param>
+    internal static bool Shows(PixelRect zone, IEnumerable<PixelRect> screens, IReadOnlyList<(uint Node, PixelRect? Place)> streams, double scale)
+    {
+        List<PixelRect> wanted = [.. screens.Select(s => Scaled(s, scale).Intersect(zone)).Where(s => !s.IsEmpty)];
+        if (streams.Any(s => s.Place is null)) return streams.Count >= wanted.Count; // le bureau ne dit pas lesquels : seul leur nombre parle
+        return wanted.TrueForAll(w => streams.Any(s => Scaled(s.Place!.Value, scale).Contains(w.X + w.Width / 2, w.Y + w.Height / 2))); // le milieu : un arrondi fait déborder l'écran voisin d'un pixel
+    }
+
+    static PixelRect Scaled(PixelRect p, double scale) => PixelRect.FromEdges((int)Math.Round(p.X * scale), (int)Math.Round(p.Y * scale), (int)Math.Round(p.Right * scale), (int)Math.Round(p.Bottom * scale));
+
     /// <summary>Écrans ou fenêtre que le bureau donne à filmer, jusqu'à ce qu'il les reprenne.</summary>
     public sealed class Cast : IDisposable
     {
@@ -149,7 +161,7 @@ static class Portal
 
         /// <summary>Place de chaque image. Sans position, un écran seul est celui de la zone.</summary>
         IEnumerable<PixelRect> Screens() => cast.Streams.Select((s, i) => s.Place is { } p && zone is not null
-            ? PixelRect.FromEdges((int)Math.Round(p.X * scale), (int)Math.Round(p.Y * scale), (int)Math.Round(p.Right * scale), (int)Math.Round(p.Bottom * scale))
+            ? Scaled(p, scale)
             : new(0, 0, last[i]!.Width, last[i]!.Height));
 
         void Take(int wait)

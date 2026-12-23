@@ -764,6 +764,8 @@ Si vous répondez non, le raccourci sera {0}. Il se change à tout moment dans l
   <data name="DeskNoticeOpen" xml:space="preserve"><value>Voir dans le dossier</value></data>
   <data name="DeskTextMissing" xml:space="preserve"><value>Pour lire le texte, installez Tesseract et sa langue : paquets « tesseract-ocr » et « tesseract-ocr-fra » sur Debian et Ubuntu, « tesseract » et « tesseract-langpack-fra » sur Fedora.</value></data>
   <data name="DeskScrollRoom" xml:space="preserve"><value>Sous Wayland, la barre de CROW ne peut pas être retirée de l'image : laissez-lui de la place, tracez une zone qui ne couvre pas tout l'écran.</value></data>
+  <data name="DeskScreenMissingTitle" xml:space="preserve"><value>Un écran n'est pas partagé</value></data>
+  <data name="DeskScreenMissing" xml:space="preserve"><value>Il sera noir dans l'image. Quand le bureau demande quoi partager, choisissez chaque écran à filmer. S'il n'en accepte qu'un, filmez un écran à la fois.</value></data>
   <data name="DeskNoElement" xml:space="preserve"><value>Ce bureau ne dit pas où sont les boutons des autres applications : tracez la zone.</value></data>
   <data name="DeskNoGuide" xml:space="preserve"><value>Sous Wayland, aucune application ne peut savoir où sont les clics : le guide d'étapes demande une session X11.</value></data>
   <data name="DeskNoTray" xml:space="preserve"><value>Ce bureau ne montre pas les icônes de notification : CROW s'arrête quand sa dernière fenêtre se ferme, et ses raccourcis avec lui.</value></data>

@@ -68,6 +68,30 @@ public sealed class FilmTests
     }
 
     [Fact]
+    public void Every_screen_in_the_zone_must_be_shared()
+    {
+        PixelRect left = new(0, 0, 1920, 1080), right = new(1920, 0, 1280, 1024), all = new(0, 0, 3200, 1080);
+        PixelRect[] screens = [left, right];
+        foreach (var (zone, shared, scale, expected) in new (PixelRect, PixelRect?[], double, bool)[]
+        {
+            (all, [left], 1, false),                               // un seul écran coché : l'autre serait noir
+            (all, [right], 1, false),
+            (all, [right, left], 1, true),
+            (all, [all], 1, true),                                 // tout le bureau d'un seul tenant
+            (left, [left], 1, true),
+            (left, [right], 1, false),
+            (new(1900, 100, 40, 40), [left], 1, false),            // à cheval
+            (new(0, 0, 4800, 1620), [left], 1.5, false),           // image plus grande que la place des fenêtres
+            (new(0, 0, 4800, 1620), [left, right], 1.5, true),
+            (all, [left with { Width = 1921 }], 1, false),         // un pixel de trop ne montre pas l'écran voisin
+            (all, [null], 1, false),                               // places inconnues : le nombre seul
+            (all, [null, null], 1, true),
+            (left, [null], 1, true),
+        })
+            Assert.Equal(expected, Portal.Shows(zone, screens, [.. shared.Select((p, i) => ((uint)i, p))], scale));
+    }
+
+    [Fact]
     public Task The_selector_films_a_zone_or_a_window() => Screen.Run(async () =>
     {
         App.Settings = App.Settings with { RecordSound = false };
