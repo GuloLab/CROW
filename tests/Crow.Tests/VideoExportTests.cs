@@ -318,52 +318,86 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
     public void Player_shows_the_image_asked_for(int fps)
     {
         var video = Film(400, fps);
+        OnScreen(async () =>
+        {
+            using var player = new VideoPlayer(video) { IsMuted = true };
+            int seen = -1, images = 0;
+            player.Drawn += (p, w, h) => { images++; seen = NumberIn(p, w); };
+            await player.Open();
+            output.WriteLine($"ouverture {await Wait(() => seen == 0)} ms, image {seen}");
+            var wrong = new List<string>();
+            foreach (int ask in new[] { 0, 1, 2, 3, 119, 120, 121, 250, 399, 398, 57, 56, 55, 0 })
+            {
+                player.Seek(ask);
+                int time = await Wait(() => seen == ask);
+                await Task.Delay(30);
+                await Wait(() => seen == ask); // une image de plus, venue entre-temps, est corrigée
+                if (seen != ask) wrong.Add($"{ask} → {seen}");
+                output.WriteLine($"{ask} : {seen}, {time} ms, position {player.Frame}");
+            }
+            Assert.Empty(wrong);
+            for (int i = 0; i < 200; i++) player.Seek(i); // glissé à la souris
+            output.WriteLine($"après 200 demandes : {await Wait(() => seen == 199)} ms, image {seen}");
+            player.Seek(199); await Wait(() => !player.IsSeeking); // au même endroit
+            Assert.Equal((199, false), (seen, player.IsSeeking));
+            images = 0;
+            player.Play();
+            for (int i = 0; i < 5; i++) { await Task.Delay(300); output.WriteLine($"lecture : image {seen}, position {player.Frame}, {images} montrées"); }
+            // À l'arrêt, la position devance l'image d'une ou deux. Le repère, lui, montre toujours la sienne : sur place, aux flèches, et au début.
+            foreach (int start in new[] { 200, 100, 3 })
+                foreach (int move in new[] { 0, 1, 2, -1, -start })
+                {
+                    player.Seek(start);
+                    player.Play();
+                    await Task.Delay(150);
+                    player.Pause();
+                    int position = player.Frame, ask = move == -start ? 0 : Math.Max(0, position + move);
+                    player.Seek(ask);
+                    int time = await Wait(() => seen == ask && !player.IsSeeking);
+                    if ((seen, player.Frame) != (ask, ask)) wrong.Add($"pause à {position}, {ask} → {seen}, position {player.Frame}");
+                    output.WriteLine($"pause à {position}, {ask} : {seen}, {time} ms");
+                }
+            Assert.Empty(wrong);
+        });
+    }
+
+    /// <summary>Sans attendre l'image avant d'avancer, elle et l'avance se croisent sans cesse, comme parfois sur un ordinateur chargé : la suivante ne doit pas rester à l'écran.</summary>
+    [Fact]
+    public void Player_is_right_even_when_the_image_comes_late()
+    {
+        var video = Film(400, 30);
+        OnScreen(async () =>
+        {
+            using var player = new VideoPlayer(video) { IsMuted = true, Patience = TimeSpan.Zero };
+            int seen = -1;
+            player.Drawn += (p, w, h) => seen = NumberIn(p, w);
+            await player.Open();
+            await Wait(() => seen == 0);
+            var wrong = new List<string>();
+            for (int round = 0; round < 8; round++)
+                foreach (int ask in new[] { 1, 2, 3, 119, 120, 121, 250, 399, 398, 57, 56, 55, 0 })
+                {
+                    player.Seek(ask);
+                    await Wait(() => seen == ask && !player.IsSeeking);
+                    await Task.Delay(40); // une image de plus peut encore venir : elle est corrigée
+                    await Wait(() => seen == ask && !player.IsSeeking);
+                    if (seen != ask) wrong.Add($"{ask} → {seen}");
+                }
+            Assert.Empty(wrong);
+        });
+    }
+
+    static int NumberIn(uint[] pixels, int width) => Enumerable.Range(0, 10).Sum(b => (pixels[Cell / 2 * width + b * Cell + Cell / 2] & 0xFF) > 127 ? 1 << b : 0);
+    static async Task<int> Wait(Func<bool> ok) { var watch = Stopwatch.StartNew(); while (!ok() && watch.ElapsedMilliseconds < 3000) await Task.Delay(1); return (int)watch.ElapsedMilliseconds; }
+
+    /// <summary>Sur un fil d'interface, sans rien montrer.</summary>
+    static void OnScreen(Func<Task> test)
+    {
         Exception? failure = null;
         var thread = new Thread(() =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
-            async Task Try()
-            {
-                using var player = new VideoPlayer(video) { IsMuted = true };
-                int seen = -1, images = 0;
-                player.Drawn += (p, w, h) => { images++; seen = Enumerable.Range(0, 10).Sum(b => (p[Cell / 2 * w + b * Cell + Cell / 2] & 0xFF) > 127 ? 1 << b : 0); };
-                async Task<int> Wait(Func<bool> ok) { var watch = Stopwatch.StartNew(); while (!ok() && watch.ElapsedMilliseconds < 3000) await Task.Delay(1); return (int)watch.ElapsedMilliseconds; }
-                await player.Open();
-                output.WriteLine($"ouverture {await Wait(() => seen == 0)} ms, image {seen}");
-                var wrong = new List<string>();
-                foreach (int ask in new[] { 0, 1, 2, 3, 119, 120, 121, 250, 399, 398, 57, 56, 55, 0 })
-                {
-                    player.Seek(ask);
-                    int time = await Wait(() => seen == ask);
-                    await Task.Delay(30);
-                    if (seen != ask) wrong.Add($"{ask} → {seen}");
-                    output.WriteLine($"{ask} : {seen}, {time} ms, position {player.Frame}");
-                }
-                Assert.Empty(wrong);
-                for (int i = 0; i < 200; i++) player.Seek(i); // glissé à la souris
-                output.WriteLine($"après 200 demandes : {await Wait(() => seen == 199)} ms, image {seen}");
-                player.Seek(199); await Wait(() => !player.IsSeeking); // au même endroit
-                Assert.Equal((199, false), (seen, player.IsSeeking));
-                images = 0;
-                player.Play();
-                for (int i = 0; i < 5; i++) { await Task.Delay(300); output.WriteLine($"lecture : image {seen}, position {player.Frame}, {images} montrées"); }
-                // À l'arrêt, la position devance l'image d'une ou deux. Le repère, lui, montre toujours la sienne : sur place, aux flèches, et au début.
-                foreach (int start in new[] { 200, 100, 3 })
-                    foreach (int move in new[] { 0, 1, 2, -1, -start })
-                    {
-                        player.Seek(start);
-                        player.Play();
-                        await Task.Delay(150);
-                        player.Pause();
-                        int position = player.Frame, ask = move == -start ? 0 : Math.Max(0, position + move);
-                        player.Seek(ask);
-                        int time = await Wait(() => seen == ask && !player.IsSeeking);
-                        if ((seen, player.Frame) != (ask, ask)) wrong.Add($"pause à {position}, {ask} → {seen}, position {player.Frame}");
-                        output.WriteLine($"pause à {position}, {ask} : {seen}, {time} ms");
-                    }
-                Assert.Empty(wrong);
-            }
-            var run = Try();
+            var run = test();
             run.ContinueWith(_ => Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Normal), TaskScheduler.FromCurrentSynchronizationContext());
             Dispatcher.Run();
             failure = run.Exception?.InnerException;

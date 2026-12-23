@@ -13,7 +13,10 @@ namespace Crow.Record;
 /// <summary>Lecture d'une vidéo avec son, dessinée dans une image WPF de la taille voulue.</summary>
 sealed class VideoPlayer : IDisposable
 {
+    const int Most = 3; // reprises par demande
     static readonly TimeSpan Late = TimeSpan.FromMilliseconds(50), GiveUp = TimeSpan.FromSeconds(1);
+    /// <summary>Attente d'une image avant d'avancer pour l'obtenir. Les essais l'abrègent : l'image et l'avance se croisent alors souvent.</summary>
+    internal TimeSpan Patience { get; init; } = Late;
     readonly MediaPlayer player = new() { IsVideoFrameServerEnabled = true, AutoPlay = false, AudioCategory = MediaPlayerAudioCategory.Movie };
     readonly MediaPlaybackSession session;
     readonly VideoInfo video;
@@ -26,10 +29,13 @@ sealed class VideoPlayer : IDisposable
     IDirect3DSurface? surface;
     uint[] pixels = [];
     int width, height;
-    bool queued, closed, playing, played, draining, detour, copied;
+    bool queued, closed, playing, played, draining, resting, detour, again, copied, extra;
     bool seeking = true, sought = true, stepped = true; // l'ouverture est un déplacement vers la première image
-    volatile bool arrived;
+    volatile int turn, came = -1; // rang du déplacement en cours ; celui dont une image est venue
+    int pictured; // rang de l'image copiée
     int target, shown = -1; // image demandée ; image affichée, -1 si on l'ignore
+    int retries; // reprises encore permises pour cette demande
+    TimeSpan asked; // position demandée à Windows
     int? wanted;
     MediaSource? source;
 
@@ -47,11 +53,26 @@ sealed class VideoPlayer : IDisposable
         player.MediaEnded += OnEnded;
         player.MediaFailed += OnFailed;
         session.SeekCompleted += OnSought;
+        session.PositionChanged += OnMoved;
         timer.Tick += OnLate;
         Resize(video.Width, video.Height);
     }
 
-    void OnFrame(MediaPlayer _, object __) { arrived = true; Take(); dispatcher.BeginInvoke(DispatcherPriority.Render, () => { copied = true; Settle(); }); }
+    void OnFrame(MediaPlayer _, object __)
+    {
+        int mine = came = turn;
+        Take(mine);
+        dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
+        {
+            if (mine != turn) return; // en retard, elle passerait pour celle du déplacement suivant
+            (copied, extra) = (true, !seeking);
+            Settle();
+            Check();
+        });
+    }
+
+    void OnMoved(MediaPlaybackSession _, object __) => dispatcher.BeginInvoke(Check);
+    void Check() { if (closed || seeking || shown != target || !Missed) return; seeking = true; Finish(); }
     void OnEnded(MediaPlayer _, object __) => dispatcher.BeginInvoke(() => { if (closed || !playing) return; playing = false; Ended?.Invoke(); });
     void OnFailed(MediaPlayer _, MediaPlayerFailedEventArgs __) => dispatcher.BeginInvoke(() => { if (!closed) Failed?.Invoke(); });
 
@@ -59,7 +80,7 @@ sealed class VideoPlayer : IDisposable
     {
         if (closed || !seeking || sought) return;
         sought = true;
-        Wait(Late);
+        Wait(retries < Most ? 4 * Late : Patience); // une reprise patiente : avancer trop tôt la gâcherait aussi
         Settle();
     });
 
@@ -68,7 +89,7 @@ sealed class VideoPlayer : IDisposable
     void Settle()
     {
         if (closed || !seeking || !sought) return;
-        if (draining && !playing) Wait(Late); // la lecture envoie encore des images
+        if ((draining || resting) && !playing) Wait(Late); // la lecture ou l'avance envoie encore des images
         else if (playing || copied) Finish();
     }
 
@@ -79,24 +100,43 @@ sealed class VideoPlayer : IDisposable
     void OnLate(object? _, EventArgs __)
     {
         timer.Stop();
-        if (arrived && !draining) return; // bientôt copiée : Settle suit
+        if (resting) { Next(); return; }
+        if (Arrived && !draining) return; // bientôt copiée : Settle suit
         if (playing || stepped || shown == target || wanted is not null && !detour) { Finish(); return; }
         stepped = true;
         Wait(GiveUp);
         player.StepForwardOneFrame();
     }
 
+    bool Arrived => came == turn;
+
+    /// <summary>
+    /// Windows a montré l'image suivante, surtout quand celle demandée arrive en même temps que l'avance : il quitte alors la position demandée,
+    /// parfois un peu après avoir envoyé l'image, ou en envoie une de plus. Ou bien rien n'est venu, même en avançant.
+    /// </summary>
+    bool Missed => !playing && !played && retries > 0 && (Arrived ? extra || session.Position > asked + video.TimeOf(1) / 10 : stepped);
+
     void Finish()
     {
         timer.Stop();
-        if (arrived) shown = played ? -1 : target;
-        var (drained, around) = (draining && !playing, detour && (playing || !played));
-        seeking = draining = detour = false;
+        bool missed = Missed;
+        if (Arrived) shown = played || missed ? -1 : target;
+        if (missed && wanted is null) (wanted, again, retries) = (target, true, retries - 1);
+        if (stepped && !draining && !playing && wanted is not null) { resting = true; Wait(Late); } // l'avance envoie parfois une image de plus, que le déplacement suivant prendrait pour la sienne
+        else Next();
+    }
+
+    void Next()
+    {
+        timer.Stop();
+        var (drained, around, retry) = (draining && !playing, detour && (playing || !played), again && !playing);
+        seeking = draining = resting = detour = again = false;
         if (wanted is not { } next) return;
         wanted = null;
         if (drained) { played = false; Go(next, true); }
+        else if (retry) Go(next, true);
         else if (!around) Seek(next);
-        else if (arrived && next == shown) Take(); // l'image du détour, pas encore montrée
+        else if (Arrived && next == shown) Take(turn); // l'image du détour, pas encore montrée
         else Go(next, false);
     }
 
@@ -117,6 +157,7 @@ sealed class VideoPlayer : IDisposable
     /// <summary>Va à une image. Pendant un déplacement, seul le dernier demandé est retenu : la souris en demande bien plus que Windows n'en fait.</summary>
     public void Seek(int frame)
     {
+        retries = Most;
         if (seeking) { wanted = frame; return; }
         if (frame == shown && frame == Frame) return;
         if (played && !playing) (seeking, sought, stepped, draining, wanted) = (true, true, true, true, frame);
@@ -129,14 +170,15 @@ sealed class VideoPlayer : IDisposable
     /// </param>
     void Go(int frame, bool around)
     {
-        (seeking, sought, stepped, arrived, copied) = (true, false, false, false, false);
+        (seeking, sought, stepped, copied, extra) = (true, false, false, false, false);
+        turn++;
         if (around)
         {
             (detour, wanted) = (true, frame);
             frame = frame > 0 ? Math.Max(0, Math.Min(frame, Frame) - 10) : Math.Min(10, video.Frames / 2);
         }
-        target = frame;
-        session.Position = video.TimeOf(frame) + video.TimeOf(1) / 2; // au milieu de l'image : son début, arrondi, montrerait parfois la précédente
+        (target, asked) = (frame, video.TimeOf(frame) + video.TimeOf(1) / 2); // au milieu de l'image : son début, arrondi, montrerait parfois la précédente
+        session.Position = asked;
     }
 
     public int Frame => Math.Clamp((int)(session.Position.Ticks * video.Fps / TimeSpan.TicksPerSecond), 0, video.Frames - 1);
@@ -157,10 +199,11 @@ sealed class VideoPlayer : IDisposable
             staging = device.CreateTexture2D(d);
             surface = SurfaceOf(texture);
         }
-        Take();
+        Take(turn);
     }
 
-    unsafe void Take()
+    /// <param name="mine">Déplacement auquel cette image répond.</param>
+    unsafe void Take(int mine)
     {
         lock (gate)
         {
@@ -171,12 +214,13 @@ sealed class VideoPlayer : IDisposable
             if (pixels.Length != width * height) pixels = new uint[width * height];
             for (int y = 0; y < height; y++) new Span<uint>((byte*)map.DataPointer + y * (nint)map.RowPitch, width).CopyTo(pixels.AsSpan(y * width));
             device.ImmediateContext.Unmap(staging!, 0);
+            pictured = mine;
             if (queued) return;
             queued = true;
         }
         dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
         {
-            lock (gate) { queued = false; if (!closed && !detour) Drawn?.Invoke(pixels, width, height); }
+            lock (gate) { queued = false; if (!closed && !detour && pictured == turn && !Missed) Drawn?.Invoke(pixels, width, height); }
         });
     }
 
@@ -197,6 +241,7 @@ sealed class VideoPlayer : IDisposable
         player.MediaEnded -= OnEnded;
         player.MediaFailed -= OnFailed;
         session.SeekCompleted -= OnSought;
+        session.PositionChanged -= OnMoved;
         player.Source = null;
         source?.Dispose();
         player.Dispose();
