@@ -126,6 +126,7 @@ public sealed class FilmTests
         Assert.Equal((3, 4), (w.SizeBox.ItemCount, w.FpsBox.ItemCount)); // rien de plus grand ni de plus rapide que l'original
         Assert.True(w.RateRow.IsVisible && w.SoundRow.IsVisible && !w.QualityRow.IsVisible && !w.GifWidthRow.IsVisible);
         w.RateBox.Text = "0";
+        await Screen.Until(() => w.Tested, "les encodeurs essayés"); // leur réponse ne remplace pas ce qui est tapé
         Screen.Jobs();
         Assert.Equal((false, string.Format(Strings.ExportNumber, 0.1, 500), "0"), (w.SaveButton.IsEnabled, w.About.Text, w.RateBox.Text));
         w.RateBox.Text = "2,5";
@@ -139,7 +140,6 @@ public sealed class FilmTests
         Screen.Jobs();
         Assert.True(w.GifWidthRow.IsVisible && w.LoopRow.IsVisible && !w.WeightRow.IsVisible && !w.EncoderRow.IsVisible);
         w.Close();
-        await Task.CompletedTask;
     });
 
     [Fact]

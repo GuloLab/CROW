@@ -98,9 +98,13 @@ partial class ExportWindow
         var found = await Task.Run(() => new[] { VideoFormat.H264, VideoFormat.Hevc, VideoFormat.Av1 }.SelectMany(f => new[] { (f, true), (f, false) }).ToDictionary(k => k, k => VideoExport.Works(k.f, k.Item2)));
         if (left) return;
         able = found;
-        Set(Possible(options));
-        Refresh();
+        var before = options;
+        Refresh(numbers: false); // on y tape peut-être déjà
+        if (options == before) return;
+        refused = heavy = false;
+        Weigh();
     }
+    internal bool Tested => able.Count > 0;
 
     VideoExportOptions Possible(VideoExportOptions o)
     {
@@ -109,7 +113,7 @@ partial class ExportWindow
         return o.SoundRate > VideoExport.MostSound ? o with { SoundRate = VideoExport.MostSound } : o;
     }
 
-    void Refresh()
+    void Refresh(bool numbers = true)
     {
         options = Possible(options);
         filling = true;
@@ -131,7 +135,7 @@ partial class ExportWindow
             QualityText.Text = $"{o.Quality}";
             (SoundBox.IsChecked, SoundBox.IsEnabled, LoopBox.IsChecked) = (o.Sound && video.HasSound, video.HasSound, o.GifLoop);
             SoundRateBox.IsEnabled = o.HasSound(video);
-            foreach (var n in Numbers) if (n.Box != typing && Number(n.Box.Text) != Number(Text(n.Now))) n.Box.Text = Text(n.Now);
+            foreach (var n in Numbers) if (numbers && n.Box != typing && Number(n.Box.Text) != Number(Text(n.Now))) n.Box.Text = Text(n.Now);
             var used = Numbers;
             Reveal(o.IsFilm, SizeRow, FpsRow, ModeRow, EncoderRow, SoundRow);
             Reveal(used[0].Used, WidthRow); Reveal(used[1].Used, RateRow); Reveal(used[2].Used, WeightRow);
