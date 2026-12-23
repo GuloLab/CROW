@@ -276,7 +276,7 @@ L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documen
 
 | Sujet | Choix |
 |---|---|
-| Conteneur et codecs | MP4, H.264, AAC 48 kHz stéréo, par `IMFSinkWriter` |
+| Conteneur et codecs | MP4, H.264, AAC 48 kHz stéréo, par `IMFSinkWriter`. À l'export seulement : HEVC, AV1, ou le son seul en M4A |
 | Encodage matériel | `MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS = TRUE` : le Sink Writer ne l'utilise pas par défaut ([documentation](https://learn.microsoft.com/en-us/windows/win32/medfound/mf-readwrite-enable-hardware-transforms)). En cas d'échec, réouverture à `FALSE` et message. Coût mesuré en 1440p à 60 images/s : 0,6 % du processeur et 0,3 Go avec NVIDIA, 4 % et 1 Go en logiciel |
 | Cadence | Constante. WGC ne livre une image que si l'écran change ; CROW répète la dernière |
 | Horloge | `QueryPerformanceCounter` unique pour image et son (`RecordClock`) |
@@ -298,7 +298,13 @@ L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documen
 | Clics et raccourcis | État lu à chaque image (`GetAsyncKeyState`), seulement si l'option est active : ni hook, ni suite de frappes reçue par CROW (`InputMarks.cs`). Dessinés par `Compositor`, à la place qu'avait le pointeur quand l'image a été prise. Pour une fenêtre filmée, seulement ce qui lui est destiné |
 | Aperçu | `MediaPlayer` de Windows, images copiées dans une texture de la taille de la fenêtre (`VideoPlayer.cs`) ; il montre exactement l'image demandée |
 | Découpe | Source Reader vers Sink Writer avec réencodage, précis à l'image ; son fondu sur 5 ms à chaque coupe (`VideoExport.cs`) |
-| GIF | Écrit par CROW (`GifWriter.cs`) : seuls les pixels changés sont écrits, palette calculée pour chaque image ; 480 ou 800 pixels à 10 images/s, 1 200 à 15. L'encodeur WIC écrit des images entières et sa palette fait des bandes dans les dégradés |
+| GIF | Écrit par CROW (`GifWriter.cs`) : seuls les pixels changés sont écrits, palette calculée pour chaque image ; 480 ou 800 pixels à 10 images/s, 1 200 à 15, ou au choix dans la fenêtre d'export, comme la lecture en boucle. L'encodeur WIC écrit des images entières et sa palette fait des bandes dans les dégradés |
+| Export réglable (REC-12) | `VideoExportOptions` décide sans rien lire ni écrire : taille, cadence, débit, limites, réglages tout prêts. Commun à Windows et Linux, comme la fenêtre (`ExportWindow.Logic.cs`). Les derniers réglages servent au bouton « Enregistrer la découpe » ; tant qu'il n'y en a pas, la découpe garde la qualité d'enregistrement |
+| Encodeurs proposés | Chacun écrit quelques images à la première ouverture de la fenêtre : un encodeur annoncé n'a pas toujours sa carte. Windows n'a pas d'encodeur AV1 logiciel, et son AAC s'arrête à 192 kbit/s : ces choix sont grisés |
+| Compression | Qualité constante : `CODECAPI_AVEncCommonRateControlMode` = 3 et `AVEncCommonQuality`, donnés avec le format d'entrée. Taille de fichier : débit déduit de la durée gardée, son et table compris ; si le fichier dépasse, il est réencodé plus bas, trois fois au plus. Un encodeur a un plancher (celui de Windows, en logiciel, le premier) : si le fichier dépasse encore, l'export est refusé et CROW conseille une image plus petite |
+| Réduction de l'image | `Scaler.cs`, par la carte graphique : moyenne des pixels couverts, car un simple échantillonnage abîme le texte |
+| Taille annoncée | Trois extraits de 2 s sont vraiment encodés, dans le dossier provisoire, puis étendus à la durée ; une vidéo de 8 s ou moins est encodée en entier. La première image d'un GIF, la seule entière, n'est comptée qu'une fois |
+| Dimensions en HEVC | Media Foundation donne la taille codée, multiple de 16 ; la vraie est dans `MF_MT_MINIMUM_DISPLAY_APERTURE` |
 
 **Arrêt brutal (REC-06).** Écriture en MP4 fragmenté (`MFTranscodeContainerType_FMPEG4`) : après un processus tué à 5 minutes, les 18 000 images sont relues, alors qu'un MP4 classique est illisible (P-05). La durée annoncée par un fichier fragmenté est fausse ; à l'arrêt comme à la récupération, les flux sont recopiés sans réencodage dans un MP4 classique. La copie ne prend le nom final qu'une fois relue, et l'original n'est supprimé qu'ensuite. Si la place manque, l'original bien fermé prend le nom final, avec une durée annoncée environ 1 s trop courte ; mal fermé, il reste en `.part.mp4`.
 
@@ -744,6 +750,16 @@ flowchart LR
 
 - **Commun avec Windows** : l'horloge, la pause, le mixage, la place sur le disque, la reprise après un arrêt brutal, les marques, la place de la webcam, la découpe et les textes. Seuls changent la prise de vue, l'encodage et les fenêtres.
 - **GStreamer**, appelé directement, sans bibliothèque de liaison. Les chemins ne passent jamais par le texte de la chaîne. Encodeurs essayés dans l'ordre : carte graphique, puis x264 ou OpenH264 ; celui de la carte doit d'abord encoder trois images, pendant le compte à rebours.
+- **Export réglable** (REC-12) : mêmes choix que sous Windows, plus l'AV1 logiciel et l'AAC à 256 kbit/s. Les choix grisés dépendent des modules GStreamer installés. Qualité constante : `crf`, quantificateur fixe ou `cqp` selon l'encodeur.
+
+| Format | Carte graphique | Logiciel |
+|---|---|---|
+| H.264 | `nvh264enc`, VA-API | `x264enc`, `openh264enc` |
+| HEVC | `nvh265enc`, `vah265enc` | `x265enc` |
+| AV1 | `nvav1enc`, `vaav1enc` | `svtav1enc`, `av1enc` |
+
+Testé en virtuel avec x264, x265 et SVT-AV1. Les encodeurs de carte graphique n'ont pas pu l'être.
+
 - **X11** : l'image est lue par mémoire partagée. Une fenêtre est lue dans son image à part (`XComposite`) : recouverte ou déplacée, elle reste filmée seule. Les clics et les touches sont relevés à chaque image, sans écouter la frappe.
 - **Wayland** : portail ScreenCast. L'accord pour les écrans est gardé, et demandé de nouveau si la zone est sur un autre écran. GNOME donne une fenêtre dans un coin d'une image de la taille de l'écran : CROW la retrouve par sa transparence.
 - **Barre et cadre** : Linux ne sait pas les retirer de l'image. Ils se tiennent hors de la zone.

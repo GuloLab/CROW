@@ -24,20 +24,37 @@ public sealed partial record VideoInfo
         int fps = Math.Max(1, (int)Math.Round((double)(rate >> 32) / Math.Max(1, (uint)rate)));
         int frames = (int)Math.Round(tracks[0].End * (double)fps / TimeSpan.TicksPerSecond);
         if (frames <= 0) throw new InvalidDataException("Vidéo sans image.");
-        return new(path, (int)(size >> 32), (int)(uint)size, fps, frames, tracks.Length > 1 && tracks[1].Count > 0);
+        var (width, height) = Shown(type, (int)(size >> 32), (int)(uint)size);
+        return new(path, width, height, fps, frames, tracks.Length > 1 && tracks[1].Count > 0);
+    }
+
+    /// <summary>En HEVC, Windows annonce la taille codée, multiple de 16 ; la partie à montrer est dite à part.</summary>
+    static (int Width, int Height) Shown(IMFMediaType type, int width, int height)
+    {
+        byte[] area; // MFVideoArea : décalages sur 8 octets, puis largeur et hauteur
+        try { area = type.GetBlob(Mf.Aperture); } catch (SharpGenException) { return (width, height); }
+        if (area.Length < 16) return (width, height);
+        int w = BitConverter.ToInt32(area, 8), h = BitConverter.ToInt32(area, 12);
+        return w > 0 && w <= width && h > 0 && h <= height ? (w, h) : (width, height);
     }
 }
 
-/// <summary>Écrit la vidéo découpée dans un nouveau fichier, en MP4 (REC-08) ou en GIF (REC-09). L'original n'est que lu.</summary>
+/// <summary>Écrit la vidéo découpée dans un nouveau fichier : MP4, GIF ou son seul (REC-08, REC-09, REC-12). L'original n'est que lu.</summary>
 static unsafe partial class VideoExport
 {
+    internal const int MostSound = 192; // kbit/s, le plus que propose l'encodeur de Windows
+
     /// <summary>Réencodée : une vidéo ne peut être coupée telle quelle que toutes les deux secondes.</summary>
-    /// <param name="progress">De 0 à 1.</param>
-    public static void ToMp4(VideoInfo video, VideoCut cut, string path, VideoQuality quality, Action<double> progress, CancellationToken stop, bool hardware = true) => Write(path, temporary =>
+    static void Film(VideoInfo video, VideoCut cut, string path, VideoExportOptions options, VideoCoding coding, Action<double> progress, CancellationToken stop)
     {
-        using var source = new Source(video, hardware);
-        using var file = VideoFile.Open(temporary, source.Device, video.Width & ~1, video.Height & ~1, video.Fps, quality, hardware, video.HasSound, fragmented: false);
-        using var sound = video.HasSound ? Sound(video, cut).GetEnumerator() : null;
+        var (width, height) = options.SizeOf(video);
+        int fps = options.FpsOf(video), next = 0; // rang de la prochaine image écrite
+        bool sounds = options.HasSound(video);
+        using var source = new Source(video, options.Encoder != EncoderChoice.Software);
+        using var file = VideoFile.Open(path, source.Device, width, height, fps, coding, options.Encoder, sounds, fragmented: false);
+        using var whole = (width, height) == (video.Width & ~1, video.Height & ~1) ? null : source.NewTexture(ResourceUsage.Default);
+        using var scaler = whole is null ? null : new Scaler(source.Device, whole, width, height);
+        using var sound = sounds ? Sound(video, cut).GetEnumerator() : null;
         long heard = 0;
         void Hear(long until)
         {
@@ -46,26 +63,69 @@ static unsafe partial class VideoExport
         foreach (var (picture, at) in source.Pictures(cut))
         {
             stop.ThrowIfCancellationRequested();
-            VideoFrame? frame;
-            while ((frame = file.Next()) is null) Thread.Sleep(1); // l'encodeur rattrape son retard
-            source.Copy(picture, frame.Texture);
-            file.Write(frame, at.From, at.Count);
+            int first = next;
+            while ((long)next * video.Fps / fps < at.To) next++;
+            if (next > first)
+            {
+                VideoFrame? frame;
+                for (long since = Environment.TickCount64; (frame = file.Next()) is null; Thread.Sleep(1)) // l'encodeur rattrape son retard
+                {
+                    stop.ThrowIfCancellationRequested();
+                    if (Environment.TickCount64 - since > 30_000) throw new TimeoutException("L'encodeur ne répond plus.");
+                }
+                source.Copy(picture, whole ?? frame.Texture);
+                scaler?.Draw(frame);
+                file.Write(frame, first, next - first);
+            }
             Hear((long)at.To * SoundTrack.Rate / video.Fps);
             progress((double)at.To / cut.KeptFrames);
         }
         Hear(long.MaxValue);
         file.Finish();
-    });
+    }
 
-    public static void ToGif(VideoInfo video, VideoCut cut, string path, GifSize size, Action<double> progress, CancellationToken stop, bool hardware = true) => Write(path, temporary =>
+    /// <summary>Le son seul, en M4A.</summary>
+    static void Listen(VideoInfo video, VideoCut cut, string path, VideoCoding coding, Action<double> progress, CancellationToken stop)
     {
-        var (most, fps) = Of(size);
-        int w = video.Width & ~1, h = video.Height & ~1, width = Math.Min(most, w), height = Math.Max(1, (int)Math.Round((double)h * width / w));
-        using var source = new Source(video, hardware);
+        using var writer = Mf.Writer(path, fragmented: false, hardware: false, null);
+        int stream = VideoFile.AddSound(writer, coding.SoundRate);
+        writer.BeginWriting();
+        long heard = 0, all = Math.Max(1, (long)cut.KeptFrames * SoundTrack.Rate / video.Fps);
+        foreach (var piece in Sound(video, cut))
+        {
+            stop.ThrowIfCancellationRequested();
+            VideoFile.WriteSound(writer, stream, piece, heard);
+            heard += piece.Length / 2;
+            progress(Math.Min(1, (double)heard / all));
+        }
+        writer.Finalize();
+    }
+
+    /// <summary>Trois images nulle part ailleurs que dans un fichier provisoire.</summary>
+    static bool Try(VideoFormat format, bool hardware)
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"crow-{Guid.NewGuid():N}.mp4");
+        var (device, winrt) = ScreenCapturer.NewDevice(DeviceCreationFlags.VideoSupport);
+        winrt.Dispose();
+        try
+        {
+            using var file = VideoFile.Open(path, device, 640, 360, 30, new VideoCoding(format, 1_000_000), hardware ? EncoderChoice.Hardware : EncoderChoice.Software, withSound: false, fragmented: false);
+            for (int i = 0; i < 3; i++) file.Write(file.Next()!, i);
+            file.Finish();
+            return true;
+        }
+        finally { device.Dispose(); File.Delete(path); }
+    }
+
+    static void Gif(VideoInfo video, VideoCut cut, string path, VideoExportOptions options, Action<double> progress, CancellationToken stop)
+    {
+        int w = video.Width & ~1, h = video.Height & ~1, fps = options.FpsOf(video);
+        var (width, height) = options.SizeOf(video);
+        using var source = new Source(video, options.Encoder != EncoderChoice.Software);
         using var texture = source.NewTexture(ResourceUsage.Default);
         using var staging = source.NewTexture(ResourceUsage.Staging);
-        using var output = File.Create(temporary);
-        var gif = new GifWriter(output, width, height);
+        using var output = File.Create(path);
+        var gif = new GifWriter(output, width, height, options.GifLoop);
         var (whole, small) = (new uint[w * h], new uint[width * height]);
         int next = 0; // rang de la prochaine image du GIF
         foreach (var (picture, at) in source.Pictures(cut))
@@ -80,7 +140,7 @@ static unsafe partial class VideoExport
             progress((double)at.To / cut.KeptFrames);
         }
         gif.Finish((int)(cut.KeptFrames * 100L / video.Fps));
-    });
+    }
 
     /// <summary>Moyenne de Windows, qui garde le texte lisible.</summary>
     static void Reduce(uint[] from, int w, int h, uint[] to, int width, int height)

@@ -369,6 +369,60 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="GifNormal" xml:space="preserve"><value>Normal : {0} pixels de large, {1} images par seconde</value></data>
   <data name="GifLarge" xml:space="preserve"><value>Grand : {0} pixels de large, {1} images par seconde</value></data>
   <data name="VideoReveal" xml:space="preserve"><value>Voir dans le dossier</value></data>
+  <data name="VideoExport" xml:space="preserve"><value>Exporter…</value></data>
+  <data name="VideoExportTip" xml:space="preserve"><value>Choisir le format, la compression, la taille et le son du nouveau fichier</value></data>
+  <data name="VideoLastExport" xml:space="preserve"><value>Derniers réglages d'export : {0}</value></data>
+  <data name="ExportTitle" xml:space="preserve"><value>Exporter la vidéo</value></data>
+  <data name="ExportPreset" xml:space="preserve"><value>Réglage tout prêt</value></data>
+  <data name="ExportCustom" xml:space="preserve"><value>Personnalisé</value></data>
+  <data name="ExportLight" xml:space="preserve"><value>Partage léger (moins de 10 Mo)</value></data>
+  <data name="ExportWeb" xml:space="preserve"><value>Web 1080p</value></data>
+  <data name="ExportArchive" xml:space="preserve"><value>Archive haute qualité</value></data>
+  <data name="ExportShortGif" xml:space="preserve"><value>GIF court</value></data>
+  <data name="ExportFormat" xml:space="preserve"><value>Format</value></data>
+  <data name="ExportH264" xml:space="preserve"><value>MP4 H.264, lu partout</value></data>
+  <data name="ExportHevc" xml:space="preserve"><value>MP4 HEVC, plus léger</value></data>
+  <data name="ExportAv1" xml:space="preserve"><value>MP4 AV1, le plus léger</value></data>
+  <data name="ExportGif" xml:space="preserve"><value>GIF animé, sans son</value></data>
+  <data name="ExportSound" xml:space="preserve"><value>Son seul, M4A</value></data>
+  <data name="ExportNoEncoder" xml:space="preserve"><value>Cet ordinateur ne sait pas encoder ce format</value></data>
+  <data name="ExportNoSound" xml:space="preserve"><value>Cette vidéo n'a pas de son</value></data>
+  <data name="ExportSize" xml:space="preserve"><value>Taille de l'image</value></data>
+  <data name="ExportWhole" xml:space="preserve"><value>D'origine : {0} × {1}</value></data>
+  <data name="ExportHeight" xml:space="preserve"><value>{0}p : {1} × {0}</value></data>
+  <data name="ExportFree" xml:space="preserve"><value>Largeur libre</value></data>
+  <data name="ExportWidth" xml:space="preserve"><value>Largeur, en pixels</value></data>
+  <data name="ExportRate" xml:space="preserve"><value>Cadence</value></data>
+  <data name="ExportSameFps" xml:space="preserve"><value>D'origine : {0} images/s</value></data>
+  <data name="ExportFps" xml:space="preserve"><value>{0} images/s</value></data>
+  <data name="ExportMode" xml:space="preserve"><value>Compression</value></data>
+  <data name="ExportByQuality" xml:space="preserve"><value>Qualité constante</value></data>
+  <data name="ExportByRate" xml:space="preserve"><value>Débit choisi</value></data>
+  <data name="ExportBySize" xml:space="preserve"><value>Taille de fichier choisie</value></data>
+  <data name="ExportQuality" xml:space="preserve"><value>Qualité, de 1 à 100</value></data>
+  <data name="ExportMegabits" xml:space="preserve"><value>Débit de l'image, en Mbit/s</value></data>
+  <data name="ExportMegabytes" xml:space="preserve"><value>Taille au plus, en Mo</value></data>
+  <data name="ExportEncoder" xml:space="preserve"><value>Encodeur</value></data>
+  <data name="ExportAuto" xml:space="preserve"><value>Automatique</value></data>
+  <data name="ExportHardware" xml:space="preserve"><value>Carte graphique, rapide</value></data>
+  <data name="ExportSoftware" xml:space="preserve"><value>Logiciel, plus lent</value></data>
+  <data name="ExportNoHardware" xml:space="preserve"><value>Aucune carte graphique de cet ordinateur n'encode ce format</value></data>
+  <data name="ExportNoSoftware" xml:space="preserve"><value>Ce système n'a pas d'encodeur logiciel pour ce format</value></data>
+  <data name="ExportKeepSound" xml:space="preserve"><value>Garder le son</value></data>
+  <data name="ExportSoundRate" xml:space="preserve"><value>Débit du son</value></data>
+  <data name="ExportKilobits" xml:space="preserve"><value>{0} kbit/s</value></data>
+  <data name="ExportSoundLimit" xml:space="preserve"><value>L'encodeur de ce système s'arrête à {0} kbit/s</value></data>
+  <data name="ExportLoop" xml:space="preserve"><value>Recommencer sans fin</value></data>
+  <data name="ExportAbout" xml:space="preserve"><value>{0} ; {1} × {2}, {3} images/s</value></data>
+  <data name="ExportResult" xml:space="preserve"><value>{0} ; durée {1}</value></data>
+  <data name="ExportWeight" xml:space="preserve"><value>Environ {0}</value></data>
+  <data name="ExportWeighing" xml:space="preserve"><value>Calcul de la taille…</value></data>
+  <data name="ExportPoor" xml:space="preserve"><value>L'image risque d'être floue : choisissez une taille d'image ou une cadence plus basse.</value></data>
+  <data name="ExportTooSmall" xml:space="preserve"><value>Ce fichier serait trop petit pour cette durée. Augmentez sa taille, ou retirez des passages.</value></data>
+  <data name="ExportHeavy" xml:space="preserve"><value>L'image est trop chargée pour tenir dans ce fichier. Choisissez une taille d'image ou une cadence plus basse, ou un fichier plus gros.</value></data>
+  <data name="ExportNumber" xml:space="preserve"><value>Entrez un nombre entre {0} et {1}.</value></data>
+  <data name="ExportRefused" xml:space="preserve"><value>Cet ordinateur ne sait pas encoder avec ces réglages. Changez d'encodeur, de format ou de taille.</value></data>
+  <data name="ExportSave" xml:space="preserve"><value>Exporter</value></data>
   <data name="VideoLength" xml:space="preserve"><value>Durée {0}</value></data>
   <data name="VideoKept" xml:space="preserve"><value>Gardé {0} sur {1}</value></data>
   <data name="VideoSelected" xml:space="preserve"><value>Sélection {0}</value></data>

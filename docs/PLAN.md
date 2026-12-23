@@ -593,7 +593,7 @@ Les prototypes sont des programmes jetables dans `spikes/`. Leur code n'est pas 
 | E-203 | Choix des sources, compte à rebours, pause, barre de contrôle, indicateur | REC-03, REC-07, OVL-08 |
 | E-204 | Écriture résistante, disque plein, récupération | REC-06 |
 | E-205 | Composition : webcam, clics, touches | OVL-05, OVL-06, OVL-07 |
-| E-206 | Aperçu, découpe, export GIF | REC-08, REC-09 |
+| E-206 | Aperçu, découpe, export GIF, export réglable | REC-08, REC-09, REC-12 |
 
 Ordre : E-201 → E-202 → E-203 → E-204 ; E-205 et E-206 ensuite, parallélisables.
 
@@ -689,6 +689,15 @@ La recopie du MP4 fragmenté (T-201) et le son du micro relu dans la vidéo (T-2
 - **Résultat** : avec une image simulée fixe, 3440 × 1440 à 60 images/s, aucune image perdue, 0,3 % du processeur ([image](maquettes/21-webcam.png)). Avec une BRIO : première image en 1,3 s, 1280 × 720, aucune image de la vidéo perdue, 0,5 % du processeur.
 - **Cadence de la webcam** : 15 à 24 images/s au lieu de 30, quel que soit le codage demandé (YUY2, NV12, 30 ou 60 images/s). La BRIO allonge la pose quand la lumière manque ; compensation coupée, elle donne 30,0 images/s. CROW ne la coupe pas : l'image serait plus sombre, et le réglage appartient à la webcam, donc à tous les logiciels.
 - **Reste à faire** : aspect de l'image d'une vraie webcam, jugé par une personne ; débranchement, webcam prise par un autre programme, accès refusé par Windows ; synchronisation de l'image et de la voix.
+
+### [ ] T-210 — E-206 : export réglable d'une vidéo
+- **Objectif** : choisir le format, le poids et la taille du fichier à partager, sans autre logiciel.
+- **Exigences** : REC-12.
+- **Fichiers** : `src/Crow/Record/VideoExportOptions.cs`, `ExportWindow.cs`, `ExportWindow.Logic.cs`, `Scaler.cs`, `VideoRules.cs`, `VideoExport.cs`, `VideoFile.cs`, `VideoWindow.Logic.cs`, `src/Crow/Shell/VideoSettings.cs` ; `src/Crow.Core/Record/VideoExport.cs`, `VideoFile.cs`, `Gst.cs` ; `src/Crow.Desktop/Record/ExportWindow.cs` ; `VideoExportOptionsTests.cs`, `ExportWindowTests.cs`, `VideoExportTests.cs`, `VideoTests.cs`, `FilmTests.cs`.
+- **Étapes** : bouton « Exporter… » (`Ctrl+E`) dans la fenêtre de découpe ; H.264, HEVC, AV1, GIF ou son seul ; qualité constante, débit ou taille de fichier ; encodeur, taille d'image, cadence, son ; quatre réglages tout prêts ; taille prévue à chaque changement ; derniers réglages repris par « Enregistrer la découpe ».
+- **Vérification** : chaque format relu (codec, dimensions, cadence, son, durée) avec les encodeurs NVIDIA et logiciels de Windows, et x264, x265 et SVT-AV1 dans le Linux virtuel ; taille prévue comparée au fichier ; réglages d'une ancienne version relus ; fenêtre pilotée sans être montrée, sur les deux systèmes.
+- **Écarts** : pas de WebM, qui demanderait une bibliothèque de plus. Sous Windows, l'AV1 demande une carte graphique qui l'encode, et le son s'arrête à 192 kbit/s. Le bouton « Enregistrer en GIF » reste, avec ses trois tailles.
+- **Reste à faire** : encodeurs Intel et AMD ; sous Linux, essai sur un vrai PC et encodeurs de carte graphique.
 
 ## M3 — Overlay et capture complète
 

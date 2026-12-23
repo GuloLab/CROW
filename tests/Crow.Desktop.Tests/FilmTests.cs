@@ -116,6 +116,32 @@ public sealed class FilmTests
         home.Close();
     });
 
+    /// <summary>Sans fichier ni GStreamer : seulement ce que montre la fenêtre.</summary>
+    [Fact]
+    public Task The_export_window_shows_what_each_format_needs() => Screen.Run(async () =>
+    {
+        var w = new ExportWindow(new("absente.mp4", 1280, 720, 60, 600, true), new(600), new() { Mode = RateMode.Bitrate });
+        w.Show();
+        Screen.Jobs();
+        Assert.Equal((3, 4), (w.SizeBox.ItemCount, w.FpsBox.ItemCount)); // rien de plus grand ni de plus rapide que l'original
+        Assert.True(w.RateRow.IsVisible && w.SoundRow.IsVisible && !w.QualityRow.IsVisible && !w.GifWidthRow.IsVisible);
+        w.RateBox.Text = "0";
+        Screen.Jobs();
+        Assert.Equal((false, string.Format(Strings.ExportNumber, 0.1, 500), "0"), (w.SaveButton.IsEnabled, w.About.Text, w.RateBox.Text));
+        w.RateBox.Text = "2,5";
+        Screen.Jobs();
+        Assert.Equal(2.5, w.Options.Megabits);
+        w.PresetBox.SelectedIndex = 1 + (int)ExportPreset.Light;
+        Screen.Jobs();
+        Assert.Equal((VideoExportOptions.Of(ExportPreset.Light), "10", 1), (w.Options, w.WeightBox.Text, w.PresetBox.SelectedIndex));
+        w.Keep("export-leger");
+        w.FormatBox.SelectedIndex = (int)VideoFormat.Gif;
+        Screen.Jobs();
+        Assert.True(w.GifWidthRow.IsVisible && w.LoopRow.IsVisible && !w.WeightRow.IsVisible && !w.EncoderRow.IsVisible);
+        w.Close();
+        await Task.CompletedTask;
+    });
+
     [Fact]
     public Task Filming_pauses_stops_and_opens_the_video_to_cut() => Screen.Run(async () =>
     {
@@ -170,6 +196,30 @@ public sealed class FilmTests
         await Screen.Until(() => Directory.GetFiles(App.VideoFolder, "*.mp4").Count(f => !LostVideos.IsWork(f)) == 2, "découpe enregistrée");
         string cut = Directory.GetFiles(App.VideoFolder, "*.mp4").Single(f => f != video.VideoPath);
         Assert.Equal(frames - 20, VideoInfo.Read(cut).Frames);
+
+        // REC-12 : la fenêtre d'export, au clavier ; annulée, puis pour de bon.
+        ExportWindow Exporting() => video.OwnedWindows.OfType<ExportWindow>().Single();
+        await Screen.Until(() => video.ExportButton.IsEnabled, "export possible");
+        video.Press(Key.E, RawInputModifiers.Control);
+        Exporting().Press(Key.Escape);
+        Assert.Empty(video.OwnedWindows);
+        Assert.Null(App.Settings.VideoExport);
+        video.Click(video.ExportButton);
+        var export = Exporting();
+        export.SizeBox.SelectedIndex = export.SizeBox.ItemCount - 1; // largeur libre
+        export.WidthBox.Focus();
+        export.WidthBox.Text = "320";
+        await Screen.Until(() => export.Options.Width == 320, "largeur lue"); // Avalonia annonce le texte au tour suivant
+        export.FpsBox.SelectedIndex = 2; // 15 images par seconde
+        await Screen.Until(() => export.About.Text!.StartsWith(Strings.ExportWeight.Split('{')[0]), "taille prévue");
+        export.Keep("export");
+        export.Press(Key.Enter);
+        Assert.Equal((320, 15), (App.Settings.VideoExport!.Width, App.Settings.VideoExport.Fps));
+        await Screen.Until(() => Directory.GetFiles(App.VideoFolder, "*.mp4").Count(f => !LostVideos.IsWork(f)) == 3 && video.ExportButton.IsEnabled, "export enregistré");
+        var small = VideoInfo.Read(Directory.GetFiles(App.VideoFolder, "*.mp4").Single(f => f != video.VideoPath && f != cut));
+        Assert.Equal((320, 180, 15), (small.Width, small.Height, small.Fps));
+        Assert.Equal((frames - 20 + 1) / 2, small.Frames);
+        File.Delete(small.Path);
         await Screen.Until(() => home.All<HistoryCell>().Count(c => c.IsEffectivelyVisible && c.All<Image>().Any(i => i.Source is not null)) == 2, "deux vignettes");
         home.Keep("accueil-deux-videos");
         video.Close();

@@ -10,7 +10,7 @@ namespace Crow.Record;
 /// <summary>Image de la vidéo en préparation, réutilisée une fois encodée.</summary>
 sealed record VideoFrame(ID3D11Texture2D Texture, ID3D11RenderTargetView Luma, ID3D11RenderTargetView Chroma, int Idle);
 
-/// <summary>Fichier vidéo en cours d'écriture : H.264 dans un MP4 fragmenté, lisible même après un arrêt brutal (P-05).</summary>
+/// <summary>Fichier vidéo en cours d'écriture : H.264, ou un autre codec pour un export, dans un MP4 fragmenté, lisible même après un arrêt brutal (P-05).</summary>
 sealed unsafe partial class VideoFile : IDisposable
 {
     const int Frames = 12; // sans perte avec ce nombre (P-05)
@@ -28,6 +28,9 @@ sealed unsafe partial class VideoFile : IDisposable
     /// <param name="withSound">Ajouter une piste AAC, 48 kHz stéréo.</param>
     /// <param name="fragmented">Lisible même après un arrêt brutal ; inutile si l'original existe encore.</param>
     public VideoFile(string path, ID3D11Device device, int width, int height, int fps, VideoQuality quality, bool hardware, bool withSound = false, bool fragmented = true)
+        : this(path, device, width, height, fps, new VideoCoding(VideoFormat.H264, Bitrate(width, height, fps, quality)), hardware, withSound, fragmented) { }
+
+    public VideoFile(string path, ID3D11Device device, int width, int height, int fps, VideoCoding coding, bool hardware, bool withSound, bool fragmented)
     {
         (this.width, this.height, this.fps) = (width, height, fps);
         manager = MediaFactory.MFCreateDXGIDeviceManager();
@@ -35,23 +38,17 @@ sealed unsafe partial class VideoFile : IDisposable
         {
             manager.ResetDevice(device).CheckError();
             writer = Mf.Writer(path, fragmented, hardware, manager);
-            using var output = VideoType(Mf.H264);
-            output.Set(Mf.AverageBitrate, Bitrate(width, height, fps, quality));
-            output.Set(Mf.Profile, 100u); // High
+            using var output = VideoType(coding.Format switch { VideoFormat.Hevc => Mf.Hevc, VideoFormat.Av1 => Mf.Av1, _ => Mf.H264 });
+            output.Set(Mf.AverageBitrate, coding.Bits);
+            output.Set(Mf.Profile, coding.Format == VideoFormat.H264 ? 100u : 1u); // High, ou Main
             output.Set(Mf.KeyFrameEvery, 2u * (uint)fps);
             int stream = writer.AddStream(output);
             using var input = VideoType(Mf.Nv12);
             using var options = Mf.Attributes();
             options.Set(Mf.BFrames, 0u); // elles retardent la vidéo de deux images (P-05)
+            if (coding.Quality is { } level) { options.Set(Mf.RateControl, 3u); options.Set(Mf.Quality, (uint)level); } // qualité constante
             writer.SetInputMediaType(stream, input, options);
-            if (withSound)
-            {
-                using var aac = SoundType(Mf.Aac, 24_000); // 192 kbit/s, le plus que propose l'encodeur de Windows
-                using var pcm = SoundType(Mf.Pcm, SoundTrack.Rate * 4);
-                pcm.Set(Mf.BlockSize, 4u);
-                sound = writer.AddStream(aac);
-                writer.SetInputMediaType(sound, pcm, null);
-            }
+            if (withSound) sound = AddSound(writer, coding.SoundRate);
             writer.BeginWriting();
             Hardware = hardware && IsHardware();
             var description = new Texture2DDescription { Width = (uint)width, Height = (uint)height, MipLevels = 1, ArraySize = 1, Format = Format.NV12, SampleDescription = new(1, 0), BindFlags = BindFlags.RenderTarget | BindFlags.ShaderResource };
@@ -67,12 +64,34 @@ sealed unsafe partial class VideoFile : IDisposable
     }
 
     /// <summary>Avec l'encodeur de la carte graphique s'il est demandé et disponible, sinon avec celui de Windows.</summary>
-    public static VideoFile Open(string path, ID3D11Device device, int width, int height, int fps, VideoQuality quality, bool hardware, bool withSound, bool fragmented = true)
+    public static VideoFile Open(string path, ID3D11Device device, int width, int height, int fps, VideoQuality quality, bool hardware, bool withSound, bool fragmented = true) =>
+        Open(path, device, width, height, fps, new VideoCoding(VideoFormat.H264, Bitrate(width, height, fps, quality)), hardware ? EncoderChoice.Auto : EncoderChoice.Software, withSound, fragmented);
+
+    /// <exception cref="NotSupportedException">La carte graphique est exigée, et ne sait pas.</exception>
+    public static VideoFile Open(string path, ID3D11Device device, int width, int height, int fps, VideoCoding coding, EncoderChoice encoder, bool withSound, bool fragmented)
     {
-        if (hardware)
-            try { return new(path, device, width, height, fps, quality, hardware: true, withSound, fragmented); }
-            catch (Exception e) { Shell.Log.Error("Encodeur de la carte graphique, repli logiciel", e); }
-        return new(path, device, width, height, fps, quality, hardware: false, withSound, fragmented);
+        if (encoder != EncoderChoice.Software)
+            try
+            {
+                var file = new VideoFile(path, device, width, height, fps, coding, hardware: true, withSound, fragmented);
+                if (file.Hardware || encoder == EncoderChoice.Auto) return file;
+                file.Dispose();
+                throw new NotSupportedException("Aucun encodeur de carte graphique.");
+            }
+            catch (Exception e) when (encoder == EncoderChoice.Auto) { Shell.Log.Error("Encodeur de la carte graphique, repli logiciel", e); }
+        return new(path, device, width, height, fps, coding, hardware: false, withSound, fragmented);
+    }
+
+    /// <summary>Piste AAC, 48 kHz stéréo ; rend son rang.</summary>
+    /// <param name="rate">En kbit/s : 96, 128, 160 ou 192, rien d'autre avec l'encodeur de Windows.</param>
+    internal static int AddSound(IMFSinkWriter writer, int rate)
+    {
+        using var aac = SoundType(Mf.Aac, (uint)rate * 125);
+        using var pcm = SoundType(Mf.Pcm, SoundTrack.Rate * 4);
+        pcm.Set(Mf.BlockSize, 4u);
+        int stream = writer.AddStream(aac);
+        writer.SetInputMediaType(stream, pcm, null);
+        return stream;
     }
 
     IMFMediaType VideoType(Guid format)
@@ -142,7 +161,9 @@ sealed unsafe partial class VideoFile : IDisposable
 
     /// <param name="mix">Gauche et droite alternées ; ce qui dépasse 1 est écrêté.</param>
     /// <param name="from">Rang du premier échantillon dans la vidéo. Les blocs se suivent sans trou.</param>
-    public void WriteSound(ReadOnlySpan<float> mix, long from)
+    public void WriteSound(ReadOnlySpan<float> mix, long from) => WriteSound(writer, sound, mix, from);
+
+    internal static void WriteSound(IMFSinkWriter writer, int stream, ReadOnlySpan<float> mix, long from)
     {
         static long At(long rank) => rank * 10_000_000 / SoundTrack.Rate;
         using var buffer = MediaFactory.MFCreateMemoryBuffer(mix.Length * 2);
@@ -155,7 +176,7 @@ sealed unsafe partial class VideoFile : IDisposable
         sample.AddBuffer(buffer);
         sample.SampleTime = At(from);
         sample.SampleDuration = At(from + mix.Length / 2) - At(from);
-        writer.WriteSample(sound, sample);
+        writer.WriteSample(stream, sample);
     }
 
     /// <summary>Attend la fin de l'encodage et ferme le fichier.</summary>

@@ -2,6 +2,10 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## À venir
+
+- Vidéo : « Exporter… » (`Ctrl+E`) permet de choisir le format (H.264, HEVC, AV1, GIF ou son seul), la compression (qualité, débit ou taille de fichier à ne pas dépasser), la taille de l'image, la cadence et le son. La taille du fichier est annoncée avant l'export, et quatre réglages tout prêts évitent de chercher. « Enregistrer la découpe » reprend vos derniers choix.
+
 ## 0.5.8 — 22/12/2026
 
 - Des réglages que CROW n'a pas pu lire à son lancement, parce qu'un antivirus ou une sauvegarde tenait le fichier, ne sont plus jamais remplacés par ceux d'origine.

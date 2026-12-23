@@ -13,9 +13,10 @@
     </Window.Resources>
     <DockPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="20,4,20,14" MinHeight="34" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="3">
-            <Button x:Name="Mp4Button" DockPanel.Dock="Right" TabIndex="3" Style="{DynamicResource AccentButtonStyle}" ToolTipService.ShowOnDisabled="True" Click="OnMp4">
+            <Button x:Name="Mp4Button" DockPanel.Dock="Right" TabIndex="4" Style="{DynamicResource AccentButtonStyle}" ToolTipService.ShowOnDisabled="True" Click="OnMp4">
                 <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Icon}" Data="M8 2 V10 M4.5 6.5 L8 10 L11.5 6.5 M2.5 13.5 H13.5" Margin="0,0,8,0" /><TextBlock Text="{x:Static r:Strings.VideoSaveCut}" /></StackPanel>
             </Button>
+            <Button x:Name="ExportButton" DockPanel.Dock="Right" TabIndex="3" Margin="0,0,8,0" Content="{x:Static r:Strings.VideoExport}" Click="OnExport" />
             <Button x:Name="GifButton" DockPanel.Dock="Right" TabIndex="2" Margin="0,0,8,0" Click="OnGif">
                 <Button.ContextMenu><ContextMenu x:Name="GifMenu" /></Button.ContextMenu>
                 <StackPanel Orientation="Horizontal"><TextBlock Text="{x:Static r:Strings.VideoSaveGif}" /><Path Style="{StaticResource Icon}" Data="M5 7 L8 10 L11 7" Margin="6,0,-4,0" /></StackPanel>

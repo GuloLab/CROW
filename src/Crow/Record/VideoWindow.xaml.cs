@@ -41,6 +41,8 @@ sealed partial class VideoWindow : Window
         Describe(UndoButton, Strings.EditorUndo, "Ctrl+Z");
         Describe(RedoButton, Strings.EditorRedo, "Ctrl+Y");
         Describe(Mp4Button, Strings.VideoSaveCutTip, "Ctrl+S");
+        ExportButton.ToolTip = $"{Strings.VideoExportTip} (Ctrl+E)";
+        AutomationProperties.SetHelpText(ExportButton, Strings.VideoExportTip);
         AutomationProperties.SetName(Mp4Button, Strings.VideoSaveCut);
         AutomationProperties.SetName(RemoveButton, Strings.VideoRemove);
         AutomationProperties.SetName(GifButton, Strings.VideoSaveGif);
@@ -113,9 +115,9 @@ sealed partial class VideoWindow : Window
         Line.InvalidateVisual();
         bool ready = session is not null, busy = export is not null, cut = ready && session!.Cut.KeptFrames < session.Frames;
         foreach (var b in new Button[] { PlayButton, BackButton, NextButton }) b.IsEnabled = ready;
-        GifButton.IsEnabled = ready && !busy;
+        GifButton.IsEnabled = ExportButton.IsEnabled = ready && !busy;
         Mp4Button.IsEnabled = cut && !busy;
-        Mp4Button.ToolTip = cut ? $"{Strings.VideoSaveCutTip} (Ctrl+S)" : Strings.VideoSaveCutFirst;
+        Mp4Button.ToolTip = cut ? $"{Strings.VideoSaveCutTip} (Ctrl+S)\n{string.Format(Strings.VideoLastExport, ExportWindow.Describe(Last, video!))}" : Strings.VideoSaveCutFirst;
         RemoveButton.IsEnabled = session?.CanRemove == true;
         RestoreButton.IsEnabled = session?.Restorable is not null;
         UndoButton.IsEnabled = session?.CanUndo == true;
@@ -137,6 +139,12 @@ sealed partial class VideoWindow : Window
         UIElementAutomationPeer.CreatePeerForElement(Message).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged); // lecteur d'écran
     }
 
+    Task<VideoExportOptions?> Choose(VideoInfo of, VideoCut cut, VideoExportOptions now)
+    {
+        var window = new ExportWindow(of, cut, now) { Owner = this };
+        return Task.FromResult(window.ShowDialog() == true ? window.Options : null);
+    }
+
     void Later(Action act) => Dispatcher.BeginInvoke(act);
 
     void Tell(string title, string text, string shown) => App.Tell(title, text, shown);
@@ -156,7 +164,8 @@ sealed partial class VideoWindow : Window
     void OnRestore(object sender, RoutedEventArgs e) => Change(s => s.Restore());
     void OnUndo(object sender, RoutedEventArgs e) => Change(s => s.Undo());
     void OnRedo(object sender, RoutedEventArgs e) => Change(s => s.Redo());
-    void OnMp4(object sender, RoutedEventArgs e) => SaveMp4();
+    void OnMp4(object sender, RoutedEventArgs e) => SaveCut();
+    void OnExport(object sender, RoutedEventArgs e) => SaveAs();
     void OnStop(object sender, RoutedEventArgs e) => export?.Cancel();
     void OnFolder(object sender, RoutedEventArgs e) => App.Reveal(saved ?? path);
 

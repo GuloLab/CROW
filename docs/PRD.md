@@ -54,7 +54,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 | Webcam incrustée | Oui | OVL-05 | M2 |
 | Clics et curseur mis en valeur | Oui | OVL-06 | M2 |
 | Touches pressées affichées | À vérifier | OVL-07 | M2 |
-| Découpe vidéo, GIF | Oui | REC-08, REC-09 | M2 |
+| Découpe vidéo, GIF, réglages d'export | Oui | REC-08, REC-09, REC-12 | M2 |
 | Dessin à l'écran pendant l'enregistrement | Oui | OVL-04 | M3 |
 | Capture épinglée au premier plan | À vérifier | OVL-02 | M3 |
 | Flèches, formes, texte, étapes | Oui | WRT-02 à WRT-04 | M1 |
@@ -123,6 +123,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 | REC-09 | Export GIF | Should | M2 |
 | REC-10 | Poursuite après changement ou débranchement d'un périphérique audio | Should | M2 |
 | REC-11 | Choix de la cadence (30 ou 60) et de la qualité (3 niveaux) | Should | M2 |
+| REC-12 | Export réglable d'une vidéo : format, compression, taille d'image, cadence, encodeur, son | Should | M2 |
 | OVL-01 | Overlay de sélection couvrant tous les écrans | Must | M1 |
 | OVL-02 | Capture épinglée : premier plan, opacité, zoom, clic traversant | Must | M3 |
 | OVL-03 | Dessin en direct sur l'écran | Must | M3 |
@@ -198,6 +199,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 - **REC-06** — Étant donné un enregistrement de 5 minutes, quand le processus est tué, alors CROW propose au lancement suivant une vidéo lisible à laquelle il manque au plus 10 s. Quand le disque passe sous 500 Mo libres, l'enregistrement s'arrête proprement et le fichier est lisible.
 - **REC-07** — Étant donné un enregistrement ou une pause, quand je regarde l'écran, alors la barre de contrôle ou, si elle est masquée, l'icône de notification indique l'état.
 - **REC-08** — Étant donné une vidéo, quand je retire le début, la fin et un passage puis exporte, alors le résultat respecte les repères à une image près et l'original est conservé.
+- **REC-12** — Étant donné une vidéo, découpée ou non, quand je choisis « Exporter… », un format, une compression, une taille d'image, une cadence et un son, alors le fichier a exactement ces caractéristiques et la durée gardée à une image près, l'image n'est jamais agrandie et l'original est conservé. Un format que l'ordinateur ne sait pas encoder est grisé et dit pourquoi. La taille annoncée avant l'export est juste à 15 % près ; une taille de fichier demandée n'est pas dépassée : si elle est intenable, CROW le dit et n'écrit rien.
 
 #### Overlay
 
@@ -233,7 +235,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 
 **Capture annotée puis collée.** `Impr. écran` → l'écran se fige → glisser pour une zone ou cliquer pour une fenêtre → l'image est copiée et l'éditeur s'ouvre → flèche et texte → `Ctrl+C` → coller ailleurs. Le projet est déjà sauvegardé.
 
-**Enregistrement.** `Ctrl+Impr. écran` → choix de la zone, du son et de la webcam → compte à rebours de 3 s → barre de contrôle → arrêt → aperçu avec découpe → MP4 ou GIF.
+**Enregistrement.** `Ctrl+Impr. écran` → choix de la zone, du son et de la webcam → compte à rebours de 3 s → barre de contrôle → arrêt → aperçu avec découpe → MP4 ou GIF, ou « Exporter… » pour choisir ses réglages.
 
 **Capture épinglée.** Depuis le sélecteur ou l'éditeur, *Épingler* → l'image flotte à son emplacement d'origine → molette pour zoomer, `Ctrl+molette` pour l'opacité → double-clic pour l'éditer, clic du milieu pour fermer.
 
@@ -346,7 +348,7 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 | Touche par défaut (TRG-01) | oui | réduit | réduit | X11 : si le bureau garde la touche, `Ctrl+Maj+F11` la remplace. Wayland : commande à lier dans les réglages du bureau ; le portail de raccourcis reste à faire |
 | Épingles, opacité, clic traversant (OVL-02) | oui | oui | ? | Par XWayland ; KDE à essayer. Sway : toujours au centre de l'écran |
 | Dessin à l'écran (OVL-03) | oui | oui | ? | KDE à essayer. Sans transparence, ou sous Sway, i3 et Hyprland : dessin sur l'image figée |
-| Vidéo MP4, GIF, découpe (REC-01, 08, 09) | oui | accord | accord | GStreamer à installer sous Linux ; CROW dit ce qui manque. Wayland : la fenêtre à filmer se choisit dans la question du bureau |
+| Vidéo MP4, GIF, découpe, export réglable (REC-01, 08, 09, 12) | oui | accord | accord | GStreamer à installer sous Linux ; CROW dit ce qui manque. Wayland : la fenêtre à filmer se choisit dans la question du bureau |
 | Son de l'ordinateur, micro (REC-02) | oui | oui | oui | — |
 | Webcam (OVL-05) | oui | oui | oui | Linux : aperçu pendant le compte à rebours seulement, et pas sous Wayland |
 | Clics et touches montrés (OVL-06, OVL-07) | oui | non | non | Wayland réserve ces informations à l'application active. X11 : un appui plus court qu'une image n'est pas vu |

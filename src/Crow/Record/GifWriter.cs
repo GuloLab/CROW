@@ -2,8 +2,9 @@ using System.IO;
 
 namespace Crow.Record;
 
-/// <summary>GIF animé, en boucle. Chaque image n'écrit que ce qui a changé : l'encodeur de Windows les écrit en entier, dix fois plus lourdes sur un écran qui bouge peu.</summary>
-sealed class GifWriter(Stream output, int width, int height)
+/// <summary>GIF animé. Chaque image n'écrit que ce qui a changé : l'encodeur de Windows les écrit en entier, dix fois plus lourdes sur un écran qui bouge peu.</summary>
+/// <param name="loop">Recommencer sans fin ; sinon, le GIF s'arrête sur sa dernière image.</param>
+sealed class GifWriter(Stream output, int width, int height, bool loop = true)
 {
     const int Same = 6; // écart de couleur ignoré, sur 255 : le bruit de la vidéo
     readonly uint[] shown = new uint[width * height];
@@ -30,8 +31,8 @@ sealed class GifWriter(Stream output, int width, int height)
     {
         if (waiting is not var (data, since))
         {
-            output.Write([.. "GIF89a"u8, (byte)width, (byte)(width >> 8), (byte)height, (byte)(height >> 8), 0x70, 0, 0, // huit bits par canal, sans palette commune
-                0x21, 0xFF, 11, .. "NETSCAPE2.0"u8, 3, 1, 0, 0, 0]); // en boucle, sans fin
+            output.Write([.. "GIF89a"u8, (byte)width, (byte)(width >> 8), (byte)height, (byte)(height >> 8), 0x70, 0, 0]); // huit bits par canal, sans palette commune
+            if (loop) output.Write([0x21, 0xFF, 11, .. "NETSCAPE2.0"u8, 3, 1, 0, 0, 0]); // sans fin
             return;
         }
         int delay = Math.Clamp(now - since, 2, 0xFFFF); // plus court, les navigateurs ralentissent à 10 images/s

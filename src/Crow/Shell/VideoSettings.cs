@@ -28,6 +28,9 @@ public sealed partial record Settings
     public string? WebcamId { get; init; }
     public WebcamLook Webcam { get; init; } = new();
 
+    /// <summary>Derniers réglages d'export ; null tant qu'aucun export n'a été réglé : une découpe suit alors <see cref="VideoQuality"/>.</summary>
+    public VideoExportOptions? VideoExport { get; init; }
+
     /// <summary>Dernier onglet ouvert dans la fenêtre de CROW.</summary>
     public bool VideoTab { get; init; }
 #if !WINDOWS

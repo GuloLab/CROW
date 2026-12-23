@@ -9,11 +9,12 @@ using Vortice.Direct3D11;
 using Vortice.Mathematics;
 using Vortice.MediaFoundation;
 using Xunit;
+using VideoFormat = Crow.Record.VideoFormat;
 using VideoInfo = Crow.Record.VideoInfo;
 
 namespace Crow.Tests;
 
-/// <summary>REC-08 et REC-09 : vidéos dont chaque image porte son numéro, découpées puis relues.</summary>
+/// <summary>REC-08, REC-09 et REC-12 : vidéos dont chaque image porte son numéro, découpées puis relues.</summary>
 public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
 {
     const int Cell = 24;
@@ -35,8 +36,10 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
 
     /// <summary>Numéro en cases noires et blanches ; un bip de 10 ms toutes les dix images ; rouge en bas.</summary>
     /// <param name="lost">Image non écrite : la précédente est prolongée.</param>
-    VideoInfo Film(int count, int fps, int width = 640, int height = 360, bool sound = true, int lost = -1)
+    /// <param name="busy">Des carrés gris qui changent à chaque image, au milieu : de quoi occuper l'encodeur.</param>
+    VideoInfo Film(int count, int fps, int width = 640, int height = 360, bool sound = true, int lost = -1, bool busy = false)
     {
+        var dice = new Random(1);
         string path = Path.Combine(folder, "original.mp4");
         using var device = ScreenCapturer.NewDevice(DeviceCreationFlags.VideoSupport).Item1;
         using var context = device.ImmediateContext.QueryInterface<ID3D11DeviceContext1>();
@@ -50,6 +53,7 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
             for (int b = 0; b < 10; b++) context.ClearView(frame.Luma, new Color4((n >> b & 1) != 0 ? 235 / 255f : 16 / 255f, 0, 0, 1), [new Vortice.RawRect(b * Cell, 0, (b + 1) * Cell, Cell)]);
             context.ClearView(frame.Luma, new Color4(63 / 255f, 0, 0, 1), [new Vortice.RawRect(0, height / 2, width, height)]);
             context.ClearView(frame.Chroma, new Color4(102 / 255f, 240 / 255f, 0, 1), [new Vortice.RawRect(0, height / 4, width / 2, height / 2)]);
+            if (busy) for (int i = 0; i < 150; i++) { int x = dice.Next(width - 32), y = dice.Next(height / 4, height / 2 - 32); context.ClearView(frame.Luma, new Color4(dice.Next(16, 236) / 255f, 0, 0, 1), [new Vortice.RawRect(x, y, x + dice.Next(4, 32), y + dice.Next(4, 32))]); }
             if (n != lost) file.Write(frame, n);
             if (!sound) continue;
             var block = new float[SoundTrack.Rate / fps * 2];
@@ -79,7 +83,11 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
         using (File.Open(film.Path, FileMode.Open, FileAccess.Read, FileShare.None)) { } // Windows ne retient pas le fichier
     }
 
-    static unsafe List<(int Number, double Time)> Numbers(string path)
+    static VideoExportOptions Mp4(bool hardware = true) => new() { Mode = RateMode.Bitrate, Megabits = 3, Encoder = hardware ? EncoderChoice.Auto : EncoderChoice.Software };
+    static VideoExportOptions Gif(GifSize size, bool hardware = true) => VideoExport.Of(size) is var (width, fps) ? new() { Format = VideoFormat.Gif, GifWidth = width, GifFps = fps, Encoder = hardware ? EncoderChoice.Auto : EncoderChoice.Software } : null!;
+
+    /// <param name="scale">Taille des images par rapport à celles de <see cref="Film"/>.</param>
+    static unsafe List<(int Number, double Time)> Numbers(string path, double scale = 1)
     {
         using var reader = Mf.Reader(path);
         using (var type = Mf.Type())
@@ -97,7 +105,7 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
                 if (pitch == 0) { using var type = reader.GetCurrentMediaType(SourceReaderIndex.FirstVideoStream); pitch = (int)(type.GetUInt64(Mf.FrameSize) >> 32); }
                 using var buffer = sample.ConvertToContiguousBuffer();
                 buffer.Lock(out nint data, out _, out _);
-                found.Add((Enumerable.Range(0, 10).Sum(b => ((byte*)data)[pitch * (Cell / 2) + b * Cell + Cell / 2] > 127 ? 1 << b : 0), time / 1e7));
+                found.Add((Enumerable.Range(0, 10).Sum(b => ((byte*)data)[pitch * (int)(Cell / 2 * scale) + (int)((b * Cell + Cell / 2) * scale)] > 127 ? 1 << b : 0), time / 1e7));
                 buffer.Unlock();
             }
             if (flags.HasFlag(SourceReaderFlag.EndOfStream)) return found;
@@ -148,7 +156,7 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
         var cut = new VideoCut(400).MoveStart(37).MoveEnd(351).Remove(new(133, 187)).Remove(new(200, 201));
         string path = Path.Combine(folder, "coupée.mp4");
         double progress = 0;
-        VideoExport.ToMp4(video, cut, path, VideoQuality.Normal, p => { Assert.True(p >= progress); progress = p; }, TestContext.Current.CancellationToken, hardware);
+        VideoExport.To(video, cut, path, Mp4(hardware), p => { Assert.True(p >= progress); progress = p; }, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, progress);
         Assert.Equal(original, File.ReadAllBytes(video.Path));
@@ -167,6 +175,121 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
         output.WriteLine($"{kept.Length} images, {beeps.Count} bips, écart {worst * 1000:F2} ms");
         Assert.Equal(expected.Length, beeps.Count);
         Assert.InRange(worst, 0, 0.002);
+    }
+
+    static string CodecOf(string path)
+    {
+        using var reader = Mf.Reader(path);
+        using var type = reader.GetNativeMediaType(SourceReaderIndex.FirstVideoStream, 0);
+        return System.Text.Encoding.ASCII.GetString(type.GetGUID(Mf.Sub).ToByteArray()[..4]);
+    }
+
+    /// <summary>Plus petite, moins rapide, dans chaque codec que cet ordinateur sait écrire : les bonnes images, à leur heure, avec leur son.</summary>
+    [Theory]
+    [InlineData(VideoFormat.H264, true, "H264")]
+    [InlineData(VideoFormat.H264, false, "H264")]
+    [InlineData(VideoFormat.Hevc, true, "HEVC")]
+    [InlineData(VideoFormat.Hevc, false, "HEVC")]
+    [InlineData(VideoFormat.Av1, true, "AV01")]
+    [InlineData(VideoFormat.Av1, false, "AV01")]
+    public void Every_codec_writes_the_asked_size_rate_and_sound(VideoFormat format, bool hardware, string codec)
+    {
+        Assert.SkipUnless(VideoExport.Works(format, hardware), "Pas d'encodeur ici");
+        var video = Film(400, 60, 1280, 720);
+        var cut = new VideoCut(400).MoveStart(40).Remove(new(100, 160));
+        foreach (var mode in Enum.GetValues<RateMode>())
+        {
+            string path = Path.Combine(folder, $"{mode}.mp4");
+            VideoExport.To(video, cut, path, new() { Format = format, Mode = mode, Megabits = 3, Megabytes = 2, Height = 480, Fps = 30, SoundRate = 128, Encoder = hardware ? EncoderChoice.Hardware : EncoderChoice.Software }, _ => { }, TestContext.Current.CancellationToken);
+            var written = VideoInfo.Read(path);
+            output.WriteLine($"{mode} : {new FileInfo(path).Length / 1000} Ko");
+            Assert.Equal((codec, 854, 480, 30, 150, true), (CodecOf(path), written.Width, written.Height, written.Fps, written.Frames, written.HasSound));
+            int[] kept = [.. cut.Kept.SelectMany(r => Enumerable.Range(r.From, r.Count))];
+            var seen = Numbers(path, 480 / 720.0);
+            Assert.Equal(kept.Where((_, i) => i % 2 == 0), seen.Select(s => s.Number));
+            Assert.All(seen.Index(), s => Assert.Equal(s.Index / 30.0, s.Item.Time, 0.001));
+            Assert.Equal(5, VideoFile.Measure(path)[1].End / 1e7, 0.025);
+        }
+    }
+
+    [Fact]
+    public void Sound_alone_and_picture_alone()
+    {
+        var video = Film(300, 30);
+        var cut = new VideoCut(300).MoveStart(25);
+        string sound = Path.Combine(folder, "son.m4a"), mute = Path.Combine(folder, "muette.mp4");
+        double progress = 0;
+        VideoExport.To(video, cut, sound, new() { Format = VideoFormat.Sound, SoundRate = 96 }, p => progress = p, TestContext.Current.CancellationToken);
+        Assert.Equal(1, progress);
+        Assert.Equal(27, Beeps(sound).Count);
+        Assert.InRange(new FileInfo(sound).Length, 90_000, 125_000); // 9,2 s à 96 kbit/s
+        VideoExport.To(video, cut, mute, new() { Sound = false }, _ => { }, TestContext.Current.CancellationToken);
+        Assert.Equal((275, false), VideoInfo.Read(mute) is var v ? (v.Frames, v.HasSound) : default);
+    }
+
+    /// <summary>Réduite par la carte graphique, l'image garde ses couleurs et sa moyenne.</summary>
+    [Fact]
+    public void A_smaller_picture_keeps_its_colors()
+    {
+        var video = Film(30, 30, 1398, 502, sound: false);
+        string path = Path.Combine(folder, "a.gif"), small = Path.Combine(folder, "petite.mp4");
+        VideoExport.To(video, new(30), small, new() { Width = 400, Quality = 100 }, _ => { }, TestContext.Current.CancellationToken);
+        var written = VideoInfo.Read(small);
+        Assert.Equal((400, 144), (written.Width, written.Height));
+        VideoExport.To(written, new(30), path, new() { Format = VideoFormat.Gif, GifWidth = 400, GifLoop = false }, _ => { }, TestContext.Current.CancellationToken);
+        byte[] bytes = File.ReadAllBytes(path);
+        Assert.Equal(-1, bytes.AsSpan().IndexOf("NETSCAPE"u8)); // une seule lecture
+        var (width, _, frames) = Decode(bytes);
+        uint red = frames[0].Pixels[110 * width + 300], gray = frames[0].Pixels[50 * width + 300];
+        Assert.True((red >> 16 & 0xFF) > 240 && (red >> 8 & 0xFF) < 18 && (red & 0xFF) < 18, $"{red:X}");
+        Assert.True(Math.Abs((int)(gray & 0xFF) - 130) < 6, $"{gray:X}");
+    }
+
+    [Theory]
+    [InlineData(VideoFormat.H264, true)]
+    [InlineData(VideoFormat.H264, false)]
+    [InlineData(VideoFormat.Hevc, true)]
+    [InlineData(VideoFormat.Av1, true)]
+    public void Size_is_foreseen_and_never_exceeded(VideoFormat format, bool hardware)
+    {
+        Assert.SkipUnless(VideoExport.Works(format, hardware), "Pas d'encodeur ici");
+        var video = Film(450, 30, 1280, 720, busy: true);
+        var cut = new VideoCut(450).Remove(new(150, 180));
+        string path = Path.Combine(folder, "a.mp4");
+        long Weigh(VideoExportOptions o)
+        {
+            o = o with { Format = format, Encoder = hardware ? EncoderChoice.Hardware : EncoderChoice.Software };
+            var watch = Stopwatch.StartNew();
+            long foreseen = VideoExport.Estimate(video, cut, o, TestContext.Current.CancellationToken), took = watch.ElapsedMilliseconds;
+            VideoExport.To(video, cut, path, o, _ => { }, TestContext.Current.CancellationToken);
+            long real = new FileInfo(path).Length;
+            File.Delete(path);
+            output.WriteLine($"{o.Mode} {(o.Mode == RateMode.Quality ? o.Quality : o.Mode == RateMode.Bitrate ? o.Megabits : o.Megabytes)} : {real / 1000} Ko, prévu {foreseen / 1000} en {took} ms, export {watch.ElapsedMilliseconds - took} ms");
+            if (o.Mode != RateMode.Size) Assert.InRange((double)foreseen / real, 0.85, 1.15);
+            return real;
+        }
+        long low = Weigh(new() { Quality = 30 }), middle = Weigh(new() { Quality = 60 }), high = Weigh(new() { Quality = 90 });
+        Assert.True(low * 1.1 < middle && middle * 1.1 < high);
+        const double Asked = 14 * (1_000_000 + 192_000) / 8; // 14 secondes, son compris
+        Assert.InRange(Weigh(new() { Mode = RateMode.Bitrate, Megabits = 1 }), Asked * 0.8, Asked * 1.15);
+        var small = new VideoExportOptions { Mode = RateMode.Size, Megabytes = 1 };
+        if (hardware) { Assert.InRange(Weigh(small), 600_000, 1_000_000); return; }
+        // L'encodeur de Windows ne descend pas si bas pour cette image : mieux vaut le dire que d'écrire un fichier trop gros.
+        Assert.Throws<ArgumentException>(() => Weigh(small));
+        Assert.Empty(Directory.GetFiles(folder, "a.*"));
+        Assert.True(VideoExport.Estimate(video, cut, small with { Encoder = EncoderChoice.Software }, TestContext.Current.CancellationToken) > 1_150_000);
+        Assert.InRange(Weigh(small with { Megabytes = 2 }), 1_200_000, 2_000_000);
+    }
+
+    [Fact]
+    public void Size_of_a_long_gif_is_foreseen()
+    {
+        var video = Film(600, 30, 640, 360, sound: false, busy: true);
+        string path = Path.Combine(folder, "a.gif");
+        long foreseen = VideoExport.Estimate(video, new(600), Gif(GifSize.Small), TestContext.Current.CancellationToken);
+        VideoExport.To(video, new(600), path, Gif(GifSize.Small), _ => { }, TestContext.Current.CancellationToken);
+        output.WriteLine($"{new FileInfo(path).Length / 1000} Ko, prévu {foreseen / 1000}");
+        Assert.InRange((double)foreseen / new FileInfo(path).Length, 0.85, 1.15);
     }
 
     /// <summary>L'image montrée est bien celle du repère, à l'arrêt comme en lecture.</summary>
@@ -238,7 +361,7 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
         var video = Film(100, 30, sound: false, lost: 50);
         Assert.Equal((100, false), (video.Frames, video.HasSound));
         string path = Path.Combine(folder, "coupée.mp4");
-        VideoExport.ToMp4(video, new VideoCut(100).MoveStart(50).MoveEnd(60), path, VideoQuality.Normal, _ => { }, TestContext.Current.CancellationToken);
+        VideoExport.To(video, new VideoCut(100).MoveStart(50).MoveEnd(60), path, Mp4(), _ => { }, TestContext.Current.CancellationToken);
         Assert.Equal([49, 51, 52, 53, 54, 55, 56, 57, 58, 59], Numbers(path).Select(n => n.Number));
         Assert.Equal((10, 3_333_333), VideoFile.Length(path) is var l ? (l.Frames, (int)l.End) : default);
     }
@@ -251,7 +374,7 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
         foreach (bool gif in new[] { false, true })
         {
             void Cancel(double p) { if (p > 0.3) stop.Cancel(); }
-            Assert.Throws<OperationCanceledException>(() => { if (gif) VideoExport.ToGif(video, new(200), Path.Combine(folder, "a.gif"), GifSize.Small, Cancel, stop.Token); else VideoExport.ToMp4(video, new(200), Path.Combine(folder, "a.mp4"), VideoQuality.Normal, Cancel, stop.Token); });
+            Assert.Throws<OperationCanceledException>(() => VideoExport.To(video, new(200), Path.Combine(folder, gif ? "a.gif" : "a.mp4"), gif ? Gif(GifSize.Small) : Mp4(), Cancel, stop.Token));
             Assert.Equal([video.Path], Directory.GetFiles(folder));
         }
     }
@@ -264,7 +387,7 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
         var video = Film(300, 60, 960, 540, sound: false);
         var cut = new VideoCut(300).MoveStart(30).Remove(new(90, 150));
         string path = Path.Combine(folder, "a.gif");
-        VideoExport.ToGif(video, cut, path, size, _ => { }, TestContext.Current.CancellationToken, hardware);
+        VideoExport.To(video, cut, path, Gif(size, hardware), _ => { }, TestContext.Current.CancellationToken);
 
         var (most, fps) = VideoExport.Of(size);
         int[] kept = [.. cut.Kept.SelectMany(r => Enumerable.Range(r.From, r.Count))];

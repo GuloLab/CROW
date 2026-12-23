@@ -2,7 +2,7 @@ using Crow.Shell;
 
 namespace Crow.Record;
 
-/// <summary>Fichier vidéo en cours d'écriture : H.264 dans un MP4 fragmenté, lisible même après un arrêt brutal. Même rôle que sous Windows, avec GStreamer.</summary>
+/// <summary>Fichier vidéo en cours d'écriture : H.264, ou un autre codec pour un export, dans un MP4 fragmenté, lisible même après un arrêt brutal. Même rôle que sous Windows, avec GStreamer.</summary>
 sealed partial class VideoFile : IDisposable
 {
     const int Frames = 8; // en attente de l'encodeur, au plus
@@ -18,52 +18,77 @@ sealed partial class VideoFile : IDisposable
     /// <param name="withSound">Ajouter une piste AAC, 48 kHz stéréo.</param>
     /// <param name="fragmented">Lisible même après un arrêt brutal ; inutile si l'original existe encore.</param>
     /// <param name="format">Des images à écrire : BGRx, ou I420 telles que décodées.</param>
-    VideoFile(string path, int width, int height, int fps, VideoQuality quality, string encoder, bool withSound, bool fragmented, string format)
+    VideoFile(string path, int width, int height, int fps, VideoCoding coding, string encoder, bool withSound, bool fragmented, string format)
     {
-        (this.fps, sound, size, Hardware) = (fps, withSound, format == "I420" ? width * height * 3 / 2 : width * height * 4, Array.IndexOf(Gst.Hardware, encoder) >= 0);
-        uint bits = Bitrate(width, height, fps, quality);
+        var known = Gst.Encoders(coding.Format);
+        (this.fps, sound, size, Hardware) = (fps, withSound, format == "I420" ? width * height * 3 / 2 : width * height * 4, known.Hardware.Contains(encoder));
         chain = new Chain($"""
             appsrc name=video format=time max-bytes=0 caps="video/x-raw,format={format},width={width},height={height},framerate={fps}/1{(format == "I420" ? ",colorimetry=bt709" : "")}"
-            ! videoconvert n-threads=4 ! video/x-raw,format={(encoder.StartsWith('x') || encoder.StartsWith('o') ? "I420" : "NV12")},colorimetry=bt709
-            ! {encoder} {Options(encoder, bits, 2 * fps, (long)width * height * fps)} ! h264parse ! queue max-size-buffers=0 max-size-bytes=0 max-size-time=0 ! mp4mux name=mux {(fragmented ? "fragment-duration=500" : "")} ! filesink name=file {(fragmented ? "buffer-mode=unbuffered" : "")}
-            {(withSound ? $"appsrc name=sound format=time max-bytes=0 caps=\"audio/x-raw,format=F32LE,layout=interleaved,rate={SoundTrack.Rate},channels=2\" ! audioconvert ! {Gst.First(Gst.Aac)} bitrate=192000 ! aacparse ! queue max-size-buffers=0 max-size-bytes=0 max-size-time=0 ! mux." : "")}
+            ! videoconvert n-threads=4 ! video/x-raw,format={(Hardware ? "NV12" : "I420")},colorimetry=bt709
+            ! {encoder} {Options(encoder, coding, 2 * fps, (long)width * height * fps)} ! {known.Parser} ! queue max-size-buffers=0 max-size-bytes=0 max-size-time=0 ! mp4mux name=mux {(fragmented ? "fragment-duration=500" : "")} ! filesink name=file {(fragmented ? "buffer-mode=unbuffered" : "")}
+            {(withSound ? $"{SoundPart(coding.SoundRate)} ! queue max-size-buffers=0 max-size-bytes=0 max-size-time=0 ! mux." : "")}
             """);
         try { chain.Set("file", "location", path).Play(); }
         catch { chain.Dispose(); throw; }
     }
 
-    /// <summary>Sans images B, qui retardent la vidéo ; une image complète toutes les deux secondes.</summary>
-    static string Options(string encoder, uint bits, int key, long pixels) => encoder switch
+    /// <summary>Le son seul, en M4A.</summary>
+    public VideoFile(string path, int soundRate)
     {
-        "x264enc" => $"threads={Math.Min(Environment.ProcessorCount, 8)} bitrate={bits / 1000} key-int-max={key} bframes=0 speed-preset={(pixels > 150_000_000 ? "ultrafast" : "veryfast")}", // au-delà du 1080p à 60 images, le processeur ne suivrait pas ; chaque fil garde ses images, 1 Go sur un processeur à 32 cœurs
-        "openh264enc" => $"bitrate={bits} gop-size={key} complexity=low rate-control=bitrate",
-        "nvh264enc" => $"bitrate={bits / 1000} gop-size={key} bframes=0",
-        _ => $"bitrate={bits / 1000} key-int-max={key} b-frames=0",
+        sound = true;
+        chain = new Chain($"{SoundPart(soundRate)} ! mp4mux ! filesink name=file");
+        try { chain.Set("file", "location", path).Play(); }
+        catch { chain.Dispose(); throw; }
+    }
+
+    static string SoundPart(int rate) => $"appsrc name=sound format=time max-bytes=0 caps=\"audio/x-raw,format=F32LE,layout=interleaved,rate={SoundTrack.Rate},channels=2\" ! audioconvert ! {Gst.First(Gst.Aac)} bitrate={rate}000 ! aacparse";
+
+    /// <summary>Sans images B, qui retardent la vidéo ; une image complète toutes les deux secondes.</summary>
+    static string Options(string encoder, VideoCoding coding, int key, long pixels) => encoder switch
+    {
+        "x264enc" => $"threads={Math.Min(Environment.ProcessorCount, 8)} {(coding.Quality is null ? "" : $"pass=qual quantizer={coding.Quantizer} ")}bitrate={Kilobits(coding)} key-int-max={key} bframes=0 speed-preset={(pixels > 150_000_000 ? "ultrafast" : "veryfast")}", // au-delà du 1080p à 60 images, le processeur ne suivrait pas ; chaque fil garde ses images, 1 Go sur un processeur à 32 cœurs
+        "openh264enc" => $"gop-size={key} complexity=low {(coding.Quality is null ? $"bitrate={coding.Bits} rate-control=bitrate" : $"rate-control=off qp-min={coding.Quantizer} qp-max={coding.Quantizer}")}",
+        "nvh264enc" or "nvh265enc" or "nvav1enc" => $"{(coding.Quality is null ? $"bitrate={Kilobits(coding)}" : $"rc-mode=constqp qp-const={coding.Quantizer}")} gop-size={key} {(encoder == "nvav1enc" ? "" : "bframes=0")}",
+        "x265enc" => $"bitrate={Kilobits(coding)} key-int-max={key} speed-preset=veryfast option-string=\"bframes=0{(coding.Quality is null ? "" : $":crf={coding.Quantizer}")}\"",
+        "svtav1enc" => $"preset=10 intra-period-length={key - 1} {(coding.Quality is null ? $"target-bitrate={Kilobits(coding)}" : $"crf={Wide(coding, 63)}")}", // compte les images entre deux images complètes
+        "av1enc" => $"cpu-used=8 row-mt=true keyframe-max-dist={key} target-bitrate={Kilobits(coding)} {(coding.Quality is null ? "" : $"end-usage=q min-quantizer={Wide(coding, 63)} max-quantizer={Wide(coding, 63)}")}",
+        _ => $"{(coding.Quality is null ? $"bitrate={Kilobits(coding)}" : $"rate-control=cqp qpi={(coding.Format == VideoFormat.Av1 ? Wide(coding, 255) : coding.Quantizer)} qpp={(coding.Format == VideoFormat.Av1 ? Wide(coding, 255) : coding.Quantizer)}")} key-int-max={key} {(encoder == "vaav1enc" ? "" : "b-frames=0")}",
     };
 
+    static uint Kilobits(VideoCoding coding) => Math.Clamp(coding.Bits / 1000, 1, 100_000); // le plus qu'acceptent x265 et SVT-AV1
+
+    /// <summary>L'échelle de l'AV1 va plus loin que celle de H.264.</summary>
+    static int Wide(VideoCoding coding, int most) => coding.Quantizer * most / 51;
+
     /// <summary>Avec l'encodeur de la carte graphique s'il est demandé et qu'il marche, sinon avec le processeur.</summary>
-    public static VideoFile Open(string path, int width, int height, int fps, VideoQuality quality, bool hardware, bool withSound, bool fragmented = true, string format = "BGRx")
+    public static VideoFile Open(string path, int width, int height, int fps, VideoQuality quality, bool hardware, bool withSound, bool fragmented = true, string format = "BGRx") =>
+        Open(path, width, height, fps, new VideoCoding(VideoFormat.H264, Bitrate(width, height, fps, quality)), hardware ? EncoderChoice.Auto : EncoderChoice.Software, withSound, fragmented, format);
+
+    /// <exception cref="NotSupportedException">Aucun encodeur de ce genre pour ce format.</exception>
+    public static VideoFile Open(string path, int width, int height, int fps, VideoCoding coding, EncoderChoice encoder, bool withSound, bool fragmented, string format)
     {
-        string? fast = hardware ? Fastest(width, height) : null;
-        return new(path, width, height, fps, quality, fast ?? Gst.First(Gst.Software) ?? throw new InvalidOperationException("Aucun encodeur H.264."), withSound, fragmented, format);
+        string? name = encoder == EncoderChoice.Software ? null : Fastest(width, height, coding);
+        if (encoder != EncoderChoice.Hardware) name ??= Gst.First(Gst.Encoders(coding.Format).Software);
+        return new(path, width, height, fps, coding, name ?? throw new NotSupportedException("Aucun encodeur."), withSound, fragmented, format);
     }
 
     /// <summary>L'encodeur de la carte graphique pour cette taille. À demander d'avance : les essayer prend une ou deux secondes la première fois.</summary>
-    public static string? Fastest(int width, int height) => Gst.Hardware.FirstOrDefault(e => Works(e, width, height));
+    public static string? Fastest(int width, int height) => Fastest(width, height, new(VideoFormat.H264, 1_000_000));
+    static string? Fastest(int width, int height, VideoCoding coding) => Gst.Encoders(coding.Format).Hardware.FirstOrDefault(e => Works(e, coding.Quality is null ? "" : Options(e, coding with { Quality = 75 }, 60, 0), width, height)); // certains pilotes ne connaissent que le débit
 
     /// <summary>Un encodeur installé n'a pas toujours sa carte, ou refuse cette taille : il encode d'abord quelques images, nulle part.</summary>
-    static bool Works(string encoder, int width, int height)
+    static bool Works(string encoder, string options, int width, int height)
     {
         if (Gst.First(encoder) is null) return false;
         lock (tried)
         {
-            if (tried.TryGetValue((encoder, width, height), out bool known)) return known;
+            if (tried.TryGetValue((encoder + options, width, height), out bool known)) return known;
             try
             {
-                using var test = new Chain($"videotestsrc num-buffers=3 ! video/x-raw,format=NV12,width={width},height={height},framerate=30/1 ! {encoder} ! fakesink").Play();
-                return tried[(encoder, width, height)] = test.Ended(3_000_000_000);
+                using var test = new Chain($"videotestsrc num-buffers=3 ! video/x-raw,format=NV12,width={width},height={height},framerate=30/1 ! {encoder} {options} ! fakesink").Play();
+                return tried[(encoder + options, width, height)] = test.Ended(3_000_000_000);
             }
-            catch (Exception e) when (e is InvalidOperationException or InvalidDataException) { Log.Info($"Encodeur {encoder} écarté : {e.Message}"); return tried[(encoder, width, height)] = false; }
+            catch (Exception e) when (e is InvalidOperationException or InvalidDataException) { Log.Info($"Encodeur {encoder} écarté : {e.Message}"); return tried[(encoder + options, width, height)] = false; }
         }
     }
     static readonly Dictionary<(string, int, int), bool> tried = [];
@@ -93,7 +118,7 @@ sealed partial class VideoFile : IDisposable
     /// <summary>Attend la fin de l'encodage et ferme le fichier.</summary>
     public void Finish()
     {
-        chain.End("video");
+        if (fps > 0) chain.End("video"); // sinon, le son seul
         if (sound) chain.End("sound");
         chain.Ended(-1);
     }

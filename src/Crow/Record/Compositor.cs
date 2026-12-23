@@ -142,9 +142,11 @@ sealed unsafe class Compositor : IDisposable
         context.Draw(4, 0);
     }
 
-    static Blob Compile(string entry, string model)
+    static Blob Compile(string entry, string model) => Compile(Shader, entry, model);
+
+    internal static Blob Compile(string shader, string entry, string model)
     {
-        byte[] text = Encoding.ASCII.GetBytes(Shader);
+        byte[] text = Encoding.ASCII.GetBytes(shader);
         Marshal.ThrowExceptionForHR(D3DCompile(text, text.Length, null, 0, 0, entry, model, 0, 0, out nint code, out _));
         return new Blob(code);
     }

@@ -20,7 +20,7 @@ sealed partial class VideoWindow : Window
 {
     static readonly Geometry PlayShape = Geometry.Parse("M4 2.5 L13 8 L4 13.5 Z"), PauseShape = Geometry.Parse("M4.5 2.5 V13.5 M11.5 2.5 V13.5");
     internal readonly Timeline Line = new() { Margin = new(6, 8, 6, 0) };
-    internal readonly Button Mp4Button, GifButton, PlayButton, BackButton, NextButton, RemoveButton, RestoreButton, UndoButton, RedoButton, StopButton;
+    internal readonly Button Mp4Button, ExportButton, GifButton, PlayButton, BackButton, NextButton, RemoveButton, RestoreButton, UndoButton, RedoButton, StopButton;
     readonly ProgressBar Progress = new() { Width = 160, Height = 6, Maximum = 1, MinWidth = 0, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 14, 0) };
     readonly TextBlock message = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new(0, 0, 12, 0) };
     readonly TextBlock time = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 0, 0, 0) }, length = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new(14, 0, 0, 0) };
@@ -52,8 +52,9 @@ sealed partial class VideoWindow : Window
         RestoreButton = Text(null, Strings.VideoRestore, Strings.VideoRestoreTip, () => Change(s => s.Restore()));
         UndoButton = Ui.Flat("M5 2 L2 5 L5 8 M2 5 H10 A4 4 0 0 1 10 13 H6", Strings.EditorUndo, () => Change(s => s.Undo()), "Ctrl+Z");
         RedoButton = Ui.Flat("M11 2 L14 5 L11 8 M14 5 H6 A4 4 0 0 0 6 13 H10", Strings.EditorRedo, () => Change(s => s.Redo()), "Ctrl+Y");
-        Mp4Button = Text("M8 2 V10 M4.5 6.5 L8 10 L11.5 6.5 M2.5 13.5 H13.5", Strings.VideoSaveCut, "", SaveMp4);
+        Mp4Button = Text("M8 2 V10 M4.5 6.5 L8 10 L11.5 6.5 M2.5 13.5 H13.5", Strings.VideoSaveCut, "", SaveCut);
         Mp4Button.Classes.Add("accent");
+        ExportButton = Text(null, Strings.VideoExport, $"{Strings.VideoExportTip} (Ctrl+E)", SaveAs);
         GifButton = new Button { Content = Ui.Row(6, new TextBlock { Text = Strings.VideoSaveGif, VerticalAlignment = VerticalAlignment.Center }, Ui.Icon("M5 7 L8 10 L11 7")) };
         AutomationProperties.SetName(GifButton, Strings.VideoSaveGif);
         var sizes = new MenuFlyout { Placement = PlacementMode.Top };
@@ -70,7 +71,7 @@ sealed partial class VideoWindow : Window
 
         static DockPanel Line2(Control right, Control left, Thickness margin) { DockPanel.SetDock(right, Dock.Right); var row = new DockPanel { Margin = margin, MinHeight = 34, Children = { right, left } }; DockPanel.SetDock(row, Dock.Bottom); return row; }
         DockPanel.SetDock(Progress, Dock.Left);
-        var last = Line2(Ui.Row(8, folder, StopButton, GifButton, Mp4Button), new DockPanel { Children = { Progress, message } }, new(20, 4, 20, 14));
+        var last = Line2(Ui.Row(8, folder, StopButton, GifButton, ExportButton, Mp4Button), new DockPanel { Children = { Progress, message } }, new(20, 4, 20, 14));
         var tools = Line2(Ui.Row(8, RemoveButton, RestoreButton, UndoButton, RedoButton), Ui.Row(4, BackButton, PlayButton, NextButton, time, length), new(20, 2, 20, 8));
         DockPanel.SetDock(Line, Dock.Bottom);
         Content = new DockPanel { Children = { last, tools, Line, new Border { Background = Overlay.Mark.Ink.Screen(), ClipToBounds = true, Child = picture } } };
@@ -124,9 +125,9 @@ sealed partial class VideoWindow : Window
         Line.InvalidateVisual();
         bool ready = session is not null, busy = export is not null, cut = ready && session!.Cut.KeptFrames < session.Frames;
         foreach (var b in new[] { PlayButton, BackButton, NextButton }) b.IsEnabled = ready;
-        GifButton.IsEnabled = ready && !busy;
+        GifButton.IsEnabled = ExportButton.IsEnabled = ready && !busy;
         Mp4Button.IsEnabled = cut && !busy;
-        ToolTip.SetTip(Mp4Button, cut ? $"{Strings.VideoSaveCutTip} (Ctrl+S)" : Strings.VideoSaveCutFirst);
+        ToolTip.SetTip(Mp4Button, cut ? $"{Strings.VideoSaveCutTip} (Ctrl+S)\n{string.Format(Strings.VideoLastExport, ExportWindow.Describe(Last, video!))}" : Strings.VideoSaveCutFirst);
         RemoveButton.IsEnabled = session?.CanRemove == true;
         RestoreButton.IsEnabled = session?.Restorable is not null;
         UndoButton.IsEnabled = session?.CanUndo == true;
@@ -149,6 +150,7 @@ sealed partial class VideoWindow : Window
     static void Later(Action act) => Dispatcher.UIThread.Post(act);
     static void Tell(string title, string text, string shown) => App.Tell(title, text, shown);
     static void Written() { }
+    async Task<VideoExportOptions?> Choose(VideoInfo of, VideoCut cut, VideoExportOptions now) => await new ExportWindow(of, cut, now).ShowDialog<VideoExportOptions?>(this);
 
     void OnKey(object? sender, KeyEventArgs e)
     {

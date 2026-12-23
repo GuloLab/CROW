@@ -54,7 +54,7 @@ L'image s'exporte en PNG, JPG, WebP ou PDF, ou se glisse directement dans une au
 
 - Une zone, une fenêtre ou un écran, à 30 ou 60 images par seconde, avec le son de l'ordinateur, le micro et la webcam.
 - Les clics et les raccourcis clavier peuvent s'afficher dans la vidéo, pour qu'on comprenne ce que vous faites. Le texte que vous tapez, lui, n'est pas affiché.
-- Ensuite, vous coupez le début, la fin ou un passage raté, puis vous enregistrez en MP4 ou en GIF.
+- Ensuite, vous coupez le début, la fin ou un passage raté, puis vous enregistrez en MP4 ou en GIF. « Exporter… » règle le format, le poids et la taille de l'image, par exemple pour rester sous 10 Mo.
 - Si l'ordinateur s'arrête en plein enregistrement, CROW récupère la vidéo au lancement suivant.
 
 ### Montrer

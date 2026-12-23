@@ -157,8 +157,16 @@ static unsafe partial class Gst
     public static string? First(params string[] names) => names.FirstOrDefault(Has);
     static bool Has(string name) { Start(); nint f = gst_element_factory_find(name); if (f != 0) gst_object_unref(f); return f != 0; }
 
-    /// <summary>Du plus rapide au plus lent ; les deux premiers sont ceux des cartes graphiques.</summary>
+    /// <summary>Encodeurs H.264, à essayer dans l'ordre.</summary>
     internal static readonly string[] Hardware = ["nvh264enc", "vah264enc"], Software = ["x264enc", "openh264enc"], Aac = ["avenc_aac", "voaacenc"];
+
+    /// <summary>Encodeurs d'un format, à essayer dans l'ordre, et ce qui prépare leur sortie pour le MP4.</summary>
+    internal static (string[] Hardware, string[] Software, string Parser) Encoders(VideoFormat format) => format switch
+    {
+        VideoFormat.Hevc => (["nvh265enc", "vah265enc"], ["x265enc"], "h265parse"),
+        VideoFormat.Av1 => (["nvav1enc", "vaav1enc"], ["svtav1enc", "av1enc"], "av1parse"),
+        _ => (Hardware, Software, "h264parse"),
+    };
 
     /// <summary>Ce qu'il faut installer pour filmer ; vide si rien ne manque.</summary>
     /// <summary>Entre la lecture d'un fichier et ses deux pistes. Elle s'agrandit quand l'une attend l'autre ; des files ordinaires, pleines, se bloqueraient à jamais.</summary>

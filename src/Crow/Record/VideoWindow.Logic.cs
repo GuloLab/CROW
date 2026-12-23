@@ -6,7 +6,7 @@ using Crow.Shell;
 
 namespace Crow.Record;
 
-// Ce que fait la fenêtre d'une vidéo, sans ses contrôles. Chaque version fournit Refresh, Say, Tell, Later et Written.
+// Ce que fait la fenêtre d'une vidéo, sans ses contrôles. Chaque version fournit Refresh, Say, Tell, Later, Written et Choose.
 partial class VideoWindow
 {
     const int LongGif = 30; // secondes
@@ -102,27 +102,43 @@ partial class VideoWindow
             Key.Escape when session.Selection is not null => () => Change(s => s.MoveTo(s.Position)),
             Key.Z when control => () => Change(s => s.Undo()),
             Key.Y when control => () => Change(s => s.Redo()),
-            Key.S when control => SaveMp4,
+            Key.S when control => SaveCut,
+            Key.E when control => SaveAs,
             _ => null,
         };
     }
 
-    static string Size(long bytes) => bytes < 1_000_000 ? string.Format(Strings.Kilobytes, Math.Max(1, bytes / 1000)) : string.Format(Strings.Megabytes, (bytes / 1e6).ToString("0.0"));
+    internal static string Size(long bytes) => bytes < 1_000_000 ? string.Format(Strings.Kilobytes, Math.Max(1, bytes / 1000)) : string.Format(Strings.Megabytes, (bytes / 1e6).ToString("0.0"));
 
-    static string Clock(TimeSpan t) => $"{RecordingBar.Clock(t)},{t.Milliseconds / 10:00}";
+    internal static string Clock(TimeSpan t) => $"{RecordingBar.Clock(t)},{t.Milliseconds / 10:00}";
 
-    void SaveMp4()
+    /// <summary>Réglages du dernier export ; avant le premier, la qualité de l'enregistrement.</summary>
+    VideoExportOptions Last => App.Settings.VideoExport?.Sane() ?? new() { Mode = RateMode.Bitrate, Megabits = VideoFile.Bitrate(video!.Width & ~1, video.Height & ~1, video.Fps, App.Settings.VideoQuality) / 1e6 };
+
+    /// <summary>En un geste, avec les derniers réglages ; s'ils ne conviennent pas à cette vidéo, la fenêtre d'export le dit.</summary>
+    void SaveCut()
     {
-        if (Mp4Button.IsEnabled) Export("_coupée", ".mp4", (v, cut, to, progress, stop) => VideoExport.ToMp4(v, cut, to, App.Settings.VideoQuality, progress, stop));
+        if (!Mp4Button.IsEnabled) return;
+        if (Last.Fits(video!, session!.Cut.KeptFrames)) Export(Last); else SaveAs();
     }
 
-    void SaveGif(GifSize size) => Export("", ".gif", (v, cut, to, progress, stop) => VideoExport.ToGif(v, cut, to, size, progress, stop));
+    void SaveGif(GifSize size) { var (width, fps) = VideoExport.Of(size); Export(new() { Format = VideoFormat.Gif, GifWidth = width, GifFps = fps }); }
 
-    async void Export(string suffix, string extension, Action<VideoInfo, VideoCut, string, Action<double>, CancellationToken> write)
+    async void SaveAs()
+    {
+        if (video is null || session is null || export is not null) return;
+        Halt();
+        if (await Choose(video, session.Cut, App.Settings.VideoExport?.Sane() ?? new()) is not { } chosen) return;
+        App.Update(App.Settings with { VideoExport = chosen });
+        Export(chosen);
+    }
+
+    async void Export(VideoExportOptions options)
     {
         if (video is null || session is null || export is not null) return;
         Halt();
         var (v, cut, stop) = (video, session.Cut, export = new());
+        string suffix = !options.IsFilm ? "" : cut.KeptFrames < cut.Frames ? "_coupée" : "_exportée", extension = options.Extension;
         string to = LostVideos.Unused(Path.ChangeExtension(path, null) + suffix, extension), name = Path.GetFileName(to);
         int shown = -1;
         Progress.Value = 0;
@@ -132,7 +148,7 @@ partial class VideoWindow
         string told;
         try
         {
-            writing = Task.Run(() => write(v, cut, to, p =>
+            writing = Task.Run(() => VideoExport.To(v, cut, to, options, p =>
             {
                 if ((int)(p * 200) == shown) return;
                 shown = (int)(p * 200);
@@ -147,7 +163,7 @@ partial class VideoWindow
         catch (Exception e)
         {
             Log.Error("Export d'une vidéo", e);
-            told = LostVideos.IsFull(e) ? Strings.VideoExportFull : Strings.VideoExportFailed;
+            told = LostVideos.IsFull(e) ? Strings.VideoExportFull : e is ArgumentException && options.HasLimit ? Strings.ExportHeavy : Strings.VideoExportFailed;
             if (closed) Tell(Strings.VideoExportFailedTitle, told, path);
         }
         (export, writing) = (null, null);
