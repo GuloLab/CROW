@@ -141,7 +141,7 @@ public sealed class InputMarksTests
     public unsafe void Marks_are_drawn_over_the_picture()
     {
         const int W = 640, H = 360;
-        var device = ScreenCapturer.NewDevice(DeviceCreationFlags.BgraSupport).Item1;
+        var device = TestDevice.New(DeviceCreationFlags.BgraSupport);
         using var d = device;
         using var compositor = new Compositor(device, W, H);
         using var painter = new MarkPainter(device, W, H, 1);

@@ -283,21 +283,29 @@ public class SchemaTests
     }
 
 #if WINDOWS
-    [Fact]
-    public async Task Pdf_has_a_page_at_the_size_of_the_image()
+    /// <summary>
+    /// Seul, une fois les autres finis : le lecteur de PDF de Windows garde sa propre carte graphique, et plante à la fermeture
+    /// du programme si une carte ouverte avant la sienne a été libérée après.
+    /// </summary>
+    [CollectionDefinition(DisableParallelization = true), Collection(typeof(PdfTests))]
+    public class PdfTests
     {
-        var pdf = ImageExporter.For("a.pdf", Image(Enumerable.Repeat(0xFF2E9E44u, 300 * 200).ToArray(), 300), 90);
-        using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-        using (var writer = new Windows.Storage.Streams.DataWriter(stream)) { writer.WriteBytes(pdf); await writer.StoreAsync(); writer.DetachStream(); }
-        var read = await Windows.Data.Pdf.PdfDocument.LoadFromStreamAsync(stream); // le lecteur de Windows
-        Assert.Equal(1u, read.PageCount);
-        using var page = read.GetPage(0);
-        Assert.Equal((300, 200), (Math.Round(page.Size.Width), Math.Round(page.Size.Height)));
-        using var shown = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-        await page.RenderToStreamAsync(shown);
-        var image = new PngBitmapDecoder(shown.AsStreamForRead(), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
-        Assert.Equal(0xFF2E9E44, Pixels(image)[image.PixelHeight / 2 * image.PixelWidth + image.PixelWidth / 2]);
-        Assert.DoesNotContain("CreationDate", System.Text.Encoding.Latin1.GetString(pdf));
+        [Fact]
+        public async Task Pdf_has_a_page_at_the_size_of_the_image()
+        {
+            var pdf = ImageExporter.For("a.pdf", Image(Enumerable.Repeat(0xFF2E9E44u, 300 * 200).ToArray(), 300), 90);
+            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            using (var writer = new Windows.Storage.Streams.DataWriter(stream)) { writer.WriteBytes(pdf); await writer.StoreAsync(); writer.DetachStream(); }
+            var read = await Windows.Data.Pdf.PdfDocument.LoadFromStreamAsync(stream); // le lecteur de Windows
+            Assert.Equal(1u, read.PageCount);
+            using var page = read.GetPage(0);
+            Assert.Equal((300, 200), (Math.Round(page.Size.Width), Math.Round(page.Size.Height)));
+            using var shown = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            await page.RenderToStreamAsync(shown);
+            var image = new PngBitmapDecoder(shown.AsStreamForRead(), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+            Assert.Equal(0xFF2E9E44, Pixels(image)[image.PixelHeight / 2 * image.PixelWidth + image.PixelWidth / 2]);
+            Assert.DoesNotContain("CreationDate", System.Text.Encoding.Latin1.GetString(pdf));
+        }
     }
 #endif
 }

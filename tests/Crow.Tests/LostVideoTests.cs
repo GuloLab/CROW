@@ -16,7 +16,7 @@ public sealed class LostVideoTests(ITestOutputHelper output) : IDisposable
     string Film(int seconds, bool sound)
     {
         string path = Path.Combine(folder, "modele.mp4");
-        using var device = ScreenCapturer.NewDevice(DeviceCreationFlags.VideoSupport).Item1;
+        using var device = TestDevice.New(DeviceCreationFlags.VideoSupport);
         using var file = new VideoFile(path, device, 640, 360, 30, VideoQuality.High, hardware: false, sound);
         var block = new float[SoundTrack.Rate / 30 * 2];
         var dice = new Random(1);

@@ -107,7 +107,7 @@ public class SoundTests
     public void Sound_is_in_its_place_in_the_file()
     {
         string folder = Directory.CreateTempSubdirectory("crow-video-").FullName, part = Path.Combine(folder, "a.part.mp4"), path = Path.Combine(folder, "a.mp4");
-        using var device = ScreenCapturer.NewDevice(DeviceCreationFlags.VideoSupport).Item1;
+        using var device = TestDevice.New(DeviceCreationFlags.VideoSupport);
         try
         {
             using (var file = new VideoFile(part, device, 320, 240, 30, VideoQuality.Normal, hardware: false, withSound: true))

@@ -41,7 +41,7 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
     {
         var dice = new Random(1);
         string path = Path.Combine(folder, "original.mp4");
-        using var device = ScreenCapturer.NewDevice(DeviceCreationFlags.VideoSupport).Item1;
+        using var device = TestDevice.New(DeviceCreationFlags.VideoSupport);
         using var context = device.ImmediateContext.QueryInterface<ID3D11DeviceContext1>();
         using var file = new VideoFile(path, device, width, height, fps, VideoQuality.High, hardware: false, sound, fragmented: false);
         for (int n = 0; n < count; n++)

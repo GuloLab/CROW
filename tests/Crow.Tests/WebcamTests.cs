@@ -41,7 +41,7 @@ public sealed class WebcamTests
     public void Webcam_is_drawn_in_its_shape()
     {
         const int W = 640, H = 360;
-        var device = ScreenCapturer.NewDevice(DeviceCreationFlags.BgraSupport).Item1;
+        var device = TestDevice.New(DeviceCreationFlags.BgraSupport);
         using var d = device;
         using var compositor = new Compositor(device, W, H);
         using var camera = new Webcam();

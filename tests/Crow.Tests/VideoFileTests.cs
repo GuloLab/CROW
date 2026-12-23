@@ -16,7 +16,7 @@ public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposabl
 {
     const int Cell = 20;
     readonly string folder = Directory.CreateTempSubdirectory("crow-video-").FullName;
-    readonly ID3D11Device device = ScreenCapturer.NewDevice(DeviceCreationFlags.VideoSupport).Item1;
+    readonly ID3D11Device device = TestDevice.New(DeviceCreationFlags.VideoSupport);
 
     public void Dispose() { device.Dispose(); Directory.Delete(folder, recursive: true); }
 
