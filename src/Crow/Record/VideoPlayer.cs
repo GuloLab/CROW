@@ -29,7 +29,8 @@ sealed class VideoPlayer : IDisposable
     IDirect3DSurface? surface;
     uint[] pixels = [];
     int width, height;
-    bool queued, closed, playing, played, draining, resting, detour, again, copied, extra;
+    bool queued, closed, playing, played, draining, resting, detour, again, copied;
+    bool odd; // image en trop, ou vide
     bool seeking = true, sought = true, stepped = true; // l'ouverture est un déplacement vers la première image
     volatile int turn, came = -1; // rang du déplacement en cours ; celui dont une image est venue
     int pictured; // rang de l'image copiée
@@ -61,11 +62,11 @@ sealed class VideoPlayer : IDisposable
     void OnFrame(MediaPlayer _, object __)
     {
         int mine = came = turn;
-        Take(mine);
+        bool empty = !Take(mine);
         dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
         {
             if (mine != turn) return; // en retard, elle passerait pour celle du déplacement suivant
-            (copied, extra) = (true, !seeking);
+            (copied, odd) = (true, empty || !seeking);
             Settle();
             Check();
         });
@@ -112,9 +113,9 @@ sealed class VideoPlayer : IDisposable
 
     /// <summary>
     /// Windows a montré l'image suivante, surtout quand celle demandée arrive en même temps que l'avance : il quitte alors la position demandée,
-    /// parfois un peu après avoir envoyé l'image, ou en envoie une de plus. Ou bien rien n'est venu, même en avançant.
+    /// parfois un peu après avoir envoyé l'image, ou en envoie une de plus. Au bout de la vidéo, il en donne une vide. Ou bien rien n'est venu, même en avançant.
     /// </summary>
-    bool Missed => !playing && !played && retries > 0 && (Arrived ? extra || session.Position > asked + video.TimeOf(1) / 10 : stepped);
+    bool Missed => !playing && !played && retries > 0 && (Arrived ? odd || session.Position > asked + video.TimeOf(1) / 10 : stepped);
 
     void Finish()
     {
@@ -170,7 +171,7 @@ sealed class VideoPlayer : IDisposable
     /// </param>
     void Go(int frame, bool around)
     {
-        (seeking, sought, stepped, copied, extra) = (true, false, false, false, false);
+        (seeking, sought, stepped, copied, odd) = (true, false, false, false, false);
         turn++;
         if (around)
         {
@@ -203,25 +204,28 @@ sealed class VideoPlayer : IDisposable
     }
 
     /// <param name="mine">Déplacement auquel cette image répond.</param>
-    unsafe void Take(int mine)
+    /// <returns>Faux si Windows n'a rien donné, ou une image vide, transparente.</returns>
+    unsafe bool Take(int mine)
     {
         lock (gate)
         {
-            if (closed) return;
-            try { player.CopyFrameToVideoSurface(surface); } catch (COMException) { return; } // pas encore d'image
+            if (closed) return false;
+            try { player.CopyFrameToVideoSurface(surface); } catch (COMException) { return false; } // pas encore d'image
             device.ImmediateContext.CopyResource(staging!, texture!);
             var map = device.ImmediateContext.Map(staging!, 0, MapMode.Read);
+            if (*(uint*)map.DataPointer >> 24 == 0) { device.ImmediateContext.Unmap(staging!, 0); return false; }
             if (pixels.Length != width * height) pixels = new uint[width * height];
             for (int y = 0; y < height; y++) new Span<uint>((byte*)map.DataPointer + y * (nint)map.RowPitch, width).CopyTo(pixels.AsSpan(y * width));
             device.ImmediateContext.Unmap(staging!, 0);
             pictured = mine;
-            if (queued) return;
+            if (queued) return true;
             queued = true;
         }
         dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
         {
             lock (gate) { queued = false; if (!closed && !detour && pictured == turn && !Missed) Drawn?.Invoke(pixels, width, height); }
         });
+        return true;
     }
 
     static IDirect3DSurface SurfaceOf(ID3D11Texture2D texture)
