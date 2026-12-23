@@ -292,6 +292,25 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
         Assert.InRange((double)foreseen / new FileInfo(path).Length, 0.85, 1.15);
     }
 
+    /// <summary>La fenêtre d'export interrompt un calcul à chaque réglage changé : retenu, le décodeur coûterait 90 ressources et 160 Mo à chaque fois.</summary>
+    [Fact]
+    public void An_interrupted_export_gives_everything_back()
+    {
+        var video = Film(60, 30);
+        void Interrupt()
+        {
+            using var stop = new CancellationTokenSource();
+            Assert.ThrowsAny<OperationCanceledException>(() => VideoExport.To(video, new(60), Path.Combine(folder, "interrompu.gif"), Gif(GifSize.Small), p => { if (p > 0.3) stop.Cancel(); }, stop.Token));
+        }
+        static int Held() { GC.Collect(); GC.WaitForPendingFinalizers(); Thread.Sleep(300); using var me = Process.GetCurrentProcess(); return me.HandleCount; }
+        Interrupt();
+        int before = Held();
+        for (int i = 0; i < 10; i++) Interrupt();
+        int more = Held() - before;
+        output.WriteLine($"{more} ressources de plus");
+        Assert.True(more < 300, $"{more}"); // les autres essais en ouvrent aussi
+    }
+
     /// <summary>L'image montrée est bien celle du repère, à l'arrêt comme en lecture.</summary>
     [Theory]
     [InlineData(60)]

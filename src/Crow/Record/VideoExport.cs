@@ -222,13 +222,13 @@ static unsafe partial class VideoExport
             foreach (var range in cut.Kept)
             {
                 reader.SetCurrentPosition(video.TimeOf(range.From).Ticks); // reprend à l'image complète qui précède
-                IMFSample? held = null;
+                IMFSample? held = null, sample = null;
                 int since = 0;
                 try
                 {
                     for (bool last = false; !last;)
                     {
-                        var sample = reader.ReadSample(SourceReaderIndex.FirstVideoStream, SourceReaderControlFlag.None, out _, out var flags, out long time);
+                        sample = reader.ReadSample(SourceReaderIndex.FirstVideoStream, SourceReaderControlFlag.None, out _, out var flags, out long time);
                         if (sample is not null && (coded.Pitch == 0 || flags.HasFlag(SourceReaderFlag.CurrentMediaTypeChanged))) ReadSize();
                         last = flags.HasFlag(SourceReaderFlag.EndOfStream);
                         if (sample is null && !last) continue;
@@ -237,10 +237,10 @@ static unsafe partial class VideoExport
                         // Une image dure jusqu'à la suivante : on ne l'écrit donc qu'en la connaissant.
                         if (held is not null && Math.Max(since, range.From) is var from && Math.Min(rank, range.To) is var to && from < to) yield return (held, new(before + from - range.From, before + to - range.From));
                         held?.Dispose();
-                        (held, since) = (sample, rank);
+                        (held, sample, since) = (sample, null, rank);
                     }
                 }
-                finally { held?.Dispose(); }
+                finally { held?.Dispose(); sample?.Dispose(); } // interrompu, l'image lue d'avance retiendrait toute la carte graphique
                 before += range.Count;
             }
         }

@@ -152,21 +152,22 @@ static partial class VideoExport
             foreach (var range in cut.Kept)
             {
                 chain.Seek(video.TimeOf(range.From).Ticks * 100);
-                Sample? held = null;
+                Sample? held = null, next = null;
                 int since = 0;
                 try
                 {
                     // Une image dure jusqu'à la suivante : on ne l'écrit donc qu'en la connaissant.
-                    foreach (var next in chain.All("out").Select(s => (Sample?)s).Append(null))
+                    foreach (var sample in chain.All("out").Select(s => (Sample?)s).Append(null))
                     {
+                        next = sample;
                         int rank = next is null ? range.To : (int)Math.Round(next.Time * (double)video.Fps / 1e9);
                         if (held is not null && Math.Max(since, range.From) is var from && Math.Min(rank, range.To) is var to && from < to) yield return (held, new(before + from - range.From, before + to - range.From));
                         held?.Dispose();
-                        (held, since) = (next, rank);
+                        (held, next, since) = (next, null, rank);
                         if (rank >= range.To) break;
                     }
                 }
-                finally { held?.Dispose(); }
+                finally { held?.Dispose(); next?.Dispose(); } // interrompu, l'image lue d'avance resterait en mémoire
                 before += range.Count;
             }
         }
