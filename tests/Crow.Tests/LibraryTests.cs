@@ -14,6 +14,7 @@ using Style = Crow.Write.Style;
 
 namespace Crow.Tests;
 
+[Collection(typeof(TimedTests))]
 public sealed class LibraryTests : IDisposable
 {
     const int W = 120, H = 80;
@@ -410,3 +411,7 @@ public sealed class LibraryTests : IDisposable
     }
 #endif
 }
+
+/// <summary>Essais qui limitent une durée réelle : à part, une fois les autres finis, sinon un petit ordinateur chargé, ou dont tous les fils partagés sont pris, la dépasse.</summary>
+[CollectionDefinition(DisableParallelization = true)]
+public class TimedTests;
