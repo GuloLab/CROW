@@ -79,7 +79,7 @@ public sealed class SelectorTests
     [Fact]
     public async Task Text_is_read_once_and_in_order()
     {
-        string[] words = ["premier", "second", "troisième", "dernier"];
+        string[] words = ["premier", "second", "suivant", "dernier"]; // sans accent : la langue installée n'est pas toujours le français
         double[] places = [40, 2352, 2380, 4900]; // deux lignes dans le recouvrement des bandes
         var image = Page(5000, [.. words.Select((w, i) => ($"Voici le {w} paragraphe de la page", 60.0, places[i]))]);
         if (await ScreenText.Lines(image) is not { } lines) return;

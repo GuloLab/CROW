@@ -26,6 +26,12 @@ jobs:
       # Des essais cherchent des dates en français (« mars 2026 ») ; le runner est en anglais.
       - run: Set-Culture fr-FR
         shell: powershell
+      # Windows Server montre des icônes au lieu des vignettes ; Windows 11, lui, les montre.
+      - run: |
+          $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+          "IconsOnly : $((Get-ItemProperty $k -ErrorAction SilentlyContinue).IconsOnly)"
+          Set-ItemProperty $k IconsOnly 0 -Type DWord -Force
+        shell: powershell
       - run: dotnet build Crow.slnx -warnaserror
       - run: dotnet test --solution Crow.slnx --no-build
 

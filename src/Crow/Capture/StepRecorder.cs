@@ -50,7 +50,7 @@ sealed class StepRecorder(Action<StepShot> taken, Func<PixelRect, BitmapSource> 
             bool again = now - last.Time < DoubleClick && Math.Abs(at.X - last.At.X) + Math.Abs(at.Y - last.At.Y) < 8; // un double-clic est une seule étape
             last = (now, at);
             if (again || aim(at) is not { IsEmpty: false } zone) continue;
-            var target = Task.Run(() => name(at)); // avant que le clic n'ait fermé le menu
+            var target = Task.Factory.StartNew(() => name(at), default, TaskCreationOptions.LongRunning, TaskScheduler.Default); // avant que le clic n'ait fermé le menu ; sur son propre fil : un ordinateur chargé ferait perdre le nom
             var image = shoot(zone);
             taken(new(image, new(at.X - zone.X, at.Y - zone.Y), target.Wait(NameLimit) ? target.Result : null, Right: (i == 1) != InputMarks.Swapped));
         }

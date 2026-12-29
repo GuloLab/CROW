@@ -102,7 +102,7 @@ static unsafe partial class VideoExport
     }
 
     /// <summary>Trois images nulle part ailleurs que dans un fichier provisoire.</summary>
-    static bool Try(VideoFormat format, bool hardware)
+    internal static bool Try(VideoFormat format, bool hardware)
     {
         string path = Path.Combine(Path.GetTempPath(), $"crow-{Guid.NewGuid():N}.mp4");
         var (device, winrt) = ScreenCapturer.NewDevice(DeviceCreationFlags.VideoSupport);

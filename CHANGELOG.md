@@ -2,6 +2,12 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## À venir
+
+- Exporter une vidéo ne ferme plus CROW d'un coup sur certains ordinateurs à carte graphique Intel.
+- Guide : sur un ordinateur chargé, les étapes gardent le nom du bouton cliqué.
+- Plusieurs projets ouverts ensemble depuis l'Explorateur arrivent tous, même sur un ordinateur chargé.
+
 ## 0.5.10 — 23/12/2026
 
 - Linux, sous Wayland : filmer « Tous les écrans » ne laisse plus un écran noir sans rien dire. Si un écran de la zone n'est pas partagé, CROW repose la question du bureau, puis vous prévient s'il en manque encore un.

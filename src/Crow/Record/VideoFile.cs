@@ -14,6 +14,8 @@ sealed record VideoFrame(ID3D11Texture2D Texture, ID3D11RenderTargetView Luma, I
 sealed unsafe partial class VideoFile : IDisposable
 {
     const int Frames = 12; // sans perte avec ce nombre (P-05)
+    /// <summary>Un seul encodeur s'ouvre ou se ferme à la fois : le pilote Intel fait planter tout le programme si deux le font ensemble.</summary>
+    static readonly Lock Driver = new();
     readonly int width, height, fps;
     readonly IMFDXGIDeviceManager manager;
     readonly IMFSinkWriter writer;
@@ -34,6 +36,7 @@ sealed unsafe partial class VideoFile : IDisposable
     {
         (this.width, this.height, this.fps) = (width, height, fps);
         manager = MediaFactory.MFCreateDXGIDeviceManager();
+        Driver.Enter();
         try
         {
             manager.ResetDevice(device).CheckError();
@@ -61,6 +64,7 @@ sealed unsafe partial class VideoFile : IDisposable
             })];
         }
         catch { writer?.Dispose(); manager.Dispose(); throw; }
+        finally { Driver.Exit(); }
     }
 
     /// <summary>Avec l'encodeur de la carte graphique s'il est demandé et disponible, sinon avec celui de Windows.</summary>
@@ -184,7 +188,7 @@ sealed unsafe partial class VideoFile : IDisposable
 
     public void Dispose()
     {
-        writer.Dispose();
+        lock (Driver) writer.Dispose();
         foreach (var f in frames) { f.Luma.Dispose(); f.Chroma.Dispose(); f.Texture.Dispose(); }
         manager.Dispose();
     }

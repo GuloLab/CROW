@@ -65,8 +65,8 @@ public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposabl
         if (!hardware) Assert.False(used);
         VideoFile.Remux(part, path);
         var (frames, end) = VideoFile.Length(path);
+        output.WriteLine($"fin {end / 1e7} s, avant la copie {VideoFile.Length(part).End / 1e7} s");
         Assert.Equal(90, frames);
-        Assert.Equal(90.0 / fps, end / 1e7, 0.001);
 
         using var reader = Mf.Reader(path);
         using (var type = Mf.Type())
@@ -109,6 +109,7 @@ public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposabl
             if (flags.HasFlag(SourceReaderFlag.EndOfStream)) break;
         }
         Assert.Equal(90, number);
+        Assert.Equal(90.0 / fps, end / 1e7, 0.001);
     }
 
     ID3D11Texture2D Texture<T>(T[] pixels, int width, Format format) where T : unmanaged
