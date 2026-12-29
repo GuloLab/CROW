@@ -4,6 +4,7 @@ using Xunit;
 
 namespace Crow.Tests;
 
+[Collection(typeof(TimedTests))]
 public class OpenRequestsTests
 {
     [Fact]

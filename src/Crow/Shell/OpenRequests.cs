@@ -8,7 +8,7 @@ namespace Crow.Shell;
 static class OpenRequests
 {
     const int MaxPath = 32767;
-    static readonly TimeSpan Patience = TimeSpan.FromSeconds(3);
+    static readonly TimeSpan Patience = TimeSpan.FromSeconds(3), Turn = TimeSpan.FromSeconds(10); // chacun attend son tour : sur un ordinateur chargé, trois secondes en perdaient
     static readonly string Name = $"CROW.Open.{Process.GetCurrentProcess().SessionId}";
 
     public static void Send(string path, string? name = null)
@@ -16,7 +16,7 @@ static class OpenRequests
         try
         {
             using var pipe = new NamedPipeClientStream(".", name ?? Name, PipeDirection.Out, PipeOptions.CurrentUserOnly);
-            pipe.Connect(Patience); // attend son tour si plusieurs fichiers sont ouverts ensemble
+            pipe.Connect(Turn); // attend son tour si plusieurs fichiers sont ouverts ensemble
             using var writer = new StreamWriter(pipe);
             writer.Write(path);
         }

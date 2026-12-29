@@ -32,7 +32,7 @@ public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposabl
         return device.CreateShaderResourceView(picture);
     }
 
-    string Film(bool hardware, int fps, int width, int height, int count, out bool usedHardware)
+    string Film(bool hardware, int fps, int width, int height, int count, out bool usedHardware, Func<int, bool>? skipped = null)
     {
         string path = Path.Combine(folder, "essai.part.mp4");
         using var file = new VideoFile(path, device, width, height, fps, VideoQuality.Normal, hardware);
@@ -42,6 +42,7 @@ public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposabl
         using var view = device.CreateRenderTargetView(picture);
         for (int n = 0; n < count; n++)
         {
+            if (skipped?.Invoke(n) == true) continue;
             VideoFrame? frame;
             while ((frame = file.Next()) is null) Thread.Sleep(1);
             using var image = Paint(picture, view, n);
@@ -65,8 +66,8 @@ public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposabl
         if (!hardware) Assert.False(used);
         VideoFile.Remux(part, path);
         var (frames, end) = VideoFile.Length(path);
+        output.WriteLine($"fin {end / 1e7} s, avant la copie {VideoFile.Length(part).End / 1e7} s");
         Assert.Equal(90, frames);
-        Assert.Equal(90.0 / fps, end / 1e7, 0.001);
 
         using var reader = Mf.Reader(path);
         using (var type = Mf.Type())
@@ -109,6 +110,32 @@ public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposabl
             if (flags.HasFlag(SourceReaderFlag.EndOfStream)) break;
         }
         Assert.Equal(90, number);
+        Assert.Equal(90.0 / fps, end / 1e7, 0.001);
+    }
+
+    /// <summary>Un ordinateur trop lent saute des images : les autres restent à leur heure.</summary>
+    [Fact]
+    public void Skipped_frames_do_not_shift_the_others()
+    {
+        static bool Skipped(int n) => n % 4 == 3;
+        string part = Film(false, 30, 640, 360, 240, out _, Skipped), path = Path.Combine(folder, "essai.mp4");
+        VideoFile.Remux(part, path);
+        using var reader = Mf.Reader(path);
+        var times = new List<long>();
+        for (var flags = SourceReaderFlag.None; !flags.HasFlag(SourceReaderFlag.EndOfStream);)
+            using (var sample = reader.ReadSample(SourceReaderIndex.FirstVideoStream, SourceReaderControlFlag.None, out _, out flags, out long time))
+                if (sample is not null) times.Add(time);
+        long[] wanted = [.. Enumerable.Range(0, 240).Where(n => !Skipped(n)).Select(n => n * 10_000_000L / 30)];
+        Assert.Equal(wanted.Length, times.Count);
+        Assert.All(wanted.Zip(times), t => Assert.InRange(t.Second, t.First - 10_000, t.First + 10_000)); // à 1 ms près
+    }
+
+    [Fact]
+    public void A_misplaced_fragment_is_put_back()
+    {
+        Assert.Equal(0, VideoFile.Placed(0, null));
+        Assert.Equal(8_999_999, VideoFile.Placed(10_000_000, 8_999_999)); // Windows Server 2025 : l'heure de l'image clé, donnée à tout le fragment
+        Assert.Equal(9_000_000, VideoFile.Placed(9_000_000, 8_999_999)); // arrondi
     }
 
     ID3D11Texture2D Texture<T>(T[] pixels, int width, Format format) where T : unmanaged

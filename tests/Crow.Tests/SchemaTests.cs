@@ -284,15 +284,25 @@ public class SchemaTests
 
 #if WINDOWS
     /// <summary>
-    /// Seul, une fois les autres finis : le lecteur de PDF de Windows garde sa propre carte graphique, et plante à la fermeture
-    /// du programme si une carte ouverte avant la sienne a été libérée après.
+    /// Dans son propre programme : le lecteur de PDF de Windows garde sa propre carte graphique, et plante ou se bloque à la
+    /// fermeture si d'autres essais en ont ouvert une.
     /// </summary>
-    [CollectionDefinition(DisableParallelization = true), Collection(typeof(PdfTests))]
     public class PdfTests
     {
         [Fact]
         public async Task Pdf_has_a_page_at_the_size_of_the_image()
         {
+            const string Alone = "CROW_PDF_ALONE";
+            if (Environment.GetEnvironmentVariable(Alone) is null)
+            {
+                var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, ["-method", $"{typeof(PdfTests).FullName}.{nameof(Pdf_has_a_page_at_the_size_of_the_image)}"]) { RedirectStandardOutput = true, CreateNoWindow = true };
+                start.Environment[Alone] = "1";
+                using var program = System.Diagnostics.Process.Start(start)!;
+                string said = await program.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+                await program.WaitForExitAsync(TestContext.Current.CancellationToken);
+                Assert.True(program.ExitCode == 0 && said.Contains("Total: 1, Errors: 0, Failed: 0"), said);
+                return;
+            }
             var pdf = ImageExporter.For("a.pdf", Image(Enumerable.Repeat(0xFF2E9E44u, 300 * 200).ToArray(), 300), 90);
             using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
             using (var writer = new Windows.Storage.Streams.DataWriter(stream)) { writer.WriteBytes(pdf); await writer.StoreAsync(); writer.DetachStream(); }

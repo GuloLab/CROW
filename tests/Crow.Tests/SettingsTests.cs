@@ -55,14 +55,12 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
-    public async Task Settings_held_for_a_moment_are_still_read()
+    public void Settings_held_for_a_moment_are_still_read()
     {
         new Settings { JpegQuality = 42 }.Save(Path1);
         var held = new FileStream(Path1, FileMode.Open, FileAccess.Read, FileShare.None);
-        var load = Task.Run(() => Settings.Load(Path1));
-        await Task.Delay(150, TestContext.Current.CancellationToken);
-        held.Dispose();
-        var (settings, state) = await load;
+        new Thread(() => { Thread.Sleep(150); held.Dispose(); }).Start(); // son propre fil : sur un ordinateur chargé, un fil partagé rendrait le fichier trop tard
+        var (settings, state) = Settings.Load(Path1);
         Assert.Equal((42, SettingsState.Ok), (settings.JpegQuality, state));
     }
 

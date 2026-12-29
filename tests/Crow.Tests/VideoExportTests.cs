@@ -273,12 +273,20 @@ public sealed class VideoExportTests(ITestOutputHelper output) : IDisposable
         const double Asked = 14 * (1_000_000 + 192_000) / 8; // 14 secondes, son compris
         Assert.InRange(Weigh(new() { Mode = RateMode.Bitrate, Megabits = 1 }), Asked * 0.8, Asked * 1.15);
         var small = new VideoExportOptions { Mode = RateMode.Size, Megabytes = 1 };
-        if (hardware) { Assert.InRange(Weigh(small), 600_000, 1_000_000); return; }
-        // L'encodeur de Windows ne descend pas si bas pour cette image : mieux vaut le dire que d'écrire un fichier trop gros.
-        Assert.Throws<ArgumentException>(() => Weigh(small));
+        try { Assert.InRange(Weigh(small), 600_000, 1_000_000); Assert.True(hardware); return; }
+        catch (ArgumentException) { }
+        // L'encodeur de Windows, ou H.264 chez Intel (1,18 Mo au moins), ne descend pas si bas pour cette image : mieux vaut le dire que d'écrire un fichier trop gros.
         Assert.Empty(Directory.GetFiles(folder, "a.*"));
-        Assert.True(VideoExport.Estimate(video, cut, small with { Encoder = EncoderChoice.Software }, TestContext.Current.CancellationToken) > 1_150_000);
+        Assert.True(VideoExport.Estimate(video, cut, small with { Format = format, Encoder = hardware ? EncoderChoice.Hardware : EncoderChoice.Software }, TestContext.Current.CancellationToken) > (hardware ? 1_000_000 : 1_150_000));
         Assert.InRange(Weigh(small with { Megabytes = 2 }), 1_200_000, 2_000_000);
+    }
+
+    /// <summary>La fenêtre d'export essaie les encodeurs pendant qu'elle prévoit la taille : le pilote Intel faisait alors planter tout le programme.</summary>
+    [Fact]
+    public void Several_encoders_open_and_close_together()
+    {
+        static void Try(VideoFormat format) { try { VideoExport.Try(format, hardware: true); } catch (Exception e) when (e is NotSupportedException or SharpGen.Runtime.SharpGenException) { } } // pas d'encodeur ici
+        for (int i = 0; i < 4; i++) Parallel.Invoke(() => { Try(VideoFormat.H264); Try(VideoFormat.Hevc); Try(VideoFormat.Av1); }, () => { Thread.Sleep(i * 60); Try(VideoFormat.Av1); Try(VideoFormat.H264); });
     }
 
     [Fact]

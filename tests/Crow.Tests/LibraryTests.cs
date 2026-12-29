@@ -14,6 +14,7 @@ using Style = Crow.Write.Style;
 
 namespace Crow.Tests;
 
+[Collection(typeof(TimedTests))]
 public sealed class LibraryTests : IDisposable
 {
     const int W = 120, H = 80;
@@ -211,10 +212,12 @@ public sealed class LibraryTests : IDisposable
         string path = Saved();
         var png = ImageExporter.Png(Noise(1));
         using var stop = new CancellationTokenSource();
-        var reader = Task.Run(() => { int n = 0; while (!stop.IsCancellationRequested) { if (CrowFile.Preview(path) is not null) n++; Thread.Sleep(10); } return n; }, TestContext.Current.CancellationToken);
-        for (int i = 0; i < 60; i++) CrowFile.Write(path, Full, Noise(1), png);
+        int read = 0;
+        var reader = Task.Run(() => { while (!stop.IsCancellationRequested) { if (CrowFile.Preview(path) is not null) Interlocked.Increment(ref read); Thread.Sleep(10); } }, TestContext.Current.CancellationToken);
+        for (int i = 0; i < 60 || i < 2000 && Volatile.Read(ref read) <= 5; i++) CrowFile.Write(path, Full, Noise(1), png); // le lecteur peut démarrer tard
         await stop.CancelAsync();
-        Assert.True(await reader > 5);
+        await reader;
+        Assert.True(read > 5);
     }
 
     [Fact]
@@ -408,3 +411,7 @@ public sealed class LibraryTests : IDisposable
     }
 #endif
 }
+
+/// <summary>Essais qui limitent une durée réelle : à part, une fois les autres finis, sinon un petit ordinateur chargé, ou dont tous les fils partagés sont pris, la dépasse.</summary>
+[CollectionDefinition(DisableParallelization = true)]
+public class TimedTests;

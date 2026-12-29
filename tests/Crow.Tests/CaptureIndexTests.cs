@@ -8,6 +8,7 @@ using Crow.Write;
 
 namespace Crow.Tests;
 
+[Collection(typeof(TimedTests))]
 public sealed class CaptureIndexTests : IDisposable
 {
     readonly string folder = Directory.CreateTempSubdirectory("crow-index").FullName;

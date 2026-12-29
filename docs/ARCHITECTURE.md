@@ -314,7 +314,7 @@ L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documen
 
 **Disque plein.** Espace libre contrôlé chaque seconde, hors du fil de la vidéo ; départ refusé et arrêt propre sous 500 Mo. La copie finale ne passe pas sous cette réserve.
 
-**File d'attente.** Douze textures au plus en cours d'encodage, nombre utilisé sans perte par P-05. Si aucune n'est libre, l'image est abandonnée et comptée (NFR-03) ; le son n'est jamais abandonné.
+**File d'attente.** Douze textures au plus en cours d'encodage, nombre utilisé sans perte par P-05. Une treizième garde la dernière image jusqu'à la suivante, pour écrire sa vraie durée. Si aucune n'est libre, l'image est abandonnée et comptée (NFR-03) ; le son n'est jamais abandonné.
 
 ## 8. Write
 

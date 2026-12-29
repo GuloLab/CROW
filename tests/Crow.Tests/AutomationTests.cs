@@ -31,7 +31,8 @@ public sealed class AutomationTests : IDisposable
         var down = new HashSet<VIRTUAL_KEY>();
         var at = (X: 110, Y: 220);
         var shots = new List<StepShot>();
-        using var steps = new StepRecorder(shots.Add, z => Plain(z.Width, z.Height), new(k => (down.Contains(k), false), () => at), p => p.X < 0 ? null : new PixelRect(100, 200, 50, 40), p => p.X == 110 ? "Enregistrer" : null);
+        bool pooled = false;
+        using var steps = new StepRecorder(shots.Add, z => Plain(z.Width, z.Height), new(k => (down.Contains(k), false), () => at), p => p.X < 0 ? null : new PixelRect(100, 200, 50, 40), p => { pooled |= Thread.CurrentThread.IsThreadPoolThread; return p.X == 110 ? "Enregistrer" : null; });
         double t = 0;
         void Click(VIRTUAL_KEY key = VIRTUAL_KEY.VK_LBUTTON) { down.Add(key); steps.Look(TimeSpan.FromSeconds(t)); steps.Look(TimeSpan.FromSeconds(t + .01)); down.Remove(key); steps.Look(TimeSpan.FromSeconds(t + .02)); }
 
@@ -48,6 +49,7 @@ public sealed class AutomationTests : IDisposable
         t = 5; at = (120, 220); Click(VIRTUAL_KEY.VK_RBUTTON);
         Assert.Equal([new(10, 20), new(20, 20)], shots.Select(s => s.At));
         Assert.Equal(["Cliquez sur « Enregistrer ».", "Cliquez avec le bouton droit à l’endroit indiqué."], shots.Select(Guides.TextOf));
+        Assert.False(pooled); // sur un ordinateur chargé, un fil partagé arriverait trop tard et le nom serait perdu
     }
 
     [Fact]

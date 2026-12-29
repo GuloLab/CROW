@@ -8,6 +8,7 @@ using Style = Crow.Write.Style;
 
 namespace Crow.Tests;
 
+[Collection(typeof(TimedTests))]
 public class StrokeTests
 {
     static readonly Style Red = new(Colors.Red, 4), Marker = new(Colors.Yellow, 24);

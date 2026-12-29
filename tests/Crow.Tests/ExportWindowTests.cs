@@ -100,7 +100,8 @@ public sealed class ExportWindowTests
         bool software = await Task.Run(() => VideoExport.Works(VideoFormat.Av1, false)), hardware = await Task.Run(() => VideoExport.Works(VideoFormat.Av1, true));
         for (int i = 0; i < 200 && w.SaveButton.IsEnabled; i++) await Task.Delay(50); // la vidéo absente finit par être refusée
         Assert.Equal(Strings.ExportRefused, w.About.Text);
-        await Task.Delay(1500);
+        for (int i = 0; i < 600 && !w.Tested; i++) await Task.Delay(50); // les encodeurs s'essaient à l'écart
+        Assert.True(w.Tested);
         Assert.Equal(hardware || software, ((ComboBoxItem)w.FormatBox.Items[(int)VideoFormat.Av1]).IsEnabled);
         if (!hardware && !software) return;
         w.FormatBox.SelectedIndex = (int)VideoFormat.Av1;
