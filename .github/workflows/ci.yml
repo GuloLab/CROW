@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # Des essais cherchent des dates en français (« mars 2026 ») ; le runner est en anglais.
+      - run: Set-Culture fr-FR
+        shell: powershell
+      - run: dotnet build Crow.slnx -warnaserror
+      - run: dotnet test --solution Crow.slnx --no-build
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      LANG: fr_FR.UTF-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # La solution entière contient des projets WPF : seuls ceux de Linux sont compilés ici.
+      - run: dotnet build tests/Crow.Core.Tests -warnaserror
+      - run: dotnet build tests/Crow.Desktop.Tests -warnaserror
+      - run: dotnet test --project tests/Crow.Core.Tests --no-build
+      - run: dotnet test --project tests/Crow.Desktop.Tests --no-build
