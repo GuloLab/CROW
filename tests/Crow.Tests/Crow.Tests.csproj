@@ -11,6 +11,8 @@
     <IsPackable>false</IsPackable>
     <!-- Sans lui, Windows donnerait aux essais de capture des coordonnées mises à l'échelle. -->
     <ApplicationManifest>..\..\src\Crow\app.manifest</ApplicationManifest>
+    <!-- Les essais lancés ensemble occupent tous les fils partagés d'un petit ordinateur : ceux qui attendent une réponse dépassaient leur délai. -->
+    <ThreadPoolMinThreads>64</ThreadPoolMinThreads>
   </PropertyGroup>
 
   <ItemGroup>

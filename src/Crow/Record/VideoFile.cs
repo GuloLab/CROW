@@ -13,7 +13,7 @@ sealed record VideoFrame(ID3D11Texture2D Texture, ID3D11RenderTargetView Luma, I
 /// <summary>Fichier vidéo en cours d'écriture : H.264, ou un autre codec pour un export, dans un MP4 fragmenté, lisible même après un arrêt brutal (P-05).</summary>
 sealed unsafe partial class VideoFile : IDisposable
 {
-    const int Frames = 12; // sans perte avec ce nombre (P-05)
+    const int Frames = 13; // douze pour l'encodeur, sans perte avec ce nombre (P-05), et celle qui attend la suivante
     /// <summary>Un seul encodeur s'ouvre ou se ferme à la fois : le pilote Intel fait planter tout le programme si deux le font ensemble.</summary>
     static readonly Lock Driver = new();
     readonly int width, height, fps;
@@ -21,6 +21,7 @@ sealed unsafe partial class VideoFile : IDisposable
     readonly IMFSinkWriter writer;
     readonly VideoFrame[] frames;
     readonly int sound = -1;
+    IMFSample? waiting;
 
     /// <summary>L'encodeur de la carte graphique est utilisé.</summary>
     public bool Hardware { get; }
@@ -155,12 +156,24 @@ sealed unsafe partial class VideoFile : IDisposable
     {
         // Tampon neuf à chaque fois : gardé, il rendrait l'image précédente à l'encodeur logiciel (P-05).
         using var buffer = Mf.BufferOf(frame.Texture, width * height * 3 / 2);
-        using var sample = Mf.Sample();
-        sample.AddBuffer(buffer);
         long start = index * 10_000_000 / fps;
-        sample.SampleTime = start;
-        sample.SampleDuration = (index + count) * 10_000_000 / fps - start;
-        writer.WriteSample(0, sample);
+        Send(start);
+        waiting = Mf.Sample();
+        waiting.AddBuffer(buffer);
+        waiting.SampleTime = start;
+        waiting.SampleDuration = (index + count) * 10_000_000 / fps - start;
+    }
+
+    /// <summary>Envoie l'image gardée. Elle dure jusqu'à la suivante : sans cela, un rang sauté entre deux fragments décalerait la suite.</summary>
+    void Send(long? until)
+    {
+        if (waiting is not { } sample) return;
+        waiting = null; // même si l'écriture échoue
+        using (sample)
+        {
+            if (until is { } end) sample.SampleDuration = end - sample.SampleTime;
+            writer.WriteSample(0, sample);
+        }
     }
 
     /// <param name="mix">Gauche et droite alternées ; ce qui dépasse 1 est écrêté.</param>
@@ -184,10 +197,11 @@ sealed unsafe partial class VideoFile : IDisposable
     }
 
     /// <summary>Attend la fin de l'encodage et ferme le fichier.</summary>
-    public void Finish() => writer.Finalize();
+    public void Finish() { Send(null); writer.Finalize(); }
 
     public void Dispose()
     {
+        waiting?.Dispose();
         lock (Driver) writer.Dispose();
         foreach (var f in frames) { f.Luma.Dispose(); f.Chroma.Dispose(); f.Texture.Dispose(); }
         manager.Dispose();
@@ -242,13 +256,23 @@ sealed unsafe partial class VideoFile : IDisposable
             catch (SharpGenException) { return s; } // pas d'autre piste
     }
 
+    /// <summary>Heure d'un échantillon. Certains Windows décalent tout un fragment, jusqu'à l'image clé qu'il contient ; dans nos fichiers, chaque échantillon commence à la fin du précédent.</summary>
+    /// <param name="next">Fin du précédent ; null au début de la piste.</param>
+    internal static long Placed(long time, long? next) => next is { } n && Math.Abs(time - n) > 10_000 ? n : time; // 1 ms : en dessous, c'est l'arrondi
+
     /// <summary>Toutes les pistes, dans l'ordre du fichier.</summary>
     static IEnumerable<(int Stream, IMFSample Sample)> Samples(IMFSourceReader reader, int streams)
     {
+        var next = new long?[streams];
         for (int ended = 0; ended < streams;)
         {
             using var sample = reader.ReadSample(SourceReaderIndex.AnyStream, SourceReaderControlFlag.None, out int stream, out var flags, out _);
-            if (sample is not null) yield return (stream, sample);
+            if (sample is not null)
+            {
+                sample.SampleTime = Placed(sample.SampleTime, next[stream]);
+                next[stream] = sample.SampleTime + sample.SampleDuration;
+                yield return (stream, sample);
+            }
             if (flags.HasFlag(SourceReaderFlag.EndOfStream)) ended++;
         }
     }

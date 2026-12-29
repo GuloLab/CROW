@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -16,8 +15,6 @@ namespace Crow.Tests;
 public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposable
 {
     const int Cell = 20;
-    /// <summary>Faux avec le lecteur MP4 d'origine de Windows 26100, encore celui de Windows Server 2025 : il se trompe d'heure dans un fichier fragmenté, pourtant juste une fois relu par un Windows à jour.</summary>
-    static readonly bool RightTimes = FileVersionInfo.GetVersionInfo(Path.Combine(Environment.SystemDirectory, "mfmp4srcsnk.dll")) is not { FileBuildPart: 26100, FilePrivatePart: 1 };
     readonly string folder = Directory.CreateTempSubdirectory("crow-video-").FullName;
     readonly ID3D11Device device = TestDevice.New(DeviceCreationFlags.VideoSupport);
 
@@ -35,7 +32,7 @@ public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposabl
         return device.CreateShaderResourceView(picture);
     }
 
-    string Film(bool hardware, int fps, int width, int height, int count, out bool usedHardware)
+    string Film(bool hardware, int fps, int width, int height, int count, out bool usedHardware, Func<int, bool>? skipped = null)
     {
         string path = Path.Combine(folder, "essai.part.mp4");
         using var file = new VideoFile(path, device, width, height, fps, VideoQuality.Normal, hardware);
@@ -45,6 +42,7 @@ public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposabl
         using var view = device.CreateRenderTargetView(picture);
         for (int n = 0; n < count; n++)
         {
+            if (skipped?.Invoke(n) == true) continue;
             VideoFrame? frame;
             while ((frame = file.Next()) is null) Thread.Sleep(1);
             using var image = Paint(picture, view, n);
@@ -68,7 +66,7 @@ public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposabl
         if (!hardware) Assert.False(used);
         VideoFile.Remux(part, path);
         var (frames, end) = VideoFile.Length(path);
-        output.WriteLine($"fin {end / 1e7} s, heures vérifiées : {RightTimes}");
+        output.WriteLine($"fin {end / 1e7} s, avant la copie {VideoFile.Length(part).End / 1e7} s");
         Assert.Equal(90, frames);
 
         using var reader = Mf.Reader(path);
@@ -96,7 +94,7 @@ public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposabl
                 byte* p = (byte*)data;
                 int read = Enumerable.Range(0, 8).Sum(b => p[pitch * (Cell / 2) + b * Cell + Cell / 2] > 127 ? 1 << b : 0);
                 Assert.Equal(number, read);
-                if (RightTimes) Assert.Equal(number * 10_000_000.0 / fps, time, 10_000.0); // à 1 ms près
+                Assert.Equal(number * 10_000_000.0 / fps, time, 10_000.0); // à 1 ms près
                 if (number == 45)
                     foreach (var (i, c) in Colors.Index())
                     {
@@ -112,7 +110,32 @@ public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposabl
             if (flags.HasFlag(SourceReaderFlag.EndOfStream)) break;
         }
         Assert.Equal(90, number);
-        if (RightTimes) Assert.Equal(90.0 / fps, end / 1e7, 0.001);
+        Assert.Equal(90.0 / fps, end / 1e7, 0.001);
+    }
+
+    /// <summary>Un ordinateur trop lent saute des images : les autres restent à leur heure.</summary>
+    [Fact]
+    public void Skipped_frames_do_not_shift_the_others()
+    {
+        static bool Skipped(int n) => n % 4 == 3;
+        string part = Film(false, 30, 640, 360, 240, out _, Skipped), path = Path.Combine(folder, "essai.mp4");
+        VideoFile.Remux(part, path);
+        using var reader = Mf.Reader(path);
+        var times = new List<long>();
+        for (var flags = SourceReaderFlag.None; !flags.HasFlag(SourceReaderFlag.EndOfStream);)
+            using (var sample = reader.ReadSample(SourceReaderIndex.FirstVideoStream, SourceReaderControlFlag.None, out _, out flags, out long time))
+                if (sample is not null) times.Add(time);
+        long[] wanted = [.. Enumerable.Range(0, 240).Where(n => !Skipped(n)).Select(n => n * 10_000_000L / 30)];
+        Assert.Equal(wanted.Length, times.Count);
+        Assert.All(wanted.Zip(times), t => Assert.InRange(t.Second, t.First - 10_000, t.First + 10_000)); // à 1 ms près
+    }
+
+    [Fact]
+    public void A_misplaced_fragment_is_put_back()
+    {
+        Assert.Equal(0, VideoFile.Placed(0, null));
+        Assert.Equal(8_999_999, VideoFile.Placed(10_000_000, 8_999_999)); // Windows Server 2025 : l'heure de l'image clé, donnée à tout le fragment
+        Assert.Equal(9_000_000, VideoFile.Placed(9_000_000, 8_999_999)); // arrondi
     }
 
     ID3D11Texture2D Texture<T>(T[] pixels, int width, Format format) where T : unmanaged
