@@ -2,7 +2,7 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
-## À venir
+## 0.5.11 — 30/12/2026
 
 - Exporter une vidéo ne ferme plus CROW d'un coup sur certains ordinateurs à carte graphique Intel.
 - Vidéo : quand l'ordinateur trop chargé saute des images, les suivantes restent à leur heure, en accord avec le son. Sur certaines versions de Windows, des passages étaient aussi décalés d'un dixième de seconde.

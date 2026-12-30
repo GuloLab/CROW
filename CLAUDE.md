@@ -51,4 +51,5 @@ dotnet test --project tests/Crow.Tests --filter-class Crow.Tests.SettingsTests
 
 ## Publier, seulement sur demande
 - Le numéro de version n'est que dans `Directory.Build.props` ; les scripts refusent un numéro absent de `CHANGELOG.md`.
+- Le workflow « Paquets » fabrique les quatre fichiers sans rien publier ; le lancer sur `main`, au commit de la version.
 - Joindre à la version GitHub `CROW-<version>.exe`, `CROW-<version>-x86_64.AppImage`, le `.deb` et `SHA256SUMS.txt`. La mise à jour intégrée cherche les deux premiers sous ces noms exacts.
