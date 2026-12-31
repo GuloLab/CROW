@@ -2,7 +2,7 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
-## À venir
+## 0.5.12 — 01/01/2027
 
 - Des captures qui s'enchaînent s'ouvrent dans l'éditeur déjà ouvert, au lieu d'en ouvrir un de plus à chaque fois. Les précédentes restent dans l'historique, avec leurs annotations.
 - Page qui défile : tourner la molette en même temps que CROW n'arrête plus la capture au bout de quelques lignes. CROW remonte chercher la suite et reprend.
