@@ -205,7 +205,7 @@ En mode Fenêtre, l'image vient de WGC sur la fenêtre seule (`ScreenCapturer.Sh
 
 ### 4.7 Demande de capture
 
-`CaptureRequest` réunit ce qu'il faut capturer, ce qu'il faut en faire (photo, vidéo, épingle, défilement, texte, mesure), la contrainte de taille, le pointeur et la destination. Les boutons, les raccourcis et les préréglages produisent tous cette demande ; le sélecteur rend un `Shot`, que `App.Use` distribue.
+`CaptureRequest` réunit ce qu'il faut capturer, ce qu'il faut en faire (photo, vidéo, épingle, défilement, texte, mesure), la contrainte de taille, le pointeur et la destination. Les boutons, les raccourcis et les préréglages produisent tous cette demande ; le sélecteur rend un `Shot`, que `App.Use` distribue. Une image destinée à l'éditeur remplace celle du dernier éditeur utilisé, une fois celle-ci enregistrée ; une nouvelle fenêtre ne s'ouvre que s'il n'y en a pas, si elle attend une réponse, ou si l'utilisateur refuse de quitter une capture qui n'a pas pu être enregistrée.
 
 **Ligne de commande (TRG-07)** : `Shell/CommandLine` traduit les arguments en la même demande. L'instance lancée les contrôle et les transmet à celle qui tourne par le canal nommé de `OpenRequests`, réservé au même utilisateur ; celle-ci les contrôle de nouveau. Code de sortie : 0 si l'ordre est transmis, 2 s'il est mal écrit.
 

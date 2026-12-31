@@ -89,7 +89,7 @@ public sealed class HistoryViewTests
         var w = Screen.Open(a);
         await Screen.Until(() => Cells(w).Count == 3, "trois vignettes");
         w.Click(Cells(w).First(c => c.Item.Path == b)); // sa lecture commence
-        w.TryReplace(CrowFile.Read(taken), taken);
+        await w.TryReplace(CrowFile.Read(taken), taken);
         Assert.Equal(taken, w.ProjectPath);
         w.Replace(CrowFile.Read(b), b); // et finit
         Assert.Equal(taken, w.ProjectPath);

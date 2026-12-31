@@ -227,7 +227,7 @@ sealed partial class App : Application
     internal static Action<nuint> Activate { get; set; } = window => { if (window == 0) return; using var x = new X11(); x.Activate(window); };
 
     /// <summary>La zone se choisit, puis son image va où la demande le dit.</summary>
-    /// <param name="from">Fenêtre de CROW qui le demande : elles quittent toutes l'écran, et l'image s'ouvre dans celle-ci si c'est un éditeur. null : un raccourci, qui peut aussi les capturer.</param>
+    /// <param name="from">Fenêtre de CROW qui le demande : elles quittent toutes l'écran, et l'image s'ouvre dans celle-ci si c'est un éditeur, sinon dans le dernier utilisé. null : un raccourci, qui peut aussi les capturer.</param>
     /// <param name="renew">L'image remplace celle de l'éditeur <paramref name="from"/>, sous ses annotations.</param>
     internal static async void Capture(Window? from, CaptureRequest request, int delay = 0, bool renew = false)
     {
@@ -296,8 +296,11 @@ sealed partial class App : Application
         else if (request.Target == CaptureTarget.Editor)
         {
             var project = new Project(document, image, null);
-            if (from is EditorWindow { IsGone: false } editor) editor.TryReplace(project, path); // la même fenêtre sert à la suite
-            else Show(from = new EditorWindow(project, path));
+            var editor = from as EditorWindow ?? windows.OfType<EditorWindow>().Where(w => !w.IsGone && w.OwnedWindows.Count == 0).MaxBy(w => w.Used); // le dernier utilisé, sauf s'il attend une réponse
+            if (editor is { WindowState: WindowState.Minimized }) editor.WindowState = WindowState.Normal;
+            if (editor is { IsGone: false } && await editor.TryReplace(project, path)) editor.Activate(); // la même fenêtre sert aux captures qui s'enchaînent ; la précédente reste dans l'historique
+            else Show(editor = new EditorWindow(project, path));
+            from = editor;
         }
         else await Keep();
         if (request.Target == CaptureTarget.File)

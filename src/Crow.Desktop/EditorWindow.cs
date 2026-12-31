@@ -96,6 +96,7 @@ sealed partial class EditorWindow : Window
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Bubble);
         SizeChanged += (_, _) => pointerPanel.IsVisible = selectionPanel.IsVisible = zoomSlider.IsVisible = Bounds.Width >= 1000; // la place va aux messages
         Opened += (_, _) => { SizeToImage(); Canvas.Focus(); };
+        Activated += (_, _) => Used = DateTime.Now;
         ShowHistory(App.Settings.ShowHistory);
         ShowLayers(App.Settings.ShowLayers);
         Refresh();
@@ -170,10 +171,10 @@ sealed partial class EditorWindow : Window
         else App.OpenProject(path, this);
     }
 
-    /// <summary>Rien ne change si l'utilisateur préfère garder la capture ouverte, qui n'a pas pu être enregistrée.</summary>
-    internal async void TryReplace(Project project, string path)
+    /// <summary>Faux si l'utilisateur préfère garder la capture ouverte, qui n'a pas pu être enregistrée.</summary>
+    internal async Task<bool> TryReplace(Project project, string path)
     {
-        if (!await Leave()) return;
+        if (!await Leave()) return false;
         wanted = path; // une lecture en cours ne la remplacera pas
         autoSave.Release();
         Begin(project, path, session.Tool is Tool.Crop ? Tool.Arrow : session.Tool);
@@ -181,6 +182,7 @@ sealed partial class EditorWindow : Window
         Refresh();
         Canvas.Focus();
         App.ReadCaptures();
+        return true;
     }
 
     /// <summary>La capture n'existe plus : passe à sa voisine de l'historique, ou se ferme.</summary>

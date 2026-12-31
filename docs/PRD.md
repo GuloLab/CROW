@@ -316,7 +316,7 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 **Hypothèses**
 - Usage personnel, un seul utilisateur, Windows 11 24H2 ou ultérieur, x64.
 - L'image est copiée automatiquement dès la capture ; réglage désactivable.
-- Une fenêtre d'éditeur par capture.
+- Des captures qui s'enchaînent s'ouvrent dans le même éditeur, le dernier utilisé ; les précédentes restent dans l'historique. Pour en voir deux à la fois, ouvrir la seconde depuis la fenêtre de CROW.
 - Le son système et le micro sont mixés sur une seule piste.
 
 **Questions ouvertes** (ne bloquent ni M0 ni M1)

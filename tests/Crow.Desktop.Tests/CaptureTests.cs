@@ -177,6 +177,43 @@ public class CaptureTests
         home.Close();
     });
 
+    /// <summary>Des captures au raccourci, l'une après l'autre : l'éditeur ouvert montre la dernière, les autres restent dans l'historique.</summary>
+    [Fact]
+    public Task Captures_in_a_row_share_one_editor() => Screen.Run(async () =>
+    {
+        App.Capture(null, new(CaptureKind.AllScreens));
+        await Screen.Until(() => App.Windows.OfType<EditorWindow>().Any(), "éditeur");
+        var editor = App.Windows.OfType<EditorWindow>().Single();
+        string first = editor.ProjectPath;
+        editor.WindowState = WindowState.Minimized;
+        App.Capture(null, new(CaptureKind.AllScreens));
+        await Screen.Until(() => editor.ProjectPath != first, "deuxième capture");
+        Assert.Same(editor, App.Windows.OfType<EditorWindow>().Single());
+        Assert.Equal(WindowState.Normal, editor.WindowState);
+        Assert.True(File.Exists(first));
+
+        // Deux éditeurs ouverts : le dernier utilisé.
+        App.OpenProject(first, null);
+        await Screen.Until(() => App.Windows.OfType<EditorWindow>().Count() == 2, "deuxième éditeur");
+        var other = App.Windows.OfType<EditorWindow>().Single(w => w != editor);
+        string second = editor.ProjectPath;
+        editor.Activate();
+        App.Capture(null, new(CaptureKind.AllScreens));
+        await Screen.Until(() => editor.ProjectPath != second, "troisième capture");
+        Assert.Equal((first, 2), (other.ProjectPath, App.Windows.OfType<EditorWindow>().Count()));
+        other.Close();
+
+        // Il attend une réponse : elle ne doit pas porter sur une autre capture.
+        string third = editor.ProjectPath;
+        var question = Ui.Ask(editor, "question", "question");
+        App.Capture(null, new(CaptureKind.AllScreens));
+        await Screen.Until(() => App.Windows.OfType<EditorWindow>().Count() == 2, "nouvel éditeur");
+        Assert.Equal(third, editor.ProjectPath);
+        editor.OwnedWindows[0].Close();
+        await question;
+        foreach (var w in App.Windows.OfType<EditorWindow>().ToList()) w.Close();
+    });
+
     [Fact]
     public Task A_refused_capture_says_so_and_gives_the_window_back() => Screen.Run(async () =>
     {

@@ -43,6 +43,7 @@ GetMessage
 GetModuleHandle
 GetMonitorInfo
 IsWindowArranged
+IsWindowEnabled
 GetObject
 GetShellWindow
 GetSystemMetrics

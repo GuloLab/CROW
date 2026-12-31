@@ -37,6 +37,7 @@ sealed partial class EditorWindow : Window
         FollowFilm();
         Begin(project, path, Tool.Arrow);
         SourceInitialized += (_, _) => Palette.PaintTitleBar(this);
+        Activated += (_, _) => Used = DateTime.Now;
         SizeToImage();
 
         tools = [SelectTool, ArrowTool, LineTool, RectangleTool, EllipseTool, TextTool, StepTool, PenTool, HighlighterTool, RedactTool, EffectTool, CropTool, DoubleArrowTool, RoundedRectangleTool, TriangleTool, DiamondTool, HexagonTool, StarTool, BubbleTool, OvalBubbleTool, EraserTool, FillTool, PieceTool, StampTool, LensTool, StripTool];

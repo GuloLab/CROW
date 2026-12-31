@@ -44,6 +44,8 @@ sealed partial class EditorWindow
     public string ProjectPath { get; private set; }
     /// <summary>Sa capture vient d'être supprimée : plus rien à sauvegarder.</summary>
     public bool IsGone { get; private set; }
+    /// <summary>Dernière fois qu'elle a pris le clavier : la capture suivante s'ouvre dans la plus récente.</summary>
+    public DateTime Used { get; private set; }
 
     [MemberNotNull(nameof(source), nameof(session), nameof(autoSave), nameof(ProjectPath))]
     void Begin(Project project, string path, Tool tool)
@@ -57,7 +59,7 @@ sealed partial class EditorWindow
     }
 
     /// <summary>Montre une autre capture dans cette fenêtre. Sans effet si l'utilisateur a changé d'avis pendant la lecture.</summary>
-    public void Replace(Project project, string path) { if (wanted == path) TryReplace(project, path); }
+    public void Replace(Project project, string path) { if (wanted == path) _ = TryReplace(project, path); }
 
     /// <summary>Réglages offerts pour l'annotation choisie, sinon pour l'outil.</summary>
     readonly record struct Offered(Tool Kind, bool Bubble, bool Text, bool Effect, bool Crop, bool Stamp, bool Lens, bool Spot, bool Line, bool Fill, bool Colors)

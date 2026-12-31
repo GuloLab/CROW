@@ -537,7 +537,7 @@ public partial class App : Application
     void Edit(Shot shot)
     {
         var (image, pointer, issue, target, pinned) = (shot.Image, shot.Pointer, shot.Issue, shot.Request.Target, shot.Request.Use == CaptureUse.Pin);
-        var (editor, again) = (hidden?.From as EditorWindow, renewed);
+        var (editor, again) = (hidden?.From as EditorWindow ?? LastEditor(), renewed);
         ShowHidden(activate: false);
         if (again is { IsGone: false, IsLoaded: true } && !pinned) { again.Renew(image, pointer); Foreground.Take(again); return; }
         var now = DateTime.Now;
@@ -552,8 +552,12 @@ public partial class App : Application
             if (target == CaptureTarget.Clipboard) tray!.Notify(Strings.PresetCopied, string.Format(Strings.PresetCopiedText, image.PixelWidth, image.PixelHeight), () => OpenProject(path));
             else Export(flat, shot.Request.Output ?? Path.Combine(ImageFolder, Path.GetFileNameWithoutExtension(path) + ".png"));
         }
-        else if (editor?.TryReplace(project, path) == true) Foreground.Take(editor); // « Capturer » dans l'éditeur : la même fenêtre sert à la suite
-        else ShowAccelerated(new EditorWindow(project, path));
+        else
+        {
+            if (editor is { WindowState: WindowState.Minimized }) editor.WindowState = WindowState.Normal;
+            if (editor?.TryReplace(project, path) == true) Foreground.Take(editor); // la même fenêtre sert aux captures qui s'enchaînent ; la précédente reste dans l'historique
+            else ShowAccelerated(new EditorWindow(project, path));
+        }
         if (issue == CaptureIssue.None) return;
         Log.Info($"Capture incomplète : {issue}");
         if (issue == CaptureIssue.ProtectedWindow) tray!.Notify(Strings.ProtectedTitle, Strings.ProtectedWindowText);
@@ -582,6 +586,9 @@ public partial class App : Application
         last.Close();
         FreeImages();
     }
+
+    /// <summary>Dernier éditeur utilisé, sauf s'il attend une réponse dans une boîte de dialogue.</summary>
+    EditorWindow? LastEditor() => Windows.OfType<EditorWindow>().Where(w => !w.IsGone && PInvoke.IsWindowEnabled(new(new WindowInteropHelper(w).Handle))).MaxBy(w => w.Used);
 
     internal static EditorWindow? EditorOf(string path) => Current.Windows.OfType<EditorWindow>().FirstOrDefault(w => !w.IsGone && w.ProjectPath.Equals(path, StringComparison.OrdinalIgnoreCase));
 

@@ -4,6 +4,7 @@ Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; 
 
 ## À venir
 
+- Des captures qui s'enchaînent s'ouvrent dans l'éditeur déjà ouvert, au lieu d'en ouvrir un de plus à chaque fois. Les précédentes restent dans l'historique, avec leurs annotations.
 - Page qui défile : tourner la molette en même temps que CROW n'arrête plus la capture au bout de quelques lignes. CROW remonte chercher la suite et reprend.
 - Page qui défile : des lignes ne manquent plus dans un tableau aux lignes semblables, et une barre des tâches prise dans la zone n'est plus répétée tout au long de l'image.
 
