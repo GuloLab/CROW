@@ -2,6 +2,11 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## À venir
+
+- Page qui défile : tourner la molette en même temps que CROW n'arrête plus la capture au bout de quelques lignes. CROW remonte chercher la suite et reprend.
+- Page qui défile : des lignes ne manquent plus dans un tableau aux lignes semblables, et une barre des tâches prise dans la zone n'est plus répétée tout au long de l'image.
+
 ## 0.5.11 — 30/12/2026
 
 - Exporter une vidéo ne ferme plus CROW d'un coup sur certains ordinateurs à carte graphique Intel.

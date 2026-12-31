@@ -82,15 +82,61 @@ public sealed class StitcherTests
         Assert.Equal(0, s.Add(See(300, bars: true)));
         Assert.Equal(0, s.Add(See(300, bars: true, blink: 14))); // curseur qui clignote
         Assert.Null(s.Add(See(1200, bars: true))); // trop loin : rien n'est ajouté
+        Assert.Equal(-100, s.Add(See(200, bars: true))); // remonté au-dessus : connu, rien n'est ajouté
         Assert.Equal(200, s.Add(See(500, bars: true))); // revenu à portée, la suite reprend
         Assert.Equal(View + 200, s.Height);
     }
 
+    /// <summary>Un long tableau où le nom et les chiffres changent d'une ligne à l'autre, mais pas le reste : deux vues sans rien en commun ne se raccordent pas, dans aucun sens.</summary>
+    [Fact]
+    public void Rows_that_look_alike_are_not_taken_for_the_same()
+    {
+        const int Row = 69, High = 2600;
+        var random = new Random(3);
+        var table = Pixels(Draw(High, dc =>
+        {
+            for (int y = 0; y < High; y += Row)
+            {
+                dc.DrawRectangle(Brushes.Gray, null, new(0, y, Width, 1));
+                dc.DrawText(Text(new string([.. Enumerable.Range(0, 14).Select(_ => (char)('a' + random.Next(26)))])), new(90, y + 24));
+                dc.DrawText(Text($"+{random.Next(99)} ATK / +{random.Next(99)} HP / +{random.Next(99)} DEF"), new(230, y + 12));
+                dc.DrawText(Text("per level"), new(230, y + 38));
+                dc.DrawText(Text("Shop, any tier"), new(430, y + 24));
+            }
+        }));
+        Stitcher.Frame Look(int at) => new(BitmapSource.Create(Width, View, 96, 96, PixelFormats.Bgra32, null, table[(at * Width)..((at + View) * Width)], Width * 4));
+        for (int at = 0; at < 200; at += 31)
+            for (int far = at + View; far + View < High; far += 37)
+            {
+                Assert.True(Stitcher.Shift(Look(at), Look(far), out _) is null, $"{at} puis {far}");
+                Assert.True(Stitcher.Shift(Look(far), Look(at), out _) is null, $"{far} puis {at}");
+            }
+        Assert.Equal(300, Stitcher.Shift(Look(100), Look(400), out _));
+    }
+
+    /// <summary>La barre des tâches, prise dans la zone, change au premier écran : CROW n'y est plus l'application active.</summary>
+    [Theory]
+    [InlineData(20)]
+    [InlineData(150)]
+    public void A_fixed_bar_that_changes_appears_once(int step)
+    {
+        var begin = Screen(0, bars: true);
+        var p = Pixels(begin);
+        p.AsSpan((View - 10) * Width + 200, 40).Fill(0xFFFFFFFF);
+        var s = new Stitcher(new(BitmapSource.Create(Width, View, 96, 96, PixelFormats.Bgra32, null, p, Width * 4)));
+        int at = 0, room = View - Header - Footer;
+        while (at < 900) Assert.Equal(step, s.Add(See(at += step, bars: true)));
+        var result = Pixels(s.Result());
+        for (int y = 0; y < at + room; y++) Assert.True(Page.AsSpan(y * Width, Width - 14).SequenceEqual(result.AsSpan((y + Header) * Width, Width - 14)), $"ligne {y}");
+        Assert.Equal(0xFF806040, result[(at + room + Header) * Width]);
+    }
+
     /// <summary>Navigateur simulé : chaque cran avance d'une hauteur donnée, en douceur.</summary>
-    static (ScrollCapture Capture, Func<int> At) Browse(int notch, Func<int, bool>? hand = null, int start = 0, int bottom = Tall - (View - Header - Footer))
+    /// <param name="push">Ce que l'utilisateur ajoute avec sa molette, sans bouger la souris, au énième tour de CROW.</param>
+    static (ScrollCapture Capture, Func<int> At) Browse(int notch, Func<int, bool>? hand = null, int start = 0, int bottom = Tall - (View - Header - Footer), Func<int, int>? push = null)
     {
         double at = start, to = start;
-        int seen = 0;
+        int seen = 0, turns = 0;
         return (new(Screen(start, bars: true), () =>
         {
             at = Math.Abs(to - at) < 8 ? to : (at + to) / 2; // l'animation avance d'une image à l'autre
@@ -98,7 +144,7 @@ public sealed class StitcherTests
         }, notches =>
         {
             if (hand?.Invoke(seen) == true) return false;
-            to = Math.Clamp(to + notches * notch, 0, bottom);
+            to = Math.Clamp(to + notches * notch + (push?.Invoke(++turns) ?? 0), 0, bottom);
             return true;
         }) { Pause = 1 }, () => (int)at);
     }
@@ -107,9 +153,19 @@ public sealed class StitcherTests
     [InlineData(100)]
     [InlineData(57)]
     [InlineData(150)]
-    public void Scrolling_takes_the_whole_page(int notch)
+    public void Scrolling_takes_the_whole_page(int notch) => Whole(Browse(notch).Capture);
+
+    /// <summary>L'utilisateur tourne aussi la molette : la page part plus loin que la hauteur de la zone, ou remonte.</summary>
+    [Theory]
+    [InlineData(1, 500)]
+    [InlineData(1, 1100)]
+    [InlineData(4, 700)]
+    [InlineData(4, -250)]
+    public void A_page_also_pushed_by_hand_is_found_again(int turn, int push) => Whole(Browse(100, push: n => n == turn ? push : 0).Capture);
+
+    static void Whole(ScrollCapture capture)
     {
-        var (image, end) = Browse(notch).Capture.Run();
+        var (image, end) = capture.Run();
         Assert.Equal(ScrollEnd.Bottom, end);
         Assert.Equal(Tall + Header + Footer, image.PixelHeight);
         var result = Pixels(image);

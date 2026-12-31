@@ -192,8 +192,9 @@ Mesures P-04 ([SPIKES](SPIKES.md)) : `GetWindowDisplayAffinity` rend la bonne va
 - **Automatique** (`Capture/ScrollCapture`) : molette simulée au tiers supérieur de la zone, là où un survol ne marque que ce qui est déjà pris. Le nombre de crans est réglé sur le premier déplacement mesuré, pour garder les deux tiers de l'image en commun.
 - **Manuel** : dès que la souris s'éloigne, ou si rien ne bouge (programme administrateur), l'utilisateur fait défiler et CROW assemble. Même algorithme.
 - Chaque image attend deux vues identiques de suite, un tiers de seconde au plus : la page finit son animation.
-- Assemblage (`Capture/Stitcher`) : chaque ligne est découpée en 16 cellules résumées par une empreinte. Seules les cellules qui ont changé votent pour un déplacement ; ce qui est fixe ne compte donc pas. Les lignes du bas restées en place forment le pied, gardé une fois.
-- Sans recouvrement sûr : retour en arrière, puis cran par cran ; sinon arrêt et résultat partiel. Deux vues identiques trois fois de suite : bas de la page.
+- Assemblage (`Capture/Stitcher`) : chaque ligne est découpée en 16 cellules résumées par une empreinte. Seules les cellules qui ont changé votent pour un déplacement ; ce qui est fixe ne compte donc pas, ni une cellule pareille à celle du dessus, comme dans une barre de défilement. Un recouvrement mince demande plus de cellules retrouvées : les lignes d'un tableau se ressemblent.
+- Chaque image reprend aussi le bas de la précédente, d'un huitième de sa hauteur au moins : un pied fixe, une barre des tâches qui change ou un bouton flottant ne restent qu'au bout de la page.
+- Sans recouvrement sûr, par exemple parce que l'utilisateur tourne aussi la molette : CROW remonte jusqu'à retrouver ce qui est déjà pris, puis repart ; sinon, arrêt et résultat partiel. Deux vues identiques trois fois de suite : bas de la page.
 - L'assemblage ne dépend pas de Windows ; il est testé sur des pages fabriquées. Hauteur limitée à 30 000 pixels.
 
 ### 4.6 Élément d'interface et fenêtre entière (CAP-11, CAP-17)

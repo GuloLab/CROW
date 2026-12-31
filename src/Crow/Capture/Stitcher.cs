@@ -15,7 +15,7 @@ public sealed class Stitcher
         internal readonly uint[] Pixels;
         internal readonly int Width, Height;
         internal readonly ulong[] Cells;
-        internal readonly bool[] Flat; // d'une seule couleur : ne renseigne pas sur le déplacement
+        internal readonly bool[] Flat; // d'une seule couleur, ou pareille à celle du dessus comme dans une barre de défilement : ne renseigne pas sur le déplacement
 
         public Frame(BitmapSource image)
         {
@@ -33,17 +33,20 @@ public sealed class Stitcher
                     (Cells[y * Strips + s], Flat[y * Strips + s]) = (hash, cell.Length == 0 || !cell.ContainsAnyExcept(cell[0]));
                 }
             });
+            for (int i = Strips; i < Cells.Length; i++) Flat[i] |= Cells[i] == Cells[i - Strips];
         }
 
         public bool SameAs(Frame other) => Height == other.Height && Cells.AsSpan().SequenceEqual(other.Cells);
     }
 
-    readonly List<(uint[] Tail, int Shift)> tails = []; // bas de chaque image suivante
-    readonly Frame first;
+    readonly List<uint[]> rows = []; // la page assemblée, ligne par ligne
     Frame last;
-    int footer = int.MaxValue;
 
-    public Stitcher(Frame first) => (this.first, last, Height) = (first, first, first.Height);
+    public Stitcher(Frame first)
+    {
+        (last, Height) = (first, first.Height);
+        Put(first, 0);
+    }
 
     /// <summary>Hauteur de ce qui a défilé la dernière fois : moins que l'image quand la zone déborde de la fenêtre.</summary>
     public int Moving { get; private set; }
@@ -52,20 +55,26 @@ public sealed class Stitcher
     public int Height { get; private set; }
     public bool IsFull => Height >= MaxHeight;
 
-    /// <returns>Lignes ajoutées ; 0 si rien n'a bougé ; null si la suite est introuvable, par exemple après un défilement trop grand. L'image est alors ignorée.</returns>
+    /// <returns>Lignes ajoutées ; 0 si rien n'a bougé ; négatif si la page est remontée d'autant ; null si la suite est introuvable, par exemple après un défilement trop grand. Seules des lignes ajoutées changent l'assemblage.</returns>
     public int? Add(Frame next)
     {
-        if (next.Width != first.Width || next.Height != first.Height) return null;
-        if (Shift(last, next, out int moving) is not { } shift) return null;
+        if (next.Width != last.Width || next.Height != last.Height) return null;
+        if (Shift(last, next, out int moving) is not { } shift) return Shift(next, last, out _) is > 0 and var above ? -above : null;
         if (shift == 0) return 0;
         Moving = moving;
-        int kept = Math.Min(footer, Footer(last, next, shift)), from = next.Height - kept - shift;
-        if (from < 0) return null;
-        footer = kept;
-        tails.Add((next.Pixels[(from * next.Width)..], shift));
+        // Le bas de l'image d'avant est repris dans celle-ci, au-delà de son pied fixe : une barre des tâches qui change ou un bouton flottant ne restent ainsi qu'au bout de la page.
+        // Pas plus haut que le milieu : l'en-tête fixe et ce que la souris survole n'y sont pas.
+        int from = Math.Min(next.Height - Footer(last, next, shift) - shift, Math.Max(next.Height / 2, next.Height - next.Height / 8 - shift));
+        rows.RemoveRange(Height - next.Height + shift + from, next.Height - shift - from);
+        Put(next, from);
         last = next;
         Height += shift;
         return shift;
+    }
+
+    void Put(Frame image, int from)
+    {
+        for (int y = from; y < image.Height; y++) rows.Add(image.Pixels[(y * image.Width)..((y + 1) * image.Width)]);
     }
 
     /// <summary>Déplacement vers le haut du contenu entre deux images. Seules comptent les cellules qui ont changé : ce qui est fixe, en-tête ou menu, ne vote pas.</summary>
@@ -97,14 +106,15 @@ public sealed class Stitcher
             scores[d] = (same, seen);
         });
         // Le plus de cellules retrouvées ; à égalité, sur un motif répété, le plus petit déplacement.
-        // Un raccord presque parfait passe avant : sur des lignes qui se ressemblent, un faux raccord à moitié juste recouvre plus de lignes que le vrai.
-        int best = 0;
-        foreach (int share in (int[])[90, 50])
-        {
-            for (int d = 1; d < height; d++) if (scores[d].Same > scores[best].Same && scores[d].Same * 100 >= scores[d].Seen * share) best = d;
-            if (scores[best].Same >= 12) break;
-        }
-        return scores[best].Same >= 12 ? best : still ? 0 : null;
+        // Un raccord presque parfait passe avant : sur des lignes qui se ressemblent, un faux raccord aux deux tiers juste recouvre plus de lignes que le vrai.
+        // S'il ne recouvre pas la moitié de l'image, il lui faut plus de preuves : deux lignes d'un tableau se ressemblent par hasard.
+        // ponytail: deux tiers laissent passer une page en partie animée, mais aussi deux vues éloignées d'un tableau où une seule colonne change ; il faudrait comparer au chemin attendu de la molette.
+        int best = 0, half = height / 2;
+        for (int d = 1; d < height; d++) if (Fits(d, 90, d > half ? 40 : 12)) best = d;
+        if (best == 0) for (int d = 1; d <= half; d++) if (Fits(d, 66, 12)) best = d;
+        return best > 0 ? best : still ? 0 : null;
+
+        bool Fits(int d, int share, int least) => scores[d].Same >= least && scores[d].Same > scores[best].Same && scores[d].Same * 100 >= scores[d].Seen * share;
     }
 
     /// <summary>Lignes du bas restées en place : un pied de page fixe. Un blanc qui a aussi défilé n'en fait pas partie.</summary>
@@ -119,19 +129,11 @@ public sealed class Stitcher
     /// <summary>La dernière colonne, celle de la barre de défilement, ne compte pas.</summary>
     static bool Same(Frame a, int row, Frame b, int other) => a.Cells.AsSpan(row * Strips, Strips - 1).SequenceEqual(b.Cells.AsSpan(other * Strips, Strips - 1));
 
-    /// <summary>Première image sans son pied fixe, ce que chaque suivante apporte, puis le pied.</summary>
     public BitmapSource Result()
     {
-        int width = first.Width, foot = tails.Count == 0 ? 0 : footer;
+        int width = last.Width;
         var all = new uint[width * Height];
-        int at = (first.Height - foot) * width;
-        first.Pixels.AsSpan(0, at).CopyTo(all);
-        foreach (var (tail, shift) in tails)
-        {
-            tail.AsSpan(tail.Length - (foot + shift) * width, shift * width).CopyTo(all.AsSpan(at));
-            at += shift * width;
-        }
-        last.Pixels.AsSpan((last.Height - foot) * width).CopyTo(all.AsSpan(at));
+        for (int y = 0; y < Height; y++) rows[y].CopyTo(all, y * width);
         var image = BitmapSource.Create(width, Height, 96, 96, PixelFormats.Bgra32, null, all, width * 4);
         image.Freeze();
         return image;

@@ -19,6 +19,8 @@ public enum ScrollEnd
 /// <param name="wheel">Tourne la molette de ce nombre de crans vers le bas, ou vers le haut ; faux si l'utilisateur a repris la souris.</param>
 public sealed class ScrollCapture(BitmapSource first, Func<BitmapSource> see, Func<int, bool> wheel)
 {
+    const int Search = 21; // essais pour retrouver la suite, chacun d'un tiers de zone environ
+
     readonly Stitcher stitcher = new(new(first));
     readonly int view = first.PixelHeight; // lu ici : l'image peut n'accepter que son fil
     volatile bool stopping, auto = true, astray;
@@ -44,6 +46,7 @@ public sealed class ScrollCapture(BitmapSource first, Func<BitmapSource> see, Fu
     ScrollEnd Scroll()
     {
         int notches = 1, still = 0, lost = 0;
+        bool back = false; // on remonte vers ce qui est déjà pris
         while (!stopping)
         {
             if (stitcher.IsFull) return ScrollEnd.Full;
@@ -53,17 +56,20 @@ public sealed class ScrollCapture(BitmapSource first, Func<BitmapSource> see, Fu
                 Thread.Sleep(Pause / 4);
                 continue;
             }
-            if (still == 0 && !wheel(notches)) { auto = false; continue; }
+            if (still == 0 && !wheel(back ? -notches : notches)) { auto = false; continue; }
             switch (stitcher.Add(Settled()))
             {
-                case null when notches > 1: // trop loin d'un coup, ou un grand blanc : on revient, puis cran par cran
-                    if (!wheel(-notches)) { auto = false; break; }
-                    Settled();
-                    lost = -notches; // remonter a pu dépasser le point de départ
-                    notches = 1;
+                case null: // trop loin d'un coup, parfois parce que l'utilisateur tourne aussi la molette
+                    if (++lost > Search) return ScrollEnd.Lost;
+                    (back, still) = (true, 0);
                     break;
-                case null:
-                    if (++lost > 2) return ScrollEnd.Lost;
+                case < 0: // remontée au-dessus de ce qui est pris : il suffit de redescendre
+                    if (++lost > Search) return ScrollEnd.Lost;
+                    (back, still) = (false, 0);
+                    break;
+                case 0 when back: // revenu sans avoir croisé la suite, comme après un grand blanc : cran par cran, trois fois au plus
+                    if ((lost += Search / 3) > Search) return ScrollEnd.Lost;
+                    (back, notches) = (false, 1);
                     break;
                 case 0:
                     if (++still < 3) break; // page lente à répondre
@@ -71,8 +77,8 @@ public sealed class ScrollCapture(BitmapSource first, Func<BitmapSource> see, Fu
                     auto = false; // rien n'a bougé : fenêtre d'administrateur, ou qui ignore la molette
                     break;
                 case int rows:
-                    (still, lost) = (0, 0);
-                    notches = Math.Clamp((int)(Math.Min(view, stitcher.Moving) * 0.35 * notches / rows), 1, 10); // un bon recouvrement reste visible, dans ce qui défile
+                    if (!back) notches = Math.Clamp((int)(Math.Min(view, stitcher.Moving) * 0.35 * notches / rows), 1, 10); // un bon recouvrement reste visible, dans ce qui défile
+                    (still, lost, back) = (0, 0, false);
                     break;
             }
         }
