@@ -245,15 +245,20 @@ fn read_back(path: &Path) -> (Vec<i64>, Vec<(f64, f64)>, Vec<f64>) {
 fn a_zone_over_two_screens_is_filmed_with_sound_and_without_its_pause() {
     for hardware in [true, false] {
         let folder = Folder::new();
+        let mut filmed = 0.0; // mesuré : un ordinateur occupé dort plus longtemps que demandé
         let done = record(&folder, request(hardware), |r| {
+            let (late, start) = (r.elapsed() as f64 / 1e7, Instant::now());
             thread::sleep(Duration::from_millis(3000));
             r.pause();
+            filmed = late + start.elapsed().as_secs_f64();
             thread::sleep(Duration::from_millis(1700));
             r.resume();
+            let start = Instant::now();
             thread::sleep(Duration::from_millis(2500));
+            filmed += start.elapsed().as_secs_f64();
         });
         assert_eq!((RecordingEnd::Normal, true, false), (done.end, done.ordinary, done.sound_lost));
-        assert!((done.length as f64 / 1e7 - 5.5).abs() < 0.2, "{}", done.length);
+        assert!((done.length as f64 / 1e7 - filmed).abs() < 0.2, "{} au lieu de {filmed}", done.length);
         let tracks = Files.measure(&done.path).unwrap();
         assert!(tracks.len() == 2 && (tracks[0].end - done.length).abs() < 200_000 + done.dropped as i64 * 170_000 && (tracks[1].end - done.length).abs() < 500_000, "{tracks:?} {}", done.length);
         let (numbers, flashes, beeps) = read_back(&done.path);
