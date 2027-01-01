@@ -20,8 +20,8 @@ namespace Crow;
 /// <summary>De quoi regarder une zone à répétition, pour la page qui défile.</summary>
 /// <param name="See">L'image de la zone, sans la fenêtre de CROW dont l'identifiant est donné. Sur un seul fil.</param>
 /// <param name="Wheel">Tourne la molette ; faux si l'utilisateur a repris la souris, ou si le système ne le permet pas.</param>
-/// <param name="Escaped">Échap est enfoncée.</param>
-sealed record View(Func<nuint, Image> See, Func<int, bool> Wheel, Func<bool> Escaped) : IDisposable
+/// <param name="Ended">Entrée ou Échap est enfoncée.</param>
+sealed record View(Func<nuint, Image> See, Func<int, bool> Wheel, Func<bool> Ended) : IDisposable
 {
     public IReadOnlyList<IDisposable> Hold { get; init; } = [];
     /// <summary>La barre peut être posée sur la zone : elle est retirée de ses images.</summary>
@@ -33,6 +33,8 @@ sealed record View(Func<nuint, Image> See, Func<int, bool> Wheel, Func<bool> Esc
 partial class App
 {
     static ScrollCapture? scroll;
+    static X11Keys? keys;
+    static readonly Hotkey Enter = new(default, System.Windows.Input.Key.Return); // réservée le temps du défilement : la page suivrait un lien
     static Action? endSteps;
     static StepBar? stepBar;
 
@@ -43,13 +45,25 @@ partial class App
     {
         if (!Portal.Needed)
         {
-            var (x, keys) = (new X11(), new X11()); // l'image et la molette sur un fil, Échap sur celui de l'interface
+            var (x, typed) = (new X11(), new X11()); // l'image et la molette sur un fil, les touches sur celui de l'interface
             x.KeepAll();
-            var inputs = keys.Inputs();
+            var inputs = typed.Inputs();
             (int X, int Y) at = (zone.X + zone.Width / 2, zone.Y + zone.Height / 3); // assez haut pour qu'un survol ne marque que ce qui est déjà pris
             x.MoveMouse(at.X, at.Y);
             var frame = new RecordingFrame(zone, Layout().Screens, ScaleAt(zone)); // X11 : pixels de l'image et des fenêtres sont les mêmes
-            return new(ours => x.Shoot(zone, ours), notches => x.Wheel(notches, at), () => { inputs.Pointer(); return inputs.Key(VIRTUAL_KEY.VK_ESCAPE).Item1; }) { Hold = [frame, x, keys], Erases = true };
+            bool released = false; // la touche Entrée qui a validé la zone ou la question ne compte pas
+            bool Ended()
+            {
+                inputs.Pointer();
+                bool enter = inputs.Key(VIRTUAL_KEY.VK_RETURN).Item1;
+                if (!released && !enter)
+                {
+                    released = true;
+                    if (keys?.Take(Enter) != true) Log.Info("Défilement : Entrée reste aussi à la page");
+                }
+                return enter && released || inputs.Key(VIRTUAL_KEY.VK_ESCAPE).Item1;
+            }
+            return new(ours => x.Shoot(zone, ours), notches => x.Wheel(notches, at), Ended) { Hold = [frame, x, typed], Erases = true };
         }
         var cast = await Cast(false, false, zone, scale); // Wayland ne laisse pas tourner la molette d'une autre application : l'utilisateur fait défiler
         try
@@ -77,6 +91,13 @@ partial class App
         int At(int v) => (int)Math.Round(v / scale);
         var place = PixelRect.FromEdges(At(zone.X), At(zone.Y), At(zone.Right), At(zone.Bottom));
         if (Portal.Needed && !ScrollBar.HasRoom(place)) { Tell(Strings.ModeScroll, Strings.DeskScrollRoom); return null; } // avant que le bureau demande l'accord
+        bool byHand = true;
+        if (!Portal.Needed) // Wayland ne laisse que la main : rien à demander
+        {
+            if (await ScrollChoice.Ask(Settings.ScrollByHand) is not { } hand) return null;
+            if ((byHand = hand) != Settings.ScrollByHand) Update(Settings with { ScrollByHand = hand });
+            await Task.Delay(250); // la question quitte l'écran
+        }
         View view;
         try { view = await Watch(zone, scale); }
         catch (OperationCanceledException) { return null; } // refusée au bureau par l'utilisateur
@@ -84,8 +105,8 @@ partial class App
         using var held = view;
         bool dropped = false;
         nuint ours = 0;
-        var capture = new ScrollCapture(first, () => view.See(ours), view.Wheel);
-        var bar = new ScrollBar(capture, view.Escaped, () => { dropped = true; capture.Stop(); });
+        var capture = new ScrollCapture(first, () => view.See(ours), view.Wheel) { Auto = !byHand };
+        var bar = new ScrollBar(capture, view.Ended, () => { dropped = true; capture.Stop(); });
         if (!bar.Place(place, over: view.Erases)) { Tell(Strings.ModeScroll, Strings.DeskScrollRoom); return null; } // sous Wayland, elle serait dans l'image
         scroll = capture;
         bar.Show();
@@ -95,6 +116,7 @@ partial class App
         catch (Exception e) { Log.Error("Défilement", e); }
         scroll = null;
         bar.Close();
+        keys?.Give(Enter);
         if (dropped) return null;
         Log.Info($"Défilement : {result.Image.PixelHeight} lignes, {result.End}");
         if (result.End == ScrollEnd.Lost) Tell(Strings.ScrollLostTitle, Strings.ScrollLostText);

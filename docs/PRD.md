@@ -187,7 +187,7 @@ Colonne Snagit : fonctions relevées en décembre 2026 sur la [page des fonction
 - **CAP-08** — Étant donné un menu contextuel ouvert, quand j'appuie sur `Impr. écran`, alors le menu figure dans l'image figée.
 - **CAP-09** — Étant donné une fenêtre signalée par Windows comme protégée, quand je la capture, alors CROW indique qu'elle est protégée au lieu de livrer une image noire sans explication. Pour un contenu protégé non signalé par Windows, comme une vidéo en ligne, une image dont la moitié centrale est noire à 98 % ou plus déclenche un avertissement.
 - **CAP-10** — Étant donné un écran en mode HDR affichant une mire SDR, quand je la capture, alors chaque canal diffère d'au plus 3 sur 255 de la mire source. Un contenu HDR plus lumineux que le blanc SDR garde sa teinte au lieu de virer au blanc.
-- **CAP-12** — Étant donné une page web de cinq hauteurs d'écran avec en-tête fixe, quand je lance la capture par défilement, alors l'image contient toute la page, sans ligne dupliquée ni manquante, et l'en-tête une seule fois. En cas d'échec d'assemblage, la partie réussie est conservée et l'interruption annoncée.
+- **CAP-12** — Étant donné une page web de cinq hauteurs d'écran avec en-tête fixe, quand je lance la capture par défilement, alors l'image contient toute la page, sans ligne dupliquée ni manquante, et l'en-tête une seule fois. En cas d'échec d'assemblage, la partie réussie est conservée et l'interruption annoncée. Avant de commencer, CROW demande si le défilement est automatique ou manuel ; `Entrée` l'arrête et ouvre l'image.
 
 #### Record
 
@@ -338,7 +338,7 @@ Les seuils sont des cibles ; une cible intenable est révisée ici, avec la mesu
 | Fenêtre au survol (CAP-02) | oui | réduit | réduit | Wayland ne donne pas la liste des fenêtres : zone à tracer |
 | Fenêtre recouverte (CAP-17) | réduit | réduit | réduit | Linux : ce qui est visible |
 | Élément d'interface (CAP-11) | oui | non | non | X11 : par l'accessibilité du bureau ; une application qui ne la fournit pas ne montre que sa fenêtre. Wayland : zone libre, et le sélecteur le dit avec `I` |
-| Défilement (CAP-12) | oui | réduit | réduit | X11 : CROW fait défiler, la barre est effacée de l'image si elle est sur la zone. Wayland : l'utilisateur fait défiler ; la barre se tient hors de la zone, sinon CROW refuse avant la question du bureau |
+| Défilement (CAP-12) | oui | réduit | réduit | X11 : automatique ou manuel, la barre est effacée de l'image si elle est sur la zone. Wayland : l'utilisateur fait défiler ; la barre se tient hors de la zone, sinon CROW refuse avant la question du bureau |
 | Guide d'étapes (CAP-20) | oui | non | non | X11 : chaque clic est une étape, nommée par l'accessibilité (bouton, menu). Wayland ne dit pas où l'on clique : « Guide d'étapes » grisé, avec la raison |
 | Préréglages (CAP-16) | oui | réduit | réduit | Wayland : `crow --preset NOM` à lier à une touche dans les réglages du bureau |
 | Pointeur à part (CAP-14) | oui | non | non | Wayland : sans pointeur, et CROW le dit |

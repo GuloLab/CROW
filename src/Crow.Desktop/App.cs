@@ -57,7 +57,7 @@ sealed partial class App : Application
             if (OperatingSystem.IsLinux())
             {
                 tray = new(this);
-                if (!Portal.Needed) { X11Keys keys = new(h => Dispatcher.UIThread.Post(() => Hotkeys.Press(h))); Hotkeys = new(Run, keys.Take, keys.Give); }
+                if (!Portal.Needed) { keys = new(h => Dispatcher.UIThread.Post(() => { if (h == Enter) scroll?.Stop(); else Hotkeys.Press(h); })); Hotkeys = new(Run, keys.Take, keys.Give); }
                 string refused = Portal.Needed ? "" : string.Join(", ", Bound.Where(a => Settings.HotkeyOf(a) is { } h && Hotkeys.Set(a, h) == HotkeyResult.UsedElsewhere).Select(a => Settings.HotkeyOf(a)!.Value.Display()));
                 if (refused != "") Tell(Strings.HotkeyStartTitle, string.Format(Strings.HotkeyStartText, refused));
                 if (state != SettingsState.Ok) Tell(Strings.SettingsResetTitle, state == SettingsState.Reset ? Strings.SettingsResetText : Strings.SettingsLockedText);
@@ -206,7 +206,8 @@ sealed partial class App : Application
     internal static async void ReadCaptures()
     {
         var (index, wanted) = (Index, Settings.ReadCaptures);
-        try { await Task.Run(() => index.Refresh(() => capturing || recorder is not null, wanted && ScreenText.Engine() is not null)); }
+        string[] open = [.. windows.OfType<EditorWindow>().Where(w => !w.IsGone).Select(w => w.ProjectPath)];
+        try { await Task.Run(() => index.Refresh(() => capturing || recorder is not null, wanted && ScreenText.Engine() is not null, open)); }
         catch (Exception e) { Log.Error("Lecture des captures", e); }
     }
 
@@ -422,9 +423,12 @@ sealed partial class App : Application
         foreach (var file in found) if (file.TryGetLocalPath() is { } path) OpenFile(path, from);
     }
 
-    /// <summary>Met un fichier à la Corbeille. Ouvert, un projet laisse sa place au suivant. Faux s'il est toujours là.</summary>
+    /// <summary>Met un fichier à la Corbeille. Ouvert, un projet laisse sa place au suivant ; la fenêtre d'une vidéo se ferme. Faux s'il est toujours là.</summary>
     internal static bool Recycle(string path)
     {
+        var film = VideoOf(path);
+        if (film?.IsExporting == true) return false; // l'export la lit encore
+        film?.Close();
         var open = EditorOf(path);
         open?.Rescue(); // attend une écriture en cours, qui recréerait le fichier
         try { Trash.Take(path); }

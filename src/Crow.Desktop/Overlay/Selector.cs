@@ -180,7 +180,9 @@ sealed class Selector
     {
         Hint = "";
         Refresh();
-        if (App.Settings.ShowWebcam && (await Webcam.All()).Count == 0) { Hint = Strings.WebcamNone; Refresh(); }
+        if (!App.Settings.ShowWebcam || (await Webcam.All()).Count > 0 || done.Task.IsCompleted || !Filming || !App.Settings.ShowWebcam) return; // fermé entre-temps, ou l'utilisateur a changé d'avis
+        Hint = Strings.WebcamNone;
+        Refresh();
     }
 
     void FinishSelection()

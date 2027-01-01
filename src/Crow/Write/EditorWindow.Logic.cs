@@ -39,6 +39,7 @@ sealed partial class EditorWindow
     EditorSession session;
     AutoSave autoSave;
     CrowDocument? reported; // document dont parle le message en bas
+    CrowDocument? indexed; // tant que ses masques ne changent pas, l'index peut garder son texte ; null : il l'a oublié
     string? wanted; // dernière capture demandée dans l'historique
 
     public string ProjectPath { get; private set; }
@@ -50,7 +51,7 @@ sealed partial class EditorWindow
     [MemberNotNull(nameof(source), nameof(session), nameof(autoSave), nameof(ProjectPath))]
     void Begin(Project project, string path, Tool tool)
     {
-        (source, ProjectPath, IsGone) = (project.Image, path, false);
+        (source, ProjectPath, IsGone, indexed) = (project.Image, path, false, project.Document);
         static Style Usable(Style s) => s with { Thickness = Math.Clamp(s.Thickness, 1, 100) };
         session = new(project.Document, Usable(App.Settings.Style), App.Settings.TextLook with { Size = Math.Clamp(App.Settings.TextLook.Size, 8, 1000) }, Usable(App.Settings.Highlighter), App.Settings.Mask, App.Settings.EffectLook with { Strength = Math.Clamp(App.Settings.EffectLook.Strength, 2, 200) }, App.Settings.Bubble, App.Settings.Fill) { Tool = tool, Cut = Piece };
         session.SetStamp(App.Settings.Stamp);
@@ -88,6 +89,23 @@ sealed partial class EditorWindow
         Canvas.Show(session.Shown, source, session.Handles, session.Frame, session.Typing is null && session.Frame is null ? session.Selected : null, chosen.Count > 1 ? boxes : [.. session.Linked.Select(a => DocumentRenderer.Outline(a).Bounds)], session.Marquee, session.Guides);
         return boxes;
     }
+
+    /// <summary>Un masque posé, déplacé ou retiré, un nouveau cadre : ce que l'index sait du texte ne vaut plus, sans attendre l'enregistrement ni la fermeture.</summary>
+    void FollowMasks()
+    {
+        if (indexed is not { } old || session.Document is var now && now == old) return;
+        if (now.Crop != old.Crop || now.Source != old.Source || !now.Items.Where(Hides).SequenceEqual(old.Items.Where(Hides))) ForgetText();
+    }
+
+    void ForgetText()
+    {
+        indexed = null;
+        App.Index.Forget(ProjectPath);
+        App.ReadCaptures(); // efface aussi le cache du disque
+    }
+
+    /// <summary>Annotation qui cache l'image sous elle.</summary>
+    static bool Hides(Annotation a) => a is Crow.Write.Effect { Kind: not EffectKind.Spotlight } or Patch or Redaction or Picture;
 
     /// <summary>Purger supprimerait quelque chose.</summary>
     bool CanPurge => session.Document.Crop != session.Document.Whole || session.Document.Source.Cuts is not null || session.Document.Items.Exists(a => a is Redaction);
@@ -178,7 +196,7 @@ sealed partial class EditorWindow
     void TurnImage(bool flip) { session.TurnImage(flip); Refresh(); if (!flip) Canvas.Fit(); }
 
     /// <summary>Pixels pour un objet : sans les annotations, mais avec les masques. Le morceau ne doit pas livrer ce qu'ils cachent.</summary>
-    byte[] Piece(PixelRect r) => ImageExporter.Png(DocumentRenderer.Flatten(session.Document with { Crop = r, Items = session.Document.Items.FindAll(a => a is Crow.Write.Effect { Kind: not EffectKind.Spotlight } or Patch or Redaction or Picture) }, source));
+    byte[] Piece(PixelRect r) => ImageExporter.Png(DocumentRenderer.Flatten(session.Document with { Crop = r, Items = session.Document.Items.FindAll(Hides) }, source));
 
     void AddPictures(IEnumerable<string> paths) { foreach (string path in paths) AddPicture(() => PictureImport.FromFile(path)); }
 
@@ -208,7 +226,7 @@ sealed partial class EditorWindow
         session.Restart(purged);
         Canvas.Fit();
         Say(purged, Strings.PurgeDone);
-        App.ReadCaptures(); // l'index aussi oublie l'ancien texte
+        ForgetText();
         FocusWork();
     }
 
@@ -224,7 +242,7 @@ sealed partial class EditorWindow
         Canvas.Fit();
         Say(session.Document, same ? Strings.RenewDone : Strings.RenewMoved);
         Refresh();
-        App.ReadCaptures();
+        ForgetText();
         FocusWork();
     }
 

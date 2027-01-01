@@ -37,6 +37,9 @@ public sealed partial record Settings
     /// <summary>Mettre le pointeur de la souris dans l'image ; la touche P du sélecteur change ce choix.</summary>
     public bool ShowPointer { get; init; }
 
+    /// <summary>Page qui défile : l'utilisateur la fait défiler lui-même. Dernier choix fait, proposé la fois suivante.</summary>
+    public bool ScrollByHand { get; init; }
+
     /// <summary>Copier l'image dès la capture, avant toute annotation.</summary>
     public bool CopyAfterCapture { get; init; } = true;
 

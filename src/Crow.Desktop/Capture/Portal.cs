@@ -180,7 +180,7 @@ static class Portal
                     if (zone is null) inside = Solid(MemoryMarshal.Cast<byte, uint>(held.GetPixelSpan()), width, height);
                 }
             }
-            catch (InvalidDataException e) { Log.Info($"Le bureau n'envoie plus d'image : {e.Message}"); Gone = true; }
+            catch (InvalidDataException e) { Log.Info($"Le bureau n'envoie plus d'image : {e.GetType().Name}"); Gone = true; }
             Gone |= cast.Closed;
         }
 

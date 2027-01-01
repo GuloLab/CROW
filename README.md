@@ -117,7 +117,7 @@ Tous se changent dans les réglages. `Win` + `Maj` + `S`, `Win` + `Impr. écran`
 |---|---|
 | `Z` `F` `I` | Choisir une zone, une fenêtre, un élément |
 | `E` `T` `D` | Prendre l'écran, tous les écrans, la dernière zone |
-| `V` `A` `R` | Filmer, épingler, capturer une page qui défile |
+| `V` `A` `R` | Filmer, épingler, capturer une page qui défile (automatique ou à la main ; `Entrée` arrête) |
 | `X` `G` | Copier le texte, mesurer |
 | `P` `M` | Afficher ou non le pointeur, la loupe |
 | Flèches | Déplacer d'un pixel, de dix avec `Maj` |

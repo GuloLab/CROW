@@ -101,6 +101,72 @@ public sealed class CaptureIndexTests : IDisposable
         Assert.Single(Find(lost, "mot"));
     }
 
+    /// <summary>L'éditeur enregistre sans cesse : relire l'image à chaque fois occuperait le poste pour rien.</summary>
+    [Fact]
+    public async Task An_open_capture_is_read_once_until_it_is_closed()
+    {
+        string a = Capture("a", "avant");
+        int read = 0;
+        var index = new CaptureIndex(folder, Cache, _ => Task.FromResult<string?>($"texte{++read}"));
+        await index.Refresh(open: [a]);
+        Assert.Equal(1, read); // une capture neuve se cherche tout de suite
+        for (int i = 1; i <= 3; i++)
+        {
+            Capture("a", "avant", $"note{i}");
+            File.SetLastWriteTimeUtc(a, DateTime.UtcNow.AddMinutes(i));
+            await index.Refresh(open: [a]);
+            Assert.Single(Find(index, $"note{i} texte1")); // ses étiquettes suivent
+        }
+        Assert.Equal(1, read);
+        await index.Refresh();
+        Assert.Equal(2, read);
+        Assert.Single(Find(index, "note3 texte2"));
+    }
+
+    /// <summary>L'éditeur n'écrit un masque que deux secondes plus tard : une lecture faite entre-temps retrouverait ce qu'il cache.</summary>
+    [Fact]
+    public async Task Masked_text_leaves_the_index_before_the_file_is_written()
+    {
+        string a = Capture("a", "note");
+        string text = "secret";
+        int read = 0;
+        var index = new CaptureIndex(folder, Cache, _ => { read++; return Task.FromResult<string?>(text); });
+        await index.Refresh(open: [a]);
+        Assert.Single(Find(index, "secret"));
+
+        index.Forget(a);
+        Assert.Empty(Find(index, "secret"));
+        Assert.Single(Find(index, "note"));
+        await index.Refresh(open: [a]); // le fichier est encore l'ancien
+        Assert.Empty(Find(index, "secret"));
+        Assert.DoesNotContain("secret", File.ReadAllText(Cache));
+
+        Capture("a", "suite");
+        await index.Refresh(open: [a]);
+        Assert.Single(Find(index, "suite"));
+        Assert.Equal(1, read); // aucune relecture tant que l'éditeur est ouvert
+
+        text = "public";
+        await index.Refresh();
+        Assert.Equal(2, read);
+        Assert.Single(Find(index, "suite public"));
+    }
+
+    [Fact]
+    public async Task A_mask_put_during_the_first_reading_wins()
+    {
+        string a = Capture("a");
+        CaptureIndex? index = null;
+        index = new(folder, Cache, _ => { index!.Forget(a); return Task.FromResult<string?>("secret"); });
+        await index.Refresh(); // l'éditeur s'est ouvert depuis : cette lecture ne le sait pas
+        Assert.Empty(Find(index, "secret"));
+        Assert.DoesNotContain("secret", File.ReadAllText(Cache));
+
+        var next = new CaptureIndex(folder, Cache, _ => Task.FromResult<string?>("public")); // CROW arrêté avant la fermeture : relue au lancement
+        await next.Refresh();
+        Assert.Single(Find(next, "public"));
+    }
+
     [Fact]
     public async Task Text_is_forgotten_when_the_user_refuses()
     {

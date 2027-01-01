@@ -217,6 +217,9 @@ public sealed class FilmTests
         Assert.Equal(frames, video.Session.Cut.KeptFrames);
         video.Press(Key.Y, RawInputModifiers.Control);
         video.Click(video.Mp4Button);
+        Assert.True(video.IsExporting);
+        Assert.False(App.Recycle(video.VideoPath)); // l'export la lit encore
+        Assert.True(video.IsVisible && File.Exists(video.VideoPath));
         await Screen.Until(() => Directory.GetFiles(App.VideoFolder, "*.mp4").Count(f => !LostVideos.IsWork(f)) == 2, "découpe enregistrée");
         string cut = Directory.GetFiles(App.VideoFolder, "*.mp4").Single(f => f != video.VideoPath);
         Assert.Equal(frames - 20, VideoInfo.Read(cut).Frames);
@@ -246,7 +249,8 @@ public sealed class FilmTests
         File.Delete(small.Path);
         await Screen.Until(() => home.All<HistoryCell>().Count(c => c.IsEffectivelyVisible && c.All<Image>().Any(i => i.Source is not null)) == 2, "deux vignettes");
         home.Keep("accueil-deux-videos");
-        video.Close();
+        Assert.True(App.Recycle(video.VideoPath));
+        Assert.Empty(App.Windows.OfType<VideoWindow>());
         home.Close();
     });
 }

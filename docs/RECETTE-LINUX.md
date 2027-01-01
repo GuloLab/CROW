@@ -32,7 +32,7 @@ Ubuntu propose deux sessions à l'écran de connexion (roue dentée en bas à dr
 | L-09 | X11 | Filmer en cliquant et en tapant, clics et touches affichés | Clics et touches dans la vidéo, au bon endroit | |
 | L-10 | les deux | Webcam dans une vidéo, si vous le souhaitez | Image de la webcam dans le coin choisi | |
 | L-11 | les deux | Copier le texte d'une zone (touche `X` du sélecteur) | Texte collé juste, accents compris | |
-| L-12 | les deux | Page qui défile (touche `R`) sur une longue page de Firefox | X11 : CROW fait défiler seul. Wayland : faire défiler à la main. Page entière, sans ligne doublée ni perdue | |
+| L-12 | les deux | Page qui défile (touche `R`) sur une longue page de Firefox | X11 : CROW demande « Automatique » ou « Manuel » ; essayer les deux, et `Entrée` pour arrêter. Wayland : faire défiler à la main, sans question. Page entière, sans ligne doublée ni perdue | |
 | L-13 | X11 | Guide d'étapes : trois clics dans les Paramètres ou le gestionnaire de fichiers, puis ✓ | Une étape par clic, nommée d'après le bouton ou le menu ; barre absente des images | |
 | L-14 | X11 | Sélecteur, touche `I`, survoler un bouton puis cliquer | Le bouton seul est capturé | |
 | L-15 | les deux | Épingler une capture, régler l'opacité, cliquer au travers | L'épingle reste devant ; le clic passe à la fenêtre du dessous | |

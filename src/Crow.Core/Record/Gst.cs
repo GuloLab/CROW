@@ -47,7 +47,7 @@ sealed unsafe class Chain : IDisposable
     const int Null = 1, Paused = 3, Playing = 4, Eos = 1, Error = 2, SeekDone = 1 << 21, Time = 3;
     readonly nint handle, bus;
     readonly Dictionary<string, nint> elements = [];
-    bool closed;
+    internal bool IsClosed { get; private set; }
 
     /// <param name="text">Écrit comme pour gst-launch-1.0.</param>
     public Chain(string text)
@@ -70,7 +70,13 @@ sealed unsafe class Chain : IDisposable
 
     public Chain Play() => Go(Playing);
     public Chain Pause() => Go(Paused);
-    Chain Go(int state) { if (Gst.gst_element_set_state(handle, state) == 0) { Check(); throw new InvalidOperationException("GStreamer refuse de démarrer."); } return this; }
+    /// <summary>Libérée si elle ne démarre pas : l'appelant ne la tient pas encore.</summary>
+    Chain Go(int state)
+    {
+        if (Gst.gst_element_set_state(handle, state) != 0) return this;
+        try { Check(); throw new InvalidOperationException("GStreamer refuse de démarrer."); }
+        finally { Dispose(); }
+    }
 
     /// <exception cref="Exception">Ce qui a arrêté la chaîne, si elle l'est.</exception>
     public void Check() => Wait(Error, 0);
@@ -138,8 +144,8 @@ sealed unsafe class Chain : IDisposable
 
     public void Dispose()
     {
-        if (closed) return;
-        closed = true;
+        if (IsClosed) return;
+        IsClosed = true;
         Gst.gst_element_set_state(handle, Null);
         foreach (nint e in elements.Values) Gst.gst_object_unref(e);
         Gst.gst_object_unref(bus);

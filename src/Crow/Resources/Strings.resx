@@ -540,10 +540,16 @@ Vous pourrez la reprendre tant que la Corbeille n'est pas vidée.</value></data>
   <data name="DrawClose" xml:space="preserve"><value>Effacer et fermer</value></data>
   <data name="ScrollTitle" xml:space="preserve"><value>CROW : capture avec défilement</value></data>
   <data name="ScrollHeight" xml:space="preserve"><value>{0} px</value></data>
-  <data name="ScrollDone" xml:space="preserve"><value>Terminer et ouvrir l'image (Échap)</value></data>
+  <data name="ScrollDone" xml:space="preserve"><value>Terminer et ouvrir l'image (Entrée)</value></data>
   <data name="ScrollCancel" xml:space="preserve"><value>Abandonner</value></data>
-  <data name="ScrollAuto" xml:space="preserve"><value>CROW fait défiler la page. Bougez la souris pour prendre la main.</value></data>
-  <data name="ScrollManual" xml:space="preserve"><value>Faites défiler doucement vers le bas, puis terminez</value></data>
+  <data name="ScrollAsk" xml:space="preserve"><value>Qui fait défiler la page ?</value></data>
+  <data name="ScrollAskAuto" xml:space="preserve"><value>Automatique</value></data>
+  <data name="ScrollAskAutoHint" xml:space="preserve"><value>CROW fait défiler jusqu'en bas</value></data>
+  <data name="ScrollAskHand" xml:space="preserve"><value>Manuel</value></data>
+  <data name="ScrollAskHandHint" xml:space="preserve"><value>Vous faites défiler, à votre rythme</value></data>
+  <data name="ScrollAskEnd" xml:space="preserve"><value>Ensuite, Entrée arrête la capture et ouvre l'image.</value></data>
+  <data name="ScrollAuto" xml:space="preserve"><value>CROW fait défiler la page. Entrée arrête ; bougez la souris pour prendre la main.</value></data>
+  <data name="ScrollManual" xml:space="preserve"><value>Faites défiler doucement vers le bas, puis appuyez sur Entrée</value></data>
   <data name="ScrollAstray" xml:space="preserve"><value>La suite ne se raccorde pas : remontez un peu</value></data>
   <data name="ScrollLostTitle" xml:space="preserve"><value>Défilement interrompu</value></data>
   <data name="ScrollLostText" xml:space="preserve"><value>La suite de la page n'a pas pu être raccordée. L'image contient tout ce qui précède.</value></data>

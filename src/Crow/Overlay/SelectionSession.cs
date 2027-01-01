@@ -171,8 +171,7 @@ sealed class SelectionSession(Action<Shot> selected, Action<RecordTarget> film, 
             case Key.G: Toggle(CaptureUse.Measure); return true;
             case Key.W when Filming:
                 App.Update(App.Settings with { ShowWebcam = !App.Settings.ShowWebcam });
-                hint = App.Settings.ShowWebcam && Task.Run(Webcam.All).Result.Count == 0 ? Strings.WebcamNone : "";
-                Refresh();
+                LookForWebcam();
                 return true;
             case Key.L when Filming:
                 App.Update(App.Settings with { ShowClicks = !App.Settings.ShowClicks });
@@ -217,6 +216,17 @@ sealed class SelectionSession(Action<Shot> selected, Action<RecordTarget> film, 
         LookForElement();
         Refresh();
         return true;
+    }
+
+    /// <summary>Prévient s'il n'y en a pas. Windows peut mettre un moment à répondre : le sélecteur a pu être fermé, ou l'utilisateur changer d'avis.</summary>
+    async void LookForWebcam()
+    {
+        var asked = cursor;
+        hint = "";
+        Refresh();
+        if (!App.Settings.ShowWebcam || (await Task.Run(Webcam.All)).Count > 0 || cursor != asked || !Filming || !App.Settings.ShowWebcam) return;
+        hint = Strings.WebcamNone;
+        Refresh();
     }
 
     /// <param name="shape">null : zone libre.</param>

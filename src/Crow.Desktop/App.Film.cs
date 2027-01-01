@@ -120,10 +120,12 @@ partial class App
         tray?.Fill();
     }
 
+    static VideoWindow? VideoOf(string path) => windows.OfType<VideoWindow>().FirstOrDefault(w => w.VideoPath == path);
+
     /// <summary>Revoir et découper une vidéo, dans sa fenêtre si elle est déjà ouverte.</summary>
     internal static void OpenVideo(string path)
     {
-        if (windows.OfType<VideoWindow>().FirstOrDefault(w => w.VideoPath == path) is not { } open) { Show(new VideoWindow(path)); return; }
+        if (VideoOf(path) is not { } open) { Show(new VideoWindow(path)); return; }
         if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
         open.Activate();
     }

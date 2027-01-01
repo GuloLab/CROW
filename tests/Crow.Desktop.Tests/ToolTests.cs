@@ -47,6 +47,14 @@ public sealed class ToolTests
         return editor!;
     }
 
+    /// <summary>Répond à la question posée avant le défilement.</summary>
+    static async Task Answer(params Key[] keys)
+    {
+        await Screen.Until(() => ScrollChoice.Current is not null, "question");
+        Screen.Jobs();
+        foreach (var key in keys) ScrollChoice.Current!.Press(key);
+    }
+
     [Fact]
     public Task A_page_is_scrolled_and_assembled() => Screen.Run(async () =>
     {
@@ -55,6 +63,7 @@ public sealed class ToolTests
         App.Freeze = () => Task.FromResult(Desk.Of(Part(page, 0, 300), [new(0, 0, 400, 300)], (200, 100)));
         App.Watch = (zone, scale) => Task.FromResult(new View(_ => Part(page, offset, 300), notches => { turns++; offset = Math.Clamp(offset + notches * 40, 0, 900); return true; }, () => false) { Erases = true });
         App.Capture(null, new(CaptureKind.Screen, CaptureUse.Scroll));
+        await Answer(Key.Enter); // automatique est proposé d'abord
         var editor = await Editor();
         Assert.Equal((400, 1200), (editor.Document.Crop.Width, editor.Document.Crop.Height)); // jusqu'au bas de la page
         Assert.InRange(turns, 3, 40);
@@ -70,6 +79,7 @@ public sealed class ToolTests
         App.Freeze = () => Task.FromResult(Desk.Of(Part(page, 0, 300), [new(0, 0, 400, 300)], (200, 100)));
         App.Watch = (zone, scale) => Task.FromResult(new View(_ => Part(page, 0, 300), _ => false, () => done)); // Wayland : pas de molette
         App.Capture(null, new(CaptureKind.Screen, CaptureUse.Scroll));
+        await Answer(Key.Enter);
         await Task.Delay(600);
         Assert.Empty(App.Windows);
         done = true;
@@ -79,10 +89,40 @@ public sealed class ToolTests
     });
 
     [Fact]
+    public Task The_user_scrolls_by_hand_and_the_choice_is_kept() => Screen.Run(async () =>
+    {
+        var page = Tall(400, 1200);
+        int offset = 0, turns = 0;
+        bool done = false;
+        App.Freeze = () => Task.FromResult(Desk.Of(Part(page, 0, 300), [new(0, 0, 400, 300)], (200, 100)));
+        App.Watch = (zone, scale) => Task.FromResult(new View(_ => Part(page, Volatile.Read(ref offset), 300), _ => { turns++; return true; }, () => done) { Erases = true });
+        App.Capture(null, new(CaptureKind.Screen, CaptureUse.Scroll));
+        await Answer(Key.Right, Key.Enter);
+        await Screen.Until(() => App.Settings.ScrollByHand, "choix gardé");
+        await Task.Delay(400);
+        for (int i = 0; i < 6; i++) { Volatile.Write(ref offset, offset + 50); await Task.Delay(150); Screen.Jobs(); }
+        done = true;
+        var editor = await Editor();
+        Assert.Equal((600, 0), (editor.Document.Crop.Height, turns)); // CROW n'a pas touché à la molette
+        editor.Close();
+
+        App.Capture(null, new(CaptureKind.Screen, CaptureUse.Scroll));
+        await Screen.Until(() => ScrollChoice.Current is not null, "question");
+        Screen.Jobs();
+        Assert.Contains("accent", Named(ScrollChoice.Current!, Strings.ScrollAskHand).Classes);
+        await Answer(Key.Escape);
+        await Task.Delay(300);
+        Screen.Jobs();
+        Assert.Empty(App.Windows); // abandonnée
+        Assert.Single(RecentCaptures.List(App.LibraryFolder));
+    });
+
+    [Fact]
     public Task Without_room_for_its_bar_wayland_refuses() => Screen.Run(async () =>
     {
         App.Watch = (zone, scale) => Task.FromResult(new View(_ => Screen.Page(), _ => false, () => false)); // la barre ne peut pas être effacée
         App.Capture(null, new(CaptureKind.AllScreens, CaptureUse.Scroll));
+        await Answer(Key.Enter);
         await Screen.Until(() => Screen.Asked.Contains(Strings.ModeScroll), "refus");
         Assert.Empty(App.Windows);
     });

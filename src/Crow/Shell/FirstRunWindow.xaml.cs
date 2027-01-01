@@ -55,7 +55,7 @@ public partial class FirstRunWindow : Window
         hotkeys.Set(HotkeyAction.Pins, pins);
         hotkeys.Set(HotkeyAction.Pause, pause);
         bool saved = App.Update(App.Settings with { FirstRunDone = true, CaptureHotkey = hotkeys[HotkeyAction.Capture], LastRegionHotkey = hotkeys[HotkeyAction.LastRegion], RecordHotkey = hotkeys[HotkeyAction.Record], DrawHotkey = hotkeys[HotkeyAction.Draw], PinsHotkey = hotkeys[HotkeyAction.Pins], PauseHotkey = hotkeys[HotkeyAction.Pause] });
-        if (!saved) MessageBox.Show(this, Strings.SettingsSaveError, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        if (!saved) Dialog.Tell(this, Title, Strings.SettingsSaveError);
         Try();
     }
 

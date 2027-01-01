@@ -20,16 +20,16 @@ sealed class Tray
     {
         icon = new() { Icon = Ui.Logo(), ToolTipText = Strings.AppName, Menu = menu };
         Fill();
-        Directory.CreateDirectory(App.LibraryFolder);
         void Later() => Dispatcher.UIThread.Post(Fill, DispatcherPriority.Background);
         try
         {
+            Directory.CreateDirectory(App.LibraryFolder);
             captures = new(App.LibraryFolder, "*" + RecentCaptures.Extension) { NotifyFilter = NotifyFilters.FileName, EnableRaisingEvents = true };
             captures.Created += (_, _) => Later();
             captures.Deleted += (_, _) => Later();
             captures.Renamed += (_, _) => Later();
         }
-        catch (IOException e) { Log.Error("Suivi des captures récentes", e); } // trop de dossiers suivis sur ce système : le menu n'est plus tenu à jour tout seul
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Suivi des captures récentes", e); } // trop de dossiers suivis sur ce système : le menu n'est plus tenu à jour tout seul
         icon.Clicked += (_, _) => { if (App.IsFilming) App.Record(); else App.Capture(null, new(CaptureKind.Zone)); };
         TrayIcon.SetIcons(app, [icon]);
     }

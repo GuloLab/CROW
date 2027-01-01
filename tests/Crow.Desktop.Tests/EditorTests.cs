@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
+using Crow.Capture;
 using Crow.Library;
 using Crow.Resources;
 using Crow.Write;
@@ -262,6 +263,54 @@ public sealed class EditorTests
         w.Press(Key.Enter);
         Assert.Equal(new Crow.Capture.PixelRect(100, 100, 200, 100), w.Document.Crop);
         w.Close();
+    });
+
+    [Fact]
+    public Task Holding_enter_places_only_one_annotation() => Run(() =>
+    {
+        var w = Screen.Open(Screen.Saved("a", Screen.Page()));
+        w.Press(Key.R);
+        for (int i = 0; i < 5; i++) w.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null); // une touche tenue se répète sans être relâchée
+        w.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Screen.Jobs();
+        Assert.Single(w.Document.Items);
+        w.Press(Key.Enter);
+        Assert.Equal(2, w.Document.Items.Count);
+        w.Close();
+    });
+
+    [Fact]
+    public Task A_mask_takes_the_hidden_text_out_of_the_search() => Screen.Run(async () =>
+    {
+        var engine = ScreenText.Engine;
+        try
+        {
+            ScreenText.Engine = () => (_ => Task.FromResult<List<List<TextWord>>>([[new("secret", new(40, 40, 120, 28))]]), 32000);
+            string path = Screen.Saved("a", Screen.Page());
+            string? Known() => App.Index[path]?.Text;
+            App.OpenProject(path, null);
+            await Screen.Until(() => App.EditorOf(path) is not null, "éditeur");
+            var w = App.EditorOf(path)!;
+            w.Canvas.SetZoom(1, new(w.Canvas.Bounds.Width / 2, w.Canvas.Bounds.Height / 2));
+            Screen.Jobs();
+            App.ReadCaptures();
+            await Screen.Until(() => Known() == "secret", "texte lu");
+
+            w.Press(Key.R);
+            w.Drag(100, 100, 200, 160);
+            Assert.Equal("secret", Known()); // une forme ne cache rien : rien n'est relu
+            w.Press(Key.M);
+            w.Drag(30, 30, 200, 80);
+            Assert.Equal("", Known());
+            Assert.Empty(CrowFile.Document(path).Items); // pas encore enregistré
+            await Task.Delay(300);
+            Screen.Jobs();
+            Assert.Equal("", Known());
+
+            await w.TryClose();
+            await Screen.Until(() => Known() == "secret", "relue à la fermeture"); // le faux lecteur ne voit pas le masque
+        }
+        finally { ScreenText.Engine = engine; }
     });
 
     [Fact]

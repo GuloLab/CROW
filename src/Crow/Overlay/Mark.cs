@@ -9,7 +9,7 @@ static class Mark
     public static readonly Color InkColor = Color.FromRgb(0x15, 0x18, 0x1E), PlumeColor = Color.FromRgb(0xF6, 0xF7, 0xF9), AmberColor = Color.FromRgb(0xFF, 0xB0, 0x00); // charte
     public static readonly Brush Ink = Solid(InkColor), Plume = Solid(PlumeColor), Amber = Solid(AmberColor),
         Red = Solid(Color.FromRgb(0xD3, 0x2F, 0x33)), // rouge de l'enregistrement, à peine assombri : un texte blanc y fait 5:1
-        Hover = Solid(Color.FromRgb(0x2E, 0x34, 0x3F)), // fond d'un bouton sur l'encre
+        Hover = Solid(Color.FromArgb(0x38, 0x80, 0x88, 0x94)), // fond d'un bouton d'une barre, sur un thème clair comme sur un sombre
         Edge = Solid(Color.FromRgb(0x5A, 0x62, 0x70)); // contour des étiquettes, celui de la barre de modes
 
     public static Brush Solid(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }

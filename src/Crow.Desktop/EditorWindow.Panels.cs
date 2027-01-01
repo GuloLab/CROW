@@ -429,6 +429,7 @@ sealed partial class EditorWindow
         handle.PointerPressed += (_, e) => { if (e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed) Give(e); };
         var right = Ui.Row(4, saveButton, handle, copy);
         if (App.Freeze is not null) right.Children.Insert(1, Ui.Flat("M5.5 2H10.5M6.5 2V7L4 9.5H12L9.5 7V2M8 9.5V14.5", Strings.EditorPin, Pin, "Ctrl+E"));
+        right.Children.Insert(0, Ui.Flat("M2 4 H8 M11 4 H14 M9.5 2.5 V5.5 M2 8 H4 M7 8 H14 M5.5 6.5 V9.5 M2 12 H9 M12 12 H14 M10.5 10.5 V13.5", Strings.SettingsName, App.ShowSettings));
         DockPanel.SetDock(right, Dock.Right);
         var top = new DockPanel { Margin = new(12, 8), Children = { right, Ui.Row(4, undoButton, redoButton) } };
         if (App.Freeze is not null)
@@ -505,6 +506,7 @@ sealed partial class EditorWindow
         ShowTextEditor();
         if (session.Document != reported || (session.Frame is { } pending && pending != session.Document.Crop)) message.Text = "";
         autoSave.Changed();
+        FollowMasks();
         purgeButton.IsEnabled = CanPurge;
 
         showing = true;

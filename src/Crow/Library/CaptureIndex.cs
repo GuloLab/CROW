@@ -30,7 +30,9 @@ sealed class CaptureIndex(string folder, string cache, Func<BitmapSource, Task<s
     readonly Func<BitmapSource, Task<string?>> readText = readText ?? ScreenText.Read;
     readonly Lock gate = new();
     Dictionary<string, IndexEntry>? entries; // par nom de fichier
-    bool running, again, withText;
+    HashSet<string> open = []; // par nom de fichier
+    bool running, again, withText, stale; // stale : le cache contient encore ce qui vient d'être oublié
+    int forgotten;
 
     /// <summary>Une capture de plus est connue. Hors du fil d'interface.</summary>
     public event Action? Changed;
@@ -38,9 +40,10 @@ sealed class CaptureIndex(string folder, string cache, Func<BitmapSource, Task<s
     /// <summary>Met l'index à jour, une seule fois à la fois. À appeler hors du fil d'interface.</summary>
     /// <param name="busy">Attendre : une vidéo ou une capture est en cours.</param>
     /// <param name="withText">Lire aussi le texte des images. Le dernier choix vaut aussitôt, même pendant une lecture.</param>
-    public async Task Refresh(Func<bool>? busy = null, bool withText = true)
+    /// <param name="open">Captures ouvertes dans un éditeur, enregistrées sans cesse : leurs étiquettes sont suivies, leur texte n'est relu qu'à la fermeture.</param>
+    public async Task Refresh(Func<bool>? busy = null, bool withText = true, IEnumerable<string>? open = null)
     {
-        lock (gate) { this.withText = withText; if (running) { again = true; return; } running = true; }
+        lock (gate) { (this.withText, this.open) = (withText, new(open?.Select(p => Path.GetFileName(p)) ?? [], StringComparer.OrdinalIgnoreCase)); if (running) { again = true; return; } running = true; }
         try
         {
             do
@@ -53,6 +56,20 @@ sealed class CaptureIndex(string folder, string cache, Func<BitmapSource, Task<s
         catch { lock (gate) running = false; throw; }
     }
 
+    /// <summary>Oublie tout de suite le texte d'une capture ouverte, dont l'image ou les masques changent. Il reste vide jusqu'à la fermeture : d'ici là, le fichier peut encore montrer ce qui vient d'être caché.</summary>
+    public void Forget(string path)
+    {
+        var known = Entries();
+        string name = Path.GetFileName(path);
+        lock (gate)
+        {
+            var before = known.GetValueOrDefault(name);
+            known[name] = new(default, before?.Tags ?? [], before?.Guide, ""); // sans date : toujours relue une fois fermée
+            open.Add(name);
+            (stale, forgotten) = (true, forgotten + 1);
+        }
+    }
+
     bool WithText { get { lock (gate) return withText; } }
 
     async Task Update(Func<bool>? busy)
@@ -61,7 +78,8 @@ sealed class CaptureIndex(string folder, string cache, Func<BitmapSource, Task<s
         var known = Entries();
         var found = RecentCaptures.All(folder);
         var names = found.Select(f => Path.GetFileName(f.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        bool changed = false;
+        bool changed;
+        lock (gate) (changed, stale) = (stale, false);
         lock (gate) foreach (string gone in known.Keys.Where(k => !names.Contains(k)).ToList()) changed |= known.Remove(gone);
         if (!withText)
             lock (gate)
@@ -72,17 +90,38 @@ sealed class CaptureIndex(string folder, string cache, Func<BitmapSource, Task<s
             if (withText != WithText) break; // choix changé : tout reprendre, ce que Refresh fait aussitôt
             string name = Path.GetFileName(file.Path);
             IndexEntry? before;
-            lock (gate) known.TryGetValue(name, out before);
-            if (before?.Written == file.Written && (before.Text is not null || !withText)) continue;
+            bool edited;
+            int mark;
+            lock (gate) { known.TryGetValue(name, out before); (edited, mark) = (open.Contains(name), forgotten); }
+            bool complete = before is not null && (before.Text is not null || !withText);
+            if (complete && before!.Written == file.Written) continue;
             while (busy?.Invoke() == true) await Task.Delay(1000).ConfigureAwait(false);
-            if (await Read(file, withText).ConfigureAwait(false) is not { } entry) continue;
-            lock (gate) known[name] = entry;
+            if ((complete && edited ? Labelled(file, before!) : await Read(file, withText).ConfigureAwait(false)) is not { } entry) continue;
+            lock (gate)
+            {
+                if (mark != forgotten) { again = true; continue; } // lue avant l'oubli : peut-être l'ancien texte
+                known[name] = entry;
+            }
             changed = true;
             Changed?.Invoke();
             if (++unsaved % 25 == 0) Save();
         }
         if (changed) Save();
     }
+
+    /// <summary>Nouvelles étiquettes d'une capture ouverte ; null si rien n'a changé. Elle garde sa date : le reste sera relu une fois l'éditeur fermé.</summary>
+    static IndexEntry? Labelled(SavedCapture file, IndexEntry before)
+    {
+        try
+        {
+            var d = CrowFile.Document(file.Path);
+            var (tags, guide) = LabelsOf(d);
+            return guide == before.Guide && tags.SequenceEqual(before.Tags) ? null : new(before.Written, tags, guide, before.Text);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException) { return null; } // tenu par l'éditeur : au prochain passage
+    }
+
+    static (string[] Tags, string? Guide) LabelsOf(CrowDocument d) => ([.. d.Tags ?? []], d.Guide is { } g ? $"{g.Title} {g.Text}".Trim() : null);
 
     async Task<IndexEntry?> Read(SavedCapture file, bool withText)
     {
@@ -95,7 +134,8 @@ sealed class CaptureIndex(string folder, string cache, Func<BitmapSource, Task<s
             else if (withText)
                 try { text = await readText(DocumentRenderer.Final(d, project.Image)).ConfigureAwait(false) ?? ""; }
                 catch (Exception e) { Log.Error("Texte d'une capture", e); text = ""; } // retentée seulement si elle change
-            return new(file.Written, [.. d.Tags ?? []], d.Guide is { } g ? $"{g.Title} {g.Text}".Trim() : null, text?[..Math.Min(text.Length, MaxText)]);
+            var (tags, guide) = LabelsOf(d);
+            return new(file.Written, tags, guide, text?[..Math.Min(text.Length, MaxText)]);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; } // tenu par l'éditeur : au prochain passage
         catch (Exception e) { if (e is not (InvalidDataException or NotSupportedException)) Log.Error("Capture non indexée", e); return new(file.Written, [], null, ""); } // même à court de mémoire : une capture n'arrête pas les autres, et n'est pas relue sans fin

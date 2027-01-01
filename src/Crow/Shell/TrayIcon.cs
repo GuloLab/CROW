@@ -94,7 +94,7 @@ sealed class TrayIcon : IDisposable
         }
         if (recent.Items.Count == 0) { recent.Items.Add(Item(Strings.TrayNoRecent, null)); return; }
         recent.Items.Add(new Separator());
-        recent.Items.Add(Item(Strings.TrayOpenFolder, () => Process.Start(new ProcessStartInfo(library) { UseShellExecute = true })?.Dispose()));
+        recent.Items.Add(Item(Strings.TrayOpenFolder, () => { if (!App.OpenFolder(library)) App.Tell(Strings.AppName, Strings.OpenUnreachable); }));
     }
 
     void FillPresets()

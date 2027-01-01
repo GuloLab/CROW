@@ -41,6 +41,8 @@ public partial class App : Application
     const int FilmDelay = 3; // secondes avant de filmer
     Countdown? countdown;
     ScrollCapture? scroll; // page en cours d'assemblage
+    ScrollChoice? scrollChoice; // avant elle : par CROW ou à la main
+    bool crashing;
     StepBar? stepBar; // guide en cours
     Action? endSteps;
     CaptureRequest? planned; // à la fin du compte à rebours
@@ -55,7 +57,8 @@ public partial class App : Application
     internal static async void ReadCaptures()
     {
         if (Current is not App app) return;
-        try { await Task.Run(() => Index.Refresh(() => app.recorder is not null || app.selector?.IsOpen == true || app.scroll is not null, Settings.ReadCaptures)); }
+        string[] open = [.. app.Windows.OfType<EditorWindow>().Where(w => !w.IsGone).Select(w => w.ProjectPath)];
+        try { await Task.Run(() => Index.Refresh(() => app.recorder is not null || app.selector?.IsOpen == true || app.scroll is not null, Settings.ReadCaptures, open)); }
         catch (Exception e) { Log.Error("Lecture des captures", e); }
     }
 
@@ -109,11 +112,14 @@ public partial class App : Application
         {
             x.Handled = true;
             Log.Error("Exception imprévue", x.Exception);
+            if (crashing) return; // la même erreur se répète pendant que le message est à l'écran
+            crashing = true;
             foreach (var editor in Windows.OfType<EditorWindow>()) // proposés au prochain démarrage
                 try { editor.Rescue(); }
                 catch (Exception e) { Log.Error("Sauvegarde avant l'arrêt", e); }
             tray?.Dispose();
-            MessageBox.Show(Strings.UnexpectedError, Strings.AppName, MessageBoxButton.OK, MessageBoxImage.Error);
+            try { Dialog.Tell(null, Strings.AppName, Strings.UnexpectedError); }
+            catch (Exception) { MessageBox.Show(Strings.UnexpectedError, Strings.AppName, MessageBoxButton.OK, MessageBoxImage.Error); } // WPF ne sait plus montrer de fenêtre
             Environment.Exit(1);
         };
         AppDomain.CurrentDomain.UnhandledException += (_, x) => Log.Error("Exception imprévue hors du fil d'interface", (Exception)x.ExceptionObject);
@@ -334,12 +340,29 @@ public partial class App : Application
     /// <summary>Avec son dossier : sans lui, un faux explorer.exe posé à côté d'un projet passerait avant le vrai.</summary>
     internal static readonly string Explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
 
-    internal static void Reveal(string path) => System.Diagnostics.Process.Start(Explorer, $"/select,\"{path}\"")?.Dispose();
+    /// <summary>Ouvre un dossier de CROW dans l'Explorateur, créé au besoin. Faux si Windows refuse.</summary>
+    internal static bool OpenFolder(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { Log.Error("Dossier", e); return false; }
+    }
+
+    internal static void Reveal(string path)
+    {
+        try { System.Diagnostics.Process.Start(Explorer, $"/select,\"{path}\"")?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception e) { Log.Error("Dossier non ouvert", e); }
+    }
 
     async void Run(CaptureRequest request)
     {
         if (endSteps is not null) { endSteps(); return; } // elle termine aussi un guide
         if (scroll is not null) { scroll.Stop(); return; } // la touche de capture termine le défilement
+        if (scrollChoice is not null) { Foreground.Take(scrollChoice); return; }
         if (countdown is not null) { planned = request; countdown.End(capture: true); return; } // un raccourci n'attend pas
         foreach (var w in DrawWindow.All) w.LetThrough(yield: false); // les traits seront dans l'image, la souris est au sélecteur
         try { await selector!.Open(request); }
@@ -490,6 +513,13 @@ public partial class App : Application
     async void Scroll(Shot shot)
     {
         var zone = shot.Zone;
+        using var frame = new RecordingFrame(zone);
+        scrollChoice = new(Settings.ScrollByHand);
+        bool? answer = await scrollChoice.Ask();
+        scrollChoice = null;
+        if (answer is not { } byHand) { ShowHidden(activate: true); return; }
+        if (byHand != Settings.ScrollByHand) Update(Settings with { ScrollByHand = byHand });
+        await Task.Delay(250); // la question quitte l'écran
         (int X, int Y) at = (shot.At.X, zone.Y + zone.Height / 3); // assez haut pour qu'un survol ne marque que ce qui est déjà pris
         PInvoke.SetCursorPos(at.X, at.Y);
         bool Wheel(int notches)
@@ -501,9 +531,8 @@ public partial class App : Application
             return true;
         }
         using var capturer = new ScreenCapturer();
-        using var frame = new RecordingFrame(zone);
         bool dropped = false;
-        scroll = new ScrollCapture(shot.Image, () => capturer.Shoot(zone), Wheel);
+        scroll = new ScrollCapture(shot.Image, () => capturer.Shoot(zone), Wheel) { Auto = !byHand };
         var bar = ScrollBar.Show(scroll, zone, () => { dropped = true; scroll?.Stop(); });
         var (image, end) = (shot.Image, ScrollEnd.Lost);
         try { (image, end) = await Task.Run(scroll.Run); }
@@ -657,7 +686,7 @@ public partial class App : Application
         catch (Exception e) when (WhyUnreadable(e) is { } problem)
         {
             Log.Error("Projet non ouvert", e);
-            MessageBox.Show($"{problem}\n\n{Path.GetFileName(path)}", Strings.OpenFailedTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+            Dialog.Tell(null, Strings.OpenFailedTitle, $"{problem}\n\n{Path.GetFileName(path)}");
         }
         if (into is { IsGone: true }) into.Close(); // rien n'a remplacé la capture supprimée
     }
@@ -666,7 +695,7 @@ public partial class App : Application
     {
         Log.Info($"Arrêt brutal, captures ouvertes : {lost.Count}");
         string question = lost.Count == 1 ? Strings.RecoverOne : string.Format(Strings.RecoverMany, lost.Count);
-        if (MessageBox.Show(question, Strings.AppName, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!Dialog.Ask(null, Strings.AppName, question, yes: true)) return;
         foreach (string path in lost) OpenProject(path);
     }
 
@@ -678,6 +707,7 @@ public partial class App : Application
     /// <summary>Les images WPF ne rendent leur mémoire native qu'à leur finalisation, que rien ne presse au repos (NFR-02).</summary>
     internal static void FreeImages()
     {
+        if (IsFilming) return; // tout s'arrête le temps du nettoyage : la vidéo y perdrait des images ; il est fait à sa fin
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true); // rend aussi à Windows la mémoire gardée en réserve

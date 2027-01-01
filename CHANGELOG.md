@@ -2,6 +2,19 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## À venir
+
+- Page qui défile : CROW demande d'abord qui fait défiler, lui (automatique) ou vous (manuel), et propose votre dernier choix. `Entrée` arrête la capture et ouvre l'image.
+- Éditeur : un bouton « Réglages », en haut à droite.
+- Les messages, les questions et les barres flottantes (vidéo, page qui défile, guide) suivent le thème de CROW, clair ou sombre.
+- CROW ne nettoie plus sa mémoire pendant une vidéo, ce qui pouvait la ralentir.
+- Une capture ouverte et souvent modifiée n'est plus relue après chaque retouche pour la recherche dans les textes, ce qui occupait le processeur. Elle l'est à la fermeture de l'éditeur ; dès qu'un masque, un flou ou le cadre change, son ancien texte quitte la recherche.
+- Demander la webcam pendant le choix de la zone à filmer ne fige plus l'écran quand Windows tarde à répondre.
+- Un dossier que Windows ou le bureau refuse d'ouvrir donne un message, au lieu d'une erreur.
+- Linux : supprimer une vidéo ouverte ferme sa fenêtre, et la suppression est refusée tant qu'un export la lit.
+- Linux : garder `Entrée` enfoncée ne pose plus qu'une annotation, au lieu d'une série.
+- Linux, sous X11 : la position d'une fenêtre filmée est lue en une fois, pour éviter un décalage quand on la déplace.
+
 ## 0.5.12 — 01/01/2027
 
 - Des captures qui s'enchaînent s'ouvrent dans l'éditeur déjà ouvert, au lieu d'en ouvrir un de plus à chaque fois. Les précédentes restent dans l'historique, avec leurs annotations.

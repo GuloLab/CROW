@@ -270,7 +270,7 @@ sealed partial class HistoryView : UserControl
 
     void Delete(HistoryItem item)
     {
-        if (MessageBox.Show(Window.GetWindow(this)!, string.Format(item.IsVideo ? Strings.VideoDeleteConfirm : Strings.HistoryDeleteConfirm, item.Title), Strings.EditorDelete, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!Dialog.Ask(Window.GetWindow(this), Strings.EditorDelete, string.Format(item.IsVideo ? Strings.VideoDeleteConfirm : Strings.HistoryDeleteConfirm, item.Title))) return;
         bool gone = App.Recycle(item.Path);
         Reported?.Invoke(item.IsVideo ? gone ? Strings.VideoDeleted : Strings.VideoDeleteFailed : gone ? Strings.HistoryDeleted : Strings.HistoryDeleteFailed);
     }

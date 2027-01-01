@@ -29,17 +29,17 @@ sealed partial class RecordingBar : CaptureBar
         var time = Number();
         time.Text = Clock(TimeSpan.Zero);
         var light = new Ellipse { Width = 12, Height = 12, VerticalAlignment = VerticalAlignment.Center };
-        var warning = new Border { Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 0, 0, 0), Child = new Path { Data = Geometry.Parse("M8 2L15 14H1ZM8 6.5V10M8 11.8V12.2"), Stroke = Mark.Amber.Screen(), StrokeThickness = 1.5, Width = 16, Height = 16 } };
-        var (filming, paused) = (new SolidColorBrush(Color.FromRgb(0xE5, 0x38, 0x3B)), Mark.Amber.Screen());
+        var warning = new Border { Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 0, 0, 0), Child = new Path { Data = Geometry.Parse("M8 2L15 14H1ZM8 6.5V10M8 11.8V12.2"), StrokeThickness = 1.5, Width = 16, Height = 16 }.Tinted(Shape.StrokeProperty, Ui.Marked) };
+        var filming = new SolidColorBrush(Avalonia.Media.Color.FromRgb(0xE5, 0x38, 0x3B));
         var (bars, play) = (Geometry.Parse("M3 1H5V11H3ZM7 1H9V11H7Z"), Geometry.Parse("M3 1L11 6L3 11Z"));
-        var symbol = new Path { Width = 12, Height = 12, Fill = Foreground };
+        var symbol = new Path { Width = 12, Height = 12 }.Tinted(Shape.FillProperty, Ui.Text);
         var hold = Button(symbol, Mark.Hover.Screen(), pause);
         var stop = Button(new Rectangle { Width = 12, Height = 12, Fill = Brushes.White }, Mark.Red.Screen(), recorder.Stop, Strings.RecordingStop);
         Fill([light, time, warning], [hold, stop]);
         refresh = () =>
         {
             bool still = recorder.IsPaused;
-            light.Fill = still ? paused : filming;
+            light.Fill = still ? Color(Ui.Marked) : filming;
             symbol.Data = still ? play : bars;
             string does = still ? Strings.RecordingResume : Strings.RecordingPause;
             Label(hold, App.PauseKeys is { } keys ? $"{does} ({keys})" : does);

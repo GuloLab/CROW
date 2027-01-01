@@ -140,13 +140,7 @@ sealed partial class MainWindow : Window
     void OnSettings(object sender, RoutedEventArgs e) => App.ShowSettings();
     void OnFolder(object sender, RoutedEventArgs e)
     {
-        string folder = Video ? App.VideoFolder : App.LibraryFolder;
-        try
-        {
-            Directory.CreateDirectory(folder); // celui des vidéos n'existe pas avant la première
-            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
-        }
-        catch (Exception x) when (x is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { Log.Error("Dossier", x); Say(Strings.OpenUnreachable); }
+        if (!App.OpenFolder(Video ? App.VideoFolder : App.LibraryFolder)) Say(Strings.OpenUnreachable); // celui des vidéos n'existe pas avant la première
     }
     void OnVideo(object sender, RoutedEventArgs e)
     {

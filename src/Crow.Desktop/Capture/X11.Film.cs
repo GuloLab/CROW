@@ -17,6 +17,7 @@ sealed unsafe partial class X11
         readonly bool pointer;
         nuint pixmap;
         (int Width, int Height) whole;
+        (int X, int Y) inside; // place de la fenêtre dans son cadre, lue avec elle : elle ne change pas quand on les déplace
         Image* image;
         readonly Shared* shared = (Shared*)NativeMemory.AllocZeroed((nuint)sizeof(Shared));
         SKImage? arrow;
@@ -54,7 +55,8 @@ sealed unsafe partial class X11
             if (XGetWindowAttributes(x.display, window, &w) == 0) { Gone = true; return; }
             if (w.MapState != Viewable) return;
             Name();
-            if (x.Bounds(window, w) is { } at) Content = at;
+            Window f;
+            if (x.Bounds(window, w) is { } at && XGetWindowAttributes(x.display, frame, &f) != 0) (Content, inside) = (at, (at.X - f.X, at.Y - f.Y));
         }
 
         public void Draw(SKCanvas canvas, SKSamplingOptions smooth)
@@ -63,9 +65,7 @@ sealed unsafe partial class X11
             var (source, left, top) = (x.root, at.X, at.Y);
             if (window != 0)
             {
-                Window w;
-                XGetWindowAttributes(x.display, frame, &w);
-                (source, left, top) = (pixmap, at.X - w.X, at.Y - w.Y);
+                (source, left, top) = (pixmap, inside.X, inside.Y);
                 var kept = new PixelRect(left, top, at.Width, at.Height).Intersect(new(0, 0, whole.Width, whole.Height));
                 (left, top, at) = (kept.X, kept.Y, at with { Width = kept.Width, Height = kept.Height });
             }

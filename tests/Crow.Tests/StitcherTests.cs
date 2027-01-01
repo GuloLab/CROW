@@ -215,11 +215,13 @@ public sealed class StitcherTests
         Assert.Equal(Pixels(Screen(0, bars: true))[..(Header * Width)], Pixels(image)[..(Header * Width)]);
     }
 
-    [Fact]
-    public async Task The_user_can_scroll_instead()
+    [Theory]
+    [InlineData(true)] // CROW essaie, la souris est reprise
+    [InlineData(false)] // choisi d'avance : il ne touche pas à la molette
+    public async Task The_user_can_scroll_instead(bool auto)
     {
-        int at = 0;
-        var capture = new ScrollCapture(Screen(0, bars: true), () => Screen(Volatile.Read(ref at), bars: true), _ => false) { Pause = 4 };
+        int at = 0, turns = 0;
+        var capture = new ScrollCapture(Screen(0, bars: true), () => Screen(Volatile.Read(ref at), bars: true), _ => { turns++; return false; }) { Pause = 4, Auto = auto };
         var run = Task.Run(capture.Run, TestContext.Current.CancellationToken);
         foreach (int to in new[] { 60, 150, 260, 420, 300, 520, 700 }) // un retour en arrière au milieu
         {
@@ -230,7 +232,7 @@ public sealed class StitcherTests
         Assert.False(capture.Auto);
         capture.Stop();
         var (image, end) = await run;
-        Assert.Equal((ScrollEnd.Stopped, View + 700), (end, image.PixelHeight));
+        Assert.Equal((ScrollEnd.Stopped, View + 700, auto ? 1 : 0), (end, image.PixelHeight, turns));
     }
 
     [Fact]

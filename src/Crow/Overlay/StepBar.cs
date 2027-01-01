@@ -23,17 +23,12 @@ sealed class StepBar : Window
         (Width, Height, WindowStyle, ResizeMode, AllowsTransparency, ShowInTaskbar, ShowActivated, Topmost) = (300, 56, WindowStyle.None, ResizeMode.NoResize, true, false, false, true);
         Title = Strings.GuideBar;
         Background = Brushes.Transparent;
-        Foreground = Mark.Plume;
         var dot = new Ellipse { Width = 12, Height = 12, Fill = Mark.Red, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 10, 0), ToolTip = RecordingBar.Tip(Strings.GuideBarHint) };
-        this.undo = RecordingBar.Button(new Path { Data = Geometry.Parse("M4.5 1L1 4.5L4.5 8M1 4.5H8A3.2 3.2 0 0 1 8 11H5"), Stroke = Mark.Plume, StrokeThickness = 1.8, Width = 12, Height = 12 }, Mark.Hover, new(14, 0, 0, 0), undo);
+        this.undo = RecordingBar.Button(RecordingBar.Sign("M4.5 1L1 4.5L4.5 8M1 4.5H8A3.2 3.2 0 0 1 8 11H5"), Mark.Hover, new(14, 0, 0, 0), undo);
         RecordingBar.Label(this.undo, Strings.GuideUndo);
-        var end = RecordingBar.Button(new Path { Data = Geometry.Parse("M1.5 6.5L4.8 10L10.5 2.5"), Stroke = Mark.Ink, StrokeThickness = 2, Width = 12, Height = 12 }, Mark.Amber, new(6, 0, 0, 0), done);
+        var end = RecordingBar.Done(new(6, 0, 0, 0), done);
         RecordingBar.Label(end, Strings.GuideDone);
-        Content = new Border
-        {
-            Background = Mark.Ink, BorderBrush = Mark.Edge, BorderThickness = new(1), CornerRadius = new(8), Padding = new(14, 6, 6, 6), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { dot, count, this.undo, end } },
-        };
+        Content = RecordingBar.Back(dot, count, this.undo, end);
         MouseLeftButtonDown += (_, _) => DragMove();
         SourceInitialized += (_, _) => Shell.Foreground.Float(this, Displays.UnderPointer());
         Count = 0;

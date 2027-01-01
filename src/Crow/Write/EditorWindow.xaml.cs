@@ -177,6 +177,7 @@ sealed partial class EditorWindow : Window
         FilmButton.ToolTip = App.IsFilming ? null : Strings.ModeFilmTip;
         System.Windows.Automation.AutomationProperties.SetName(FilmButton, FilmText.Text);
     }
+    void OnSettings(object sender, RoutedEventArgs e) => ((App)Application.Current).ShowSettings();
     void OnAllHistory(object sender, RoutedEventArgs e) => ((App)Application.Current).ShowMain(history: true);
 
     /// <summary>La capture n'existe plus : passe à sa voisine de l'historique, ou se ferme.</summary>
@@ -233,6 +234,7 @@ sealed partial class EditorWindow : Window
         ShowTextEditor();
         if (session.Document != reported || (session.Frame is { } pending && pending != session.Document.Crop)) Message.Text = "";
         autoSave.Changed();
+        FollowMasks();
         PurgeButton.IsEnabled = CanPurge;
         showing = true;
         foreach (var (i, tool) in tools.Index()) tool.IsChecked = i == (int)session.Tool;
@@ -520,12 +522,12 @@ sealed partial class EditorWindow : Window
 
     void OnPurge(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, Strings.PurgeConfirm, Strings.Purge, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes) Purge();
+        if (Dialog.Ask(this, Strings.Purge, Strings.PurgeConfirm)) Purge();
     }
 
     void OnRenew(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, Strings.RenewConfirm, Strings.Renew, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes) ((App)Application.Current).Renew(this);
+        if (Dialog.Ask(this, Strings.Renew, Strings.RenewConfirm, yes: true)) ((App)Application.Current).Renew(this);
     }
 
     void OnSuggest(object sender, RoutedEventArgs e) => Suggest(SuggestButton);
@@ -541,7 +543,7 @@ sealed partial class EditorWindow : Window
     {
         if (IsGone) return true;
         session.Commit();
-        return autoSave.SaveNow() || MessageBox.Show(this, Strings.CloseUnsaved, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+        return autoSave.SaveNow() || Dialog.Ask(this, Title, Strings.CloseUnsaved);
     }
 
     protected override void OnClosed(EventArgs e)
@@ -562,7 +564,7 @@ sealed partial class EditorWindow : Window
         {
             if (ImageExporter.IsSupported(dialog.FileName)) return;
             e.Cancel = true;
-            MessageBox.Show(this, Strings.EditorSaveFormat, Strings.EditorSave, MessageBoxButton.OK, MessageBoxImage.Information);
+            Dialog.Tell(this, Strings.EditorSave, Strings.EditorSaveFormat);
         };
         if (dialog.ShowDialog(this) != true) return;
         lastFilter = dialog.FilterIndex;

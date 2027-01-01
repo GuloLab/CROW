@@ -88,7 +88,7 @@ sealed partial class VideoFile : IDisposable
                 using var test = new Chain($"videotestsrc num-buffers=3 ! video/x-raw,format=NV12,width={width},height={height},framerate=30/1 ! {encoder} {options} ! fakesink").Play();
                 return tried[(encoder + options, width, height)] = test.Ended(3_000_000_000);
             }
-            catch (Exception e) when (e is InvalidOperationException or InvalidDataException) { Log.Info($"Encodeur {encoder} écarté : {e.Message}"); return tried[(encoder + options, width, height)] = false; }
+            catch (Exception e) when (e is InvalidOperationException or InvalidDataException) { Log.Info($"Encodeur {encoder} écarté : {e.GetType().Name}"); return tried[(encoder + options, width, height)] = false; }
         }
     }
     static readonly Dictionary<(string, int, int), bool> tried = [];

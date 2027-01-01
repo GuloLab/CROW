@@ -25,7 +25,7 @@ abstract class CaptureBar : Window
     protected CaptureBar(string title, int wide)
     {
         (Title, Width, Height, WindowDecorations, CanResize, ShowInTaskbar, ShowActivated, Topmost, WindowStartupLocation) = (title, wide, High, WindowDecorations.None, false, false, false, true, WindowStartupLocation.Manual);
-        (Background, Foreground) = (Mark.Ink.Screen(), Mark.Plume.Screen()); // couleurs de la charte quel que soit le thème, comme le sélecteur
+        this.Tinted(ForegroundProperty, Ui.Text); // et le fond de toutes les fenêtres de CROW : clair ou sombre, comme elles
         X11Properties.SetNetWmWindowType(this, X11NetWmWindowType.Utility);
     }
 
@@ -40,7 +40,9 @@ abstract class CaptureBar : Window
 
     protected void Label(Control on, string name) { if (Equals(ToolTip.GetTip(on), name)) return; ToolTip.SetTip(on, name); ToolTip.SetPlacement(on, tips); AutomationProperties.SetName(on, name); }
     protected static TextBlock Number() => new() { FontSize = 16, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new(10, 0, 0, 0) };
-    protected static Path Sign(string data, IBrush ink) => new() { Data = Geometry.Parse(data), Stroke = ink, StrokeThickness = 2, Width = 12, Height = 12 };
+    protected static Path Sign(string data, string ink = Ui.Text) => new Path { Data = Geometry.Parse(data), StrokeThickness = 2, Width = 12, Height = 12 }.Tinted(Shape.StrokeProperty, ink);
+    /// <summary>Couleur du thème à cet instant.</summary>
+    protected IBrush Color(string key) => this.TryFindResource(key, ActualThemeVariant, out var found) && found is IBrush brush ? brush : Mark.Amber.Screen();
     protected Border Button(Control symbol, IBrush back, Action click, string? name = null)
     {
         var b = new Border { Background = back, CornerRadius = new(5), Padding = new(14, 10), Cursor = new(StandardCursorType.Hand), Child = symbol };
@@ -90,16 +92,16 @@ sealed class ScrollBar : CaptureBar
 {
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
 
-    /// <param name="escaped">Échap est enfoncée : le clavier reste à la page, la touche est lue au vol.</param>
     const int Wide = 232;
 
-    public ScrollBar(ScrollCapture capture, Func<bool> escaped, Action cancel) : base(Strings.ScrollTitle, Wide)
+    /// <param name="ended">Entrée ou Échap est enfoncée : le clavier reste à la page, les touches sont lues au vol.</param>
+    public ScrollBar(ScrollCapture capture, Func<bool> ended, Action cancel) : base(Strings.ScrollTitle, Wide)
     {
         var arrow = new Path { Data = Geometry.Parse("M8 2V14M3.5 9.5L8 14L12.5 9.5"), StrokeThickness = 2, Width = 16, Height = 16 };
         var state = new Border { Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center, Child = arrow };
         var height = Number();
-        Fill([state, height], [Button(Sign(Tick, Mark.Ink.Screen()), Mark.Amber.Screen(), capture.Stop, Strings.ScrollDone), Button(Sign(Cross, Mark.Plume.Screen()), Mark.Hover.Screen(), cancel, Strings.ScrollCancel)]);
-        timer.Tick += (_, _) => { Refresh(); if (escaped()) capture.Stop(); };
+        Fill([state, height], [Button(Sign(Tick, Ui.OnAccent), Mark.Amber.Screen(), capture.Stop, Strings.ScrollDone), Button(Sign(Cross), Mark.Hover.Screen(), cancel, Strings.ScrollCancel)]);
+        timer.Tick += (_, _) => { Refresh(); if (ended()) capture.Stop(); };
         Closed += (_, _) => timer.Stop();
         Refresh();
         timer.Start();
@@ -107,7 +109,7 @@ sealed class ScrollBar : CaptureBar
         void Refresh()
         {
             height.Text = string.Format(Strings.ScrollHeight, capture.Height);
-            arrow.Stroke = (capture.Auto ? Mark.Amber : capture.Astray ? Mark.Red : Mark.Plume).Screen();
+            arrow.Stroke = capture.Auto ? Color(Ui.Marked) : capture.Astray ? Mark.Red.Screen() : Color(Ui.Text);
             arrow.RenderTransform = capture.Astray && !capture.Auto ? new RotateTransform(180) : null; // il faut remonter
             Label(state, capture.Auto ? Strings.ScrollAuto : capture.Astray ? Strings.ScrollAstray : Strings.ScrollManual);
         }
@@ -130,7 +132,7 @@ sealed class StepBar : CaptureBar
     {
         var dot = new Ellipse { Width = 12, Height = 12, Fill = Mark.Red.Screen(), VerticalAlignment = VerticalAlignment.Center };
         Label(dot, Strings.GuideBarHint);
-        Fill([dot, count], [this.undo = Button(Sign(Back, Mark.Plume.Screen()), Mark.Hover.Screen(), undo, Strings.GuideUndo), Button(Sign(Tick, Mark.Ink.Screen()), Mark.Amber.Screen(), done, Strings.GuideDone)]);
+        Fill([dot, count], [this.undo = Button(Sign(Back), Mark.Hover.Screen(), undo, Strings.GuideUndo), Button(Sign(Tick, Ui.OnAccent), Mark.Amber.Screen(), done, Strings.GuideDone)]);
         Count = 0;
         var here = App.Layout().Here;
         Place(here, over: true);

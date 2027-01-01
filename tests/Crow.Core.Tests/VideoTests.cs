@@ -24,6 +24,15 @@ public sealed class VideoTests : IDisposable
 
     public void Dispose() { Webcam.Source = null; Directory.Delete(folder, recursive: true); }
 
+    [Fact]
+    public void A_chain_that_cannot_start_is_released()
+    {
+        var chain = new Chain("filesrc name=file ! fakesink").Set("file", "location", At("absent"));
+        Assert.ThrowsAny<Exception>(() => chain.Play());
+        Assert.True(chain.IsClosed);
+        chain.Dispose(); // celui de l'appelant ne fait plus rien
+    }
+
     static CancellationToken Stop => TestContext.Current.CancellationToken;
     string At(string name) => Path.Combine(folder, name);
 

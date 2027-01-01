@@ -13,9 +13,14 @@ namespace Crow.Shell;
 sealed class PresetsView(Func<HotkeyAction, UIElement> hotkeyField, Action changed) : StackPanel
 {
     static App App => (App)Application.Current;
+    Action? rename; // nom tapé, pas encore enregistré
+
+    /// <summary>Enregistre le nom en cours de frappe : une écriture par nom, et non par lettre.</summary>
+    public void KeepName() { var keep = rename; rename = null; keep?.Invoke(); }
 
     public void Refresh()
     {
+        KeepName();
         Children.Clear();
         Children.Add(new TextBlock { Text = Strings.PresetHint, TextWrapping = TextWrapping.Wrap, Margin = new(0, 0, 0, 16) });
         for (int i = 0; i < App.Settings.Presets.Count; i++) Children.Add(Card(i));
@@ -35,9 +40,10 @@ sealed class PresetsView(Func<HotkeyAction, UIElement> hotkeyField, Action chang
         void Keep(Preset p) => App.Update(App.Settings with { Presets = [.. App.Settings.Presets.Select((old, i) => i == index ? p : old)] });
 
         var name = new TextBox { Text = Now().Name, MaxLength = 40, MinWidth = 220 };
-        name.TextChanged += (_, _) => { if (name.Text.Trim() is { Length: > 0 } n) Keep(Now() with { Name = n }); };
+        name.TextChanged += (_, _) => rename = () => { if (name.Text.Trim() is { Length: > 0 } n && n != Now().Name) Keep(Now() with { Name = n }); };
+        name.LostKeyboardFocus += (_, _) => KeepName(); // aussi quand une autre fenêtre le prend
         var remove = new Button { Content = Strings.PresetRemove, Margin = new(8, 0, 0, 0) };
-        remove.Click += (_, _) => { App.RemovePreset(index); changed(); };
+        remove.Click += (_, _) => { KeepName(); App.RemovePreset(index); changed(); };
         var top = new StackPanel { Orientation = Orientation.Horizontal, Children = { name, remove } };
         AutomationProperties.SetName(name, Strings.PresetNameLabel);
 

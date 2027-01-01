@@ -62,6 +62,7 @@ sealed partial class EditorWindow : Window
     readonly ToolGroup imageGroup, toolsGroup, shapesGroup, styleGroup, colorsGroup, arrangeGroup;
     bool showing; // l'interface suit le document : ses propres changements ne sont pas des choix de l'utilisateur
     bool pressing; // un geste est en cours sur l'image
+    bool entered; // Entrée est tenue : Avalonia ne dit pas qu'une touche se répète
     bool leaving; // la capture est enregistrée, ou l'utilisateur accepte de la perdre
 
     public EditorWindow(Project project, string path)
@@ -87,6 +88,8 @@ sealed partial class EditorWindow : Window
         Canvas.ViewChanged += () => { actualButton.Content = Canvas.Zoom.ToString("P0"); ShowZoom(); ShowTextEditor(); };
         Canvas.KeyDown += OnCanvasKey;
         Canvas.KeyUp += (_, e) => { if (Direction(e.Key) != default && session.Tool != Tool.Crop) { session.Commit(); Refresh(); } };
+        AddHandler(KeyUpEvent, (_, e) => { if (e.Key == Key.Enter) entered = false; }, RoutingStrategies.Tunnel); // où que soit passé le clavier
+        Deactivated += (_, _) => entered = false;
         TextEditor.TextChanged += (_, _) => OnTyped();
         Captures.Opened += Open;
         Captures.Reported += text => Say(session.Document, text);
@@ -360,9 +363,11 @@ sealed partial class EditorWindow : Window
     {
         bool shift = e.KeyModifiers == KeyModifiers.Shift || e.KeyModifiers == (KeyModifiers.Shift | KeyModifiers.Control), grow = Has(e.KeyModifiers, KeyModifiers.Control);
         e.Handled = true;
+        bool again = e.Key == Key.Enter && entered;
+        entered |= e.Key == Key.Enter;
         if (e.Key == Key.Enter && session.Tool == Tool.Crop) ApplyCrop();
         else if (e.Key is Key.Enter or Key.F2 && session.Selected is TextNote note) session.Type(note);
-        else if (e.Key == Key.Enter) session.Place(Canvas.ToImage(Middle), Canvas.ImageLength(160));
+        else if (e.Key == Key.Enter) { if (!again) session.Place(Canvas.ToImage(Middle), Canvas.ImageLength(160)); }
         else if (e.Key is Key.PageDown or Key.PageUp && e.KeyModifiers == KeyModifiers.Control) session.Reorder(front: e.Key == Key.PageUp);
         else if (e.Key is Key.Left or Key.Right && e.KeyModifiers == KeyModifiers.Alt) session.Turn(e.Key == Key.Left ? -15 : 15);
         else if (e.Key is Key.PageDown or Key.PageUp) { session.SelectNext(e.Key == Key.PageDown ? 1 : -1); Reveal(); }

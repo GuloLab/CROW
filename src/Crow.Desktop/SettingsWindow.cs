@@ -140,7 +140,12 @@ sealed partial class SettingsWindow : Window
         var mail = new Button { Content = "crow@gulolab.fr", Classes = { "flat" } };
         mail.Click += (_, _) => _ = Launcher.LaunchUriAsync(new("mailto:crow@gulolab.fr"));
         var logs = new Button { Content = Strings.SettingsOpenLogs };
-        logs.Click += (_, _) => _ = Launcher.LaunchDirectoryInfoAsync(Directory.CreateDirectory(Path.Combine(App.Folder, "logs")));
+        logs.Click += async (_, _) =>
+        {
+            try { if (await Launcher.LaunchDirectoryInfoAsync(Directory.CreateDirectory(Path.Combine(App.Folder, "logs")))) return; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("Dossier", e); }
+            await Ui.Ask(this, Title!, Strings.OpenUnreachable, question: false);
+        };
         all.Children.Add(Ui.Row(8, logs, new TextBlock { Text = Strings.SettingsSupport, VerticalAlignment = VerticalAlignment.Center, Margin = new(12, 0, 0, 0) }, mail));
         Content = new ScrollViewer { Content = all };
         Closed += (_, _) => Stop();

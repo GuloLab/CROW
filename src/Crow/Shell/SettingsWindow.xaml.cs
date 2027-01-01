@@ -56,6 +56,7 @@ public partial class SettingsWindow : Window
             foreach (var action in fields.Keys) if (action != recording) ShowHotkey(action);
         };
         Deactivated += (_, _) => StopRecording();
+        Closing += (_, _) => presets.KeepName(); // Échap ou la croix ne retirent pas le clavier du champ
         Closed += (_, _) => StopRecording();
     }
 
@@ -200,7 +201,7 @@ public partial class SettingsWindow : Window
         Palette.Apply(theme);
         bool saved = App.Update(App.Settings with { Theme = theme });
         ShowLogo();
-        if (!saved) MessageBox.Show(this, Strings.SettingsSaveError, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        if (!saved) Dialog.Tell(this, Title, Strings.SettingsSaveError);
     }
 
     void OnStartup(object sender, RoutedEventArgs e)
@@ -210,7 +211,7 @@ public partial class SettingsWindow : Window
         {
             Log.Error("Lancement au démarrage", x);
             StartupBox.IsChecked = startup.Enabled;
-            MessageBox.Show(this, Strings.StartupError, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            Dialog.Tell(this, Title, Strings.StartupError);
         }
     }
 
@@ -231,7 +232,6 @@ public partial class SettingsWindow : Window
 
     void OnOpenLogs(object sender, RoutedEventArgs e)
     {
-        Directory.CreateDirectory(App.LogFolder);
-        Process.Start(new ProcessStartInfo(App.LogFolder) { UseShellExecute = true })?.Dispose();
+        if (!App.OpenFolder(App.LogFolder)) Dialog.Tell(this, Title, Strings.OpenUnreachable);
     }
 }

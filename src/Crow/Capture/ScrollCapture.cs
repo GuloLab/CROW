@@ -14,7 +14,7 @@ public enum ScrollEnd
     Full,
 }
 
-/// <summary>Fait défiler une page et l'assemble (CAP-12). Dès que l'utilisateur reprend la souris, ou si rien ne bouge, c'est lui qui fait défiler.</summary>
+/// <summary>Fait défiler une page et l'assemble (CAP-12). Si l'utilisateur l'a choisi, dès qu'il reprend la souris, ou si rien ne bouge, c'est lui qui fait défiler.</summary>
 /// <param name="see">Image de la zone à cet instant.</param>
 /// <param name="wheel">Tourne la molette de ce nombre de crans vers le bas, ou vers le haut ; faux si l'utilisateur a repris la souris.</param>
 public sealed class ScrollCapture(BitmapSource first, Func<BitmapSource> see, Func<int, bool> wheel)
@@ -27,7 +27,7 @@ public sealed class ScrollCapture(BitmapSource first, Func<BitmapSource> see, Fu
 
     public int Height => stitcher.Height;
     /// <summary>CROW fait défiler ; sinon, c'est à l'utilisateur.</summary>
-    public bool Auto => auto;
+    public bool Auto { get => auto; init => auto = value; }
     /// <summary>Défilement à la main : l'image actuelle ne se raccorde pas, il faut revenir un peu en arrière.</summary>
     public bool Astray => astray;
 
