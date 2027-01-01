@@ -2,6 +2,10 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## 0.6.1 — 01/01/2027 (préversion)
+
+- Filmer une zone d'un ou deux pixels de haut ou de large, par exemple après un clic où la souris a glissé, ne ferme plus CROW.
+
 ## 0.6.0 — 01/01/2027 (préversion)
 
 - CROW est entièrement réécrit, en Rust. Il fait la même chose, avec les mêmes fichiers, réglages et raccourcis, mais l'installeur est bien plus petit et le programme demande moins de mémoire. C'est une préversion : la mise à jour intégrée ne la propose pas.

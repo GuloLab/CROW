@@ -257,7 +257,7 @@ flowchart LR
 
 **Essais** : 336 sous Windows, 27 suites sous Linux, et 55 scénarios joués sur le vrai programme, dans un bureau invisible (`rust/tools/Pilote/jouer.ps1`).
 
-**Essai sur un vrai poste Windows**, le 01/01/2027 : version validée par l'utilisateur, captures et éditeur. Filmer n'y a pas encore été essayé.
+**Essai sur un vrai poste Windows**, le 01/01/2027 : captures, éditeur, puis la 0.6.0 installée. Filmer avec le son du PC y marche, en plein écran à 60 images/s sans image perdue ; une zone d'un pixel de haut fermait CROW, corrigé dans la 0.6.1. Micro et webcam restent à essayer.
 
 **Relais** : il reste en C# (§ 10, décision 5).
 

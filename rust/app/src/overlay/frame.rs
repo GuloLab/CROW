@@ -34,7 +34,7 @@ impl Frame {
             // Bord d'encre, cœur de couleur : visible sur tout fond.
             paint::on(&mut dib, false, |c| {
                 c.draw_rect(paint::sk(Rect::new(0.0, 0.0, r.width as f64, r.height as f64)), &paint::ink(INK));
-                c.draw_rect(paint::sk(Rect::new(1.0, 1.0, r.width as f64 - 2.0, r.height as f64 - 2.0)), &paint::ink(if self.filming.get() { RED } else { AMBER }));
+                c.draw_rect(paint::sk(heart(*r)), &paint::ink(if self.filming.get() { RED } else { AMBER }));
             });
             dib.show_layered(p.handle, (r.x, r.y), 255);
         }
@@ -42,6 +42,9 @@ impl Frame {
     pub fn hide(&self) { self.gone.set(true); self.sides.borrow_mut().clear(); }
 }
 impl Drop for Frame { fn drop(&mut self) { self.hide(); } }
+
+/// Partie colorée d'une bande, sans son bord ; rien, quand la zone ne fait qu'un ou deux pixels.
+fn heart(side: PixelRect) -> Rect { Rect::new(1.0, 1.0, (side.width - 2).max(0) as f64, (side.height - 2).max(0) as f64) }
 
 /// Haut, bas, gauche, droite. Autour de la zone ; à l'intérieur là où elle touche le bord de son écran, car dehors il n'y a rien, ou un autre écran.
 fn sides(z: PixelRect, displays: &[PixelRect], thick: i32) -> [PixelRect; 4] {
@@ -61,5 +64,10 @@ mod tests {
         let inside = PixelRect::new(100, 100, 300, 200);
         for s in sides(inside, &screens, 4) { assert!(s.intersect(inside).is_empty(), "{s:?}"); }
         for s in sides(screens[0], &screens, 4) { assert_eq!(s.intersect(screens[0]), s, "zone plein écran : rien ne déborde sur l'autre écran"); }
+    }
+
+    #[test]
+    fn a_zone_one_pixel_high_has_a_frame_too() {
+        for zone in [PixelRect::new(100, 100, 8, 1), PixelRect::new(0, 0, 1, 8)] { for s in sides(zone, &[PixelRect::new(0, 0, 1000, 800)], 4) { assert!(heart(s).width >= 0.0 && heart(s).height >= 0.0, "{s:?}"); } }
     }
 }

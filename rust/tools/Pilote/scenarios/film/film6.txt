@@ -1,0 +1,17 @@
+# Zone d'un pixel de haut : filmée avec des bandes noires, sans arrêter CROW
+copier clair.json | {essai}/settings.json
+lancer
+dormir 1500
+lancer --preset Film
+dormir 1000
+fenetre Sélecteur | 1
+glisser 300 200 340 200
+dormir 400
+touche entree
+dormir 4500
+fenetre Vidéo en cours
+dormir 1500
+bouton Arrêter
+absente Vidéo en cours
+fichier {essai}/Vidéos/CROW_*.mp4
+journal
