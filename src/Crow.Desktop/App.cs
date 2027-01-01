@@ -426,9 +426,8 @@ sealed partial class App : Application
     /// <summary>Met un fichier à la Corbeille. Ouvert, un projet laisse sa place au suivant ; la fenêtre d'une vidéo se ferme. Faux s'il est toujours là.</summary>
     internal static bool Recycle(string path)
     {
-        var film = VideoOf(path);
-        if (film?.IsExporting == true) return false; // l'export la lit encore
-        film?.Close();
+        if (VideoWindow.Exports(path)) return false; // l'export la lit encore
+        VideoOf(path)?.Close();
         var open = EditorOf(path);
         open?.Rescue(); // attend une écriture en cours, qui recréerait le fichier
         try { Trash.Take(path); }

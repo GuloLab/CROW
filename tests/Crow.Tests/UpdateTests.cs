@@ -25,6 +25,22 @@ public sealed class UpdateTests
     static string Release(string tag = "v0.6.0", bool draft = false, bool preview = false, string name = "CROW-0.6.0.exe", string size = "3", string digest = "sha256:" + Abc) =>
         $$"""{"tag_name":"{{tag}}","draft":{{(draft ? "true" : "false")}},"prerelease":{{(preview ? "true" : "false")}},"assets":[{"name":"SHA256SUMS.txt","size":81,"digest":null},{"name":"{{name}}","size":{{size}},"digest":"{{digest}}","browser_download_url":"https://exemple.invalid/x.exe"}]}""";
 
+#if WINDOWS
+    [Fact]
+    public void The_checked_file_is_found_wherever_its_folder_points()
+    {
+        string folder = Directory.CreateTempSubdirectory("crow-").FullName, real = Directory.CreateDirectory(Path.Combine(folder, "vrai")).FullName, link = Path.Combine(folder, "lien");
+        try
+        {
+            File.WriteAllText(Path.Combine(real, "a.exe"), "abc");
+            using (var junction = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd", ["/c", "mklink", "/J", link, real]) { CreateNoWindow = true, RedirectStandardOutput = true })!) junction.WaitForExit();
+            using var file = File.OpenRead(Path.Combine(link, "a.exe"));
+            Assert.Equal(Path.Combine(real, "a.exe"), Updates.PlaceOf(file), ignoreCase: true);
+        }
+        finally { Directory.Delete(link); Directory.Delete(folder, recursive: true); }
+    }
+#endif
+
     [Theory]
     [InlineData("v0.6.0", "0.6.0")]
     [InlineData("v0.5.10", "0.5.10")] // 10 vient après 9

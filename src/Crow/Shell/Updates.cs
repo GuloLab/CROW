@@ -87,10 +87,11 @@ public static partial class Updates
             // Gardé ouvert du contrôle à la fin de l'installation : personne ne peut remplacer le fichier entre les deux.
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             await Check(installer, file, cancel);
+            string held = PlaceOf(file);
             ready();
             Log.Info($"Mise à jour : {Current} vers {version}");
             // Hors du fil d'interface : Windows attend ici la réponse à sa demande d'autorisation.
-            using var setup = await Task.Run(() => Process.Start(new ProcessStartInfo(path, "/SILENT /SUPPRESSMSGBOXES /NORESTART /reopen") { UseShellExecute = true }));
+            using var setup = await Task.Run(() => Process.Start(new ProcessStartInfo(held, "/SILENT /SUPPRESSMSGBOXES /NORESTART /reopen") { UseShellExecute = true }));
             await (setup?.WaitForExitAsync(CancellationToken.None) ?? Task.CompletedTask);
             Log.Info($"Mise à jour : installeur terminé, code {setup?.ExitCode}");
             throw new UpdateException(Strings.UpdateNotDone);
@@ -98,6 +99,20 @@ public static partial class Updates
         catch (System.ComponentModel.Win32Exception e) { throw new UpdateException(e.NativeErrorCode == 1223 ? Strings.UpdateRefused : Strings.UpdateNotDone, e); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new UpdateException(Strings.UpdateNotWritten, e); }
         finally { try { File.Delete(path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } } // le dossier est vidé au prochain lancement
+    }
+
+    /// <summary>Où se trouve vraiment un fichier ouvert, jonctions suivies : c'est lui qui est lancé, où que mène ensuite son chemin.</summary>
+    internal static string PlaceOf(FileStream file)
+    {
+#if WINDOWS
+        Span<char> name = new char[32768];
+        uint length = Windows.Win32.PInvoke.GetFinalPathNameByHandle(file.SafeFileHandle, name, 0);
+        if (length == 0 || length >= name.Length) throw new IOException("Emplacement inconnu.", System.Runtime.InteropServices.Marshal.GetLastPInvokeError());
+        string place = name[..(int)length].ToString();
+        return place.StartsWith(@"\\?\UNC\", StringComparison.Ordinal) ? @"\\" + place[8..] : place.StartsWith(@"\\?\", StringComparison.Ordinal) ? place[4..] : place; // un programme ne se lance pas par « \\?\ »
+#else
+        return file.Name;
+#endif
     }
 
     /// <summary>Linux : remplace l'AppImage par celle de la nouvelle version, contrôlée avant. Le fichier en cours d'usage reste lisible jusqu'à l'arrêt de CROW.</summary>

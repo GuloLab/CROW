@@ -90,6 +90,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     /// <summary>Repart de ce document, sans retour possible.</summary>
     public void Restart(CrowDocument document)
     {
+        if (pressed) Cancel(); // le geste portait sur l'ancien
         Commit();
         selected = [];
         history.Add(document);
@@ -133,7 +134,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         if (pressed || Tool == Tool.Fill) return;
         if (Tool == Tool.Crop) { PressFrame(at, tolerance); return; }
         Commit();
-        (from, this.tolerance, pressed, creating) = (at, tolerance, true, false);
+        (from, this.tolerance, pressed, creating, frameBefore) = (at, tolerance, true, false, null);
         if (Tool == Tool.Eraser)
         {
             selected = [];
@@ -298,7 +299,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     {
         if (!Magnetic) return default;
         var crop = Document.Crop;
-        Rect[] others = [.. history.Current.Items.Where(a => IsBox(a) && !selected.Contains(a.Id) && a.Id != held?.Id).Select(a => DocumentRenderer.Outline(a).Bounds), new(crop.X, crop.Y, crop.Width, crop.Height)];
+        Rect[] others = [.. history.Current.Items.Where(a => IsBox(a) && !a.Hidden && !selected.Contains(a.Id) && a.Id != held?.Id).Select(a => DocumentRenderer.Outline(a).Bounds), new(crop.X, crop.Y, crop.Width, crop.Height)];
         (var by, Guides) = Magnet.Pull(box, others, tolerance * 0.75, sides?.Across ?? true, sides?.Down ?? true);
         return by;
     }
@@ -485,7 +486,8 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
         if (pressed) return;
         Commit();
         var now = finish with { Color = finish.Border == 0 ? Finish.None.Color : finish.Color };
-        history.Add(Document with { Finish = now == Finish.None ? null : now });
+        var kept = now == Finish.None ? null : now;
+        if (kept != Document.Finish) history.Add(Document with { Finish = kept });
     }
 
     /// <summary>Étiquettes de la capture.</summary>
@@ -613,7 +615,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     {
         Commit();
         if (pressed || Selection is not { Count: > 0 } chosen) return;
-        var rest = Document.Items.RemoveAll(a => selected.Contains(a.Id));
+        var rest = Document.Items.RemoveAll(a => a.IsFree && selected.Contains(a.Id)); // masquée ou verrouillée, elle garde sa place
         var items = front ? rest.AddRange(chosen) : rest.InsertRange(0, chosen);
         if (!items.SequenceEqual(Document.Items)) history.Add(Document with { Items = items });
     }
@@ -663,7 +665,7 @@ public sealed class EditorSession(CrowDocument start, Style style, TextLook? loo
     void Shift(Dictionary<Guid, Vector> by)
     {
         by = by.ToDictionary(u => u.Key, u => (Vector)Rounded((Point)u.Value));
-        if (by.Values.Any(v => v.Length > 0)) history.Add(Each(Document, a => by.TryGetValue(a.Group ?? a.Id, out var v) ? Moved(a, v) : a));
+        if (by.Values.Any(v => v.Length > 0)) history.Add(Each(Document, a => by.TryGetValue(a.Group ?? a.Id, out var v) && v.Length > 0 ? Moved(a, v) : a)); // déjà à sa place, une flèche reste reliée
     }
 
     /// <summary>Un groupe est choisi, et lui seul.</summary>

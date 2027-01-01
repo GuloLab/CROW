@@ -248,7 +248,7 @@ partial class App
             await closed.Task;
         }
         var steps = await Task.Run(() => Guides.Find(LibraryFolder, id));
-        if (steps.Count > 0) Show(new GuideWindow(id, steps));
+        if (steps.Count > 0 && !windows.OfType<GuideWindow>().Any(w => w.Id == id)) Show(new GuideWindow(id, steps)); // demandé deux fois de suite, il ne s'ouvre qu'une
     }
 
     /// <summary>Actions des raccourcis, préréglages compris.</summary>

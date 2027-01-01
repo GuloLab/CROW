@@ -35,7 +35,8 @@ public sealed class SelectionCursor(IReadOnlyList<PixelRect> screens, (int X, in
     (int X, int Y) Far((int X, int Y) a)
     {
         if (Ratio is not { } ratio) return At;
-        var screen = screens.First(s => s.Contains(a.X, a.Y));
+        var on = Nearest(screens, a); // le coin d'une fenêtre qui dépasse n'est sur aucun écran
+        var screen = screens.First(s => s.Contains(on.X, on.Y));
         var (right, down) = (At.X >= a.X, At.Y >= a.Y);
         double width = Math.Max(Math.Abs(At.X - a.X) + 1, (Math.Abs(At.Y - a.Y) + 1) * ratio);
         width = Math.Min(width, Math.Min(right ? screen.Right - a.X : a.X - screen.X + 1, (down ? screen.Bottom - a.Y : a.Y - screen.Y + 1) * ratio));

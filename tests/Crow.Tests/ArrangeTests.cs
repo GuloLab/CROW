@@ -51,6 +51,45 @@ public class ArrangeTests
         Assert.Equal([new(10, 10), new(50, 10), new(200, 200)], s.Document.Items.Select(At));
     }
 
+    /// <summary>Masquée ou verrouillée après avoir été choisie, elle disparaissait du projet.</summary>
+    [Fact]
+    public void Reordering_loses_nothing()
+    {
+        var s = Session(Box(10, 10), Box(50, 10), Box(90, 10));
+        s.SelectAll();
+        s.SetLayer(s.Document.Items[1].Id, hidden: true, locked: false);
+        s.Reorder(front: true);
+        Assert.Equal(3, s.Document.Items.Count);
+        s.Undo(); s.Undo();
+        Assert.Equal([new(10, 10), new(50, 10), new(90, 10)], s.Document.Items.Select(At));
+    }
+
+    [Fact]
+    public void The_same_finish_is_not_a_step()
+    {
+        var s = Session(Box(10, 10));
+        s.SetFinish(Finish.None);
+        Assert.False(s.CanUndo);
+        s.SetFinish(Finish.None with { Border = 4 });
+        s.SetFinish(Finish.None with { Border = 4 });
+        s.Undo();
+        Assert.False(s.CanUndo);
+    }
+
+    /// <summary>Image reprise pendant un geste : ce qu'il déplaçait appartient à l'ancienne.</summary>
+    [Fact]
+    public void A_new_start_ends_the_gesture()
+    {
+        var s = Session(Box(10, 10));
+        s.Press(new(10, 15), 4);
+        s.MoveTo(new(60, 15), false);
+        var renewed = s.Document with { Items = [] };
+        s.Restart(renewed);
+        s.Release();
+        Assert.Empty(s.Document.Items);
+        Assert.False(s.CanUndo);
+    }
+
     [Fact]
     public void A_style_change_keeps_the_rest_of_each()
     {

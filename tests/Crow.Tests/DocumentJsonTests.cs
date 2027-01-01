@@ -112,6 +112,7 @@ public class DocumentJsonTests
     [InlineData("#80FFB001", "sc#1,1,1,1")]
     [InlineData("\"from\":{\"x\":1.25,\"y\":-2}", "\"from\":null")]
     [InlineData("\"crop\":{\"x\":10", "\"crop\":{\"x\":4000")] // hors de l'image
+    [InlineData("\"crop\":{\"x\":10", "\"crop\":{\"x\":2147483600")]
     [InlineData("\"items\":[", "\"items\":[null,")]
     [InlineData("\"formatVersion\":1", "\"formatVersion\":0")]
     [InlineData("\"formatVersion\":1", "\"formatVersion\":\"1\"")]

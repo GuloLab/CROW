@@ -132,6 +132,36 @@ public class ConnectorTests
         s.Release();
     }
 
+    /// <summary>S'aligner ou se relier à ce que l'on ne voit pas ne s'explique pas.</summary>
+    [Fact]
+    public void Hidden_annotations_attract_nothing()
+    {
+        var hidden = Box(100, 100, fill: Colors.White) with { Hidden = true };
+        var s = Session(hidden, Box(400, 300));
+        s.Press(new(400, 320), 8);
+        s.MoveTo(new(300, 124), false);
+        Assert.Equal(new(300, 104), ((Shape)s.Document.Items[1]).From);
+        s.Cancel();
+        s.Tool = Tool.Arrow;
+        Drag(s, new(700, 700), new(150, 120));
+        Assert.Null(TheArrow(s).End);
+    }
+
+    [Fact]
+    public void Aligning_keeps_the_links_of_what_was_already_in_place()
+    {
+        var s = Pair();
+        Drag(s, new(700, 300), new(700, 300));
+        var arrow = TheArrow(s);
+        double left = DocumentRenderer.Outline(arrow).Bounds.Left;
+        var far = Box(600, 500);
+        s = Session([.. s.Document.Items, far]);
+        s.Choose([arrow.Id, far.Id]);
+        s.Align(Edge.Left);
+        Assert.Equal(left, DocumentRenderer.Outline(s.Document.Items[3]).Bounds.Left, 1.0);
+        Assert.Equal((arrow.Start, arrow.End), (TheArrow(s).Start, TheArrow(s).End));
+    }
+
     [Fact]
     public void Drawing_and_resizing_align_too()
     {

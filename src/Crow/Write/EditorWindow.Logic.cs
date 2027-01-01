@@ -262,6 +262,7 @@ sealed partial class EditorWindow
         button.IsEnabled = true;
         if (asked != session || IsGone) return; // une autre capture est ouverte depuis
         if (lines is null) { Say(session.Document, ScreenText.Missing); return; }
+        if (session.Latest.Source != document.Source) { Suggest(button); return; } // tournée, rognée ou reprise depuis : les masques tomberaient à côté
         var found = SensitiveText.Find(lines);
         session.Mask(found.Select(f => f.Place));
         Say(session.Document, found.Count == 0 ? Strings.SuggestNone : string.Format(Strings.SuggestDone, string.Join(", ", found.GroupBy(f => f.Kind).OrderBy(g => g.Key).Select(g => $"{SensitiveNames[(int)g.Key]} ({g.Count()})"))));

@@ -80,7 +80,7 @@ partial class App
         using var awake = OperatingSystem.IsLinux() ? await DesktopBus.StayAwake() : null; // filmer sans toucher à rien ne laisse pas l'écran s'éteindre
         using var frame = stage.Frame;
         using var camera = Settings.ShowWebcam ? new Webcam(Settings.WebcamId) : null; // dès le compte à rebours : elle met une ou deux secondes à s'allumer
-        var (wide, high) = Recorder.SizeOf(target.Zone.Width, target.Zone.Height);
+        var (wide, high) = Recorder.SizeOf(target.Zone.Width, target.Zone.Height, Settings.VideoFps);
         _ = Task.Run(() => VideoFile.Fastest(wide, high)); // pendant le compte à rebours
         using (camera is null || Portal.Needed ? null : new WebcamPreview(camera, Settings.Webcam.PlaceIn(target.Zone), Settings.Webcam)) // sous Wayland, une fenêtre ne choisit pas sa place
             if (!await Countdown.Run(FilmDelay)) return Free();
@@ -165,7 +165,7 @@ partial class App
             film.Stop();
             try { await film.Done.WaitAsync(TimeSpan.FromSeconds(20)); } catch (Exception e) { Log.Error("Vidéo à l'arrêt", e); }
         }
-        foreach (var w in windows.OfType<VideoWindow>().ToList()) w.Abandon();
+        VideoWindow.AbandonAll();
         (Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.TryShutdown();
         quitting = false;
     }

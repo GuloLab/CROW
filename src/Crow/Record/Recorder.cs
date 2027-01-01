@@ -51,7 +51,7 @@ sealed partial class Recorder
         {
             foreach (var (item, place, look) in Items()) sources.Add(new(this, device, winrt, item, place, look));
             var content = target.Window == 0 ? target.Zone : sources[0].Place;
-            var (width, height) = SizeOf(content.Width, content.Height);
+            var (width, height) = SizeOf(content.Width, content.Height, fps);
             file = VideoFile.Open(part, device, width, height, fps, quality, hardware, inputs.Length > 0);
             Hardware = file.Hardware;
             using var compositor = new Compositor(device, width, height);

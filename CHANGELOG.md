@@ -14,6 +14,14 @@ Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; 
 - Linux : supprimer une vidéo ouverte ferme sa fenêtre, et la suppression est refusée tant qu'un export la lit.
 - Linux : garder `Entrée` enfoncée ne pose plus qu'une annotation, au lieu d'une série.
 - Linux, sous X11 : la position d'une fenêtre filmée est lue en une fois, pour éviter un décalage quand on la déplace.
+- Données sensibles : si l'image est tournée ou rognée pendant la recherche, elle est relue, et les masques tombent au bon endroit. Les chiffres d'autres écritures, comme l'arabe, sont compris.
+- Éditeur : changer l'ordre des annotations ne perd plus celles qui viennent d'être masquées ou verrouillées, et une annotation masquée n'attire plus ni flèche ni alignement.
+- Éditeur : aligner ou répartir ne détache plus une flèche déjà à sa place.
+- Éditeur : `Échap` pendant le déplacement d'une annotation ne fait plus revenir un ancien recadrage.
+- Filmer un écran plus grand que la 4K à 60 images par seconde : la vidéo est un peu réduite, au lieu d'échouer.
+- Fermer la fenêtre d'une vidéo pendant son export protège toujours la vidéo : ni suppression ni mise à jour avant la fin.
+- Un guide demandé deux fois de suite ne s'ouvre qu'une fois, et un modèle ne crée qu'un projet.
+- Des réglages abîmés à la main n'arrêtent plus CROW : ce qui manque reprend sa valeur d'origine.
 
 ## 0.5.12 — 01/01/2027
 

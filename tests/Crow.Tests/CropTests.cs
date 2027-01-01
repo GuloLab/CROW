@@ -84,6 +84,20 @@ public class CropTests
         Assert.Equal((Tool.Select, s.Document.Whole, false), (s.Tool, s.Document.Crop, s.CanUndo));
     }
 
+    /// <summary>Le cadre du réglage précédent revenait avec Échap, et la validation suivante recadrait l'image.</summary>
+    [Fact]
+    public void Escape_during_another_gesture_leaves_the_frame_alone()
+    {
+        var s = Session();
+        Drag(s, new(30, 10), new(130, 70));
+        Drag(s, new(80, 40), new(90, 50));
+        s.Tool = Tool.Select;
+        var crop = s.Document.Crop;
+        s.Press(new(20, 20), 4); s.MoveTo(new(60, 50), false); s.Cancel();
+        s.Commit();
+        Assert.Equal((new(40, 20, 100, 60), crop), (crop, s.Document.Crop));
+    }
+
     [Fact]
     public void Crop_is_kept_in_the_project() => // WRT-08 : l'image d'origine et le cadre sont séparés
         Assert.Equal(new(30, 10, 100, 60), DocumentJson.Read(DocumentJson.Write(Session().Document with { Crop = new(30, 10, 100, 60) })).Crop);

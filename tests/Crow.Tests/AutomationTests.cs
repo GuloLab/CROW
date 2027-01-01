@@ -185,6 +185,10 @@ public sealed class AutomationTests : IDisposable
     [InlineData("Changer le mot de passe")]
     public void Ordinary_text_is_left_alone(string line) => Assert.Empty(SensitiveText.In(line));
 
+    /// <summary>La recherche entière s'arrêtait sur une adresse écrite en chiffres arabes.</summary>
+    [Fact]
+    public void Digits_of_other_scripts_are_understood() => Assert.Equal(SensitiveKind.Address, Assert.Single(SensitiveText.In("الخادم ١٩٢.١٦٨.١.٢٠")).Kind);
+
     [Fact]
     public void A_label_and_its_value_read_apart_are_one_line()
     {

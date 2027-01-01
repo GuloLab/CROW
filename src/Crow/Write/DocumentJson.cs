@@ -43,7 +43,7 @@ public static class DocumentJson
     /// <summary>Valeurs que le rendu ou la sélection ne supporteraient pas.</summary>
     static CrowDocument Checked(CrowDocument? d)
     {
-        if (d is null || d.Source.Width <= 0 || d.Source.Height <= 0 || d.Source.Turns is < 0 or > 3 || d.Crop.IsEmpty || d.Crop.Intersect(new(0, 0, d.Source.Width, d.Source.Height)) != d.Crop) throw new JsonException("Image ou cadre invalide.");
+        if (d is null || d.Source.Width <= 0 || d.Source.Height <= 0 || d.Source.Turns is < 0 or > 3 || d.Crop.IsEmpty || d.Crop.X < 0 || d.Crop.Y < 0 || d.Crop.Width > d.Source.Width - d.Crop.X || d.Crop.Height > d.Source.Height - d.Crop.Y) throw new JsonException("Image ou cadre invalide.");
         long w = d.Source.Width, h = d.Source.Height;
         foreach (var c in (d.Source.Cuts ?? []).Reverse()) // de la dernière à la première : la taille grandit
         {

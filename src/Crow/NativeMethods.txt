@@ -35,6 +35,7 @@ GetDiskFreeSpaceEx
 GetDisplayConfigBufferSizes
 GetDpiForMonitor
 GetDpiForWindow
+GetFinalPathNameByHandle
 GetForegroundWindow
 GetIconInfo
 GetKeyNameText

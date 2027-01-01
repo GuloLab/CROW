@@ -52,7 +52,7 @@ sealed partial class Recorder
             while (!(scene.Ready && Array.TrueForAll(sounds, s => s.Ready)) && patience.Elapsed < FirstImages && !stop.IsSet) Thread.Sleep(2);
 
             var content = scene.Content;
-            var (width, height) = SizeOf(content.Width, content.Height);
+            var (width, height) = SizeOf(content.Width, content.Height, fps);
             file = VideoFile.Open(part, width, height, fps, quality, hardware, inputs.Length > 0);
             Hardware = file.Hardware;
             using var frame = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque));

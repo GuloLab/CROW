@@ -492,7 +492,7 @@ public partial class App : Application
             await closed.Task;
         }
         var steps = await Task.Run(() => Guides.Find(LibraryFolder, id));
-        if (steps.Count == 0) return;
+        if (steps.Count == 0 || Windows.OfType<GuideWindow>().Any(w => w.Id == id)) return; // demandé deux fois de suite
         var window = new GuideWindow(id, steps);
         window.Closed += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FreeWindow);
         window.Show();
@@ -640,9 +640,8 @@ public partial class App : Application
     {
         if (RecentCaptures.IsVideo(path))
         {
-            var film = VideoOf(path);
-            if (film?.IsExporting == true) return false; // l'export la lit encore
-            film?.Close();
+            if (VideoWindow.Exports(path)) return false; // l'export la lit encore
+            VideoOf(path)?.Close();
             if (!IsFree(path)) return false;
         }
         var open = EditorOf(path);

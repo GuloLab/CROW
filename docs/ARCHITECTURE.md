@@ -285,7 +285,7 @@ L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documen
 | Horloge | `QueryPerformanceCounter` unique pour image et son (`RecordClock`) |
 | Pause | Retirée de l'horloge : les images ne sont plus écrites, et un bloc de son capté pendant la pause est jeté. Automatique si la session est verrouillée |
 | Veille | Empêchée tant que des images sont écrites, écran compris (`SetThreadExecutionState`) ; permise de nouveau pendant une pause |
-| Taille | Figée au départ, dimensions paires. Une fenêtre redimensionnée est ajustée avec bandes. Réduite au-delà de 4096 pixels de côté ou de 4096 × 2304 en surface ; au moins 160 × 96, avec des bandes |
+| Taille | Figée au départ, dimensions paires. Une fenêtre redimensionnée est ajustée avec bandes. Réduite au-delà de 4096 pixels de côté ou de ce que permet le niveau 5.2 de H.264 (4096 × 2304 à 30 images/s, environ 3950 × 2220 à 60) ; au moins 160 × 96, avec des bandes |
 | Couleurs | Composition en RVB, puis conversion en NV12 BT.709 (16 à 235) par les shaders de `Compositor`. Laissée à Windows, la conversion passe en BT.601 pour les petites images, sans le dire. Écran HDR : mêmes règles que pour une image fixe (§ 4.3) |
 | Qualité | 0,05, 0,1 ou 0,2 bit par pixel et par image : environ 11, 22 ou 44 Mbit/s en 1440p à 60 images/s |
 | Fin | Arrêt demandé, fenêtre fermée (`IsWindow` à chaque image : `GraphicsCaptureItem.Closed` n'arrive pas sans fil à messages), ou écran débranché, contrôlé chaque seconde |

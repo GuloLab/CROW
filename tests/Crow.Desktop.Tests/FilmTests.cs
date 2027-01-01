@@ -249,6 +249,11 @@ public sealed class FilmTests
         File.Delete(small.Path);
         await Screen.Until(() => home.All<HistoryCell>().Count(c => c.IsEffectivelyVisible && c.All<Image>().Any(i => i.Source is not null)) == 2, "deux vignettes");
         home.Keep("accueil-deux-videos");
+        video.Click(video.Mp4Button);
+        video.Close();
+        Assert.False(App.Recycle(video.VideoPath)); // fenêtre fermée, l'export continue
+        Assert.True(App.IsWritingVideo);
+        await Screen.Until(() => !App.IsWritingVideo, "export fini");
         Assert.True(App.Recycle(video.VideoPath));
         Assert.Empty(App.Windows.OfType<VideoWindow>());
         home.Close();

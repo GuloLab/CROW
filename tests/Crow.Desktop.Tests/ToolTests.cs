@@ -242,6 +242,68 @@ public sealed class ToolTests
         finally { ScreenText.Engine = engine; }
     });
 
+    /// <summary>Tournée pendant la lecture, l'image est relue : les masques tombaient à côté, et la donnée restait lisible.</summary>
+    [Fact]
+    public Task An_image_turned_while_it_is_read_is_read_again() => Screen.Run(async () =>
+    {
+        var engine = ScreenText.Engine;
+        try
+        {
+            App.Update(App.Settings with { ReadCaptures = false }); // l'historique lirait aussi
+            var first = new TaskCompletionSource<List<List<TextWord>>>();
+            int reads = 0;
+            ScreenText.Engine = () => (_ => ++reads == 1 ? first.Task : Task.FromResult<List<List<TextWord>>>([[new("jean.dupont@exemple.fr", new(20, 400, 300, 28))]]), 32000);
+            var editor = Screen.Open(Screen.Saved("mail", Screen.Page()));
+            var button = Named(editor, Strings.Suggest);
+            if (!button.IsEffectivelyVisible) editor.Click(Named(editor, Strings.GroupImage));
+            editor.Click(button);
+            await Screen.Until(() => reads == 1, "première lecture");
+            editor.Press(Key.R, RawInputModifiers.Control);
+            first.SetResult([[new("jean.dupont@exemple.fr", new(180, 40, 300, 28))]]);
+            await Screen.Until(() => editor.Document.Items.Count > 0, "masque");
+            var mask = Assert.IsType<Redaction>(Assert.Single(editor.Document.Items));
+            Assert.InRange(mask.From.Y, 180, 200); // là où la seconde lecture, deux fois plus grande, l'a trouvée
+            editor.Close();
+        }
+        finally { ScreenText.Engine = engine; }
+    });
+
+    [Fact]
+    public Task A_guide_asked_twice_opens_once() => Screen.Run(async () =>
+    {
+        var id = Guid.NewGuid();
+        Screen.Saved("a", Screen.Page(), d => d with { Guide = new(id, "Étape", 1, "") });
+        App.OpenGuide(id);
+        App.OpenGuide(id);
+        await Screen.Until(() => App.Windows.OfType<GuideWindow>().Any(), "guide");
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        Assert.Single(App.Windows.OfType<GuideWindow>()).Close();
+        await Screen.Until(() => App.Windows.Count == 0, "guide fermé");
+    });
+
+    [Fact]
+    public Task A_template_created_twice_makes_one_project() => Screen.Run(async () =>
+    {
+        foreach (string name in new[] { "a", "b", "c" }) Screen.Saved(name, Screen.Page());
+        App.ShowMain();
+        var home = App.Windows.OfType<HomeWindow>().Single();
+        var window = new TemplateWindow();
+        window.Show(home);
+        List<Avalonia.Controls.Primitives.ToggleButton> Cells() => [.. window.All<Avalonia.Controls.Primitives.ToggleButton>().Where(c => c.Tag is string)];
+        await Screen.Until(() => Cells().Count == 3, "captures");
+        void Press(Button button) { button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); }
+        var create = window.All<Button>().Single(b => b.Content is string s && s == Strings.TemplateCreate);
+        Press(Cells()[0]); Press(Cells()[1]);
+        Press(create);
+        Press(Cells()[2]); // le bouton se rallume
+        Press(create);
+        await Screen.Until(() => App.Windows.OfType<EditorWindow>().Any(), "projet");
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        Assert.Equal(4, RecentCaptures.List(App.LibraryFolder).Count);
+        foreach (var w in App.Windows.OfType<EditorWindow>().ToList()) w.Close();
+        home.Close();
+    });
+
     [Fact]
     public Task A_preset_runs_from_the_command_line_and_the_settings() => Screen.Run(async () =>
     {

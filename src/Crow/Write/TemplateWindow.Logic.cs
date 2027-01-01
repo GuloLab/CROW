@@ -20,15 +20,18 @@ sealed partial class TemplateWindow
 
     readonly List<string> chosen = [];
     TemplateKind kind;
+    bool composing;
 
     int Most => kind == TemplateKind.BeforeAfter ? 2 : Templates.MaxImages;
     string Advice => chosen.Count > Most ? string.Format(Strings.TemplateTooMany, Most) : chosen.Count < 2 ? Strings.TemplateHint : string.Format(Strings.TemplateCount, chosen.Count);
 
     async void Create()
     {
+        if (composing) return; // choisir une capture de plus rallume le bouton
         create.IsEnabled = false;
         var (paths, what) = (chosen.ToList(), kind);
         if (!paths.All(App.UpToDate)) { Refresh(); hint.Text = Strings.NotUpToDate; return; }
+        composing = true;
         try
         {
             var project = await Task.Run(() => Templates.Compose([.. paths.Select(p => CrowFile.Read(p) is var c ? DocumentRenderer.Final(c.Document, c.Image) : null!)], what, DateTime.Now)); // aplaties : ce qu'un masque cache reste dans la capture d'origine
@@ -36,5 +39,6 @@ sealed partial class TemplateWindow
             Close();
         }
         catch (Exception e) when (App.WhyUnreadable(e) is { } problem) { Log.Error("Modèle", e); Refresh(); hint.Text = problem; }
+        finally { composing = false; }
     }
 }

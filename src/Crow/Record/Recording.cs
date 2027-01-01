@@ -119,14 +119,20 @@ partial class Recorder
         }
     }
 
-    const int MaxSide = 4096, MaxArea = 4096 * 2304, MinWidth = 160, MinHeight = 96; // limites des encodeurs H.264
+    // Limites des encodeurs H.264, niveau 5.2 : en blocs de 16 × 16 pixels par image, et par seconde.
+    const int MaxSide = 4096, MaxBlocks = 36_864, MaxBlocksPerSecond = 2_073_600, MinWidth = 160, MinHeight = 96;
 
-    /// <summary>Taille de la vidéo : paire, réduite si l'encodeur ne la prend pas, agrandie par des bandes noires si elle est minuscule.</summary>
-    internal static (int Width, int Height) SizeOf(int width, int height)
+    /// <summary>Taille de la vidéo : paire, réduite si l'encodeur ne la prend pas à cette cadence, agrandie par des bandes noires si elle est minuscule.</summary>
+    internal static (int Width, int Height) SizeOf(int width, int height, int fps)
     {
-        double w = width & ~1, h = height & ~1, scale = Math.Min(1, Math.Min(Math.Min(MaxSide / w, MaxSide / h), Math.Sqrt(MaxArea / (w * h))));
+        int most = Math.Min(MaxBlocks, MaxBlocksPerSecond / fps);
+        double w = width & ~1, h = height & ~1, scale = Math.Min(1, Math.Min(Math.Min(MaxSide / w, MaxSide / h), Math.Sqrt(most * 256.0 / (w * h))));
         static int Even(double v) => (int)v & ~1;
-        return (Math.Max(MinWidth, Even(w * scale)), Math.Max(MinHeight, Even(h * scale)));
+        for (; ; scale *= 0.998) // les blocs entamés comptent
+        {
+            var (across, down) = (Math.Max(MinWidth, Even(w * scale)), Math.Max(MinHeight, Even(h * scale)));
+            if ((across + 15) / 16 * ((down + 15) / 16) <= most) return (across, down);
+        }
     }
 
     /// <summary>Place d'une image dans la vidéo. Le contenu filmé y est centré, jamais agrandi ; un pixel impair est coupé plutôt que tout réduire.</summary>

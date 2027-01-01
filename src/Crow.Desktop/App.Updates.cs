@@ -15,7 +15,7 @@ partial class App
         File.Exists(image) && Path.GetFileName(opened?.TrimEnd('/')) is { Length: > 0 } name && program.Split('/').Contains(name) ? image : null; // le nom seul : le dossier provisoire peut être atteint par un lien
 
     /// <summary>Une vidéo se filme ou s'exporte : remplacer CROW maintenant l'interromprait.</summary>
-    internal static bool IsWritingVideo => IsFilming || windows.OfType<VideoWindow>().Any(w => w.IsExporting);
+    internal static bool IsWritingVideo => IsFilming || VideoWindow.Exports();
 
     /// <summary>Si l'utilisateur l'a activé, cherche une nouvelle version et l'annonce ; pendant une vidéo, elle n'apparaît que dans les réglages.</summary>
     static async void LookForUpdate()

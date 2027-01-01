@@ -18,6 +18,15 @@ public sealed class SelectorTests
 
     static SelectionCursor Cursor(double? ratio) => new([Left, Right], (100, 100), _ => Right) { Ratio = ratio };
 
+    [Fact]
+    public void A_ratio_holds_for_a_window_that_overflows_the_screens()
+    {
+        var c = new SelectionCursor([Right], (100, 100), _ => new(-40, -20, 400, 300)) { Ratio = 1 };
+        c.Press((100, 100));
+        c.Release((100, 100), false);
+        Assert.Equal(c.Selection.Width, c.Selection.Height);
+    }
+
     /// <summary>CAP-15 : proportions tenues dans les quatre sens, sans quitter l'écran.</summary>
     [Theory]
     [InlineData(100, 100, 420, 180, 16.0 / 9)]

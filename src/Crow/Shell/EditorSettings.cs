@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Crow.Capture;
 using Crow.Write;
 
@@ -24,7 +25,24 @@ public sealed partial record Settings
         IgnoreReadOnlyProperties = true,
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // « + » lisible
         Converters = { new JsonStringEnumConverter(), new DocumentJson.HexColor() },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { KeepDefaults } },
     };
+
+    /// <summary>« null » là où il n'a pas de sens, dans un fichier retouché à la main : la valeur par défaut reste, au lieu d'arrêter CROW plus tard.</summary>
+    static void KeepDefaults(JsonTypeInfo type)
+    {
+        if (type.Type == typeof(Settings))
+            foreach (var p in type.Properties)
+                if (!p.IsSetNullable && p.Set is { } set) p.Set = (on, value) => { if (value is not null) set(on, value); };
+    }
+
+    /// <summary>De même à l'intérieur : un thème ou un préréglage sans nom disparaît, un texte sans police prend celle de CROW.</summary>
+    Settings Whole()
+    {
+        Themes.RemoveAll(t => t is not { Name: not null, Font: not null });
+        Presets.RemoveAll(p => p is not { Name: not null });
+        return TextLook.Font is null ? this with { TextLook = TextLook with { Font = DocumentRenderer.DefaultFont } } : this;
+    }
 
     public int FormatVersion { get; init; } = 1;
 
@@ -79,7 +97,7 @@ public sealed partial record Settings
     {
         try
         {
-            return (JsonSerializer.Deserialize<Settings>(Bytes(path), Json) ?? throw new JsonException(), SettingsState.Ok);
+            return ((JsonSerializer.Deserialize<Settings>(Bytes(path), Json) ?? throw new JsonException()).Whole(), SettingsState.Ok);
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return (new(), SettingsState.Ok); }
         catch (JsonException e)

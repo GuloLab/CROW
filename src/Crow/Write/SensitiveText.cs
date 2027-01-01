@@ -53,8 +53,8 @@ static partial class SensitiveText
         return rows.Select(r => r.Words.OrderBy(w => w.Place.X).ToList());
     }
 
-    /// <summary>Le même texte, où les lettres lues à la place de chiffres le redeviennent : « OO » pour « 00 ».</summary>
-    static string Numbers(string line) => LikeNumbers().Replace(line, m => m.Value.Any(char.IsAsciiDigit) || m.Length > 1 ? m.Value.Replace('O', '0').Replace('o', '0').Replace('l', '1').Replace('I', '1').Replace('|', '1') : m.Value);
+    /// <summary>Le même texte, où les lettres lues à la place de chiffres le redeviennent : « OO » pour « 00 ». Les chiffres des autres écritures deviennent ceux que les contrôles savent lire.</summary>
+    static string Numbers(string line) => LikeNumbers().Replace(string.Concat(line.Select(c => char.IsDigit(c) ? (char)('0' + (int)char.GetNumericValue(c)) : c)), m => m.Value.Any(char.IsAsciiDigit) || m.Length > 1 ? m.Value.Replace('O', '0').Replace('o', '0').Replace('l', '1').Replace('I', '1').Replace('|', '1') : m.Value);
 
     /// <summary>Données d'une ligne. Les plus précises d'abord : ce qu'elles prennent n'est plus cherché.</summary>
     internal static List<(SensitiveKind Kind, int From, int Length)> In(string line)

@@ -22,6 +22,10 @@ partial class VideoWindow
     public string VideoPath => path;
     public bool IsExporting => writing is not null;
 
+    static readonly List<VideoWindow> exporting = []; // fermée, une fenêtre termine son export
+    /// <summary>Un export est en cours : de cette vidéo, ou de n'importe laquelle.</summary>
+    internal static bool Exports(string? path = null) => exporting.Exists(w => path is null || w.path.Equals(path, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>La lecture montre une nouvelle image : le repère la suit, et les passages retirés sont sautés.</summary>
     void Advance()
     {
@@ -138,6 +142,7 @@ partial class VideoWindow
         if (video is null || session is null || export is not null) return;
         Halt();
         var (v, cut, stop) = (video, session.Cut, export = new());
+        exporting.Add(this);
         string suffix = !options.IsFilm ? "" : cut.KeptFrames < cut.Frames ? "_coupée" : "_exportée", extension = options.Extension;
         string to = LostVideos.Unused(Path.ChangeExtension(path, null) + suffix, extension), name = Path.GetFileName(to);
         int shown = -1;
@@ -167,10 +172,14 @@ partial class VideoWindow
             if (closed) Tell(Strings.VideoExportFailedTitle, told, path);
         }
         (export, writing) = (null, null);
+        exporting.Remove(this);
         stop.Dispose();
         if (!closed) { Say(told); Refresh(); }
         Written();
     }
+
+    /// <summary>Arrête tous les exports, fenêtres déjà fermées comprises.</summary>
+    internal static void AbandonAll() { foreach (var w in exporting.ToList()) w.Abandon(); }
 
     /// <summary>CROW se ferme : l'export s'arrête et efface son fichier de travail.</summary>
     internal void Abandon()

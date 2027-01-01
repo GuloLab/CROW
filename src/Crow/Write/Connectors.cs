@@ -12,7 +12,7 @@ public static class Connectors
     /// <summary>Forme à laquelle un bout lâché ici se relie. Une forme sans fond ne l'attire que par son contour : une flèche peut désigner ce qu'elle entoure.</summary>
     public static Annotation? LinkAt(this CrowDocument document, Point at, double tolerance)
     {
-        var near = document.Stacked().Where(a => a.CanLink() && Near(a)).ToList();
+        var near = document.Stacked().Where(a => !a.Hidden && a.CanLink() && Near(a)).ToList();
         return near.FindLast(a => a is not TextNote { Balloon: null }) ?? near.LastOrDefault(); // le texte posé dans une forme est à elle
 
         bool Near(Annotation a) => a is Picture ? DocumentRenderer.Outline(a).StrokeContains(DocumentRenderer.Pen(Brushes.Black, 2 * tolerance), at) : a.Touches(at, tolerance);

@@ -211,13 +211,16 @@ public sealed unsafe class VideoFileTests(ITestOutputHelper output) : IDisposabl
     }
 
     [Theory]
-    [InlineData(2560, 1440, 2560, 1440)]
-    [InlineData(801, 601, 800, 600)] // un pixel coupé plutôt que tout réduire
-    [InlineData(8560, 1440, 4096, 688)] // trois écrans
-    [InlineData(21, 13, 160, 96)] // bandes noires
-    public void Size_suits_the_encoder(int width, int height, int videoWidth, int videoHeight)
+    [InlineData(2560, 1440, 60, 2560, 1440)]
+    [InlineData(3840, 2160, 60, 3840, 2160)]
+    [InlineData(4096, 2304, 30, 4096, 2304)]
+    [InlineData(4096, 2304, 60, 3950, 2220)] // trop de blocs par seconde pour le niveau 5.2
+    [InlineData(801, 601, 60, 800, 600)] // un pixel coupé plutôt que tout réduire
+    [InlineData(8560, 1440, 60, 4096, 688)] // trois écrans
+    [InlineData(21, 13, 60, 160, 96)] // bandes noires
+    public void Size_suits_the_encoder(int width, int height, int fps, int videoWidth, int videoHeight)
     {
-        Assert.Equal((videoWidth, videoHeight), Recorder.SizeOf(width, height));
+        Assert.Equal((videoWidth, videoHeight), Recorder.SizeOf(width, height, fps));
         var place = Recorder.PlaceIn(new(-500, 40, width, height), new(-500, 40, width, height), videoWidth, videoHeight);
         Assert.InRange(place.Width, 0, videoWidth + 1);
         Assert.InRange(place.Height, 0, videoHeight + 1);

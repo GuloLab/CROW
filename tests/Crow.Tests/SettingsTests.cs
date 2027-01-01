@@ -35,6 +35,17 @@ public sealed class SettingsTests : IDisposable
         Assert.False(File.Exists(Path1));
     }
 
+    /// <summary>Un fichier retouché à la main : CROW s'arrêtait plus tard, en lisant la liste ou le style absent.</summary>
+    [Fact]
+    public void Nothing_where_a_value_is_needed_keeps_the_default()
+    {
+        File.WriteAllText(Path1, """{"JpegQuality":42,"Themes":null,"Presets":null,"Style":null,"TextLook":null,"EffectLook":null,"Webcam":null,"CaptureHotkey":null,"RecordHotkey":null}""");
+        Assert.Equal((new Settings { JpegQuality = 42, RecordHotkey = null }, SettingsState.Ok), Settings.Load(Path1)); // un raccourci, lui, peut être retiré
+        File.WriteAllText(Path1, """{"Themes":[null,{"Line":"#FF000000"}],"Presets":[{"Kind":"Screen"},{"Name":"Écran"}],"TextLook":{"Size":30}}""");
+        var (read, state) = Settings.Load(Path1);
+        Assert.Equal((SettingsState.Ok, 0, "Écran", new Settings().TextLook with { Size = 30 }), (state, read.Themes.Count, Assert.Single(read.Presets).Name, read.TextLook));
+    }
+
     [Fact]
     public void Locked_file_is_left_untouched()
     {
