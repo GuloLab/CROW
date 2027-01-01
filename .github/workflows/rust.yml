@@ -32,7 +32,9 @@ jobs:
       # Des essais cherchent des dates en français (« mars 2026 ») ; le runner est en anglais.
       - run: powershell -Command "Set-Culture fr-FR"
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: cargo test --locked --workspace
+      - run: cargo test --locked --workspace --exclude crow-media
+      # Un à la fois : ils filment et lisent en temps réel, et se disputeraient les quatre processeurs.
+      - run: cargo test --locked -p crow-media -- --test-threads=1
 
   linux:
     runs-on: ubuntu-latest
