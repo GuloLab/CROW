@@ -1,8 +1,8 @@
 //! Noms par lesquels CROW se fait connaître du système. La version d'essai a les siens : elle vit à côté de la version C# sans toucher à ses captures ni à ses réglages (PLAN-RUST § 7).
 use std::{path::PathBuf, sync::LazyLock};
 
-/// À passer à `false` le jour de la bascule (PLAN-RUST L10), et pas avant.
-pub const TRIAL: bool = true;
+/// Seuls les scripts d'`installer/` fabriquent le programme livré : tout le reste ne touche jamais aux vraies captures.
+pub const TRIAL: bool = !cfg!(feature = "publie");
 
 const fn pick(trial: &'static str, real: &'static str) -> &'static str { if TRIAL { trial } else { real } }
 

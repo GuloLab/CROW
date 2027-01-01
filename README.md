@@ -93,6 +93,8 @@ Il vous faut **Windows 11 24H2 ou plus récent**, en 64 bits (x64).
 
 **Pour mettre à jour**, ouvrez les réglages de CROW et cliquez sur « Chercher une nouvelle version ». Rien n'est téléchargé ni installé sans votre clic. CROW contrôle le fichier reçu, Windows demande votre accord, puis CROW se rouvre à jour avec vos réglages et vos captures. Les versions 0.5.6 et antérieures n'ont pas ce bouton : installez la suivante par-dessus, avec l'installeur.
 
+**Une préversion 0.6.0 est à l'essai** sur la [page des versions](https://github.com/GuloLab/CROW/releases). CROW y est réécrit en Rust : mêmes fonctions et mêmes fichiers, en plus léger. Elle remplace la version installée et garde vos réglages et vos captures ; pour revenir en arrière, réinstallez la précédente par-dessus. La mise à jour intégrée ne la propose pas.
+
 À la désinstallation, vous choisissez de garder ou de supprimer vos réglages et votre historique. Vos vidéos et les images que vous avez exportées ne sont jamais effacées.
 
 ## Les raccourcis
@@ -194,7 +196,16 @@ APPIMAGETOOL=/chemin/appimagetool RUNTIME=/chemin/runtime-x86_64 sh installer/li
 
 Pour que CROW sous Linux trouve une nouvelle version, joindre `CROW-<version>-x86_64.AppImage` et le `.deb` à la version publiée sur GitHub.
 
-CROW est écrit en C# avec WPF, dans un seul programme. Chaque lettre du nom a son dossier dans [`src/Crow`](src/Crow) : `Capture`, `Record`, `Overlay` et `Write`.
+La préversion écrite en Rust est dans [`rust`](rust). Avec [Rust](https://rustup.rs) et les outils C++ de Visual Studio, la commande suivante ouvre une version d'essai, qui a son propre dossier et ne touche pas à vos captures :
+
+```powershell
+cd rust
+cargo run --release
+```
+
+Son installeur se crée avec `installer\build.ps1 -Rust`, et son paquet Linux avec `installer/linux/build.sh rust`.
+
+La version publiée est écrite en C# avec WPF, dans un seul programme. Chaque lettre du nom a son dossier dans [`src/Crow`](src/Crow) : `Capture`, `Record`, `Overlay` et `Write`.
 
 | Pour savoir… | Lire |
 |---|---|
@@ -211,3 +222,12 @@ CROW est écrit en C# avec WPF, dans un seul programme. Chaque lettre du nom a s
 ## Licence
 
 CROW est un projet de [GuloLab](https://github.com/GuloLab) ([gulolab@gulolab.fr](mailto:gulolab@gulolab.fr)). Aucune licence n'a encore été choisie : tous droits réservés pour l'instant. Les composants tiers et leurs licences sont listés dans [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+Les fenêtres de la version en Rust sont faites avec [Slint](https://slint.dev) :
+
+<a href="https://slint.dev">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/slint-sombre.svg">
+    <img src="docs/images/slint-clair.svg" alt="Fait avec Slint" width="106">
+  </picture>
+</a>

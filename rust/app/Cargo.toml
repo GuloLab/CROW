@@ -10,6 +10,9 @@ publish.workspace = true
 name = "Crow"
 path = "src/main.rs"
 
+[features]
+publie = [] # programme livré ; sans elle, c'est la version d'essai (names::TRIAL)
+
 [dependencies]
 crow-core.workspace = true
 crow-media.workspace = true

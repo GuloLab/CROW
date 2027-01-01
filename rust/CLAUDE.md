@@ -16,7 +16,7 @@ Portage de `src/`, qui reste la version livrée. Plan et état : [docs/PLAN-RUST
 - `app/ui/kit.slint` : tous les contrôles ; n'utiliser aucun widget de Slint, qui ignorent le contraste élevé. `crow.slint` exporte les fenêtres. Textes : `T.NomDuTexte` en Slint, `strings::NOM_DU_TEXTE` en Rust, tirés du même `Strings.resx`.
 - `windows/` est seul à appeler Windows, et seul à contenir de l'`unsafe`. Ce qui touche l'écran, la souris, le presse-papiers, la Corbeille ou le registre y respecte `names::TEST`.
 - Moteur de dessin : celui, logiciel, de Slint, seul compilé. Il ne sait pas rendre une fenêtre transparente ; ce qui dépasse d'une fenêtre est une autre fenêtre.
-- La version d'essai (`names::TRIAL`) a ses dossiers, ses noms et aucun raccourci par défaut.
+- Compilé normalement, c'est la version d'essai (`names::TRIAL`) : ses dossiers, ses noms, aucun raccourci par défaut. La feature `publie`, réservée aux scripts d'`installer/`, donne le programme livré, qui ouvre les vraies captures : ne pas le lancer pour un essai.
 
 ## Porter un module
 - Même comportement que le C#, mêmes constantes, mêmes limites. Un défaut trouvé dans le C# se note dans le rapport ; il ne se recopie pas en silence, et se corrige dans `src/` à part, avec son essai.

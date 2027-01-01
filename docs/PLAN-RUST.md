@@ -257,6 +257,8 @@ flowchart LR
 
 **Essais** : 336 sous Windows, 27 suites sous Linux, et 55 scénarios joués sur le vrai programme, dans un bureau invisible (`rust/tools/Pilote/jouer.ps1`).
 
+**Essai sur un vrai poste Windows**, le 01/01/2027 : version validée par l'utilisateur, captures et éditeur. Filmer n'y a pas encore été essayé.
+
 **Relais** : il reste en C# (§ 10, décision 5).
 
 **Mention de Slint** : à afficher sur la page publique de CROW (README) avant toute publication.

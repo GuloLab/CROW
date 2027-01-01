@@ -1,6 +1,6 @@
 ﻿# Compile l'installeur de CROW : installer/out/CROW-<version>.exe
 # Il faut Inno Setup 6, et vswhere.exe pour le relais en code natif.
-# -Rust : avec le programme de rust/, qui n'est pas encore publié (docs/PLAN-RUST.md).
+# -Rust : avec le programme de rust/, publié en préversion (docs/PLAN-RUST.md).
 param([switch]$Rust)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -17,10 +17,9 @@ if ($tagged -and $tagged -ne (git -C $root rev-parse HEAD)) { throw "La version 
 
 if (Test-Path $app) { Remove-Item $app -Recurse } # aucun reste d'une compilation précédente dans l'installeur
 if ($Rust) {
-    if (Select-String "$root\rust\app\src\names.rs" -Pattern 'TRIAL: bool = true' -Quiet) { throw "La version d'essai ne remplace pas CROW : passer names::TRIAL à false (docs/PLAN-RUST.md, L10)." }
     Push-Location "$root\rust" # rust-toolchain.toml y choisit le compilateur
     $target = (cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).target_directory
-    cargo build --locked --release -p crow-app
+    cargo build --locked --release -p crow-app --features publie
     Pop-Location
     if ($LASTEXITCODE) { throw 'CROW ne compile pas.' }
     New-Item $app -ItemType Directory | Out-Null

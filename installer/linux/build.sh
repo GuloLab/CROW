@@ -1,7 +1,7 @@
 #!/bin/sh
 # Construit le paquet Debian et Ubuntu de CROW : installer/out/crow_<version>_amd64.deb.
 # À lancer sous Linux, avec le SDK .NET 10 et dpkg-deb. Rien n'est installé ni envoyé.
-# build.sh rust : avec le programme de rust/, qui n'est pas encore publié (docs/PLAN-RUST.md). Il faut alors cargo et PowerShell au lieu de .NET.
+# build.sh rust : avec le programme de rust/, publié en préversion (docs/PLAN-RUST.md). Il faut alors cargo et PowerShell au lieu de .NET.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$(dirname "$here")")
@@ -12,9 +12,8 @@ grep -q "^## $version " "$root/CHANGELOG.md" || { echo "CHANGELOG.md ne dit rien
 pkg=$out/deb
 rm -rf "$pkg" # aucun reste d'une compilation précédente dans le paquet
 if [ "${1:-}" = rust ]; then
-    ! grep -q 'TRIAL: bool = true' "$root/rust/app/src/names.rs" || { echo "La version d'essai ne remplace pas CROW : passer names::TRIAL à false (docs/PLAN-RUST.md, L10)." >&2; exit 1; }
     cd "$root/rust" # rust-toolchain.toml y choisit le compilateur
-    cargo build --locked --release -p crow-app
+    cargo build --locked --release -p crow-app --features publie
     target=${CARGO_TARGET_DIR:-$root/rust/target}
     install -D -m 755 "$target/release/Crow" "$pkg/usr/lib/crow/Crow.Desktop" # le nom attendu par la mise à jour, l'ouverture de session et les raccourcis du bureau déjà réglés
     cd "$root"

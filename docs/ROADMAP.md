@@ -26,7 +26,7 @@ flowchart LR
 | M5 | 0.5, puis 1.0 | Classer, rechercher, automatiser, produire des guides |
 | M6 | à fixer au lot 7 | Retrouver CROW sous Linux, avec les mêmes fichiers |
 
-La 1.0 sort quand les critères de sortie des cinq jalons sont constatés sur le poste de l'utilisateur ; d'ici là, M5 porte le numéro 0.5. M6 n'attend pas la 1.0 et ne change pas le numéro de la version Windows.
+La 1.0 sort quand les critères de sortie des cinq jalons sont constatés sur le poste de l'utilisateur ; d'ici là, M5 porte le numéro 0.5. La 0.6, en préversion, est CROW réécrit en Rust ([PLAN-RUST](PLAN-RUST.md)), sans fonction nouvelle. M6 n'attend pas la 1.0 et ne change pas le numéro de la version Windows.
 
 ## M0 — Prototypes techniques (S)
 

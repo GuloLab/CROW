@@ -2,8 +2,9 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
-## À venir
+## 0.6.0 — 01/01/2027 (préversion)
 
+- CROW est entièrement réécrit, en Rust. Il fait la même chose, avec les mêmes fichiers, réglages et raccourcis, mais l'installeur est bien plus petit et le programme demande moins de mémoire. C'est une préversion : la mise à jour intégrée ne la propose pas.
 - Page qui défile : CROW demande d'abord qui fait défiler, lui (automatique) ou vous (manuel), et propose votre dernier choix. `Entrée` arrête la capture et ouvre l'image.
 - Éditeur : un bouton « Réglages », en haut à droite.
 - Les messages, les questions et les barres flottantes (vidéo, page qui défile, guide) suivent le thème de CROW, clair ou sombre.
