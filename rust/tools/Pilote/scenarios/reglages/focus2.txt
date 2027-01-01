@@ -1,0 +1,39 @@
+copier sombre.json | {essai}/settings.json
+lancer --startup
+dormir 1200
+lancer --capture zone
+dormir 1200
+fenetre Sélecteur de CROW | 0
+bouton Réglages
+dormir 700
+fenetre Réglages de CROW
+clavier Général
+dormir 250
+clavier Général
+dormir 250
+clavier Général
+dormir 250
+clavier Général
+dormir 250
+clavier Général
+dormir 250
+clavier Général
+dormir 250
+clavier Général
+tabulation
+viser Qualité des images
+touche tab
+clavier Ouvrir
+image f.png
+touche tab
+clavier Fermer
+touche maj+tab
+clavier Ouvrir
+molette 300 300 3
+image g.png
+molette 300 300 -1
+image h.png
+bouton Ouvrir le dossier
+bouton Vidéo
+dormir 300
+tabulation

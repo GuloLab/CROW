@@ -1,0 +1,22 @@
+lancer
+dormir 2000
+fenetre CROW
+touche ctrl+f
+touche tab
+touche maj+f10
+dormir 600
+fenetre CROW | 0
+clic Ouvrir le guide
+dormir 1500
+fenetre Ouvrir un compte — CROW
+touche maj+tab maj+tab maj+tab maj+tab
+clavier Étape 3, Retirer
+image guide5.png
+touche maj+tab maj+tab
+clavier Étape 3, texte
+touche ctrl+fin entree entree entree entree entree entree entree entree entree entree entree entree entree entree entree entree
+texte Tout en bas
+image guide6.png
+touche tab tab
+molette 400 300 20
+image guide7.png

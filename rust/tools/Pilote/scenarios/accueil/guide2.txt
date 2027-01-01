@@ -1,0 +1,90 @@
+lancer
+dormir 2000
+fenetre CROW
+# un guide : deux clics, puis Terminer
+clic Nouveau
+dormir 500
+fenetre CROW | 0
+clic Guide d’étapes
+dormir 800
+retiree CROW
+copier {essai}/../clic1 | {essai}/clic
+dormir 900
+copier {essai}/../clic2 | {essai}/clic
+dormir 900
+fenetres
+fenetre Guide en cours
+image guide-barre.png
+clic Terminer le guide
+dormir 2000
+fenetre Guide du
+image guide-neuf.png
+vaut Étape 1, texte = Cliquez à l’endroit indiqué.
+# le titre et un texte : enregistrés quand le champ est quitté
+touche ctrl+a
+texte Mon guide : essai
+fenetre Mon guide : essai — CROW
+touche tab tab
+touche ctrl+fin
+texte Puis attendez.
+touche entree
+texte Deuxième ligne
+# descendre l'étape au clavier : il la suit
+touche tab
+clavier Étape 1, Descendre
+touche espace
+dormir 900
+clavier Étape 2, Ouvrir dans l’éditeur
+vaut Étape 1, texte = Cliquez à l’endroit indiqué.
+image guide-descendu.png
+# export
+bouton Exporter en HTML…
+dormir 1500
+voir Guide exporté : Mon guide - essai.html
+fichier {essai}/Mon guide - essai.html
+bouton Exporter en Markdown…
+dormir 1500
+voir Guide exporté : Mon guide - essai.md
+fichier {essai}/Mon guide - essai-images/etape-02.png
+# deux étapes de plus
+bouton Ajouter des étapes
+dormir 800
+retiree Mon guide : essai — CROW
+copier {essai}/../clic3 | {essai}/clic
+dormir 900
+fenetre Guide en cours
+clic Terminer le guide
+dormir 2500
+fenetre Mon guide : essai — CROW
+voir Étape 3, texte
+# retirer une étape
+touche tab tab tab tab
+clavier Étape 1, Retirer du guide (la capture reste dans l’historique)
+touche espace
+dormir 900
+clavier Étape 1, Ouvrir dans l’éditeur
+voir Étape retirée : sa capture reste dans l’historique.
+pas-voir Étape 3, texte
+image guide-retire.png
+# fermer avec des mots en cours
+touche tab
+touche ctrl+fin
+texte  Dernier mot.
+fermer
+dormir 1200
+absente Mon guide
+fenetre CROW
+touche ctrl+f
+texte mon guide
+dormir 1200
+voir 2 captures
+touche tab
+touche maj+f10
+dormir 600
+fenetre CROW | 0
+clic Ouvrir le guide
+dormir 1500
+fenetre Mon guide : essai — CROW
+arbre
+pas-voir Étape 3, texte
+# une capture du guide supprimée ailleurs

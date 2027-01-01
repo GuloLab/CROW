@@ -1,0 +1,27 @@
+lancer
+dormir 2000
+fenetre CROW
+touche ctrl+f
+touche tab
+touche maj+f10
+dormir 500
+fenetre CROW | 0
+touche bas bas bas bas entree
+dormir 1200
+fenetres
+journal
+fenetre Étiquettes
+image tags1.png
+arbre
+texte facture, Client Dupont
+touche entree
+image tags2.png
+touche entree
+dormir 1200
+absente Étiquettes
+fenetre CROW
+touche ctrl+f
+texte dupont
+dormir 1000
+voir 1 capture
+journal

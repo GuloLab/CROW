@@ -1,0 +1,14 @@
+copier sombre.json | {essai}/settings.json
+copier 04-textes.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+lancer {essai}/Library/CROW_2026-07-20_101010.crow
+dormir 2500
+fenetre Éditeur de CROW
+glisser 1454 25 1500 300
+dormir 300
+fichier {essai}/glisser.txt
+touche r
+glisser 400 600 500 700
+image e3a.png
+bouton Filmer
+dormir 2000
+fenetres

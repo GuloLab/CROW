@@ -1,0 +1,56 @@
+copier sombre.json | {essai}/settings.json
+lancer --startup
+dormir 1200
+lancer --capture zone
+dormir 1200
+fenetre Sélecteur de CROW | 0
+bouton Réglages
+dormir 700
+fenetre Réglages de CROW
+bouton Raccourcis
+dormir 300
+# saisie
+bouton Capturer, Aucun
+voir Appuyez
+clavier Appuyez
+touche ctrl+maj+f9
+reglage CaptureHotkey = Control+Shift+F9
+voir Capturer, Ctrl+Maj+F9
+# Échap annule
+bouton vidéo, Aucun
+touche echap
+pas-voir Appuyez
+reglage RecordHotkey = null
+# Tab annule et change de champ
+bouton vidéo, Aucun
+touche tab
+pas-voir Appuyez
+clavier Retirer
+# seul
+bouton vidéo, Aucun
+touche a
+voir A ne peut pas servir seul
+image raccourci-refus.png
+# réservé
+bouton vidéo, Aucun
+raccourci 1
+voir est réservé
+# pris par CROW
+bouton vidéo, Aucun
+touche ctrl+maj+f9
+voir F9 sert déjà à « Capturer »
+# pris ailleurs
+bouton vidéo, Aucun
+touche ctrl+alt+f11
+voir F11 est déjà pris
+reglage RecordHotkey = null
+# changer, puis retirer
+bouton Capturer, Ctrl
+touche ctrl+maj+f8
+reglage CaptureHotkey = Control+Shift+F8
+bouton Retirer le raccourci : Capturer
+reglage CaptureHotkey = null
+voir Capturer, Aucun
+fenetre Réglages
+journal
+copier {essai}/settings.json | ./ecrit-raccourcis.json

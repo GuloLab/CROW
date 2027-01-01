@@ -1,0 +1,36 @@
+# Menus et réglages, thème sombre
+copier sombre.json | {essai}/settings.json
+copier 01-formes.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+lancer {essai}/Library/CROW_2026-07-20_101010.crow
+dormir 2000
+fenetre Éditeur de CROW
+touche r
+glisser 400 600 600 720
+# épaisseur
+clic 733 74
+image a4a.png
+touche bas entree
+clic 856 74
+image a4b.png
+touche bas entree
+clic Vert
+bouton Fond
+clic Jaune clair
+image a4c.png
+bouton Autre couleur
+dormir 300
+image a4d.png
+touche ctrl+a
+texte 1E88E5
+touche entree
+image a4e.png
+bouton Thèmes
+dormir 300
+image a4f.png
+touche tab entree
+dormir 200
+image a4g.png
+bouton Taille, cadre
+dormir 300
+image a4h.png
+arbre

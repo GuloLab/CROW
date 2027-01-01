@@ -1,0 +1,39 @@
+# Zone, compte à rebours, pause, reprise, arrêt par la barre
+copier clair.json | {essai}/settings.json
+lancer
+dormir 1500
+lancer --preset Film
+dormir 1000
+fenetre Sélecteur | 1
+image f1-selecteur.png
+glisser 300 200 1260 740
+dormir 400
+fenetres
+touche entree
+fenetre Compte à rebours
+image f1-compte.png
+dormir 3600
+fenetre Vidéo en cours
+dormir 2500
+fenetres
+image f1-barre.png
+arbre
+bouton Mettre en pause
+dormir 1500
+voir Reprendre
+image f1-pause.png
+bouton Reprendre
+dormir 2000
+memoire
+bouton Arrêter
+dormir 30
+image f1-fin.png
+absente Vidéo en cours
+fichier {essai}/Vidéos/CROW_*.mp4
+pas-fichier {essai}/Vidéos/*.part.mp4
+pas-fichier {essai}/Vidéos/*.fin.mp4
+dormir 2500
+fenetres
+fenetre .mp4
+image f1-fenetre.png
+journal

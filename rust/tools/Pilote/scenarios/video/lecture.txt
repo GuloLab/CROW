@@ -1,0 +1,22 @@
+copier r-Ink.json | {essai}/settings.json
+copier film.mp4 | {essai}/film.mp4
+lancer {essai}/film.mp4
+dormir 3000
+fenetres
+fenetre film.mp4 – CROW
+image v1-ouverte.png
+arbre
+touche droite droite droite
+dormir 300
+voir 0:00,10
+touche ctrl+droite
+dormir 300
+voir 0:01,10
+touche maj+ctrl+droite
+dormir 300
+image v2-selection.png
+touche suppr
+dormir 300
+image v3-coupe.png
+memoire
+journal

@@ -1,0 +1,32 @@
+copier r-Ink.json | {essai}/settings.json
+copier film.mp4 | {essai}/film.mp4
+lancer {essai}/film.mp4
+dormir 2500
+fenetre film.mp4 – CROW
+# deux coupes : une à la souris, une au clavier
+glisser 200 555 300 555
+dormir 200
+touche suppr
+dormir 200
+clic 600 555
+touche maj+ctrl+droite suppr
+dormir 200
+voir 0:10,00
+image e1.png
+# export en MP4 avec des réglages changés
+touche ctrl+e
+fenetre Exporter la vidéo
+dormir 2500
+image e2-export.png
+arbre
+touche tab bas
+dormir 300
+image e3-hevc.png
+touche bas bas
+dormir 1500
+image e4-gif.png
+touche echap
+absente Exporter la vidéo
+fenetre film.mp4 – CROW
+fenetres
+journal

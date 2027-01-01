@@ -1,0 +1,24 @@
+copier r-Ink.json | {essai}/settings.json
+copier film.mp4 | {essai}/film.mp4
+lancer {essai}/film.mp4
+dormir 3000
+fenetre film.mp4 – CROW
+viser Enregistrer en GIF
+touche entree
+dormir 600
+fenetre CROW | 0
+dormir 200
+fenetres
+image c4-menu.png
+touche bas bas
+dormir 200
+image c5-menu.png
+touche entree
+fenetre film.mp4 – CROW
+dormir 300
+image c6-gif.png
+dormir 9000
+image c7-gif.png
+fichier {essai}/film.gif
+pas-fichier {essai}/*.part*
+memoire

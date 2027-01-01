@@ -1,0 +1,63 @@
+copier sombre.json | {essai}/settings.json
+lancer --startup
+dormir 1200
+lancer --capture zone
+dormir 1200
+fenetre Sélecteur de CROW | 0
+bouton Réglages
+dormir 700
+fenetre Réglages de CROW
+bouton Préréglages
+dormir 300
+bouton Ajouter
+dormir 200
+reglage Presets.0.Name = Préréglage 1
+viser Nom
+touche ctrl+a
+texte Ma zone
+reglage Presets.0.Name = Préréglage 1
+touche entree
+reglage Presets.0.Name = Ma zone
+# Le nom se garde aussi en changeant de champ
+viser Nom
+touche fin
+texte b
+touche tab
+reglage Presets.0.Name = Ma zoneb
+viser Capturer
+touche bas
+reglage Presets.0.Kind = Screen
+touche haut
+reglage Presets.0.Kind = Zone
+viser Proportions
+touche bas
+image prereglage-sombre.png
+viser En faire
+touche bas
+reglage Presets.0.Use = Video
+touche haut
+viser Envoyer
+touche bas
+reglage Presets.0.Target = Clipboard
+bouton Pointeur
+reglage Presets.0.Pointer = true
+bouton Ma zoneb, Aucun
+touche ctrl+maj+f7
+reglage Presets.0.Hotkey = Control+Shift+F7
+voir Ma zoneb, Ctrl+Maj+F7
+bouton Ajouter
+bouton Ajouter
+bouton Ajouter
+bouton Ajouter
+pas-voir Ajouter un
+image prereglages5-sombre.png
+fenetre Réglages
+touche tab tab
+clavier Nom
+bouton Supprimer : Ma zoneb
+dormir 200
+reglage Presets.0.Name = Préréglage 2
+touche maj+tab
+tabulation
+fenetre Réglages
+copier {essai}/settings.json | ./ecrit-prereglages.json

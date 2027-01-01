@@ -1,0 +1,37 @@
+# Tabulation complète, et un gros tour des commandes au clavier
+copier clair.json | {essai}/settings.json
+copier 01-formes.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+lancer {essai}/Library/CROW_2026-07-20_101010.crow
+dormir 2000
+fenetre Éditeur de CROW
+tabulation
+touche ctrl+a
+touche ctrl+g
+voir Dissocier
+touche ctrl+h
+dormir 300
+image a7a.png
+touche ctrl+h
+touche ctrl+r
+dormir 300
+image a7b.png
+touche ctrl+z ctrl+z
+touche g
+clic 617 254
+touche v
+clic 502 374
+image a7c.png
+touche c
+glisser 400 250 1200 700
+image a7d.png
+touche entree
+dormir 200
+image a7e.png
+touche x
+glisser 600 300 900 450
+dormir 300
+image a7f.png
+touche o
+glisser 500 250 700 400
+dormir 300
+image a7g.png

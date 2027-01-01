@@ -61,6 +61,18 @@ fr.StillRunning=CROW est encore ouvert. Fermez-le depuis son icône, près de l'
 fr.DeleteData=Supprimer aussi vos captures enregistrées et vos réglages ?%n%nNon : ils restent dans votre profil et seront repris si vous réinstallez CROW.
 fr.Project=Projet CROW
 
+#ifdef Rust
+; Ce que la version C# laisserait à côté de celle-ci (PLAN-RUST, L10).
+[InstallDelete]
+Type: files; Name: {app}\*.dll
+Type: files; Name: {app}\*.json
+Type: files; Name: {app}\Crow.pdb
+Type: files; Name: {app}\createdump.exe
+Type: files; Name: {app}\DOTNET-THIRD-PARTY-NOTICES.txt
+Type: files; Name: {app}\SKIA-THIRD-PARTY-NOTICES.txt
+Type: filesandordirs; Name: {app}\fr
+#endif
+
 [Files]
 Source: out\app\*; DestDir: {app}; Flags: ignoreversion recursesubdirs
 Source: ..\THIRD-PARTY-NOTICES.txt; DestDir: {app}; Flags: ignoreversion

@@ -1,0 +1,27 @@
+# Renouveler l'image, puis nouvelle capture depuis l'éditeur
+copier sombre.json | {essai}/settings.json
+copier 01-formes.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+lancer {essai}/Library/CROW_2026-07-20_101010.crow
+dormir 2500
+fenetre Éditeur de CROW
+bouton Reprendre
+dormir 800
+fenetre Reprendre
+touche entree
+dormir 2500
+fenetre Sélecteur de CROW | 1
+glisser 300 200 1260 800
+dormir 2500
+fenetres
+fenetre Éditeur de CROW
+image d4a.png
+bouton Capturer
+dormir 2500
+fenetres
+fenetre Sélecteur de CROW | 1
+glisser 300 200 1000 700
+dormir 3000
+fenetres
+fenetre Éditeur de CROW
+image d4b.png
+journal

@@ -1,0 +1,30 @@
+# Sombre, webcam, micro, arrêt par la commande
+copier sombre.json | {essai}/settings.json
+lancer
+dormir 1500
+lancer --preset Film
+dormir 1000
+fenetre Sélecteur | 1
+image f2-selecteur.png
+glisser 300 200 1260 740
+dormir 400
+touche entree
+dormir 1500
+fenetre Webcam
+image f2-webcam.png
+fenetre Compte à rebours
+image f2-compte.png
+dormir 3000
+fenetre Vidéo en cours
+dormir 2500
+fenetres
+image f2-barre.png
+memoire
+lancer --preset Film
+dormir 2000
+absente Vidéo en cours
+absente Webcam
+fichier {essai}/Vidéos/CROW_*.mp4
+pas-fichier {essai}/Vidéos/*.part.mp4
+fenetres
+journal

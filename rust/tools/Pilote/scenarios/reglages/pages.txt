@@ -1,0 +1,19 @@
+copier clair.json | {essai}/settings.json
+lancer --startup
+dormir 1200
+lancer --capture zone
+dormir 1200
+fenetre Sélecteur de CROW | 0
+bouton Réglages
+dormir 700
+fenetre Réglages de CROW
+dormir 300
+image general-clair.png
+arbre
+tabulation
+bouton Vidéo
+image video-clair.png
+bouton Raccourcis
+image raccourcis-clair.png
+bouton Préréglages
+image prereglages-clair.png

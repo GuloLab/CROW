@@ -1,0 +1,37 @@
+# Suppression de la capture ouverte, puis deux éditeurs, puis mémoire une fois tout fermé
+copier sombre.json | {essai}/settings.json
+copier 06-dessin.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+copier 05-bulles.crow | {essai}/Library/CROW_2026-07-20_101212.crow
+lancer {essai}/Library/CROW_2026-07-20_101212.crow
+dormir 2500
+memoire
+fenetre Éditeur de CROW
+clic-droit 87 890
+dormir 400
+fenetre CROW | 0
+clic 100 158
+dormir 1800
+fenetres
+fenetre Supprimer
+image b3q.png
+touche tab entree
+dormir 1500
+fenetre Éditeur de CROW
+image b3a.png
+pas-fichier {essai}/Library/CROW_2026-07-20_101212.crow
+glisser 400 600 600 700
+touche ctrl+c
+dormir 800
+copier 01-formes.crow | {essai}/Library/CROW_2026-07-20_101313.crow
+lancer {essai}/Library/CROW_2026-07-20_101313.crow
+dormir 2000
+fenetres
+fenetre Éditeur de CROW | 0
+fermer
+dormir 800
+fenetre Éditeur de CROW | 0
+fermer
+dormir 1800
+memoire
+fenetres
+journal

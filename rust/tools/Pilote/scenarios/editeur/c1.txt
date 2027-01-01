@@ -1,0 +1,50 @@
+# Tampons, loupe, thèmes gardés et retirés, finition tapée, relier, aligner
+copier clair.json | {essai}/settings.json
+copier 01-formes.crow | {essai}/Library/CROW_2026-07-20_101212.crow
+lancer {essai}/Library/CROW_2026-07-20_101212.crow
+dormir 2500
+fenetre Éditeur de CROW
+touche ctrl+h
+touche k
+clic 750 74
+dormir 200
+image c1a.png
+touche bas bas entree
+dormir 200
+clic 900 700
+touche z
+clic 700 760
+dormir 100
+image c1b.png
+touche echap
+touche r
+glisser 340 640 400 690
+glisser 500 700 560 750
+touche ctrl+a
+touche ctrl+l
+touche echap
+touche s
+clic 340 665
+touche maj+tab
+clic 340 665
+touche droite
+image c1c.png
+bouton Annuler
+# relier les deux derniers
+glisser 330 620 580 770
+bouton Relier
+dormir 200
+image c1d.png
+touche echap
+clic 340 660
+touche maj+bas maj+bas maj+bas
+image c1e.png
+bouton Thèmes
+dormir 200
+touche haut
+bouton Enregistrer mes
+dormir 400
+image c1f.png
+bouton Thèmes
+dormir 200
+image c1g.png

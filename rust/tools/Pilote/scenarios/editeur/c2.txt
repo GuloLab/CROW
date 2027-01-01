@@ -1,0 +1,43 @@
+# Thème gardé puis retiré, finition tapée, calques, pipette, opacité
+copier sombre.json | {essai}/settings.json
+copier 01-formes.crow | {essai}/Library/CROW_2026-07-20_101212.crow
+lancer {essai}/Library/CROW_2026-07-20_101212.crow
+dormir 2500
+fenetre Éditeur de CROW
+touche ctrl+h
+bouton Thèmes
+bouton Enregistrer mes
+dormir 200
+image c2a.png
+bouton Mon thème 1
+dormir 200
+voir appliqué
+bouton Thèmes
+bouton Retirer
+dormir 200
+image c2b.png
+touche echap
+bouton Taille, cadre
+dormir 200
+texte 480
+touche tab
+touche fin
+dormir 100
+image c2c.png
+touche echap
+voir 480 × 300
+bouton Taille, cadre
+viser Cadre
+touche bas bas
+dormir 100
+clic 401 199
+bouton Ombre autour
+dormir 200
+image c2d.png
+touche echap
+bouton Calques
+touche s
+clic 502 374
+dormir 200
+image c2e.png
+touche ctrl+z ctrl+z ctrl+z

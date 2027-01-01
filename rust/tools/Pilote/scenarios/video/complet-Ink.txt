@@ -1,0 +1,108 @@
+copier r-Ink.json | {essai}/settings.json
+copier film.mp4 | {essai}/film.mp4
+lancer {essai}/film.mp4
+dormir 3000
+fenetre film.mp4 – CROW
+memoire
+# parcours au clavier
+touche fin
+dormir 200
+voir 0:10,00
+touche gauche
+dormir 200
+voir 0:09,96
+touche debut ctrl+droite
+dormir 200
+voir 0:01,00
+# deux coupes, une à la souris
+glisser 200 555 300 555
+dormir 200
+touche suppr
+dormir 200
+clic 600 555
+touche maj+ctrl+droite suppr
+dormir 300
+image Ink-1-coupes.png
+# lecture, qui saute les coupes
+touche debut espace
+dormir 1500
+touche espace
+dormir 200
+image Ink-2-lecture.png
+# export en MP4, réglages changés
+touche ctrl+e
+fenetre Exporter la vidéo
+dormir 1500
+touche tab bas
+dormir 200
+vaut Format = MP4 HEVC, plus léger
+touche tab bas
+dormir 200
+touche tab bas bas
+dormir 200
+touche tab bas
+dormir 200
+ecrire Débit de l'image = 2,5
+dormir 1500
+image Ink-3-export.png
+arbre
+# Échap ferme la liste, pas la fenêtre
+viser Format
+touche entree
+dormir 300
+image Ink-4-liste.png
+touche echap
+dormir 300
+vaut Format = MP4 HEVC, plus léger
+bouton Exporter
+absente Exporter la vidéo
+fenetre film.mp4 – CROW
+dormir 2500
+image Ink-5-exporte.png
+fichier {essai}/film_coupée.mp4
+# GIF, réglages changés
+touche ctrl+e
+fenetre Exporter la vidéo
+dormir 1500
+viser Format
+touche bas bas
+dormir 300
+vaut Format = GIF animé, sans son
+dormir 1000
+image Ink-6-gif.png
+bouton Exporter
+absente Exporter la vidéo
+fenetre film.mp4 – CROW
+dormir 6000
+voir film.gif enregistré
+fichier {essai}/film.gif
+# annulation
+viser Enregistrer en GIF
+touche entree
+dormir 600
+fenetre CROW | 0
+touche haut entree
+fenetre film.mp4 – CROW
+dormir 500
+image Ink-7-export.png
+clic 487 650
+dormir 700
+voir Export annulé.
+image Ink-8-annule.png
+pas-fichier {essai}/*.part*
+pas-fichier {essai}/film*2*
+# fenêtre fermée pendant un export
+viser Enregistrer en GIF
+touche entree
+dormir 600
+fenetre CROW | 0
+touche haut entree
+fenetre film.mp4 – CROW
+dormir 300
+fermer
+absente film.mp4 – CROW
+dormir 9000
+fenetres
+fichier {essai}/film*2*.gif
+memoire
+journal

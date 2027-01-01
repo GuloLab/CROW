@@ -1,0 +1,13 @@
+copier clair.json | {essai}/settings.json
+copier 04-textes.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+lancer {essai}/Library/CROW_2026-07-20_101010.crow
+dormir 2000
+fenetre Éditeur de CROW
+taille 800 600
+bouton Couleurs
+image a6a.png
+touche echap
+image a6b.png
+clic 535 80
+image a6c.png
+arbre

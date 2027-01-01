@@ -1,0 +1,28 @@
+copier clair-epingle.json | {essai}/settings.json
+lancer --startup
+dormir 1200
+raccourci 4
+dormir 1500
+fenetres
+fenetre Dessin en direct | 0
+arbre
+image dessin-barre.png
+fenetre Dessin en direct | 1
+glisser 300 300 700 560
+# surligneur, flèche, ligne, rectangle, ellipse, étapes : au clavier
+touche h
+glisser 300 620 800 640
+touche f
+glisser 800 300 1000 500
+touche l
+glisser 1050 300 1250 500
+touche r
+glisser 1300 300 1500 500
+touche e
+glisser 1550 300 1750 500
+touche n
+clic 1850 320
+clic 1950 420
+clic 2050 320
+dormir 200
+image dessin.png

@@ -1,0 +1,41 @@
+# Zoom et déplacement
+copier sombre.json | {essai}/settings.json
+copier 05-bulles.crow | {essai}/Library/CROW_2026-07-20_101212.crow
+lancer {essai}/Library/CROW_2026-07-20_101212.crow
+dormir 2500
+fenetre Éditeur de CROW
+touche ctrl+h
+touche ctrl+maj+=
+touche ctrl+maj+=
+dormir 200
+vaut Zoom = 156 %
+image b4a.png
+molette 800 400 3
+image b4b.png
+molette 800 400 -2
+touche droite droite bas
+image b4c.png
+touche ctrl+0
+vaut Zoom = 100 %
+touche ctrl+maj+1
+touche ctrl+-
+vaut Zoom = 80 %
+# éditer le texte d'une bulle
+touche ctrl+0
+double-clic 500 680
+dormir 300
+image b4d.png
+touche fin
+texte  rouge
+image b4e.png
+touche ctrl+b
+touche echap
+image b4f.png
+# saisie d'un texte simple à 156 %
+touche ctrl+maj+= ctrl+maj+=
+touche t
+clic 1200 560
+texte jgpq Éléphant
+image b4g.png
+touche echap
+image b4h.png

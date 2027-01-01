@@ -1,0 +1,27 @@
+# Aller-retour avec le C#, masque dans ce qui sort
+copier clair.json | {essai}/settings.json
+copier 08-effets.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+lancer {essai}/Library/CROW_2026-07-20_101010.crow
+dormir 2500
+fenetre Éditeur de CROW
+touche m
+glisser 900 600 1200 720
+touche r
+glisser 400 600 600 700
+touche t
+clic 420 500
+texte noir et blanc
+touche ctrl+entree
+touche b
+glisser 800 700 700 600
+texte bulle
+touche echap
+touche ctrl+c
+dormir 1200
+touche ctrl+s
+dormir 1500
+dormir 1500
+copier {essai}/presse-papiers.png | retour/copie.png
+copier {essai}/Library/CROW_2026-07-20_101010.crow | retour/edite.crow
+image d1.png
+journal

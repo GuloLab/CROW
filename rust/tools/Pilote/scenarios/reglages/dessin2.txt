@@ -1,0 +1,75 @@
+copier sombre-epingle.json | {essai}/settings.json
+lancer --startup
+dormir 1200
+raccourci 4
+dormir 1500
+fenetre Dessin en direct | 1
+touche r
+glisser 300 300 500 500
+glisser 600 300 800 500
+fenetre Dessin en direct | 0
+vaut Rectangle = On
+bouton Bleu
+bouton Trait épais
+vaut Bleu = On
+vaut Trait épais = On
+fenetre Dessin en direct | 1
+glisser 900 300 1100 500
+# gomme : un clic sur le bord enlève le premier
+touche g
+clic 300 400
+image dessin2-a.png
+touche ctrl+z
+touche ctrl+z
+image dessin2-b.png
+touche ctrl+y
+# souris rendue : les traits restent, la barre le dit
+touche espace
+dormir 300
+image dessin2-c.png
+fenetre Dessin en direct | 0
+vaut Garder le dessin et cliquer dans les applications = On
+vaut Gomme = Off
+image dessin2-barre.png
+# reprise par un outil
+bouton Flèche
+vaut Garder le dessin et cliquer dans les applications = Off
+vaut Flèche = On
+# le surligneur a sa couleur et son épaisseur
+bouton Surligneur
+vaut Ambre = On
+vaut Trait moyen = On
+fenetre Dessin en direct | 1
+touche f
+fenetre Dessin en direct | 0
+vaut Bleu = On
+# le raccourci rend la souris, puis la reprend
+raccourci 4
+vaut Garder le dessin et cliquer dans les applications = On
+raccourci 4
+vaut Garder le dessin et cliquer dans les applications = Off
+# une capture rend la souris ; la barre du sélecteur est devant
+lancer --capture zone
+dormir 1200
+fenetres
+fenetre Sélecteur de CROW | 1
+touche echap
+dormir 500
+fenetre Dessin en direct | 0
+vaut Garder le dessin et cliquer dans les applications = On
+bouton Tout effacer
+dormir 300
+fenetres
+fenetre Dessin en direct | 1
+image dessin2-d.png
+touche echap
+absente Dessin en direct
+# vide, le raccourci ferme ; l'outil est repris
+raccourci 4
+dormir 1000
+fenetre Dessin en direct | 0
+vaut Flèche = On
+vaut Bleu = On
+raccourci 4
+absente Dessin en direct
+journal

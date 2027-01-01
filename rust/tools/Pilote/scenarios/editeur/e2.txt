@@ -1,0 +1,14 @@
+# Écran à 150 %
+copier sombre.json | {essai}/settings.json
+copier 04-textes.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+lancer {essai}/Library/CROW_2026-07-20_101010.crow
+dormir 2500
+fenetre Éditeur de CROW
+image e2a.png
+touche t
+clic 900 560
+texte Taille juste
+dormir 200
+image e2b.png
+touche echap
+image e2c.png

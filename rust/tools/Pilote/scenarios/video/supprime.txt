@@ -1,0 +1,46 @@
+copier r-Ink.json | {essai}/settings.json
+copier film.mp4 | {essai}/Vidéos/CROW_2027-01-01_101500.mp4
+lancer
+dormir 2500
+fenetre CROW
+touche ctrl+tab
+dormir 1500
+touche ctrl+f tab
+dormir 200
+touche entree
+dormir 2500
+fenetre 101500.mp4 – CROW
+# pendant un export, la suppression est refusée
+viser Enregistrer en GIF
+touche entree
+dormir 600
+fenetre CROW | 0
+touche haut entree
+dormir 200
+fenetre CROW | 1
+fenetres
+touche suppr
+dormir 500
+fenetre Supprimer
+bouton Oui
+dormir 400
+fichier {essai}/Vidéos/CROW_2027-01-01_101500.mp4
+fenetre 101500.mp4 – CROW
+image s2.png
+dormir 9000
+voir enregistré
+# export fini : la fenêtre se ferme et le fichier part
+fenetres
+fenetre CROW | 1
+image s3.png
+touche suppr
+dormir 500
+fenetre Supprimer
+bouton Oui
+dormir 1500
+absente 101500.mp4 – CROW
+pas-fichier {essai}/Vidéos/CROW_2027-01-01_101500.mp4
+fichier {essai}/Vidéos/*.gif
+fenetre CROW
+image s4.png
+journal

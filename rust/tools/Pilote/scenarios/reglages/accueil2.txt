@@ -1,0 +1,24 @@
+copier vide2.json | {essai}/settings.json
+lancer --startup
+dormir 1500
+fenetre Bienvenue | 0
+image accueil1-clair.png
+bouton Choisir un autre
+voir Essayez : Ctrl+Maj+F11
+reglage CaptureHotkey = Control+Shift+F11
+reglage DrawHotkey = null
+bouton Choisir d'autres touches
+dormir 800
+fenetre Réglages de CROW
+bouton Capturer, Ctrl
+touche ctrl+maj+f8
+reglage CaptureHotkey = Control+Shift+F8
+fenetre Bienvenue | 0
+voir Essayez : Ctrl+Maj+F8
+dormir 31000
+voir Ctrl+Maj+F8 : aucun appui reçu
+image accueil4-clair.png
+bouton Réessayer
+voir Essayez
+bouton Passer l'essai
+absente Bienvenue

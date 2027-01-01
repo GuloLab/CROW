@@ -1,0 +1,125 @@
+// Guide d'étapes : le titre, puis chaque étape avec son image et son texte (CAP-20).
+import { T, Theme, Hover, Ring, Scrolled, Btn, Words, Field, Framed } from "kit.slint";
+
+export struct Stage { name: string, text: string, picture: image, picture-width: length, picture-height: length }
+
+// Texte de plusieurs lignes : il grandit avec ce qu'on y écrit.
+component Paper inherits Rectangle {
+    in property <string> name;
+    in property <string> text; // change aussi quand les étapes changent de place
+    callback edited(string) -> string; // rend le texte à garder
+    callback left();
+    callback caret(length, length); // ligne où l'on écrit : sa place, sa hauteur
+    height: max(90px, input.preferred-height + 16px);
+    border-radius: 4px; border-width: 1px; border-color: Theme.look.line; background: Theme.look.surface;
+    forward-focus: input;
+    accessible-role: none;
+    init => { input.text = root.text; }
+    changed text => { if root.text != input.text { input.text = root.text; } }
+    input := TextInput {
+        x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - 16px;
+        single-line: false; wrap: word-wrap; color: Theme.look.text;
+        selection-background-color: Theme.look.accent; selection-foreground-color: Theme.look.on-accent;
+        accessible-label: root.name;
+        edited => { let kept = root.edited(self.text); if kept != self.text { self.text = kept; } }
+        cursor-position-changed(at) => { root.caret(at.y, 36px); }
+        changed has-focus => { if !self.has-focus { root.left(); } }
+    }
+    if input.has-focus: Ring { }
+}
+
+// L'image de l'étape, qui ouvre sa capture.
+component Picture inherits Rectangle {
+    in property <Stage> stage;
+    callback clicked();
+    callback reached();
+    width: 316px; height: stage.picture-height + 10px;
+    border-radius: 4px; border-width: 1px; border-color: Theme.look.line; background: touch.has-hover ? Theme.faint : Theme.look.surface;
+    accessible-role: button; accessible-label: stage.name + ", " + T.GuideEdit; accessible-action-default => { clicked(); }
+    forward-focus: keys;
+    Image { source: root.stage.picture; width: root.stage.picture-width; height: root.stage.picture-height; }
+    touch := Hover { tip: T.GuideEdit; clicked => { root.clicked(); } }
+    keys := FocusScope {
+        x: 0; width: 0px;
+        changed has-focus => { if self.has-focus { root.reached(); } }
+        key-pressed(e) => { if !e.repeat && (e.text == Key.Space || e.text == Key.Return) { root.clicked(); return accept; } return reject; }
+    }
+    if keys.has-focus: Ring { }
+}
+
+component Tool inherits Btn {
+    callback reached();
+    flat: true;
+    changed has-focus => { if self.has-focus { self.reached(); } }
+}
+
+component Card inherits Rectangle {
+    in property <Stage> stage;
+    in property <int> index;
+    in property <bool> last;
+    callback opened(); callback written(string) -> string; callback left(); callback moved(int); callback removed();
+    callback reached(length, length); // ce qui a le clavier doit être à l'écran
+    border-radius: 8px; border-width: 1px; border-color: Theme.look.line; background: Theme.look.surface;
+    forward-focus: picture;
+    HorizontalLayout {
+        padding: 14px;
+        VerticalLayout { alignment: start; Rectangle { width: 32px; height: 32px; border-radius: 16px; background: #FFB000; Text { text: root.index + 1; color: #15181E; font-weight: 600; accessible-role: none; } } }
+        Rectangle { width: 14px; }
+        VerticalLayout { alignment: start; picture := Picture { stage: root.stage; clicked => { root.opened(); } reached => { root.reached(0px, root.height); } } }
+        Rectangle { width: 14px; }
+        VerticalLayout { alignment: start; horizontal-stretch: 1; Paper { name: root.stage.name + ", " + T.GuideText; text: root.stage.text; edited(text) => { return root.written(text); } left => { root.left(); } caret(y, h) => { root.reached(14px + y, h); } } }
+        Rectangle { width: 10px; }
+        VerticalLayout {
+            alignment: start; spacing: 4px; width: 34px;
+            Tool { name: root.stage.name + ", " + T.GuideUp; tip: T.GuideUp; icon: "M3 10 L8 5 L13 10"; enabled: root.index > 0; clicked => { root.moved(-1); } reached => { root.reached(0px, root.height); } }
+            Tool { name: root.stage.name + ", " + T.GuideDown; tip: T.GuideDown; icon: "M3 6 L8 11 L13 6"; enabled: !root.last; clicked => { root.moved(1); } reached => { root.reached(0px, root.height); } }
+            Tool { name: root.stage.name + ", " + T.GuideRemove; tip: T.GuideRemove; icon: "M3.5 3.5 L12.5 12.5 M12.5 3.5 L3.5 12.5"; clicked => { root.removed(); } reached => { root.reached(0px, root.height); } }
+        }
+    }
+}
+
+export component GuideWindow inherits Framed {
+    in property <[Stage]> stages;
+    in property <string> heading;
+    in property <string> heading-shown <=> root.title; // titre de la fenêtre
+    in property <int> followed: -1; // étape à laquelle donner le clavier
+    in property <bool> full;
+    in property <string> message;
+    callback titled(string) -> string; callback kept();
+    callback opened(int); callback written(int, string) -> string; callback moved(int, int); callback removed(int);
+    callback html(); callback markdown(); callback add();
+    public function take-keys() { head.focus(); }
+    preferred-width: 900px; preferred-height: 760px; min-width: 640px; min-height: 400px;
+    VerticalLayout {
+        VerticalLayout {
+            padding: 20px; padding-top: 16px; padding-bottom: 12px; spacing: 6px; vertical-stretch: 0;
+            Words { text: T.GuideTitle; accessible-role: none; }
+            head := Field {
+                height: 40px; text-size: 18px; name: T.GuideTitle; text: root.heading;
+                edited(text) => { let kept = root.titled(text); if kept != text { self.text = kept; } }
+                accepted => { root.kept(); }
+            }
+        }
+        scroll := Scrolled {
+            vertical-stretch: 1; content-height: list.preferred-height;
+            list := VerticalLayout {
+                x: 20px; y: -scroll.top; width: scroll.width - 40px; height: self.preferred-height; spacing: 12px; padding-bottom: 12px;
+                for stage[i] in root.stages: Card {
+                    stage: stage; index: i; last: i == root.stages.length - 1;
+                    property <bool> follows: i == root.followed;
+                    changed follows => { if self.follows { self.focus(); } }
+                    opened => { root.opened(i); } written(text) => { return root.written(i, text); } left => { root.kept(); } moved(by) => { root.moved(i, by); } removed => { root.removed(i); }
+                    reached(y, h) => { scroll.reveal(self.y + y, h); }
+                }
+                if root.stages.length == 0: Words { text: T.GuideEmpty; }
+            }
+        }
+        HorizontalLayout {
+            padding: 20px; padding-top: 12px; padding-bottom: 12px; spacing: 8px; vertical-stretch: 0;
+            Btn { primary: true; text: T.GuideHtml; enabled: root.stages.length > 0; horizontal-stretch: 0; clicked => { root.html(); } }
+            Btn { text: T.GuideMarkdown; enabled: root.stages.length > 0; horizontal-stretch: 0; clicked => { root.markdown(); } }
+            Btn { text: T.GuideAdd; enabled: !root.full; horizontal-stretch: 0; clicked => { root.add(); } }
+            Text { text: root.message; color: Theme.look.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-live-region: polite; }
+        }
+    }
+}

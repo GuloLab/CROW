@@ -1,0 +1,11 @@
+# Ouverture
+copier clair.json | {essai}/settings.json
+copier 01-formes.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+lancer {essai}/Library/CROW_2026-07-20_101010.crow
+dormir 2500
+fenetres
+fenetre Éditeur de CROW
+image a1.png
+arbre
+memoire
+journal

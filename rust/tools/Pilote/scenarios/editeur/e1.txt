@@ -1,0 +1,20 @@
+# Purge : plus rien de l'image d'origine ; réglages ; deux thèmes ; fermeture de l'application
+copier clair.json | {essai}/settings.json
+copier 04-textes.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+lancer {essai}/Library/CROW_2026-07-20_101010.crow
+dormir 2500
+fenetre Éditeur de CROW
+touche m
+glisser 900 600 1200 720
+dormir 1500
+copier {essai}/Library/CROW_2026-07-20_101010.crow | retour/avant.crow
+bouton Purger
+dormir 500
+fenetre Purger
+touche tab entree
+dormir 1500
+fenetre Éditeur de CROW
+copier {essai}/Library/CROW_2026-07-20_101010.crow | retour/purge.crow
+bouton Réglages
+dormir 1500
+fenetres

@@ -1,0 +1,13 @@
+copier r-Ink.json | {essai}/settings.json
+copier film.mp4 | {essai}/film.mp4
+lancer {essai}/film.mp4
+dormir 2500
+fenetre film.mp4 – CROW
+clavier Ligne de temps
+clic 600 555
+dormir 200
+clavier Ligne de temps
+image f1.png
+touche espace
+dormir 500
+pas-voir 0:06,03

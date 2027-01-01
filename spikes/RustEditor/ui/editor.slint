@@ -1,0 +1,98 @@
+import { Look, Theme, Btn, Tools, Combo, Bar, Field, Ring } from "parts.slint";
+export { Look, Theme }
+
+export component EditorWindow inherits Window {
+    title: "CROW — éditeur d'essai en Rust";
+    background: Theme.look.background;
+    default-font-family: "Segoe UI"; default-font-size: 14px;
+    preferred-width: 1280px; preferred-height: 800px;
+
+    in property <image> picture;
+    in property <string> message; // annoncé par le lecteur d'écran
+    in property <string> described; // ce que montre l'image
+    in-out property <int> tool;
+    in-out property <float> zoom: 100;
+    in-out property <float> ink: 100;
+    out property <length> view-width: view.width;
+    out property <length> view-height: view.height;
+
+    in-out property <bool> writing;
+    in-out property <string> draft <=> note.text;
+    in property <length> note-x; in property <length> note-y; in property <length> note-size: 32px; in property <color> note-color: #C00000;
+
+    callback picked-tool(int); callback picked-color(int); callback picked-width(int); callback set-opacity(float); callback set-zoom(float); callback set-size(string);
+    callback copy(); callback settings(); callback pin();
+    callback pressed(length, length); callback dragged(length, length); callback released();
+    callback key(string, bool, bool, bool) -> bool;
+    callback written(string);
+
+    public function write(text: string) { draft = text; writing = true; note.focus(); note.select-all(); }
+    function done() { if writing { writing = false; canvas.focus(); written(note.text); } }
+
+    FocusScope {
+        focus-on-tab-navigation: false;
+        capture-key-pressed(e) => { // raccourcis de tout l'éditeur, avant la commande qui a le focus
+            if e.modifiers.control && !e.modifiers.alt && !writing && (e.text == "z" || e.text == "y" || e.text == "0" || e.text == "+" || e.text == "-") {
+                return key(e.text, true, e.modifiers.shift, false) ? accept : reject;
+            }
+            return reject;
+        }
+        VerticalLayout {
+            HorizontalLayout { // en-tête
+                padding: 10px; spacing: 8px; height: 54px;
+                accessible-role: banner;
+                Text { text: "CROW"; font-weight: 700; color: Theme.look.text; vertical-alignment: center; }
+                Rectangle { horizontal-stretch: 1; }
+                Btn { text: "Épingler"; checkable: true; clicked => { pin(); } }
+                Btn { text: "Réglages"; clicked => { settings(); } }
+                Btn { text: "Copier"; primary: true; clicked => { copy(); } }
+            }
+            HorizontalLayout { // réglages de l'outil
+                padding-left: 10px; padding-right: 10px; spacing: 10px; height: 44px; alignment: start;
+                Combo { name: "Couleur"; model: ["Rouge", "Ambre", "Encre", "Bleu"]; picked(i) => { picked-color(i); } }
+                Combo { name: "Épaisseur"; model: ["1 px", "2 px", "4 px", "6 px", "10 px"]; current: 3; picked(i) => { picked-width(i); } }
+                Text { text: "Opacité"; color: Theme.look.text; vertical-alignment: center; accessible-role: none; }
+                Bar { name: "Opacité"; minimum: 5; value <=> root.ink; moved(v) => { set-opacity(v); } }
+                Text { text: "Largeur"; color: Theme.look.text; vertical-alignment: center; accessible-role: none; }
+                Field { name: "Largeur de l'image"; text: "3440"; accepted(t) => { set-size(t); } }
+            }
+            HorizontalLayout {
+                padding: 10px; spacing: 10px;
+                Tools { names: ["Choisir", "Flèche", "Rectangle", "Ellipse", "Ligne", "Texte"]; current <=> root.tool; picked(i) => { picked-tool(i); } }
+                view := Rectangle {
+                    horizontal-stretch: 1; vertical-stretch: 1; clip: true; background: Theme.look.surface;
+                    Image { width: 100%; height: 100%; source: picture; image-fit: fill; image-rendering: pixelated; accessible-role: none; }
+                    canvas := FocusScope {
+                        accessible-role: image; accessible-label: "Image à annoter"; accessible-description: described;
+                        key-pressed(e) => { return key(e.text, e.modifiers.control, e.modifiers.shift, e.repeat) ? accept : reject; }
+                        TouchArea {
+                            pointer-event(e) => {
+                                if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { done(); canvas.focus(); pressed(self.mouse-x, self.mouse-y); }
+                                if e.kind == PointerEventKind.up { released(); }
+                            }
+                            moved => { dragged(self.mouse-x, self.mouse-y); }
+                        }
+                    }
+                    if canvas.has-focus: Rectangle { border-width: 2px; border-color: Theme.look.text; }
+                    note := TextInput { // saisie sur l'image
+                        visible: writing; enabled: writing; x: note-x; y: note-y; width: max(80px, self.preferred-width + 4px); single-line: false; wrap: no-wrap;
+                        font-size: note-size; color: note-color; text-cursor-width: 2px;
+                        selection-background-color: Theme.look.accent; selection-foreground-color: Theme.look.on-accent;
+                        accessible-label: "Texte de l'annotation";
+                        key-pressed(e) => { if e.text == Key.Escape || (e.text == Key.Return && e.modifiers.control) { done(); return accept; } return reject; }
+                    }
+                    if writing: Rectangle { x: note.x - 4px; y: note.y - 4px; width: note.width + 8px; height: note.height + 8px; border-width: 1px; border-color: Theme.look.text; }
+                }
+            }
+            HorizontalLayout { // pied
+                padding-left: 10px; padding-right: 10px; spacing: 8px; height: 44px;
+                accessible-role: content-info;
+                Text { text: message; color: Theme.look.text; vertical-alignment: center; horizontal-stretch: 1; accessible-live-region: polite; }
+                Btn { text: "−"; name: "Zoom arrière"; clicked => { set-zoom(zoom - 10); } }
+                Bar { name: "Zoom"; minimum: 10; maximum: 400; step: 10; value <=> root.zoom; moved(v) => { set-zoom(v); } }
+                Btn { text: "+"; name: "Zoom avant"; clicked => { set-zoom(zoom + 10); } }
+                Text { text: Math.round(zoom) + " %"; width: 60px; color: Theme.look.text; vertical-alignment: center; }
+            }
+        }
+    }
+}

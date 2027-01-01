@@ -1,0 +1,42 @@
+# Session verrouillée pendant le compte à rebours, puis pendant une vidéo ; fermeture de CROW pendant une vidéo
+copier clair.json | {essai}/settings.json
+lancer
+dormir 1500
+lancer --preset Film
+dormir 1000
+fenetre Sélecteur | 1
+glisser 300 200 1260 740
+dormir 400
+touche entree
+dormir 700
+fenetre Compte à rebours
+verrouiller
+dormir 400
+absente Compte à rebours
+absente Vidéo en cours
+pas-fichier {essai}/Vidéos/*
+lancer --preset Film
+dormir 1000
+fenetre Sélecteur | 1
+glisser 300 200 1260 740
+dormir 400
+touche entree
+dormir 6000
+fenetre Vidéo en cours
+voir Mettre en pause
+image f4-barre.png
+verrouiller
+dormir 300
+voir Reprendre
+image f4-pause.png
+dormir 2000
+bouton Reprendre
+dormir 300
+voir Mettre en pause
+dormir 1500
+lancer --preset Film
+dormir 1500
+fichier {essai}/Vidéos/CROW_*.mp4
+pas-fichier {essai}/Vidéos/*.part.mp4
+fenetres
+journal

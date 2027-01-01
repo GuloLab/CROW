@@ -1,0 +1,11 @@
+lancer
+dormir 2000
+fenetre CROW
+touche ctrl+h
+dormir 300
+clavier Zone ou fenêtre
+journal
+touche ctrl+h
+dormir 300
+clavier Zone ou fenêtre
+journal

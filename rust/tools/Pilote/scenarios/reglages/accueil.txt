@@ -1,0 +1,24 @@
+copier vide.json | {essai}/settings.json
+lancer --startup
+dormir 1500
+fenetre Bienvenue | 0
+touche tab tab
+clavier Utiliser
+touche entree
+voir Essayez : Impr. écran
+reglage FirstRunDone = true
+reglage CaptureHotkey = PrintScreen
+reglage LastRegionHotkey = Shift+PrintScreen
+reglage DrawHotkey = Control+Shift+PrintScreen
+image accueil2.png
+raccourci 0
+dormir 1500
+fenetre Sélecteur de CROW | 0
+touche echap
+dormir 500
+fenetre Bienvenue | 0
+voir C'est prêt
+image accueil3.png
+bouton Terminer
+absente Bienvenue
+journal

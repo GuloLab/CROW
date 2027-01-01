@@ -1,0 +1,37 @@
+# Menu de l'icône pendant une vidéo, clic sur l'icône, puis « Quitter » pendant une vidéo
+copier clair.json | {essai}/settings.json
+lancer
+dormir 1500
+lancer --preset Film
+dormir 1000
+fenetre Sélecteur | 1
+glisser 300 200 1260 740
+dormir 400
+touche entree
+dormir 5500
+fenetre Vidéo en cours
+icone menu
+fenetres
+fenetre CROW
+
+clic 100 85
+fenetre Vidéo en cours
+voir Reprendre
+bouton Reprendre
+dormir 1000
+icone
+dormir 1500
+absente Vidéo en cours
+fichier {essai}/Vidéos/CROW_*.mp4
+lancer --preset Film
+dormir 1000
+fenetre Sélecteur | 1
+glisser 300 200 1260 740
+dormir 400
+touche entree
+dormir 6000
+fenetre Vidéo en cours
+icone menu
+fenetre CROW
+clic 100 286
+fini

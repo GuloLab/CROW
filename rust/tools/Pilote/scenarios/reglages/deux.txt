@@ -1,0 +1,15 @@
+copier clair-epingle.json | {essai}/settings.json
+lancer --startup
+dormir 1200
+lancer --capture zone
+dormir 1200
+fenetre Sélecteur de CROW | 0
+bouton Épingler
+dormir 300
+fenetre Sélecteur de CROW | 1
+glisser 300 300 700 560
+dormir 1500
+fenetre Capture épinglée
+lancer --capture zone
+dormir 1200
+fenetres

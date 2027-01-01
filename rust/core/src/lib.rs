@@ -1,0 +1,56 @@
+//! Cœur de CROW : document, format `.crow`, rendu, réglages, index. Ni fenêtre, ni appel au système, ni `unsafe`.
+#![forbid(unsafe_code)]
+
+pub mod annotation;
+pub mod autosave;
+pub mod bitmap;
+pub mod color_code;
+pub mod command;
+pub mod connectors;
+pub mod document;
+pub mod editing;
+pub mod editor;
+pub mod effects;
+pub mod export;
+pub mod fault;
+pub mod gallery;
+pub mod geom;
+pub mod guid;
+pub mod guides;
+pub mod hdr;
+pub mod history;
+pub mod hotkey;
+pub mod index;
+pub mod json;
+pub mod log;
+pub mod moment;
+pub mod patch;
+pub mod pen;
+pub mod picture_import;
+pub mod pin;
+pub mod project;
+pub mod recent;
+pub mod render;
+pub mod screen_text;
+pub mod scroll_capture;
+pub mod selection;
+pub mod sensitive;
+pub mod session;
+pub mod settings;
+pub mod shots;
+pub mod step_recorder;
+pub mod stitcher;
+pub mod strings;
+pub mod templates;
+pub mod text;
+pub mod theme;
+pub mod updates;
+pub mod video;
+
+pub use annotation::{Annotation, Balloon, Dash, EffectKind, Kind, ShapeKind, StampKind, Style, TextAlign};
+pub use bitmap::{Bitmap, Png};
+pub use document::{Cut, Document, Finish, GuideStep, ImageRef};
+pub use fault::{Fault, Result};
+pub use geom::{Color, PixelRect, Point, Rect, Vector};
+pub use guid::Guid;
+pub use moment::Moment;

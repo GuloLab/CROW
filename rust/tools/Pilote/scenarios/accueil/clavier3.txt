@@ -1,0 +1,11 @@
+lancer
+dormir 2000
+fenetre CROW
+dormir 1500
+journal
+touche bas
+dormir 1500
+journal
+touche ctrl+tab
+dormir 1500
+journal

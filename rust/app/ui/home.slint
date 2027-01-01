@@ -1,0 +1,209 @@
+// Fenêtre de CROW : chaque mode capture aussitôt, et l'historique est rangé par jour.
+import { T, Theme, Btn, Check, Field, Hover, Icon, Words, Framed, Ring } from "kit.slint";
+import { Captures, History } from "history.slint";
+
+export enum Aim { zone, screen, all, page, last }
+export enum Choice { pointer, sound, microphone, webcam, clicks, keys }
+
+component Edge inherits Rectangle { // contour des commandes de cette fenêtre, plein sous la souris
+    in property <bool> lit;
+    border-width: 1px; border-radius: 5px; border-color: lit ? Theme.look.text : Theme.look.text.with-alpha(0.25);
+}
+
+// Onglet de la barre de titre.
+component Tab inherits Rectangle {
+    in property <string> name; in property <string> tip; in property <string> icon; in property <string> dot; in property <int> index;
+    in property <bool> chosen; in property <bool> red; in property <bool> lit;
+    callback clicked;
+    property <color> ink: !chosen ? Theme.look.text : red ? white : Theme.look.on-accent;
+    width: 42px; height: 28px; border-radius: 5px; background: !chosen ? transparent : red ? #D32F33 : Theme.look.accent;
+    accessible-role: tab; accessible-label: name; accessible-description: tip; accessible-item-selectable: true; accessible-item-selected: chosen; accessible-item-index: index; accessible-item-count: 2; accessible-action-default => { clicked(); }
+    if !chosen: Edge { lit: touch.has-hover; }
+    Icon { commands: root.icon; ink: root.ink; }
+    if dot != "": Path { width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16; commands: root.dot; fill: root.ink; }
+    touch := Hover { tip: root.tip; clicked => { root.clicked(); } }
+    if lit: Ring { }
+}
+
+component Mode inherits Rectangle {
+    in property <string> name; in property <string> hint; in property <string> tip; in property <string> icon;
+    in property <bool> primary; in property <bool> red; in property <bool> enabled: true;
+    callback clicked;
+    property <color> ink: !primary ? Theme.look.text : red ? white : Theme.look.on-accent;
+    horizontal-stretch: 1; preferred-width: 1px; height: 104px; border-radius: 5px; opacity: enabled ? 1 : 0.45;
+    background: (!primary ? Theme.look.surface : red ? #D32F33 : Theme.look.accent).with-alpha(touch.pressed ? 0.8 : 1);
+    accessible-role: button; accessible-label: name; accessible-description: hint; accessible-enabled: enabled; accessible-action-default => { if enabled { clicked(); } }
+    forward-focus: keys;
+    Edge { lit: touch.has-hover && root.enabled; }
+    Icon { x: 15px; y: 14px; width: 24px; height: 24px; viewbox-width: 24; viewbox-height: 24; commands: root.icon; ink: root.ink; }
+    Text { x: 15px; y: 48px; width: parent.width - 23px; text: root.name; font-size: 15px; font-weight: 600; color: root.ink; overflow: elide; accessible-role: none; }
+    Text { x: 15px; y: 71px; width: parent.width - 23px; text: root.hint; color: root.ink; overflow: elide; accessible-role: none; }
+    touch := Hover { tip: root.tip; clicked => { if root.enabled { root.clicked(); } } }
+    keys := FocusScope {
+        x: 0; width: 0px; enabled: root.enabled;
+        key-pressed(e) => { if !e.repeat && (e.text == Key.Space || e.text == Key.Return) { root.clicked(); return accept; } return reject; }
+    }
+    if keys.has-focus: Ring { }
+}
+
+component Toggle inherits Rectangle {
+    in property <string> name; in property <string> text: name; in property <string> tip; in property <string> icon;
+    in property <bool> checked;
+    callback clicked;
+    property <color> ink: checked ? Theme.look.on-accent : Theme.look.text;
+    min-width: inside.preferred-width; horizontal-stretch: 0; height: 34px; border-radius: 4px; background: checked ? Theme.look.accent : transparent;
+    accessible-role: button; accessible-label: name; accessible-description: tip; accessible-checkable: true; accessible-checked: checked; accessible-action-default => { clicked(); }
+    forward-focus: keys;
+    Edge { border-radius: 4px; lit: touch.has-hover; }
+    inside := HorizontalLayout {
+        padding-left: 10px; padding-right: 10px; spacing: 7px;
+        VerticalLayout { alignment: center; Icon { commands: root.icon; ink: root.ink; } }
+        Text { text: root.text; color: root.ink; vertical-alignment: center; accessible-role: none; }
+    }
+    touch := Hover { tip: root.tip; clicked => { root.clicked(); } }
+    keys := FocusScope {
+        x: 0; width: 0px;
+        key-pressed(e) => { if !e.repeat && (e.text == Key.Space || e.text == Key.Return) { root.clicked(); return accept; } return reject; }
+    }
+    if keys.has-focus: Ring { radius: 6px; }
+}
+
+// Attente avant la capture : un arrêt de tabulation, flèches pour changer.
+component Delays inherits Rectangle {
+    in property <[string]> names;
+    in-out property <int> current;
+    function pick(i: int) { current = Math.mod(i + names.length, names.length); }
+    height: 34px;
+    accessible-role: radio-group; accessible-label: T.Delay; accessible-delegate-focus: current;
+    forward-focus: keys;
+    Edge { border-radius: 4px; }
+    keys := FocusScope {
+        x: 0; width: 0px;
+        key-pressed(e) => {
+            if e.text == Key.RightArrow || e.text == Key.DownArrow { root.pick(root.current + 1); return accept; }
+            if e.text == Key.LeftArrow || e.text == Key.UpArrow { root.pick(root.current - 1); return accept; }
+            return reject;
+        }
+    }
+    HorizontalLayout {
+        padding: 1px;
+        for name[i] in root.names: Rectangle {
+            property <bool> chosen: i == root.current;
+            border-radius: 3px; border-width: over.has-hover ? 1px : 0px; border-color: Theme.look.text; background: chosen ? Theme.look.text : transparent;
+            accessible-role: radio-button; accessible-label: T.Delay + " : " + name; accessible-checkable: true; accessible-checked: chosen; accessible-item-index: i; accessible-item-count: root.names.length; accessible-action-default => { root.pick(i); }
+            HorizontalLayout { padding-left: 13px; padding-right: 13px; Text { text: name; font-weight: chosen ? 600 : 400; color: chosen ? Theme.look.background : Theme.look.text; vertical-alignment: center; accessible-role: none; } }
+            over := TouchArea { clicked => { keys.focus(); root.pick(i); } }
+            if chosen && keys.has-focus: Ring { radius: 6px; }
+        }
+    }
+}
+
+// Réduire, agrandir, fermer : Windows dit quel bouton est sous la souris, et reste seul à les annoncer aux lecteurs d'écran.
+component Caption inherits Rectangle {
+    in property <string> icon; in property <bool> over; in property <bool> down; in property <bool> quit; in property <bool> active;
+    width: 46px; height: 30px;
+    background: !over ? transparent : quit ? #C42B1C.with-alpha(down ? 0.9 : 1) : Theme.look.text.with-alpha(down ? 0.06 : 0.1);
+    Path { width: 10px; height: 10px; viewbox-width: 10; viewbox-height: 10; commands: root.icon; stroke-width: 1px; stroke: over && quit ? white : active ? Theme.look.text : Theme.muted; }
+}
+
+export component HomeWindow inherits Framed {
+    in property <bool> film; // onglet des vidéos
+    in property <bool> stop; // une vidéo est en cours, et cet onglet l'arrête
+    in property <bool> plain; // thème de contraste : pas de rouge
+    in property <bool> shown; // historique déplié
+    in property <bool> copy; in property <bool> pointer; in property <bool> sound; in property <bool> microphone; in property <bool> webcam; in property <bool> clicks; in property <bool> keys;
+    in property <string> zone-hint; in property <string> last-hint;
+    in property <[string]> delays; out property <int> delay: wait.current;
+    in property <string> count; in property <string> message;
+    in property <int> over; in property <bool> down; in property <bool> zoomed; in property <bool> active: true; // barre de titre
+    in property <bool> framed; // le bureau dessine déjà le nom et les trois boutons
+    out property <length> tabs-left: tabs.absolute-position.x; out property <length> tabs-right: tabs.absolute-position.x + tabs.width;
+    // Hauteur voulue par le contenu.
+    out property <length> wanted: 265px + (shown ? 42px + (Captures.count == 0 ? 67px : Captures.content) : 0px);
+    callback resized(); changed wanted => { resized(); }
+    preferred-width: 944px; preferred-height: 412px;
+    callback picked-tab(bool); callback capture(Aim); callback toggled(Choice); callback copied(bool); callback settings(); callback folder(); callback video(); callback fresh(length, length); callback history(); callback searched(string);
+    callback canvas(); callback paste();
+    public function take-keys() { zone.focus(); }
+    public function search() { query.select-all(); }
+    title: T.AppName;
+
+    FocusScope {
+        focus-on-tab-navigation: false; focus-on-click: false;
+        capture-key-pressed(e) => { if e.modifiers.control && !e.modifiers.alt && (e.text == Key.Tab || e.text == Key.Backtab) { root.picked-tab(!root.film); return accept; } return reject; }
+        key-pressed(e) => {
+            if !e.modifiers.control || e.modifiers.alt || e.modifiers.shift || e.modifiers.meta { return reject; }
+            if e.text == "h" { root.history(); return accept; }
+            if e.text == "f" { if !root.shown { root.history(); } query.select-all(); return accept; }
+            if e.text == "n" { root.canvas(); return accept; }
+            if e.text == "v" { root.paste(); return accept; }
+            return reject;
+        }
+        Rectangle { // barre de titre
+            y: 0; height: 36px;
+            if !root.framed: Image { x: 12px; source: @image-url("../../../branding/png/crow-32.png"); width: 16px; height: 16px; }
+            heading := Text { visible: !root.framed; x: 36px; text: T.AppName; color: root.active ? Theme.look.text : Theme.muted; accessible-role: none; }
+            tabs := Rectangle {
+                x: root.framed ? 20px : heading.x + heading.preferred-width + 14px; width: 88px; height: 28px;
+                accessible-role: tab-list; accessible-label: T.AppName; accessible-delegate-focus: root.film ? 1 : 0;
+                strip := FocusScope {
+                    x: 0; width: 0px; focus-on-click: false;
+                    key-pressed(e) => { if e.text == Key.LeftArrow || e.text == Key.RightArrow || e.text == Key.UpArrow || e.text == Key.DownArrow { root.picked-tab(!root.film); return accept; } return reject; }
+                }
+                Tab { x: 0; index: 0; name: T.TabImages; tip: T.TabImagesTip; chosen: !root.film; lit: strip.has-focus && self.chosen; clicked => { root.picked-tab(false); }
+                    icon: "M1.5 2.5 H14.5 V13.5 H1.5 Z M1.5 11 L5.5 7 L9 10.5 L11 8.5 L14.5 12 M10.2 5.5 A0.8 0.8 0 1 0 11.8 5.5 A0.8 0.8 0 1 0 10.2 5.5 Z"; }
+                Tab { x: 46px; index: 1; name: T.TabVideos; tip: T.TabVideosTip; chosen: root.film; red: !root.plain; lit: strip.has-focus && self.chosen; clicked => { root.picked-tab(true); }
+                    icon: "M1.5 8 A6.5 6.5 0 1 0 14.5 8 A6.5 6.5 0 1 0 1.5 8 Z"; dot: "M4.5 8 A3.5 3.5 0 1 0 11.5 8 A3.5 3.5 0 1 0 4.5 8 Z"; }
+            }
+            if !root.framed: Caption { x: parent.width - 138px; y: 0; over: root.over == 1; down: root.down; active: root.active; icon: "M0 5.5H10"; }
+            if !root.framed: Caption { x: parent.width - 92px; y: 0; over: root.over == 2; down: root.down; active: root.active; icon: root.zoomed ? "M0.5 2.5H7.5V9.5H0.5ZM2.5 2.5V0.5H9.5V7.5H7.5" : "M0.5 0.5H9.5V9.5H0.5Z"; }
+            if !root.framed: Caption { x: parent.width - 46px; y: 0; over: root.over == 3; down: root.down; active: root.active; quit: true; icon: "M0.5 0.5L9.5 9.5M9.5 0.5L0.5 9.5"; }
+        }
+        HorizontalLayout { // modes
+            x: 20px; y: 46px; width: parent.width - 40px; height: 104px; spacing: 10px;
+            zone := Mode { primary: true; red: root.film && !root.plain; name: root.stop ? T.ModeFilmStop : T.ModeZone; hint: root.zone-hint; tip: root.film && !root.stop ? T.TabVideoDelay : ""; icon: root.stop ? "M4 4 H20 V20 H4 Z" : "M2 7 V2 H7 M17 2 H22 V7 M22 17 V22 H17 M7 22 H2 V17"; clicked => { root.capture(Aim.zone); } }
+            Mode { enabled: !root.stop; name: T.ModeScreen; hint: T.ModeScreenHint; tip: root.film && !root.stop ? T.TabVideoDelay : ""; icon: "M2 4 H22 V17 H2 Z M12 17 V21 M7 21 H17"; clicked => { root.capture(Aim.screen); } }
+            Mode { enabled: !root.stop; name: T.ModeAll; hint: root.film ? T.ModeAllFilmHint : T.ModeAllHint; tip: root.film && !root.stop ? T.TabVideoDelay : ""; icon: "M1 5 H12 V16 H1 Z M15 8 H23 V16 H15 Z M4 19.5 H9 M17 19.5 H21"; clicked => { root.capture(Aim.all); } }
+            if !root.film: Mode { name: T.ModeScroll; hint: T.ModeScrollHint; tip: T.ModeScrollTip; icon: "M4 2.5 H20 V13 M4 2.5 V13 M8 7 H16 M8 11 H12 M12 13.5 V22 M8 18.5 L12 22 L16 18.5"; clicked => { root.capture(Aim.page); } }
+            Mode { enabled: !root.stop; name: T.ModeLast; hint: root.last-hint; tip: root.film && !root.stop ? T.TabVideoDelay : ""; icon: "M3 12 A9 9 0 1 0 6 5.3 L3 8 M3 3 V8 H8 M12 7 V12.5 L15.5 14.5"; clicked => { root.capture(Aim.last); } }
+        }
+        HorizontalLayout { // options
+            x: 20px; y: 164px; width: parent.width - 40px; height: 34px; spacing: 6px;
+            Text { text: T.Delay; color: Theme.look.text; vertical-alignment: center; accessible-role: none; }
+            Rectangle { width: 0px; }
+            wait := Delays { names: root.delays; }
+            Rectangle { width: 0px; }
+            Toggle { name: T.Pointer; tip: root.film ? T.PointerVideoTip : T.PointerTip; checked: root.pointer; icon: "M4 1.5V12.5L7 9.8L9 14.2L10.9 13.4L9 9.1H13Z"; clicked => { root.toggled(Choice.pointer); } }
+            if root.film: Toggle { name: T.Sound; text: T.SoundShort; tip: T.SoundTip; checked: root.sound; icon: "M1.5 6H4L7.5 3V13L4 10H1.5ZM10 6a3 3 0 0 1 0 4M12 4a5.7 5.7 0 0 1 0 8"; clicked => { root.toggled(Choice.sound); } }
+            if root.film: Toggle { name: T.Microphone; tip: T.MicrophoneTip; checked: root.microphone; icon: "M8 1.5a2 2 0 0 0-2 2V7.5a2 2 0 0 0 4 0V3.5a2 2 0 0 0-2-2M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12V14.5M5.5 14.5H10.5"; clicked => { root.toggled(Choice.microphone); } }
+            if root.film: Toggle { name: T.Webcam; tip: T.WebcamTip; checked: root.webcam; icon: "M8 1.5a5 5 0 1 0 0 10a5 5 0 1 0 0-10M8 4.7a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6M5.5 11L4 14.5H12L10.5 11"; clicked => { root.toggled(Choice.webcam); } }
+            if root.film: Toggle { name: T.Clicks; tip: T.ClicksTip; checked: root.clicks; icon: "M6.5 6.5V14.5L8.7 12.6L10.2 15L11.6 14.3L10.3 12H13ZM6.5 1V3.5M1 6.5H3.5M2.6 2.6L4.4 4.4M10.4 2.6L8.6 4.4"; clicked => { root.toggled(Choice.clicks); } }
+            if root.film: Toggle { name: T.Keys; text: T.KeysShort; tip: T.KeysTip; checked: root.keys; icon: "M1.5 3.5H14.5V12.5H1.5ZM4 6.5H4.5M7 6.5H7.5M10 6.5H10.5M12 6.5H12.5M5 9.8H11"; clicked => { root.toggled(Choice.keys); } }
+            Rectangle { horizontal-stretch: 1; }
+            if !root.film: Check { horizontal-stretch: 0; text: T.CopyNow; tip: T.CopyNowTip; checked: root.copy; toggled(on) => { root.copied(on); } }
+            if !root.film: Rectangle { width: 4px; }
+            Btn { horizontal-stretch: 0; flat: true; text: T.SettingsName; icon: "M1.5 4 H8.5 M12.5 4 H14.5 M1.5 12 H3.5 M7.5 12 H14.5 M8.5 4 A2 2 0 1 0 12.5 4 A2 2 0 1 0 8.5 4 Z M3.5 12 A2 2 0 1 0 7.5 12 A2 2 0 1 0 3.5 12 Z"; clicked => { root.settings(); } }
+        }
+        Rectangle { y: 212px; height: 1px; background: Theme.look.text.with-alpha(0.2); }
+        HorizontalLayout { // en-tête de l'historique
+            x: 20px; y: 223px; width: parent.width - 32px; height: 34px;
+            Text { text: T.History; font-size: 15px; font-weight: 600; color: Theme.look.text; vertical-alignment: center; }
+            Rectangle { width: 12px; }
+            Text { text: root.count; color: Theme.look.text; vertical-alignment: center; }
+            Rectangle { width: 16px; }
+            Text { text: root.message; color: Theme.look.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-live-region: polite; }
+            Rectangle { width: 8px; }
+            if root.film: Btn { horizontal-stretch: 0; flat: true; text: T.VideoOpen; tip: T.VideoOpenTip; icon: "M1.5 4 H10.5 V12 H1.5 Z M10.5 7 L14.5 4.5 V11.5 L10.5 9"; clicked => { root.video(); } }
+            if !root.film: Btn { horizontal-stretch: 0; flat: true; text: T.New; tip: T.NewTip; expandable: true; icon: "M8 2.5 V13.5 M2.5 8 H13.5"; clicked => { root.fresh(self.absolute-position.x, self.absolute-position.y + self.height); } }
+            if root.shown: Btn { horizontal-stretch: 0; flat: true; text: T.TrayOpenFolder; tip: root.film ? T.VideoFolderTip : T.HistoryFolderTip; icon: "M1.5 13 V3 H6 L7.5 5 H14.5 V13 Z"; clicked => { root.folder(); } }
+            Btn { horizontal-stretch: 0; flat: true; text: root.shown ? T.Hide : T.Show; name: root.shown ? T.HistoryHide : T.HistoryShow; tip: "Ctrl+H"; icon: root.shown ? "M4 6 L8 10 L12 6" : "M4 10 L8 6 L12 10"; clicked => { root.history(); } }
+        }
+        query := Field {
+            visible: root.shown; enabled: root.shown; x: 20px; y: 265px; width: parent.width - 40px;
+            name: T.Search; tip: "Ctrl+F"; placeholder: root.film ? T.SearchVideoHint : T.SearchHint; icon: "M7 2 A5 5 0 1 1 6.99 2 M10.6 10.6 L14.5 14.5";
+            edited(t) => { root.searched(t); }
+            escaped => { if self.text != "" { self.text = ""; root.searched(""); } }
+        }
+        if root.shown: History { x: 12px; y: 307px; width: parent.width - 16px; height: max(0px, parent.height - 307px); }
+    }
+}

@@ -1,0 +1,177 @@
+// Commandes aux couleurs de CROW : celles de Slint ne prennent ni thème ni contraste élevé.
+export struct Look { background: color, surface: color, text: color, accent: color, on-accent: color, mark: color, line: color }
+
+export global Theme {
+    in-out property <Look> look: { background: #15181E, surface: #23272F, text: #F6F7F9, accent: #FFB000, on-accent: #15181E, mark: #FFB000, line: #F6F7F94D };
+}
+
+export component Ring { // focus visible
+    Rectangle {
+        x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px;
+        border-width: 2px; border-radius: 7px; border-color: Theme.look.text;
+    }
+}
+
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <string> name: text;
+    in property <bool> primary;
+    in property <bool> checkable;
+    in-out property <bool> checked;
+    callback clicked;
+    property <bool> lit: primary || checked;
+    function act() { if checkable { checked = !checked; } clicked(); }
+    min-width: max(36px, t.preferred-width + 24px); height: 34px;
+    border-radius: 4px; border-width: 1px;
+    border-color: lit ? Theme.look.accent : Theme.look.line;
+    background: lit ? Theme.look.accent : touch.has-hover ? Theme.look.line : Theme.look.surface;
+    accessible-role: button; accessible-label: name; accessible-checkable: checkable; accessible-checked: checked;
+    accessible-action-default => { act(); }
+    forward-focus: keys;
+    t := Text { text: root.text; color: lit ? Theme.look.on-accent : Theme.look.text; accessible-role: none; }
+    touch := TouchArea { clicked => { act(); } }
+    keys := FocusScope {
+        x: 0; width: 0px;
+        key-pressed(e) => { if !e.repeat && (e.text == Key.Space || e.text == Key.Return) { act(); return accept; } return reject; }
+    }
+    if keys.has-focus: Ring { }
+}
+
+// Un seul arrêt de tabulation, flèches pour changer d'outil.
+export component Tools inherits Rectangle {
+    in property <[string]> names;
+    in-out property <int> current;
+    callback picked(int);
+    function pick(i: int) { current = Math.mod(i + names.length, names.length); picked(current); }
+    accessible-role: radio-group; accessible-label: "Outils"; accessible-delegate-focus: current;
+    width: 150px;
+    forward-focus: keys;
+    keys := FocusScope {
+        x: 0; width: 0px;
+        key-pressed(e) => {
+            if e.text == Key.DownArrow { pick(current + 1); return accept; }
+            if e.text == Key.UpArrow { pick(current - 1); return accept; }
+            return reject;
+        }
+    }
+    VerticalLayout {
+        alignment: start; spacing: 4px;
+        for name[i] in names: Rectangle {
+            height: 34px; border-radius: 4px;
+            background: i == current ? Theme.look.accent : touch.has-hover ? Theme.look.line : transparent;
+            accessible-role: radio-button; accessible-label: name; accessible-checkable: true; accessible-checked: i == current;
+            accessible-item-index: i; accessible-item-count: names.length;
+            accessible-action-default => { pick(i); }
+            HorizontalLayout { padding-left: 12px; Text { text: name; vertical-alignment: center; color: i == current ? Theme.look.on-accent : Theme.look.text; accessible-role: none; } }
+            touch := TouchArea { clicked => { keys.focus(); pick(i); } }
+            if keys.has-focus && i == current: Ring { }
+        }
+    }
+}
+
+export component Combo inherits Rectangle {
+    in property <string> name;
+    in property <[string]> model;
+    in-out property <int> current;
+    callback picked(int);
+    property <bool> open;
+    function pick(i: int) { current = clamp(i, 0, model.length - 1); picked(current); }
+    width: 150px; height: 34px;
+    border-radius: 4px; border-width: 1px; border-color: Theme.look.line; background: touch.has-hover ? Theme.look.line : Theme.look.surface;
+    accessible-role: combobox; accessible-label: name; accessible-value: model[current]; accessible-expandable: true; accessible-expanded: open;
+    accessible-action-expand => { popup.show(); }
+    forward-focus: keys;
+    HorizontalLayout {
+        padding-left: 12px; padding-right: 10px;
+        Text { text: model[current]; color: Theme.look.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; accessible-role: none; }
+        Text { text: "▾"; color: Theme.look.text; vertical-alignment: center; accessible-role: none; }
+    }
+    keys := FocusScope {
+        x: 0; width: 0px;
+        changed has-focus => { if self.has-focus { root.open = false; } }
+        key-pressed(e) => {
+            if e.text == Key.UpArrow { pick(current - 1); return accept; }
+            if e.text == Key.DownArrow { pick(current + 1); return accept; }
+            if e.text == Key.Return || e.text == Key.Space || e.text == Key.F4 { popup.show(); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea { clicked => { keys.focus(); popup.show(); } }
+    if keys.has-focus: Ring { }
+    popup := PopupWindow {
+        y: root.height + 2px; width: root.width; height: model.length * 32px + 8px;
+        close-policy: close-on-click-outside;
+        forward-focus: inside;
+        Rectangle {
+            background: Theme.look.surface; border-width: 1px; border-color: Theme.look.text; border-radius: 4px;
+            accessible-role: list; accessible-label: root.name; accessible-delegate-focus: current; accessible-item-count: model.length;
+            inside := FocusScope {
+                init => { root.open = true; }
+                key-pressed(e) => {
+                    if e.text == Key.UpArrow { pick(current - 1); return accept; }
+                    if e.text == Key.DownArrow { pick(current + 1); return accept; }
+                    if e.text == Key.Return || e.text == Key.Escape || e.text == Key.Tab { popup.close(); return accept; }
+                    return reject;
+                }
+            }
+            VerticalLayout {
+                padding: 4px;
+                for value[i] in model: Rectangle {
+                    height: 32px; border-radius: 3px; background: i == current ? Theme.look.accent : over.has-hover ? Theme.look.line : transparent;
+                    accessible-role: list-item; accessible-label: value; accessible-item-selectable: true; accessible-item-selected: i == current; accessible-item-index: i;
+                    accessible-action-default => { pick(i); popup.close(); }
+                    HorizontalLayout { padding-left: 10px; Text { text: value; vertical-alignment: center; color: i == current ? Theme.look.on-accent : Theme.look.text; accessible-role: none; } }
+                    over := TouchArea { clicked => { pick(i); popup.close(); } }
+                }
+            }
+        }
+    }
+}
+
+export component Bar inherits Rectangle {
+    in property <string> name;
+    in property <float> minimum: 0; in property <float> maximum: 100; in property <float> step: 5;
+    in-out property <float> value;
+    callback moved(float);
+    function set(v: float) { value = clamp(v, minimum, maximum); moved(value); }
+    width: 140px; height: 34px;
+    accessible-role: slider; accessible-label: name; accessible-value: Math.round(value); accessible-value-minimum: minimum; accessible-value-maximum: maximum; accessible-value-step: step;
+    accessible-action-increment => { set(value + step); } accessible-action-decrement => { set(value - step); } accessible-action-set-value(v) => { set(v.to-float()); }
+    forward-focus: keys;
+    property <length> at: (self.width - 16px) * ((value - minimum) / (maximum - minimum));
+    Rectangle { x: 8px; width: parent.width - 16px; height: 4px; border-radius: 2px; background: Theme.look.line; }
+    Rectangle { x: 8px; width: at; height: 4px; border-radius: 2px; background: Theme.look.mark; }
+    Rectangle { x: at; width: 16px; height: 16px; border-radius: 8px; background: Theme.look.mark; border-width: 2px; border-color: Theme.look.surface; }
+    touch := TouchArea {
+        moved => { set(minimum + (self.mouse-x - 8px) / (self.width - 16px) * (maximum - minimum)); }
+        clicked => { keys.focus(); set(minimum + (self.mouse-x - 8px) / (self.width - 16px) * (maximum - minimum)); }
+    }
+    keys := FocusScope {
+        x: 0; width: 0px;
+        key-pressed(e) => {
+            if e.text == Key.RightArrow || e.text == Key.UpArrow { set(value + step); return accept; }
+            if e.text == Key.LeftArrow || e.text == Key.DownArrow { set(value - step); return accept; }
+            if e.text == Key.Home { set(minimum); return accept; }
+            if e.text == Key.End { set(maximum); return accept; }
+            return reject;
+        }
+    }
+    if keys.has-focus: Ring { }
+}
+
+export component Field inherits Rectangle {
+    in property <string> name;
+    in-out property <string> text <=> input.text;
+    callback accepted(string);
+    width: 90px; height: 34px;
+    border-radius: 4px; border-width: 1px; border-color: Theme.look.line; background: Theme.look.surface;
+    forward-focus: input;
+    accessible-role: none;
+    input := TextInput {
+        x: 10px; width: parent.width - 20px; vertical-alignment: center; color: Theme.look.text; single-line: true;
+        selection-background-color: Theme.look.accent; selection-foreground-color: Theme.look.on-accent;
+        accessible-label: root.name;
+        accepted => { root.accepted(self.text); }
+    }
+    if input.has-focus: Ring { }
+}

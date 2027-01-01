@@ -1,0 +1,16 @@
+# Image tournée pendant la recherche de données sensibles : le masque doit couvrir l'adresse là où elle est désormais
+copier clair.json | {essai}/settings.json
+copier blanc.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+lancer {essai}/Library/CROW_2026-07-20_101010.crow
+dormir 2500
+fenetre Éditeur de CROW
+touche t
+clic 1250 300
+texte jean.dupont@example.com
+touche ctrl+entree
+touche echap
+bouton Chercher les données sensibles
+touche ctrl+r
+dormir 3000
+voir Masqué
+image donnees.png

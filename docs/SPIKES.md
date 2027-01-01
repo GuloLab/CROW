@@ -352,3 +352,78 @@ Exécutés le 20/12/2026 sous Windows 11 (26300), SDK .NET 10.0.404. **Aucun ess
 **Non essayé** : plusieurs écrans, vraie fenêtre, vraie souris, clavier, lecteur d'écran.
 
 **Décision** : Avalonia est retenu pour macOS et Linux. Le premier vrai affichage sera mesuré au lot 3.
+
+# Prototypes de la version Rust (PLAN-RUST, lot L0)
+
+Écrits et mesurés le 01/01/2027 : Rust 1.101, Windows 11 (26300), 32 processeurs logiques, RTX 4070 Ti SUPER. Tout s'est passé sur un **bureau Windows invisible** : ni les écrans, ni la souris, ni le micro de l'utilisateur n'ont servi. Ce que cela ne prouve pas est listé à la fin de chaque prototype.
+
+## P-09 — Le sélecteur en winit et Skia (R-1)
+
+**Configuration** : `spikes/RustSelector`, trois écrans (2560 × 1440, 3440 × 1440 HDR, 2560 × 1440, tous à 100 %), images fabriquées.
+
+| Mesure | Seuil | Résultat |
+|---|---|---|
+| Ouverture sur trois écrans, 49 essais | ≤ 160 ms | 18 ms en médiane, 25 ms au 95ᵉ centile, **sans la capture des écrans** |
+| Zone tracée, à rebours, écran entier, à cheval sur trois écrans | exacte au pixel | exacte dans les quatre cas |
+| Suivi de la souris | – | 3,9 ms en médiane, 12,8 ms au 95ᵉ centile |
+| Clics traversants, exclusion des captures | oui | oui |
+| Mémoire privée, une minute après dix captures | ≤ 100 Mo | 3 Mo, sans le reste du programme |
+| Taille du programme | – | 4,8 Mo |
+
+**Non essayé** : capture des vrais écrans (`rust-selector reel`, à lancer avec l'accord de l'utilisateur), échelles différentes, vraie souris.
+
+**Décision** : winit et Skia sont retenus pour les surfaces dessinées.
+
+## P-10 — L'éditeur en Slint (R-2)
+
+**Configuration** : `spikes/RustEditor`, image de 3440 × 1440 et 100 annotations, fenêtre de 3840 × 2160.
+
+| Mesure | Seuil | Résultat |
+|---|---|---|
+| Redessin pendant un geste, moteur logiciel de Slint | ≤ 16 ms | 11,6 à 13,7 ms en médiane, 12,4 à 18,2 ms au 95ᵉ centile |
+| Le même, moteur femtovg (carte graphique) | ≤ 16 ms | 11,4 à 14,1 ms en médiane, 14,1 à 16,3 ms au 95ᵉ centile |
+| Clavier : tabulation, listes, curseurs, outils, annotations | complet | complet |
+| Accents, touches mortes, AltGr, sélection et annulation dans une saisie | corrects | corrects |
+| Nom, rôle et valeur lus par UI Automation | tous | tous |
+| Taille du programme | – | 20,3 Mo |
+
+**Constats**
+- Une ombre portée coûtait 95 ms par image ; bornée à la zone modifiée, 8,3 ms.
+- Les deux moteurs se valent : **le moteur logiciel est retenu**, il garde moins de mémoire au repos. Il ne rend pas une fenêtre transparente ; une liste qui dépasse d'une barre est donc une autre fenêtre.
+- Slint 1.19 compile son moteur Skia avec une version plus ancienne que celle de CROW, et deux versions ne tiennent pas dans un programme. Ce moteur, inutilisé, est remplacé par une crate vide (`sans-skia`).
+- Les contrôles livrés avec Slint ignorent le contraste élevé : CROW a les siens.
+- Skia n'existe pas déjà compilé avec la bibliothèque C++ incluse : `MSVCP140.dll` et `VCRUNTIME140.dll` seront à livrer avec le programme.
+
+**Non essayé** : Narrateur lui-même, thème de contraste réellement activé, saisie asiatique.
+
+**Décision** : Slint est retenu pour les fenêtres à boutons. Le seuil est tenu en médiane ; au 95ᵉ centile, en plein écran 4K, le moteur logiciel le dépasse de 2 ms. À remesurer sur le vrai éditeur (L4).
+
+## P-11 — La vidéo par Media Foundation (R-3)
+
+**Configuration** : `spikes/RustVideo`, 2560 × 1440 à 60 images/s, H.264 High à 24 Mbit/s, AAC, MP4 fragmenté ; image et son fabriqués, horloge du son faussée de 100 ppm ; ordinateur occupé de 11 à 25 % par ailleurs.
+
+| Mesure | Seuil | Résultat |
+|---|---|---|
+| Images perdues, NVIDIA, 10 min | ≤ 1 % | 10 sur 36 000, soit 0,03 % ; 0,25 % du processeur, 107 Mo |
+| Images perdues, encodeur logiciel, 10 min | ≤ 1 % | 5 sur 36 000 ; 2,6 % du processeur, 768 Mo |
+| Images perdues, Intel UHD 770, 2 min | ≤ 1 % | 0 sur 7 200 |
+| Dérive du son | ≤ 40 ms en 60 min | −0,11 ms en 10 min (NVIDIA), +0,12 ms (logiciel) ; **0,7 ms en 60 min, par extrapolation** |
+| Même essai sans correction | – | 29,5 ms en 5 min : l'essai voit bien une dérive |
+| Processus tué | fichier relu | 17 982 images sur 18 000 (NVIDIA), 7 179 sur 7 200 (logiciel) |
+| Repli logiciel | oui | oui, panne simulée |
+| Taille du programme | – | 0,45 Mo |
+
+**Constats**
+- Huit des dix images perdues avec NVIDIA forment un seul trou d'environ 130 ms. L'encodeur n'a rien abandonné ; cause inconnue.
+- À 128 × 96, Windows choisit un encodeur qui s'ouvre puis refuse la première image (`0xC00D36BB`) : le repli logiciel doit aussi couvrir les premières écritures.
+- À 60 images/s, 4096 × 2304 et 3840 × 2400 sont refusés par NVIDIA et par l'encodeur logiciel (`0xC00D36B4`) ; 4096 × 2160 passe. C'est la limite du niveau 5.2.
+- La durée annoncée vaut 0 après un processus tué : la recopie finale reste nécessaire.
+- L'encodeur logiciel s'écarte de plus de 8 niveaux de couleur sur 491 images de 36 000, toujours les mêmes : c'est la compression.
+
+**Non essayé** : vrai écran et vrai micro (`rust-video --reel f.mp4 600 materiel micro`, puis `verifie`, avec l'accord de l'utilisateur), synchronisation vue et entendue, AMD, disque plein, 60 minutes réelles.
+
+**Décision** : Media Foundation, WGC et WASAPI par la crate `windows` sont retenus.
+
+## Bilan de L0
+
+Les seuils sont tenus partout où l'essai est possible sans toucher au poste de l'utilisateur, à la réserve du 95ᵉ centile de P-10. Restent, **avant la bascule** : les vrais écrans, le vrai son, le Narrateur et le contraste élevé. La migration continue (PLAN-RUST, L1).

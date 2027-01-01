@@ -1,0 +1,156 @@
+// Historique, en bande ou par jours. Le programme l'anime par `Captures`, qui existe une fois par fenêtre : il n'y met que ce qui est à l'écran.
+import { T, Theme, Hover, Icon, Ring, Scrolled } from "kit.slint";
+
+export enum Deed { open, copy, reveal, remove, drag }
+export enum Way { left, right, up, down, page-up, page-down, home, end }
+
+// Une capture, ou le nom d'un jour.
+export struct Tile {
+    id: int, heading: string, x: length, y: length,
+    label: string, size: string, length: string, spoken: string, tip: string,
+    picture: image, picture-width: length, picture-height: length, video: bool, current: bool,
+}
+
+export global Captures {
+    in property <bool> days;
+    in property <[Tile]> tiles;
+    in property <length> content; // hauteur de toutes les rangées, ou largeur de la bande
+    in-out property <length> top; // ce qui a défilé
+    in property <int> count;
+    in property <int> at; // capture qui a le clavier
+    in property <int> focused: -1; // son rang dans `tiles`
+    in property <string> empty; // à dire quand il n'y a rien
+    callback look(length, length); // place disponible
+    callback act(Deed, int);
+    callback menu(int, length, length);
+    callback step(Way);
+    callback entered();
+}
+
+// Bouton du survol : à la souris seulement, le clavier a les mêmes actions dans le menu.
+component Action inherits Rectangle {
+    in property <string> name; in property <string> icon;
+    callback clicked;
+    width: 26px; height: 26px; border-radius: 3px; background: touch.has-hover ? Theme.look.accent : transparent;
+    accessible-role: button; accessible-label: name; accessible-action-default => { clicked(); }
+    Icon { commands: root.icon; ink: touch.has-hover ? Theme.look.on-accent : Theme.look.text; }
+    touch := Hover { tip: root.name; clicked => { root.clicked(); } }
+}
+
+component Cell inherits Rectangle {
+    in property <Tile> tile;
+    in property <length> cell-width; in property <length> cell-height;
+    in property <bool> lit; // a le clavier
+    width: cell-width + 6px; height: cell-height + 23px;
+    accessible-role: list-item; accessible-label: tile.spoken; accessible-description: tile.tip; accessible-item-selectable: true; accessible-item-selected: tile.current;
+    accessible-action-default => { Captures.act(Deed.open, tile.id); }
+    touch := Hover {
+        property <bool> dragged;
+        tip: root.tile.tip;
+        clicked => { if !self.dragged { Captures.act(Deed.open, root.tile.id); } }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down || (e.kind == PointerEventKind.move && !self.pressed) { self.dragged = false; }
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.up { Captures.menu(root.tile.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
+        }
+        moved => { if self.pressed && !self.dragged && (abs(self.mouse-x - self.pressed-x) >= 4px || abs(self.mouse-y - self.pressed-y) >= 4px) { self.dragged = true; Captures.act(Deed.drag, root.tile.id); } }
+        Rectangle {
+            x: 3px; y: 3px; width: root.cell-width; height: root.cell-height; border-radius: 4px; clip: true; background: Theme.look.background;
+            Image { source: root.tile.picture; width: root.tile.picture-width; height: root.tile.picture-height; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+            Rectangle { border-width: 1px; border-radius: 4px; border-color: Theme.look.text.with-alpha(0.25); }
+            if root.tile.video: Rectangle {
+                x: 4px; y: parent.height - self.height - 4px; width: film.preferred-width; height: 21px; border-radius: 4px; border-width: 1px; border-color: Theme.look.text; background: Theme.look.background;
+                film := HorizontalLayout {
+                    padding-left: 6px; padding-right: 7px; spacing: 5px;
+                    VerticalLayout { alignment: center; Path { width: 7px; height: 9px; viewbox-width: 7; viewbox-height: 9; commands: "M0 0L7 4.5L0 9Z"; fill: Theme.look.text; } }
+                    if root.tile.length != "": Text { text: root.tile.length; font-size: 12px; color: Theme.look.text; vertical-alignment: center; accessible-role: none; }
+                }
+            }
+            if touch.has-hover && !touch.dragged: Rectangle {
+                x: parent.width - self.width - 4px; y: 4px; width: 80px; height: 28px; border-radius: 4px; border-width: 1px; border-color: Theme.look.text; background: Theme.look.background;
+                Action { x: 1px; y: 1px; name: T.EditorCopy; icon: "M2 2 H10 V10 H2 Z M6 10 V14 H14 V6 H10"; clicked => { Captures.act(Deed.copy, root.tile.id); } }
+                Action { x: 27px; y: 1px; name: T.TrayOpenFolder; icon: "M1.5 13 V3 H6 L7.5 5 H14.5 V13 Z"; clicked => { Captures.act(Deed.reveal, root.tile.id); } }
+                Action { x: 53px; y: 1px; name: T.EditorDelete; icon: "M2 4 H14 M6 4 V2 H10 V4 M3.5 4 L4.5 14.5 H11.5 L12.5 4 M6.5 7 V12 M9.5 7 V12"; clicked => { Captures.act(Deed.remove, root.tile.id); } }
+            }
+        }
+        if root.tile.current: Rectangle { x: 0; y: 0; width: root.cell-width + 6px; height: root.cell-height + 6px; border-width: 3px; border-radius: 6px; border-color: Theme.look.mark; }
+        HorizontalLayout {
+            x: 4px; y: root.cell-height + 7px; width: root.cell-width; height: 16px; spacing: 8px;
+            Text { text: root.tile.label; font-size: 12px; color: Theme.look.text; overflow: elide; horizontal-stretch: 1; accessible-role: none; }
+            if Captures.days && root.tile.size != "": Text { text: root.tile.size; font-size: 12px; color: Theme.look.text; accessible-role: none; }
+        }
+    }
+    if lit: Ring { }
+}
+
+// La molette y défile de côté.
+component Strip inherits Rectangle {
+    property <length> room: max(0px, Captures.content - self.width);
+    property <length> knob: max(28px, self.width * (self.width / max(1px, Captures.content)));
+    clip: true;
+    changed room => { if Captures.top > room { Captures.top = room; } }
+    TouchArea {
+        scroll-event(e) => { if root.room <= 0px { return reject; } Captures.top = clamp(Captures.top - (e.delta-y + e.delta-x) * 2, 0px, root.room); return accept; }
+        @children
+    }
+    if room > 0px: Rectangle {
+        y: parent.height - 12px; height: 12px;
+        grip := TouchArea {
+            property <length> from;
+            pointer-event(e) => { if e.kind == PointerEventKind.down { self.from = Captures.top; } }
+            moved => { Captures.top = clamp(self.from + (self.mouse-x - self.pressed-x) * (root.room / max(1px, root.width - root.knob)), 0px, root.room); }
+        }
+        Rectangle { y: 4px; height: grip.has-hover || grip.pressed ? 7px : 5px; border-radius: 3px; x: (root.width - root.knob) * (Captures.top / max(1px, root.room)); width: root.knob; background: Theme.look.text.with-alpha(grip.has-hover || grip.pressed ? 0.6 : 0.35); }
+    }
+}
+
+export component History inherits Rectangle {
+    property <length> cell-width: Captures.days ? 176px : 138px;
+    property <length> cell-height: Captures.days ? 117px : 92px;
+    property <length> shift: Captures.top;
+    function look() { Captures.look(root.width, root.height); }
+    min-height: Captures.days ? 0px : 138px; horizontal-stretch: 1; vertical-stretch: Captures.days ? 1 : 0;
+    accessible-role: list; accessible-label: T.History; accessible-delegate-focus: Captures.focused; accessible-item-count: Captures.count;
+    forward-focus: keys;
+    init => { look(); }
+    changed width => { look(); }
+    changed height => { look(); }
+    changed shift => { look(); }
+    if Captures.count == 0 && Captures.empty != "": Text { y: 48px; height: 20px; text: Captures.empty; color: Theme.look.text; horizontal-alignment: center; accessible-live-region: polite; }
+    keys := FocusScope { // la souris ne prend pas le clavier : Ctrl+C et Suppr visent toujours l'image de l'éditeur
+        x: 0; width: 0px; focus-on-click: false; enabled: Captures.count > 0;
+        changed has-focus => { if self.has-focus { Captures.entered(); } }
+        key-pressed(e) => {
+            if e.modifiers.control && !e.modifiers.alt && !e.modifiers.shift && e.text == "c" { Captures.act(Deed.copy, Captures.at); return accept; }
+            if e.text == Key.Menu || (e.modifiers.shift && e.text == Key.F10) {
+                if Captures.focused >= 0 { Captures.menu(Captures.at, root.absolute-position.x + Captures.tiles[Captures.focused].x + 12px - (Captures.days ? 0px : Captures.top), root.absolute-position.y + Captures.tiles[Captures.focused].y + 12px - (Captures.days ? Captures.top : 0px)); }
+                return accept;
+            }
+            if e.modifiers.control || e.modifiers.alt || e.modifiers.shift || e.modifiers.meta { return reject; }
+            if e.text == Key.LeftArrow { Captures.step(Way.left); return accept; }
+            if e.text == Key.RightArrow { Captures.step(Way.right); return accept; }
+            if e.text == Key.UpArrow { Captures.step(Way.up); return accept; }
+            if e.text == Key.DownArrow { Captures.step(Way.down); return accept; }
+            if e.text == Key.PageUp { Captures.step(Way.page-up); return accept; }
+            if e.text == Key.PageDown { Captures.step(Way.page-down); return accept; }
+            if e.text == Key.Home { Captures.step(Way.home); return accept; }
+            if e.text == Key.End { Captures.step(Way.end); return accept; }
+            if e.text == Key.Return { Captures.act(Deed.open, Captures.at); return accept; }
+            if e.text == Key.Delete { Captures.act(Deed.remove, Captures.at); return accept; }
+            return reject;
+        }
+    }
+    if Captures.days: Scrolled {
+        top <=> Captures.top; content-height: Captures.content;
+        for tile in Captures.tiles: Rectangle {
+            x: tile.x; y: tile.y - Captures.top; width: tile.heading == "" ? root.cell-width + 6px : root.width - 40px; height: tile.heading == "" ? root.cell-height + 23px : 17px;
+            if tile.heading != "": Text { x: 0; text: tile.heading; font-size: 13px; color: Theme.look.text; }
+            if tile.heading == "": Cell { tile: tile; cell-width: root.cell-width; cell-height: root.cell-height; lit: keys.has-focus && Captures.at == tile.id; }
+        }
+    }
+    if !Captures.days: Strip {
+        for tile in Captures.tiles: Rectangle {
+            x: tile.x - Captures.top; y: 3px; width: root.cell-width + 6px; height: root.cell-height + 23px;
+            Cell { tile: tile; cell-width: root.cell-width; cell-height: root.cell-height; lit: keys.has-focus && Captures.at == tile.id; }
+        }
+    }
+}

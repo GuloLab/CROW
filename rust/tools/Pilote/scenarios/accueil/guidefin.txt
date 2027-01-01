@@ -1,0 +1,40 @@
+lancer
+dormir 2000
+fenetre CROW
+clic Nouveau
+dormir 500
+fenetre CROW | 0
+clic Guide d’étapes
+dormir 800
+copier {essai}/../clic1 | {essai}/clic
+dormir 900
+copier {essai}/../clic2 | {essai}/clic
+dormir 900
+fenetre Guide en cours
+clic Terminer le guide
+dormir 2000
+fenetre Guide du
+touche ctrl+a
+texte Guide coupé
+touche tab tab
+touche ctrl+a
+texte Texte jamais quitté.
+dormir 200
+# Windows se ferme pendant la frappe
+fin-session
+dormir 500
+lancer
+dormir 2500
+fenetre CROW
+touche ctrl+f
+texte guide coupé
+dormir 1500
+touche tab
+touche maj+f10
+dormir 600
+fenetre CROW | 0
+clic Ouvrir le guide
+dormir 1500
+fenetre Guide coupé — CROW
+vaut Étape 1, texte = Texte jamais quitté.
+journal

@@ -1,0 +1,11 @@
+lancer
+dormir 2000
+lancer --capture zone
+dormir 1200
+fenetre Sélecteur | 1
+glisser 300 200 1260 740
+dormir 1500
+fenetres
+dormir 22000
+journal
+contient {essai}/index.json = CROW_2027

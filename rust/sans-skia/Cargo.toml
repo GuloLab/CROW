@@ -1,0 +1,13 @@
+# Slint épingle son propre Skia (m157) pour iOS, même quand on compile pour Windows : Cargo refuse alors celui de CROW (m159). Ce paquet vide le remplace.
+[package]
+name = "i-slint-renderer-skia"
+version = "1.19.1"
+edition = "2024"
+
+[features]
+default = []
+wayland = []
+x11 = []
+
+[lib]
+path = "lib.rs"

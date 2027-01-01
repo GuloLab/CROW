@@ -1,0 +1,258 @@
+// Réglages, et accueil du premier lancement.
+import { T, Theme, Btn, Check, Combo, Field, Tabs, Scrolled, Words, Framed, Ring, Hover } from "kit.slint";
+
+// Choix montrés. Les nombres sont des rangs dans la liste correspondante.
+export struct Shown {
+    theme: int, startup: bool, copy: bool, pointer: bool, read: bool, updates: bool, jpeg: int,
+    fps: int, quality: int, sound: bool, microphone: bool, webcam: bool, camera: int, corner: int, size: int, shape: int, clicks: bool, keys: bool,
+}
+export struct HotkeyRow { name: string, clear: string, text: string, command: string }
+export struct PresetRow { name: string, kind: int, usage: int, shape: int, target: int, pointer: bool, shapes: [string] }
+
+// Le champ qui reçoit le clavier défile jusqu'à être visible.
+global Seen {
+    out property <length> y; out property <length> height; out property <int> turn;
+    public function show(y: length, height: length) { self.y = y; self.height = height; self.turn += 1; }
+}
+// `on` : l'état voulu. Une liaison à double sens vers un champ de structure bloque le compilateur de Slint 1.19 (binding_analysis.rs).
+component Box inherits Check {
+    in property <bool> on;
+    init => { self.checked = self.on; }
+    changed on => { self.checked = self.on; }
+    changed has-focus => { if self.has-focus { Seen.show(self.absolute-position.y, self.height); } }
+}
+component Pick inherits Combo { changed has-focus => { if self.has-focus { Seen.show(self.absolute-position.y, self.height); } } }
+component Act inherits Btn { changed has-focus => { if self.has-focus { Seen.show(self.absolute-position.y, self.height); } } }
+component Line inherits Field { changed has-focus => { if self.has-focus { Seen.show(self.absolute-position.y, self.height); } } }
+
+component Page inherits Scrolled {
+    property <int> turn: Seen.turn;
+    changed turn => { self.reveal(Seen.y - self.absolute-position.y + self.top - 12px, Seen.height + 24px); }
+    content-height: inside.preferred-height;
+    inside := VerticalLayout { y: -root.top; width: root.visible-width; height: self.preferred-height; padding: 8px; padding-top: 16px; padding-bottom: 16px; alignment: start; @children }
+}
+
+component Gap inherits Rectangle { in property <length> size: 8px; height: size; }
+component Label inherits Words { vertical-alignment: center; wrap: no-wrap; accessible-role: none; }
+
+component Link inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    accessible-role: button; accessible-label: text; accessible-action-default => { clicked(); }
+    forward-focus: keys;
+    HorizontalLayout { words := Text { text: root.text; color: Theme.look.mark; accessible-role: none; } }
+    Rectangle { y: parent.height - 2px; height: 1px; background: Theme.look.mark; }
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    keys := FocusScope {
+        x: 0; width: 0px;
+        changed has-focus => { if self.has-focus { Seen.show(root.absolute-position.y, root.height); } }
+        key-pressed(e) => { if !e.repeat && (e.text == Key.Space || e.text == Key.Return) { root.clicked(); return accept; } return reject; }
+    }
+    if keys.has-focus: Ring { }
+}
+
+component HotkeyField inherits HorizontalLayout {
+    in property <HotkeyRow> mine;
+    in property <bool> recording;
+    callback record(); callback left(); callback clear();
+    spacing: 8px;
+    field := Act {
+        least: 200px; text: root.recording ? T.HotkeyPress : root.mine.text; name: root.recording ? T.HotkeyPress : root.mine.name + ", " + root.mine.text; tip: "";
+        property <bool> here: self.has-focus;
+        changed here => { if !self.here { root.left(); } }
+        clicked => { self.focus(); root.record(); }
+    }
+    Act { text: T.HotkeyClear; name: root.mine.clear; tip: ""; clicked => { root.clear(); } }
+}
+// Ce qui change d'un système à l'autre. Sous Wayland, seul le bureau donne un raccourci : CROW montre la commande à lui confier.
+export global Desk { in property <bool> linux; in property <bool> wayland; in property <bool> no-tray; in property <bool> no-reader; }
+component Command inherits Line { in property <HotkeyRow> mine; name: root.mine.name; text: root.mine.command; read-only: true; }
+
+export component SettingsWindow inherits Framed {
+    title: T.SettingsTitle; preferred-width: 640px; preferred-height: 620px; min-width: 480px; min-height: 320px;
+    in-out property <int> tab;
+    in-out property <Shown> v;
+    in property <string> version; in property <string> videos;
+    in property <[string]> jpegs; in property <[string]> cameras;
+    in property <bool> relay;
+    callback changed(); callback closed(); callback write-to-us(); callback open-logs();
+
+    in property <string> update-text; in property <bool> updates-on; in property <bool> can-look: true; in property <bool> can-install; in property <bool> has-page;
+    in property <bool> downloading; in property <bool> installing; in property <float> progress;
+    in-out property <bool> back; // l'installation vient de finir : le clavier revient à son bouton
+    callback look(); callback install(); callback cancel(); callback show-page();
+
+    in property <[HotkeyRow]> hotkeys; // dans l'ordre de HotkeyAction
+    in property <int> recording: -1;
+    in property <string> message;
+    callback record(int); callback left(int); callback clear(int);
+
+    in-out property <[PresetRow]> presets;
+    in property <bool> can-add: true;
+    callback add(); callback remove(int); callback preset-changed(int); callback renaming(int, string) -> string; callback renamed();
+
+    public function take-keys() { tabs.focus(); }
+    FocusScope {
+        focus-on-tab-navigation: false; focus-on-click: false;
+        key-pressed(e) => { if e.text == Key.Escape { root.closed(); return accept; } return reject; }
+        VerticalLayout {
+            padding: 24px;
+            tabs := Tabs { name: T.SettingsTitle; names: [T.SettingsGeneral, T.SettingsVideo, T.SettingsHotkeys, T.SettingsPresets]; current: root.tab; picked(i) => { root.tab = i; } }
+            Gap { size: 4px; }
+            Rectangle {
+                vertical-stretch: 1;
+                if root.tab == 0: Page {
+                    HorizontalLayout {
+                        alignment: start; spacing: 16px;
+                        property <bool> mono: root.v.theme >= 4;
+                        VerticalLayout {
+                            alignment: center; width: 48px;
+                            if !mono: Image { width: 48px; height: 48px; source: @image-url("../../../branding/png/crow-256.png"); image-rendering: smooth; accessible-role: none; }
+                            // branding/svg/crow-symbol-mono-*.svg
+                            if mono: Path { width: 48px; height: 48px; viewbox-width: 256; viewbox-height: 256; fill-rule: evenodd; fill: Theme.look.text; commands: "M28 228V106C28 63 63 28 106 28C131 28 151 36 166 50C194 55 214 70 228 98L158 108C127 112 110 128 104 154C95 190 66 213 28 228ZM94 76a14 14 0 1 0 28 0a14 14 0 1 0 -28 0Z M228 144V228H144V200H200V144Z"; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Words { text: T.AppName; font-size: 20px; font-weight: 600; }
+                            Words { text: root.version; }
+                            HorizontalLayout { alignment: start; spacing: 4px; Words { text: T.SettingsSupport; } Link { text: "crow@gulolab.fr"; clicked => { root.write-to-us(); } } }
+                        }
+                    }
+                    Gap { size: 24px; }
+                    Words { text: root.update-text; accessible-live-region: polite; }
+                    if root.downloading || root.installing: VerticalLayout {
+                        padding-top: 8px;
+                        Rectangle {
+                            height: 4px; border-radius: 2px; background: Theme.look.line; clip: true;
+                            accessible-role: progress-indicator; accessible-label: T.UpdateProgress; accessible-value: Math.round(root.progress); accessible-value-minimum: 0; accessible-value-maximum: 100;
+                            Rectangle { x: 0; width: parent.width * root.progress / 100; background: Theme.look.mark; }
+                        }
+                    }
+                    Gap { }
+                    FlexboxLayout {
+                        spacing: 8px;
+                        if root.can-install && !root.downloading && !root.installing: Act { text: T.UpdateInstall; primary: true; init => { if root.back { root.back = false; self.focus(); } } clicked => { root.install(); } }
+                        if root.downloading: Act { text: T.UpdateCancel; init => { self.focus(); } clicked => { root.cancel(); } }
+                        if !root.downloading && !root.installing: Act { text: T.UpdateLook; enabled: root.updates-on && root.can-look; clicked => { root.look(); } }
+                        if root.has-page: Act { text: T.UpdatePage; clicked => { root.show-page(); } }
+                    }
+                    Gap { }
+                    Box { enabled: root.updates-on; text: T.SettingsUpdates; on: root.v.updates; toggled(on) => { root.v.updates = on; root.changed(); } }
+                    Gap { size: 24px; }
+                    if !Desk.linux: HorizontalLayout { alignment: start; spacing: 16px; Label { text: T.SettingsTheme; } Pick { width: 260px; name: T.SettingsTheme; model: [T.ThemeAuto, T.ThemePlume, T.ThemeInk, T.ThemeAmber, T.ThemeMonoInk, T.ThemeMonoWhite]; current: root.v.theme; picked(i) => { root.v.theme = i; root.changed(); } } }
+                    if !Desk.linux: Gap { }
+                    Box { text: Desk.linux ? T.DeskStartup : T.SettingsStartup; on: root.v.startup; toggled(on) => { root.v.startup = on; root.changed(); } }
+                    if Desk.no-tray: Words { text: T.DeskNoTray; }
+                    Box { text: T.SettingsCopy; on: root.v.copy; toggled(on) => { root.v.copy = on; root.changed(); } }
+                    Box { text: T.SettingsPointer; on: root.v.pointer; toggled(on) => { root.v.pointer = on; root.changed(); } }
+                    Box { text: T.SettingsRead; on: root.v.read; toggled(on) => { root.v.read = on; root.changed(); } }
+                    if Desk.no-reader: Words { text: T.DeskTextMissing; }
+                    Gap { }
+                    HorizontalLayout { alignment: start; spacing: 16px; Label { text: T.SettingsJpeg; } Pick { width: 120px; name: T.SettingsJpeg; model: root.jpegs; current: root.v.jpeg; picked(i) => { root.v.jpeg = i; root.changed(); } } }
+                    Gap { size: 24px; }
+                    Words { text: T.SettingsPrivacy; }
+                    Gap { size: 16px; }
+                    HorizontalLayout { alignment: start; Act { text: T.SettingsOpenLogs; clicked => { root.open-logs(); } } }
+                }
+                if root.tab == 1: Page {
+                    HorizontalLayout {
+                        alignment: start; spacing: 16px;
+                        VerticalLayout { spacing: 8px; Label { height: 34px; text: T.SettingsVideoFps; } Label { height: 34px; text: T.SettingsVideoQuality; } }
+                        VerticalLayout {
+                            spacing: 8px;
+                            Pick { width: 220px; name: T.SettingsVideoFps; model: ["30", "60"]; current: root.v.fps; picked(i) => { root.v.fps = i; root.changed(); } }
+                            Pick { width: 220px; name: T.SettingsVideoQuality; model: [T.VideoLight, T.VideoNormal, T.VideoHigh]; current: root.v.quality; picked(i) => { root.v.quality = i; root.changed(); } }
+                        }
+                    }
+                    Gap { }
+                    Box { text: T.SettingsSound; on: root.v.sound; toggled(on) => { root.v.sound = on; root.changed(); } }
+                    Box { text: T.SettingsMicrophone; on: root.v.microphone; toggled(on) => { root.v.microphone = on; root.changed(); } }
+                    Gap { }
+                    Words { text: Desk.linux ? T.DeskSoundHint : T.SettingsSoundHint; }
+                    Gap { }
+                    Box { text: T.SettingsWebcam; on: root.v.webcam; toggled(on) => { root.v.webcam = on; root.changed(); } }
+                    FlexboxLayout {
+                        padding-left: 30px; padding-top: 4px; spacing: 8px;
+                        if root.cameras.length > 0: Pick { width: 260px; enabled: root.v.webcam; name: T.Webcam; model: root.cameras; current: root.v.camera; picked(i) => { root.v.camera = i; root.changed(); } }
+                        Pick { width: 150px; enabled: root.v.webcam; name: T.WebcamCorner; model: [T.WebcamBottomRight, T.WebcamBottomLeft, T.WebcamTopRight, T.WebcamTopLeft]; current: root.v.corner; picked(i) => { root.v.corner = i; root.changed(); } }
+                        Pick { width: 130px; enabled: root.v.webcam; name: T.WebcamSize; model: [T.WebcamSmall, T.WebcamMedium, T.WebcamLarge]; current: root.v.size; picked(i) => { root.v.size = i; root.changed(); } }
+                        Pick { width: 130px; enabled: root.v.webcam; name: T.WebcamShape; model: [T.WebcamRound, T.WebcamRectangle]; current: root.v.shape; picked(i) => { root.v.shape = i; root.changed(); } }
+                    }
+                    Gap { }
+                    Box { enabled: !Desk.wayland; text: T.SettingsClicks; on: root.v.clicks && !Desk.wayland; toggled(on) => { root.v.clicks = on; root.changed(); } }
+                    Box { enabled: !Desk.wayland; text: T.SettingsKeys; on: root.v.keys && !Desk.wayland; toggled(on) => { root.v.keys = on; root.changed(); } }
+                    Gap { }
+                    Words { text: Desk.wayland ? T.DeskNoMarks : Desk.linux ? T.DeskKeysHint : T.SettingsKeysHint; }
+                    Gap { size: 24px; }
+                    Words { text: root.videos; }
+                }
+                if root.tab == 2: Page {
+                    Words { text: Desk.wayland ? T.DeskKeys : T.HotkeyHint; }
+                    Gap { size: 16px; }
+                    if Desk.wayland: VerticalLayout { spacing: 4px; for i in 6: VerticalLayout { padding-bottom: 8px; spacing: 4px; Words { text: root.hotkeys[i].name; } Command { mine: root.hotkeys[i]; } } }
+                    if !Desk.wayland: VerticalLayout { for i in 6: HorizontalLayout {
+                        spacing: 8px; padding-top: 4px; padding-bottom: 4px;
+                        Words { text: root.hotkeys[i].name; vertical-alignment: center; horizontal-stretch: 1; }
+                        HotkeyField { mine: root.hotkeys[i]; recording: root.recording == i; record => { root.record(i); } left => { root.left(i); } clear => { root.clear(i); } }
+                    } }
+                    if !Desk.linux: Gap { size: 16px; }
+                    if !Desk.linux: Words { text: root.relay ? T.RelayActive : T.RelayAbsent; }
+                }
+                if root.tab == 3: Page {
+                    Words { text: T.PresetHint; }
+                    Gap { size: 16px; }
+                    for p[i] in root.presets: VerticalLayout {
+                        padding-bottom: 12px;
+                        Rectangle {
+                            border-width: 1px; border-radius: 5px; border-color: Theme.look.line;
+                            VerticalLayout {
+                                padding: 12px; padding-left: 16px; padding-right: 16px;
+                                HorizontalLayout {
+                                    alignment: start; spacing: 8px;
+                                    name := Line { width: 220px; name: T.PresetNameLabel; text: p.name; edited(t) => { self.text = root.renaming(i, t); } accepted => { root.renamed(); } }
+                                    Act { text: T.PresetRemove; name: T.PresetRemove + " : " + name.text; tip: ""; clicked => { root.remove(i); } }
+                                }
+                                Gap { size: 12px; }
+                                FlexboxLayout {
+                                    spacing-horizontal: 24px; spacing-vertical: 8px;
+                                    HorizontalLayout { spacing: 12px; Label { width: 72px; text: T.PresetKind; } Pick { width: 150px; name: T.PresetKind; model: [T.SelectorZone, T.ModeScreen, T.ModeAll, T.ModeLast, T.SelectorWindow]; current: p.kind; picked(k) => { p.kind = k; root.preset-changed(i); } } }
+                                    HorizontalLayout { spacing: 12px; Label { width: 84px; text: T.PresetUse; } Pick { width: 150px; name: T.PresetUse; model: [T.ModePhoto, T.ModeVideo, T.ModePin, T.ModeScroll, T.ModeText]; current: p.usage; picked(k) => { p.usage = k; root.preset-changed(i); } } }
+                                    HorizontalLayout { spacing: 12px; Label { width: 72px; text: T.Shape; } Pick { width: 150px; enabled: p.kind == 0; name: T.Shape; model: p.shapes; current: p.shape; picked(k) => { p.shape = k; root.preset-changed(i); } } }
+                                    HorizontalLayout { spacing: 12px; Label { width: 84px; text: T.PresetTarget; } Pick { width: 150px; enabled: p.usage == 0 || p.usage == 3; name: T.PresetTarget; model: [T.PresetEditor, T.PresetCopy, T.PresetFile]; current: p.target; picked(k) => { p.target = k; root.preset-changed(i); } } }
+                                    HorizontalLayout { spacing: 12px; Label { width: 72px; text: T.PresetHotkey; } if Desk.wayland: Command { width: 380px; mine: root.hotkeys[6 + i]; } if !Desk.wayland: HotkeyField { mine: root.hotkeys[6 + i]; recording: root.recording == 6 + i; record => { root.record(6 + i); } left => { root.left(6 + i); } clear => { root.clear(6 + i); } } }
+                                }
+                                Gap { }
+                                Box { enabled: p.usage == 0 || p.usage == 2; text: T.Pointer; on: p.pointer; toggled(on) => { p.pointer = on; root.preset-changed(i); } }
+                            }
+                        }
+                    }
+                    if root.can-add: HorizontalLayout { alignment: start; Act { text: T.PresetAdd; clicked => { root.add(); } } }
+                }
+            }
+            if root.message != "": HorizontalLayout { padding: 8px; padding-bottom: 0px; Words { text: root.message; accessible-live-region: assertive; } }
+            HorizontalLayout { padding-top: 16px; alignment: end; Btn { least: 96px; text: T.SettingsClose; primary: true; clicked => { root.closed(); } } }
+        }
+    }
+}
+
+export component FirstRun inherits Framed {
+    title: T.FirstRunTitle; width: 560px; height: page.preferred-height;
+    in property <string> heading; in property <string> body; in property <string> first; in property <string> second;
+    callback primary(); callback secondary();
+    page := VerticalLayout {
+        padding: 32px;
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout { alignment: center; Image { width: 48px; height: 48px; source: @image-url("../../../branding/png/crow-256.png"); image-rendering: smooth; accessible-role: none; } }
+            Words { horizontal-stretch: 1; text: root.heading; font-size: 20px; font-weight: 600; vertical-alignment: center; }
+        }
+        Gap { size: 24px; }
+        Words { min-height: 72px; text: root.body; accessible-live-region: polite; }
+        Gap { size: 24px; }
+        HorizontalLayout {
+            alignment: end; spacing: 8px;
+            if root.second != "": Btn { least: 96px; text: root.second; clicked => { root.secondary(); } }
+            Btn { least: 96px; text: root.first; primary: true; clicked => { root.primary(); } }
+        }
+    }
+}

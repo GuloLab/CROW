@@ -1,0 +1,23 @@
+copier clair.json | {essai}/settings.json
+copier 01-formes.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+lancer {essai}/Library/CROW_2026-07-20_101010.crow
+dormir 2000
+fenetre Éditeur de CROW
+touche ctrl+a
+dormir 300
+touche ctrl+h
+dormir 500
+image a8a.png
+clavier Image
+touche ctrl+h
+dormir 500
+image a8b.png
+touche ctrl+g
+dormir 300
+touche ctrl+h
+dormir 500
+image a8c.png
+clavier Image
+touche ctrl+h
+dormir 500
+image a8d.png

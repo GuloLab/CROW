@@ -1,0 +1,134 @@
+{
+  "FormatVersion": 1,
+  "LastRegion": {
+    "X": -200,
+    "Y": 10,
+    "Width": 300,
+    "Height": 40
+  },
+  "ShowMagnifier": true,
+  "ShowPointer": true,
+  "ScrollByHand": true,
+  "CopyAfterCapture": true,
+  "Themes": [
+    {
+      "Name": "À moi + <toi> & \"eux\"",
+      "Line": "#FFFF0000",
+      "Fill": "#FFFFFFFF",
+      "Ink": "#FF000000",
+      "Accent": "#80010203",
+      "Thickness": 2.5,
+      "Shadow": true,
+      "Font": "Segoe UI"
+    }
+  ],
+  "ShowHistory": true,
+  "ShowDays": true,
+  "ReadCaptures": true,
+  "JpegQuality": 77,
+  "TextLook": {
+    "Font": "Consolas",
+    "Size": 18.5,
+    "Bold": true,
+    "Italic": false,
+    "Align": "Center"
+  },
+  "Style": {
+    "Color": "#01020304",
+    "Thickness": 6,
+    "Fill": "#FFFFFFFF",
+    "Dash": "Dashed",
+    "Shadow": true
+  },
+  "Highlighter": {
+    "Color": "#FFFFB000",
+    "Thickness": 24,
+    "Fill": null
+  },
+  "Mask": {
+    "Color": "#FF15181E",
+    "Thickness": 4,
+    "Fill": null
+  },
+  "Bubble": {
+    "Color": "#FFE53935",
+    "Thickness": 4,
+    "Fill": "#FFFFFFFF"
+  },
+  "Fill": {
+    "Color": "#FFFFB000",
+    "Thickness": 4,
+    "Fill": null
+  },
+  "EffectLook": {
+    "Kind": "Pixelate",
+    "Strength": 7
+  },
+  "Stamp": "Warning",
+  "ShowLayers": true,
+  "FirstRunDone": true,
+  "CaptureHotkey": "PrintScreen",
+  "LastRegionHotkey": "Windows+Control+Alt+Shift+Return",
+  "RecordHotkey": "Control+PrintScreen",
+  "DrawHotkey": "Control+Shift+PrintScreen",
+  "PinsHotkey": "Control+Shift+F9",
+  "PauseHotkey": null,
+  "Presets": [
+    {
+      "Name": "Écran",
+      "Kind": "Window",
+      "Use": "Scroll",
+      "Shape": null,
+      "Pointer": true,
+      "Target": "File",
+      "Hotkey": "Control+D5"
+    },
+    {
+      "Name": "16:9",
+      "Kind": "Zone",
+      "Use": "Photo",
+      "Shape": {
+        "Width": 16,
+        "Height": 9,
+        "Fixed": false
+      },
+      "Pointer": false,
+      "Target": "Editor",
+      "Hotkey": null
+    }
+  ],
+  "Theme": "MonoInk",
+  "CheckUpdates": true,
+  "UpdateChecked": "2026-12-21",
+  "UpdateFound": "0.6.0",
+  "VideoFps": 30,
+  "VideoQuality": "High",
+  "RecordSound": false,
+  "RecordMicrophone": false,
+  "ShowClicks": false,
+  "ShowKeys": false,
+  "ShowWebcam": false,
+  "WebcamId": "\\\\?\\usb#x",
+  "Webcam": {
+    "Corner": "TopLeft",
+    "Size": "Large",
+    "Round": false
+  },
+  "VideoExport": {
+    "Format": "Gif",
+    "Mode": "Size",
+    "Quality": 75,
+    "Megabits": 8,
+    "Megabytes": 12.5,
+    "Encoder": "Software",
+    "Height": 720,
+    "Width": null,
+    "Fps": 30,
+    "Sound": true,
+    "SoundRate": 192,
+    "GifWidth": 800,
+    "GifFps": 10,
+    "GifLoop": false
+  },
+  "VideoTab": true
+}

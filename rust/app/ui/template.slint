@@ -1,0 +1,112 @@
+// Choix d'un modèle et des captures à assembler (WRT-26).
+import { T, Theme, Hover, Ring, Scrolled, Btn, Words, Field, Framed } from "kit.slint";
+
+export struct Pick { title: string, spoken: string, order: int, picture: image, picture-width: length, picture-height: length }
+
+component Model inherits Rectangle {
+    in property <string> name; in property <string> shape; in property <bool> checked; in property <bool> lit;
+    callback clicked();
+    width: row.preferred-width; height: 30px;
+    accessible-role: radio-button; accessible-label: name; accessible-checkable: true; accessible-checked: checked; accessible-action-default => { clicked(); }
+    row := HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 20px; height: 20px; border-radius: 10px; border-width: 1px; border-color: root.checked ? Theme.look.accent : Theme.muted; background: root.checked ? Theme.look.accent : touch.has-hover ? Theme.faint : Theme.look.surface;
+                if root.checked: Rectangle { width: 8px; height: 8px; border-radius: 4px; background: Theme.look.on-accent; }
+            }
+        }
+        VerticalLayout { alignment: center; Path { width: 30px; height: 24px; viewbox-width: 30; viewbox-height: 24; commands: root.shape; stroke: Theme.look.text; stroke-width: 1.5px; } }
+        Text { text: root.name; color: Theme.look.text; vertical-alignment: center; accessible-role: none; }
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    if lit: Ring { }
+}
+
+component Cell inherits Rectangle {
+    in property <Pick> pick; in property <bool> lit;
+    callback clicked();
+    width: 170px; height: 116px; border-radius: 4px; border-width: 1px; border-color: pick.order > 0 ? Theme.look.accent : Theme.look.line;
+    background: pick.order > 0 ? Theme.look.accent : touch.has-hover ? Theme.faint : Theme.look.surface;
+    accessible-role: checkbox; accessible-label: pick.spoken; accessible-checkable: true; accessible-checked: pick.order > 0; accessible-action-default => { clicked(); }
+    Image { source: root.pick.picture; width: root.pick.picture-width; height: root.pick.picture-height; }
+    if pick.order > 0: Rectangle { x: parent.width - 35px; y: 9px; width: 26px; height: 26px; border-radius: 13px; background: #FFB000; border-width: 1px; border-color: #15181E; Text { text: root.pick.order; color: #15181E; font-weight: 600; accessible-role: none; } }
+    touch := Hover { tip: root.pick.title; clicked => { root.clicked(); } }
+    if lit: Ring { }
+}
+
+export component TemplateWindow inherits Framed {
+    in property <[Pick]> picks;
+    in-out property <int> kind;
+    in property <bool> ready;
+    in property <string> hint;
+    callback chosen(); callback searched(string); callback picked(int); callback create(); callback closed();
+    public function take-keys() { models.focus(); }
+    property <[{ name: string, shape: string }]> shapes: [ // ordre de TemplateKind
+        { name: T.TemplateRow, shape: "M1 5 H13 V19 H1 Z M17 5 H29 V19 H17 Z" },
+        { name: T.TemplateColumn, shape: "M6 1 H24 V10 H6 Z M6 14 H24 V23 H6 Z" },
+        { name: T.TemplateGrid, shape: "M3 1 H13 V10 H3 Z M17 1 H27 V10 H17 Z M3 14 H13 V23 H3 Z M17 14 H27 V23 H17 Z" },
+        { name: T.TemplateBeforeAfter, shape: "M1 8 H12 V21 H1 Z M18 8 H29 V21 H18 Z M1 4 H7 M18 4 H24 M13 14.5 H17 M15.5 13 L17 14.5 L15.5 16" },
+        { name: T.TemplateSteps, shape: "M3 1 H13 V10 H3 Z M17 1 H27 V10 H17 Z M3 14 H13 V23 H3 Z M17 14 H27 V23 H17 Z M6.8 4 L8.5 3 V8 M20.5 4.2 C21 2.4 23.6 2.8 23.2 4.6 L20.5 8 H23.6" },
+    ];
+    function choose(i: int) { kind = Math.mod(i + shapes.length, shapes.length); chosen(); }
+    title: T.TemplateTitle; preferred-width: 860px; preferred-height: 640px; min-width: 600px; min-height: 440px;
+    FocusScope {
+        focus-on-tab-navigation: false; focus-on-click: false;
+        capture-key-pressed(e) => { if e.text == Key.Escape { root.closed(); return accept; } return reject; }
+        key-pressed(e) => { if e.text == Key.Return && !e.repeat { if root.ready { root.create(); } return accept; } return reject; }
+        VerticalLayout {
+            VerticalLayout {
+                padding: 20px; padding-top: 16px; padding-bottom: 10px; vertical-stretch: 0;
+                models := FocusScope {
+                    accessible-role: radio-group; accessible-label: T.TemplateTitle; accessible-delegate-focus: root.kind;
+                    key-pressed(e) => {
+                        if e.text == Key.RightArrow || e.text == Key.DownArrow { root.choose(root.kind + 1); return accept; }
+                        if e.text == Key.LeftArrow || e.text == Key.UpArrow { root.choose(root.kind - 1); return accept; }
+                        return reject;
+                    }
+                    FlexboxLayout {
+                        spacing-horizontal: 20px; spacing-vertical: 8px;
+                        for shape[i] in root.shapes: Model { name: shape.name; shape: shape.shape; checked: i == root.kind; lit: models.has-focus && i == root.kind; clicked => { models.focus(); root.choose(i); } }
+                    }
+                }
+                Rectangle { height: 14px; }
+                Words { text: T.SearchHint; accessible-role: none; }
+                Rectangle { height: 6px; }
+                Field { name: T.SearchHint; edited(text) => { root.searched(text); } }
+            }
+            keys := FocusScope {
+                property <int> at: 0;
+                property <int> columns: max(1, Math.floor((self.width - 32px) / 178px));
+                function go(to: int) { at = clamp(to, 0, root.picks.length - 1); scroll.reveal(Math.floor(at / columns) * 124px, 122px); }
+                vertical-stretch: 1; enabled: root.picks.length > 0; focus-on-click: false;
+                accessible-role: groupbox; accessible-label: T.History; accessible-delegate-focus: self.at;
+                changed has-focus => { if self.has-focus { self.go(self.at); } }
+                key-pressed(e) => {
+                    if e.text == Key.LeftArrow { self.go(self.at - 1); return accept; }
+                    if e.text == Key.RightArrow { self.go(self.at + 1); return accept; }
+                    if e.text == Key.UpArrow { if self.at >= self.columns { self.go(self.at - self.columns); } return accept; }
+                    if e.text == Key.DownArrow { if self.at + self.columns < root.picks.length { self.go(self.at + self.columns); } return accept; }
+                    if e.text == Key.Home { self.go(0); return accept; }
+                    if e.text == Key.End { self.go(root.picks.length - 1); return accept; }
+                    if e.text == Key.Space && !e.repeat { root.picked(self.at); return accept; }
+                    return reject;
+                }
+                scroll := Scrolled {
+                    content-height: Math.ceil(root.picks.length / keys.columns) * 124px + 6px;
+                    for pick[i] in root.picks: Cell {
+                        x: 20px + Math.mod(i, keys.columns) * 178px; y: 3px + Math.floor(i / keys.columns) * 124px - scroll.top;
+                        pick: pick; lit: keys.has-focus && i == keys.at;
+                        clicked => { keys.at = i; root.picked(i); }
+                    }
+                }
+            }
+            HorizontalLayout {
+                padding: 20px; padding-top: 12px; padding-bottom: 16px; spacing: 16px; vertical-stretch: 0;
+                Words { text: root.hint; vertical-alignment: center; horizontal-stretch: 1; accessible-live-region: polite; }
+                Btn { min-width: 120px; primary: true; text: T.TemplateCreate; enabled: root.ready; horizontal-stretch: 0; clicked => { root.create(); } }
+            }
+        }
+    }
+}

@@ -1,0 +1,21 @@
+[package]
+name = "rust-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+skia-safe = { version = "=0.159.0", features = ["textlayout"] }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "accessibility", "unstable-winit-030"] }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+[patch.crates-io]
+i-slint-renderer-skia = { path = "sans-skia" }
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[workspace]

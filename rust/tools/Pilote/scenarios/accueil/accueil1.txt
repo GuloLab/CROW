@@ -1,0 +1,7 @@
+lancer
+dormir 1500
+fenetre CROW
+image accueil-vide.png
+arbre
+memoire
+journal

@@ -1,0 +1,21 @@
+# Une panne pendant qu'une annotation n'est pas encore enregistrée : elle est retrouvée au démarrage suivant
+copier clair.json | {essai}/settings.json
+copier 01-formes.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+lancer {essai}/Library/CROW_2026-07-20_101010.crow
+dormir 2500
+fenetre Éditeur de CROW
+bouton Rectangle
+glisser 700 700 900 800
+lancer panne.crow
+dormir 1500
+fenetre CROW
+voir Une erreur
+panne
+lancer
+dormir 3000
+fenetre CROW
+image panne-question.png
+touche entree
+dormir 1500
+fenetre Éditeur de CROW
+image panne.png

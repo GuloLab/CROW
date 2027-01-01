@@ -1,0 +1,83 @@
+copier sombre.json | {essai}/settings.json
+lancer --startup
+dormir 1200
+lancer --capture zone
+dormir 1200
+fenetre Sélecteur de CROW | 0
+bouton Réglages
+dormir 700
+fenetre Réglages de CROW
+dormir 300
+clavier Général
+tabulation
+image general-sombre.png
+# Chaque choix de la page générale
+bouton Copier l'image
+reglage CopyAfterCapture = false
+bouton Mettre le pointeur
+reglage ShowPointer = true
+bouton Lire le texte
+reglage ReadCaptures = false
+bouton Chercher une nouvelle version au lancement
+reglage CheckUpdates = true
+bouton Lancer CROW
+vaut Lancer CROW = On
+bouton Lancer CROW
+vaut Lancer CROW = Off
+viser Thème
+touche bas
+reglage Theme = Amber
+image general-ambre.png
+touche bas
+reglage Theme = MonoInk
+image general-encre.png
+touche bas
+reglage Theme = MonoWhite
+image general-blanc.png
+touche haut haut haut
+reglage Theme = Ink
+viser Qualité des images
+touche bas
+reglage JpegQuality = 95
+touche espace
+image liste-sombre.png
+touche echap
+touche tab
+clavier Ouvrir
+image general-bas.png
+# Vidéo
+bouton Vidéo
+viser Images par seconde
+touche haut
+reglage VideoFps = 30
+viser Qualité
+touche bas
+reglage VideoQuality = High
+bouton Enregistrer le son
+reglage RecordSound = false
+bouton Enregistrer le micro
+reglage RecordMicrophone = true
+bouton Mettre la webcam
+reglage ShowWebcam = true
+reglage WebcamId = webcam d'essai
+viser Webcam
+touche bas
+reglage WebcamId = autre webcam
+viser Place de la webcam
+touche bas bas
+reglage Webcam.Corner = TopRight
+viser Taille
+touche bas
+reglage Webcam.Size = Large
+viser Forme
+touche bas
+reglage Webcam.Round = false
+bouton Entourer
+reglage ShowClicks = true
+bouton Afficher les raccourcis
+reglage ShowKeys = true
+image video-sombre.png
+touche echap
+absente Réglages de CROW
+journal
+copier {essai}/settings.json | ./ecrit-choix.json

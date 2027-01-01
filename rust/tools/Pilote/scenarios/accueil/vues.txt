@@ -1,0 +1,12 @@
+lancer
+dormir 2500
+fenetre CROW
+image vue-images.png
+arbre
+touche ctrl+tab
+dormir 1500
+image vue-videos.png
+touche ctrl+h
+dormir 500
+image vue-repliee.png
+journal

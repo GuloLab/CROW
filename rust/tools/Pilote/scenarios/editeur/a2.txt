@@ -1,0 +1,57 @@
+# Dessiner avec chaque famille d'outils, à la souris
+copier clair.json | {essai}/settings.json
+copier 01-formes.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+lancer {essai}/Library/CROW_2026-07-20_101010.crow
+dormir 2000
+fenetre Éditeur de CROW
+# flèche (outil de départ)
+glisser 400 600 600 700
+touche r
+glisser 650 600 750 700
+touche d
+glisser 800 600 900 680
+touche h
+glisser 400 720 600 730
+touche n
+clic 950 650
+clic 1000 650
+touche m
+glisser 400 200 520 260
+touche p
+glisser 560 200 700 300
+touche k
+clic 1040 560
+touche z
+glisser 800 300 900 380
+touche t
+clic 650 740
+texte Été à Noël, ça va ?
+touche entree
+texte Deuxième ligne
+touche ctrl+entree
+touche b
+glisser 1150 700 1000 740
+texte Une bulle
+touche echap
+image a2.png
+touche s
+touche ctrl+a
+image a2b.png
+voir Dupliquer
+touche ctrl+z
+touche ctrl+c
+dormir 1200
+fichier {essai}/presse-papiers.png
+voir copiée
+touche ctrl+s
+dormir 1500
+fichier {essai}/CROW_*.png
+voir enregistrée
+fermer
+dormir 800
+absente Éditeur de CROW
+lancer {essai}/Library/CROW_2026-07-20_101010.crow
+dormir 1500
+fenetre Éditeur de CROW
+image a2c.png
+journal

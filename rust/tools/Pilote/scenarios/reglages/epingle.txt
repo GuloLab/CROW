@@ -1,0 +1,108 @@
+copier clair-epingle.json | {essai}/settings.json
+lancer --startup
+dormir 1200
+lancer --capture zone
+dormir 1200
+fenetre Sélecteur de CROW | 0
+bouton Épingler
+dormir 300
+fenetre Sélecteur de CROW | 1
+glisser 300 300 700 560
+dormir 1500
+fenetre Capture épinglée
+voir Molette : zoom
+fenetre Capture épinglée
+# 298,298 405×265, puis un cran : autour de la souris
+molette 200 130 1
+fenetres
+# encore deux, puis un cran d'opacité
+molette 200 130 2
+fenetres
+tenir ctrl
+molette 200 130 -1
+molette 200 130 -1
+lacher ctrl
+fenetres
+# glissée de 100 et 50
+glisser 100 100 200 150
+fenetres
+# clavier : +1, puis +10 vers le bas
+touche droite maj+bas
+fenetres
+touche maj+= maj+=
+fenetres
+touche 6
+fenetres
+touche ctrl+1
+fenetres
+touche maj+f10
+dormir 300
+fenetres
+fenetre CROW | 0
+image epingle-menu.png
+clic Opacité
+dormir 400
+vaut 100 % = Off
+vaut 80 % = On
+image epingle-opacite.png
+clic 40 %
+absente CROW
+dormir 300
+fenetre Capture épinglée
+touche ctrl+haut
+touche ctrl+haut
+clic-droit 50 50
+dormir 300
+fenetre CROW | 0
+clic Opacité
+dormir 300
+vaut 60 % = On
+clic Copier
+fichier {essai}/presse-papiers.png
+# traversante par le menu : elle dit comment revenir
+fenetre Capture épinglée
+clic-droit 50 50
+dormir 300
+fenetre CROW | 0
+clic Laisser passer les clics
+dormir 600
+fenetre Capture épinglée
+image epingle-traversante.png
+fenetres
+journal
+raccourci 2
+dormir 400
+image epingle-reprise.png
+icone menu
+dormir 500
+fenetre CROW | 0
+clic Captures épinglées
+dormir 300
+vaut Laisser passer les clics = Off
+image epingle-icone.png
+touche echap
+absente CROW
+# double-clic : l'éditeur s'ouvre, l'épingle reste
+fenetre Capture épinglée
+double-clic 200 130
+dormir 2500
+fenetres
+# une deuxième, et un clic du milieu en ferme une seule
+lancer --capture zone
+dormir 1200
+fenetre Sélecteur de CROW | 0
+bouton Épingler
+dormir 300
+fenetre Sélecteur de CROW | 1
+glisser 300 300 700 560
+dormir 1500
+fenetre Capture épinglée
+fenetres
+clic-milieu 100 100
+dormir 300
+fenetres
+fenetre Capture épinglée
+touche echap
+absente Capture épinglée
+fenetres
+journal

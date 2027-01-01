@@ -1,0 +1,78 @@
+{
+  "FormatVersion": 1,
+  "LastRegion": null,
+  "ShowMagnifier": true,
+  "ShowPointer": false,
+  "ScrollByHand": false,
+  "CopyAfterCapture": true,
+  "Themes": [],
+  "ShowHistory": true,
+  "ShowDays": true,
+  "ReadCaptures": true,
+  "JpegQuality": 90,
+  "TextLook": {
+    "Font": "Segoe UI",
+    "Size": 24,
+    "Bold": false,
+    "Italic": false,
+    "Align": "Left"
+  },
+  "Style": {
+    "Color": "#FFE53935",
+    "Thickness": 4,
+    "Fill": null
+  },
+  "Highlighter": {
+    "Color": "#FFFFB000",
+    "Thickness": 24,
+    "Fill": null
+  },
+  "Mask": {
+    "Color": "#FF15181E",
+    "Thickness": 4,
+    "Fill": null
+  },
+  "Bubble": {
+    "Color": "#FFE53935",
+    "Thickness": 4,
+    "Fill": "#FFFFFFFF"
+  },
+  "Fill": {
+    "Color": "#FFFFB000",
+    "Thickness": 4,
+    "Fill": null
+  },
+  "EffectLook": {
+    "Kind": "Blur",
+    "Strength": 12
+  },
+  "Stamp": "Check",
+  "ShowLayers": false,
+  "FirstRunDone": false,
+  "CaptureHotkey": null,
+  "LastRegionHotkey": null,
+  "RecordHotkey": "Control+PrintScreen",
+  "DrawHotkey": "Control+Shift+PrintScreen",
+  "PinsHotkey": "Control+Shift+F9",
+  "PauseHotkey": "Control+Shift+F8",
+  "Presets": [],
+  "Theme": "Auto",
+  "CheckUpdates": false,
+  "UpdateChecked": null,
+  "UpdateFound": null,
+  "VideoFps": 60,
+  "VideoQuality": "Normal",
+  "RecordSound": true,
+  "RecordMicrophone": false,
+  "ShowClicks": false,
+  "ShowKeys": false,
+  "ShowWebcam": false,
+  "WebcamId": null,
+  "Webcam": {
+    "Corner": "BottomRight",
+    "Size": "Medium",
+    "Round": true
+  },
+  "VideoExport": null,
+  "VideoTab": false
+}

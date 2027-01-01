@@ -1,0 +1,671 @@
+// Éditeur d'image. Le programme l'anime par `Work`, qui existe une fois par fenêtre : un groupe d'outils se montre dans la barre, ou replié dans un menu.
+import { T, Theme, Btn, Icon, Ring, Hover, Words, Title, Combo, Bar, Field, Check, Scrolled, Framed } from "kit.slint";
+import { History } from "history.slint";
+
+export enum Act {
+    none, capture, film, undo, redo, settings, pin, save, copy,
+    picture, renew, turn, flip, paste, suggest, finish, pick, front, back, align, group, connect, duplicate, delete, layers, themes, free-color,
+    edge-left, edge-center, edge-right, spread-across, edge-top, edge-middle, edge-bottom, spread-down,
+    keep-theme, crop-apply, crop-reset, bold, italic, left, center, right, shadow,
+    history, all-history, purge, fit, actual, zoom-in, zoom-out,
+}
+export enum StylePart { thickness, dash, font, text-size, effect, strength, stamp, lens, scale, border }
+export struct Swatch { name: string, color: color, kind: int } // 0 : une couleur ; 1 : une autre ; 2 : aucune
+export struct ThemeRow { name: string, letter: string, remove: string, line: color, fill: color, ink: color, accent: color, mine: bool }
+export struct LayerRow { name: string, hidden: bool, locked: bool, chosen: bool }
+struct Tool { tool: int, act: Act, icon: string, name: string, tip: string } // `tool` : rang dans `session::Tool`, ou -1 pour une action
+
+export global Work {
+    // Fenêtre
+    in property <bool> filming; in property <bool> history-shown; in property <bool> layers-shown;
+    in property <string> message; in property <string> size-text; in property <string> selection-text; in property <string> pointer-text;
+    // Image
+    in property <image> picture; in property <int> cursor; // 0 flèche, 1 main, 2 déplacer, 3 texte, 4 croix
+    in property <string> zoom-text; in-out property <float> zoom; // logarithme : un même écart double toujours la taille
+    // Ce qui est permis
+    in property <bool> can-undo; in property <bool> can-redo; in property <bool> chosen; in property <bool> can-group; in property <bool> is-group; in property <bool> can-connect; in property <bool> can-spread;
+    in property <bool> can-purge; in property <bool> can-pick; in property <bool> can-uncrop; in property <bool> reading;
+    // Outil et réglages offerts
+    in property <int> tool; in property <bool> picking; in property <string> header;
+    in property <bool> has-crop; in property <bool> has-text; in property <bool> has-effect; in property <bool> has-thickness; in property <bool> has-dash; in property <bool> has-stamp; in property <bool> has-lens; in property <bool> has-shadow; in property <bool> has-opacity;
+    in property <[string]> thicknesses; in property <int> thickness; in property <[image]> dashes; in property <int> dash;
+    in property <[string]> fonts; in property <int> font; in property <[string]> text-sizes; in property <int> text-size;
+    in property <int> effect; in property <[string]> strengths; in property <int> strength;
+    in property <[string]> stamps; in property <[image]> stamp-pictures; in property <int> stamp; in property <[string]> lenses; in property <int> lens;
+    in property <bool> bold; in property <bool> italic; in property <int> alignment; in property <bool> shadow;
+    in-out property <float> opacity: 100; in property <string> opacity-text; in property <bool> can-fade;
+    // Couleurs
+    in property <bool> has-colors; in property <bool> has-fill; in-out property <bool> filling; in property <string> color-name;
+    in property <color> color; in property <color> fill; in property <bool> no-fill;
+    in property <[Swatch]> swatches; in property <int> swatch: -1;
+    in-out property <string> code; in property <color> code-color; in property <image> spectrum;
+    in property <[ThemeRow]> themes; in property <bool> can-keep;
+    // Cadre, ombre et taille en sortie
+    in-out property <string> width-text; in property <string> height-text; in property <[string]> scales; in property <int> scale; in property <[string]> borders; in property <int> border; in property <[Swatch]> border-swatches; in property <int> border-swatch: -1; in-out property <bool> frame-shadow;
+    in property <[LayerRow]> layers;
+    // Saisie d'un texte
+    in property <bool> typing; in property <length> note-x; in property <length> note-y; in property <length> note-size: 24px; in property <length> note-padding; in property <string> note-font: "Segoe UI"; in property <bool> note-bold; in property <bool> note-italic; in property <int> note-align;
+    in property <color> note-ink; in property <color> note-back; in property <bool> note-drawn; // la surface montre déjà la bulle et son texte : ici, seulement le curseur
+
+    // Menus. Un seul groupe replié ouvert, et un seul menu, peut-être ouvert depuis ce groupe.
+    in-out property <int> group: -1;
+    in-out property <length> group-x;
+    in-out property <Act> menu;
+    in-out property <length> menu-x; in-out property <length> menu-y;
+    in-out property <string> from; in-out property <string> again; // commande qui a ouvert le menu, et qui reprend le clavier après Échap
+
+    pure callback fold([length], length) -> [bool];
+    callback do(Act);
+    callback picked-tool(int); callback set(StylePart, int); callback picked-swatch(int); callback picked-border(int); callback picked-theme(int); callback removed-theme(int);
+    callback faded(float); callback fade-done(); callback zoomed(float);
+    callback coded(string); callback spectrum-at(float, float); callback spectrum-done();
+    callback width-typed(string); callback frame-shadow-set(bool);
+    callback layer(int, bool, bool); callback layer-hide(int); callback layer-lock(int);
+    callback retarget(); // contour ou fond
+    callback work(); // le clavier revient à l'image
+    callback pointer(PointerEventKind, PointerEventButton, length, length, bool, bool); callback gone(); callback wheel(length, length, length, length, bool, bool);
+    callback canvas-key(string, bool, bool, bool, bool) -> bool; callback canvas-key-up(string); callback window-key(string, bool, bool, bool) -> bool; callback note-key(string, bool, bool, bool) -> bool;
+    callback typed(string); callback give();
+
+    public pure function can(a: Act) -> bool {
+        a == Act.undo ? can-undo : a == Act.redo ? can-redo : a == Act.group ? can-group : a == Act.connect ? can-connect : a == Act.pick ? can-pick : a == Act.suggest ? !reading
+            : a == Act.spread-across || a == Act.spread-down ? can-spread : a == Act.front || a == Act.back || a == Act.align || a == Act.duplicate || a == Act.delete ? chosen : true
+    }
+    public pure function named(name: string, keys: string, hint: string) -> string { (keys == "" ? name : name + " (" + keys + ")") + (hint == "" ? "" : "\n" + hint) }
+    public function close(back: bool) {
+        if menu == Act.finish { width-typed(width-text); }
+        if back { again = menu != Act.none ? from : "#" + group; }
+        if menu != Act.none { menu = Act.none; } else { group = -1; }
+        if !back { work(); }
+    }
+}
+
+global Lists {
+    out property <[Tool]> picture: [
+        { tool: 11, icon: "M4 1V12H15M1 4H12V15", name: T.ToolCrop, tip: Work.named(T.ToolCrop, "C", "") },
+        { tool: 22, icon: "M2 5V2H5M7 2H9M11 2H14V5M14 7V9M14 11V14H11M9 14H7M5 14H2V11M2 9V7", name: T.ToolPiece, tip: Work.named(T.ToolPiece, "O", T.PieceHint) },
+        { tool: 25, icon: "M2 2H14V5L11.5 6.5L9 5L6.5 6.5L4 5L2 6ZM2 14V10L4 9L6.5 10.5L9 9L11.5 10.5L14 9V14Z", name: T.ToolStrip, tip: Work.named(T.ToolStrip, "X", T.StripHint) },
+        { tool: -1, act: Act.picture, icon: "M10 3H1.5V13H14.5V7.5M1.5 11L5.5 7L11 13M13 1V6M10.5 3.5H15.5", name: T.PictureAdd, tip: Work.named(T.PictureAdd, "", T.PictureAddHint) },
+        { tool: -1, act: Act.renew, icon: "M1.5 5H4.5L6 3H10L11.5 5H14.5V13.5H1.5ZM5.4 9.6A2.7 2.7 0 1 0 6.2 7.2M5.9 5.9V7.6H7.6", name: T.Renew, tip: Work.named(T.Renew, "", T.RenewHint) },
+        { tool: -1, act: Act.turn, icon: "M13.5 8A5.5 5.5 0 1 1 11.5 3.8M12 1V4.2H8.8", name: T.ImageTurn, tip: Work.named(T.ImageTurn, "Ctrl+R", "") },
+        { tool: -1, act: Act.flip, icon: "M8 1.5V14.5M6 4V12H1ZM10 4V12H15Z", name: T.ImageFlip, tip: T.ImageFlip },
+        { tool: -1, act: Act.paste, icon: "M5 3H3V14.5H13V3H11M5.5 1.5H10.5V4.5H5.5ZM5.5 8H10.5M5.5 11H10.5", name: T.PicturePaste, tip: Work.named(T.PicturePaste, "Ctrl+V", "") },
+        { tool: -1, act: Act.suggest, icon: "M8 1.5L13.5 3.5V8C13.5 11 11 13.5 8 14.5C5 13.5 2.5 11 2.5 8V3.5ZM5 6.5H11M5 9.5H9", name: T.Suggest, tip: Work.named(T.Suggest, "", T.SuggestHint) },
+        { tool: -1, act: Act.finish, icon: "M1.5 1.5H14.5V14.5H1.5ZM4.5 4.5H11.5V11.5H4.5Z", name: T.FinishName, tip: T.FinishName },
+    ];
+    out property <[Tool]> tools: [
+        { tool: 0, icon: "M3 1L3 13L6.2 10L8.5 15L10.5 14L8.3 9.3L12.5 9Z", name: T.ToolSelect, tip: Work.named(T.ToolSelect, "S", T.EditorKeys) },
+        { tool: 7, icon: "M1.5 12C3 4 6 2.5 7 5S4 12.5 7 12.5S10 6 12 6.5S12 11 14.5 10", name: T.ToolPen, tip: Work.named(T.ToolPen, "D", "") },
+        { tool: 8, icon: "M5 8.5L11 2L14 5L7.5 11ZM5 8.5L3.5 11.5L4.5 12.5L7.5 11M1.5 15H14.5", name: T.ToolHighlighter, tip: Work.named(T.ToolHighlighter, "H", "") },
+        { tool: 20, icon: "M6 13.5L2 9.5L9.5 2L14 6.5L7 13.5ZM5.2 6.3L9.8 10.8M6 13.5H14", name: T.ToolEraser, tip: Work.named(T.ToolEraser, "G", T.EraserHint) },
+        { tool: 21, icon: "M7 2L13 8L7.5 13.5L1.5 7.5ZM7 2L4.8 -0.2M1.8 7.8H12.7M14.2 10.5C13.2 12 13 12.6 13 13.3A1.2 1.2 0 0 0 15.4 13.3C15.4 12.6 15.2 12 14.2 10.5Z", name: T.ToolFill, tip: Work.named(T.ToolFill, "V", T.FillHint) },
+        { tool: 5, icon: "M2.5 4.5V2.5H13.5V4.5M8 2.5V13.5M5.5 13.5H10.5", name: T.ToolText, tip: Work.named(T.ToolText, "T", "") },
+        { tool: 6, icon: "M1 8A7 7 0 1 0 15 8A7 7 0 1 0 1 8ZM6.3 6L8.5 4.5V11.5", name: T.ToolStep, tip: Work.named(T.ToolStep, "N", "") },
+        { tool: 9, icon: "M1.5 4.5H14.5V11.5H1.5ZM2.5 6H13.5V7.3H2.5V8.6H13.5V10H2.5", name: T.ToolRedact, tip: Work.named(T.ToolRedact, "M", "") },
+        { tool: 10, icon: "M2 2H14V14H2ZM6 2V14M10 2V14M2 6H14M2 10H14", name: T.ToolEffect, tip: Work.named(T.ToolEffect, "P", "") },
+        { tool: 23, icon: "M6 8C6 6.5 5 5.8 5 4A3 3 0 0 1 11 4C11 5.8 10 6.5 10 8H13.5V11.5H2.5V8ZM2.5 14.5H13.5", name: T.ToolStamp, tip: Work.named(T.ToolStamp, "K", "") },
+        { tool: 24, icon: "M1.5 6.5A5 5 0 1 0 11.5 6.5A5 5 0 1 0 1.5 6.5ZM10.2 10.2L14.5 14.5M4 6.5H9M6.5 4V9", name: T.ToolLens, tip: Work.named(T.ToolLens, "Z", T.LensHint) },
+        { tool: -1, act: Act.pick, icon: "M8 5L11 8M9.5 6.5L3.5 12.5L2 14M7 4L12 9M9.5 4.5L11.8 2.2A1.6 1.6 0 0 1 13.9 4.4L11.6 6.6", name: T.ToolPick, tip: Work.named(T.ToolPick, "I", T.PickHint) },
+    ];
+    out property <[Tool]> shapes: [
+        { tool: 2, icon: "M2 14L14 2", name: T.ToolLine, tip: Work.named(T.ToolLine, "L", "") },
+        { tool: 1, icon: "M2 14L14 2M7 2L14 2L14 9", name: T.ToolArrow, tip: Work.named(T.ToolArrow, "F", "") },
+        { tool: 12, icon: "M2.5 13.5L13.5 2.5M8 2.5H13.5V8M2.5 8V13.5H8", name: T.ToolDoubleArrow, tip: T.ToolDoubleArrow },
+        { tool: 3, icon: "M1.5 3.5H14.5V12.5H1.5Z", name: T.ToolRectangle, tip: Work.named(T.ToolRectangle, "R", "") },
+        { tool: 13, icon: "M5 3.5H11A3.5 3.5 0 0 1 14.5 7V9A3.5 3.5 0 0 1 11 12.5H5A3.5 3.5 0 0 1 1.5 9V7A3.5 3.5 0 0 1 5 3.5Z", name: T.ToolRoundedRectangle, tip: T.ToolRoundedRectangle },
+        { tool: 4, icon: "M1 8A7 5 0 1 0 15 8A7 5 0 1 0 1 8Z", name: T.ToolEllipse, tip: Work.named(T.ToolEllipse, "E", "") },
+        { tool: 14, icon: "M8 2L14.5 13.5H1.5Z", name: T.ToolTriangle, tip: T.ToolTriangle },
+        { tool: 15, icon: "M8 1L15 8L8 15L1 8Z", name: T.ToolDiamond, tip: T.ToolDiamond },
+        { tool: 16, icon: "M4.5 2H11.5L15 8L11.5 14H4.5L1 8Z", name: T.ToolHexagon, tip: T.ToolHexagon },
+        { tool: 17, icon: "M8 1L10 6L15.3 6.3L11.2 9.6L12.6 14.8L8 11.9L3.4 14.8L4.8 9.6L0.7 6.3L6 6Z", name: T.ToolStar, tip: T.ToolStar },
+        { tool: 18, icon: "M1.5 2H14.5V11H8L4 14.5V11H1.5Z", name: T.ToolBubble, tip: Work.named(T.ToolBubble, "B", T.BubbleHint) },
+        { tool: 19, icon: "M5.2 11.1A7 4.8 0 1 1 8.6 11.6L4 14.8Z", name: T.ToolOvalBubble, tip: Work.named(T.ToolOvalBubble, "", T.BubbleHint) },
+    ];
+    out property <[Tool]> arrange: [
+        { tool: -1, act: Act.front, icon: "M8 14V5.5M4.5 9L8 5.5L11.5 9M2.5 2H13.5", name: T.ArrangeFront, tip: Work.named(T.ArrangeFront, T.KeyPageUp, T.ArrangeStepHint) },
+        { tool: -1, act: Act.back, icon: "M8 2V10.5M4.5 7L8 10.5L11.5 7M2.5 14H13.5", name: T.ArrangeBack, tip: Work.named(T.ArrangeBack, T.KeyPageDown, T.ArrangeStepHint) },
+        { tool: -1, act: Act.align, icon: "M2 1.5V14.5M5 3.5H14V6.5H5ZM5 9.5H10.5V12.5H5Z", name: T.ArrangeAlign, tip: Work.named(T.ArrangeAlign, "", T.ArrangeAlignHint) },
+        { tool: -1, act: Act.group, icon: "M4 1.5H1.5V4M12 1.5H14.5V4M14.5 12V14.5H12M4 14.5H1.5V12M4.5 4.5H9V9H4.5ZM7 9V11.5H11.5V7H9", name: T.ArrangeGroup, tip: Work.named(T.ArrangeGroup, "Ctrl+G", T.ArrangeGroupHint) },
+        { tool: -1, act: Act.connect, icon: "M1.5 1.5H7V6H1.5ZM9 10H14.5V14.5H9ZM4 6V12H7.5M6 10L8 12L6 14", name: T.ArrangeConnect, tip: Work.named(T.ArrangeConnect, "Ctrl+L", T.ArrangeConnectHint) },
+        { tool: -1, act: Act.duplicate, icon: "M2 2H10V10H2ZM6 10V14H14V6H10", name: T.EditorDuplicate, tip: Work.named(T.EditorDuplicate, "Ctrl+D", "") },
+        { tool: -1, act: Act.delete, icon: "M2 4H14M6 4V2H10V4M3.5 4L4.5 14.5H11.5L12.5 4M6.5 7V12M9.5 7V12", name: T.EditorDelete, tip: Work.named(T.EditorDelete, T.KeyDelete, "") },
+        { tool: -1, act: Act.layers, icon: "M8 1.5L14.5 5L8 8.5L1.5 5ZM1.5 8L8 11.5L14.5 8M1.5 11L8 14.5L14.5 11", name: T.Layers, tip: Work.named(T.Layers, "", T.LayersHint) },
+    ];
+    out property <[Tool]> edges: [
+        { tool: -1, act: Act.edge-left, icon: "M2 1.5V14.5M5 3.5H14V6.5H5ZM5 9.5H10.5V12.5H5Z", name: T.EdgeLeft, tip: T.EdgeLeft },
+        { tool: -1, act: Act.edge-center, icon: "M8 1.5V3.5M8 6.5V9.5M8 12.5V14.5M3.5 3.5H12.5V6.5H3.5ZM5.5 9.5H10.5V12.5H5.5Z", name: T.EdgeCenter, tip: T.EdgeCenter },
+        { tool: -1, act: Act.edge-right, icon: "M14 1.5V14.5M2 3.5H11V6.5H2ZM5.5 9.5H11V12.5H5.5Z", name: T.EdgeRight, tip: T.EdgeRight },
+        { tool: -1, act: Act.spread-across, icon: "M1.5 2V14M14.5 2V14M6 4.5H10V11.5H6Z", name: T.SpreadAcross, tip: Work.named(T.SpreadAcross, "", T.SpreadHint) },
+        { tool: -1, act: Act.edge-top, icon: "M1.5 2H14.5M3.5 5V14H6.5V5ZM9.5 5V10.5H12.5V5Z", name: T.EdgeTop, tip: T.EdgeTop },
+        { tool: -1, act: Act.edge-middle, icon: "M1.5 8H3.5M6.5 8H9.5M12.5 8H14.5M3.5 3.5V12.5H6.5V3.5ZM9.5 5.5V10.5H12.5V5.5Z", name: T.EdgeMiddle, tip: T.EdgeMiddle },
+        { tool: -1, act: Act.edge-bottom, icon: "M1.5 14H14.5M3.5 2V11H6.5V2ZM9.5 5.5V11H12.5V5.5Z", name: T.EdgeBottom, tip: T.EdgeBottom },
+        { tool: -1, act: Act.spread-down, icon: "M2 1.5H14M2 14.5H14M4.5 6V10H11.5V6Z", name: T.SpreadDown, tip: Work.named(T.SpreadDown, "", T.SpreadHint) },
+    ];
+}
+
+// Grille d'outils : un seul arrêt de tabulation, les flèches passent de l'un à l'autre.
+component Tools inherits Rectangle {
+    in property <string> name;
+    in property <[Tool]> tools;
+    in property <int> columns: 6;
+    in property <bool> opened; // dans un menu : prend le clavier dès qu'il s'ouvre
+    property <int> cursor;
+    property <int> step;
+    property <bool> wanted: Work.again != "" && Work.again == name;
+    changed wanted => { if wanted { Work.again = ""; keys.focus(); } }
+    init => { if opened { keys.focus(); } }
+    pure function left(i: int) -> length { Math.mod(i, columns) * 36px }
+    pure function top(i: int) -> length { Math.floor(i / columns) * 36px }
+    function press(i: int) {
+        cursor = i;
+        if tools[i].tool >= 0 { Work.picked-tool(tools[i].tool); return; }
+        if !Work.can(tools[i].act) { return; }
+        if tools[i].act == Act.finish || tools[i].act == Act.align {
+            Work.from = name; Work.menu-x = root.absolute-position.x + left(i); Work.menu-y = root.absolute-position.y + top(i) + 38px;
+        }
+        Work.do(tools[i].act);
+    }
+    width: columns * 36px; height: Math.ceil(tools.length / columns) * 36px;
+    accessible-role: groupbox; accessible-label: name; accessible-delegate-focus: cursor; // le lecteur d'écran dit l'outil atteint, pas seulement le groupe
+    forward-focus: keys;
+    keys := FocusScope {
+        x: 0; width: 0px;
+        key-pressed(e) => {
+            if e.modifiers.control || e.modifiers.alt { return reject; }
+            if e.text == Key.Space || e.text == Key.Return { if !e.repeat { root.press(root.cursor); } return accept; }
+            root.step = e.text == Key.RightArrow ? 1 : e.text == Key.LeftArrow ? -1 : e.text == Key.DownArrow ? root.columns : e.text == Key.UpArrow ? -root.columns : 0;
+            if root.step == 0 { return reject; }
+            root.cursor = Math.mod(root.cursor + root.step + root.tools.length, root.tools.length);
+            return accept;
+        }
+    }
+    for t[i] in root.tools: Rectangle {
+        property <bool> is-tool: t.tool >= 0;
+        property <bool> on: is-tool ? t.tool == Work.tool : t.act == Act.pick ? Work.picking : t.act == Act.layers && Work.layers-shown;
+        property <bool> off: !is-tool && !Work.can(t.act);
+        property <string> said: t.act == Act.group && Work.is-group ? T.ArrangeUngroup : t.name;
+        x: root.left(i) + 1px; y: root.top(i) + 1px; width: 34px; height: 34px; border-radius: 4px;
+        background: on ? Theme.look.accent : over.has-hover && !off ? Theme.faint : transparent;
+        opacity: off ? 0.4 : 1;
+        // Deux éléments : un rôle ne peut pas changer.
+        if is-tool: Rectangle { accessible-role: radio-button; accessible-label: said; accessible-description: over.tip; accessible-checkable: true; accessible-checked: on; accessible-action-default => { root.press(i); } }
+        if !is-tool: Rectangle { accessible-role: button; accessible-label: said; accessible-description: over.tip; accessible-enabled: !off; accessible-checkable: t.act == Act.pick || t.act == Act.layers; accessible-checked: on; accessible-action-default => { root.press(i); } }
+        Icon { commands: t.icon; ink: on ? Theme.look.on-accent : Theme.look.text; }
+        over := Hover { tip: t.act == Act.group && Work.can-group ? Work.named(said, "Ctrl+G", "") : t.tip; clicked => { root.press(i); } }
+        if keys.has-focus && root.cursor == i: Ring { }
+    }
+}
+
+// Pastilles de couleur, rangées comme les outils.
+component Dots inherits Rectangle {
+    in property <string> name;
+    in property <[Swatch]> dots;
+    in property <int> columns: 9;
+    in property <int> current: -1;
+    in property <bool> enabled: true;
+    in property <bool> can-clear: true; // la pastille « sans couleur »
+    callback picked(int);
+    property <int> cursor;
+    property <int> step;
+    property <bool> wanted: Work.again != "" && Work.again == name;
+    changed wanted => { if wanted { Work.again = ""; keys.focus(); } }
+    function press(i: int) {
+        if !enabled || (dots[i].kind == 2 && !can-clear) { return; }
+        cursor = i;
+        Work.from = name;
+        Work.menu-x = root.absolute-position.x; Work.menu-y = root.absolute-position.y + root.height + 4px;
+        picked(i);
+    }
+    width: columns * 26px; height: Math.ceil(dots.length / columns) * 26px;
+    accessible-role: radio-group; accessible-label: name; accessible-enabled: enabled; accessible-delegate-focus: cursor;
+    forward-focus: keys;
+    keys := FocusScope {
+        x: 0; width: 0px; enabled: root.enabled;
+        changed has-focus => { if self.has-focus && root.current >= 0 { root.cursor = root.current; } }
+        key-pressed(e) => {
+            if e.modifiers.control || e.modifiers.alt { return reject; }
+            if e.text == Key.Space || e.text == Key.Return { if !e.repeat { root.press(root.cursor); } return accept; }
+            root.step = e.text == Key.RightArrow ? 1 : e.text == Key.LeftArrow ? -1 : e.text == Key.DownArrow ? root.columns : e.text == Key.UpArrow ? -root.columns : 0;
+            if root.step == 0 { return reject; }
+            root.cursor = Math.mod(root.cursor + root.step + root.dots.length, root.dots.length);
+            return accept;
+        }
+    }
+    for d[i] in root.dots: Rectangle {
+        property <bool> off: !root.enabled || (d.kind == 2 && !root.can-clear);
+        x: Math.mod(i, root.columns) * 26px; y: Math.floor(i / root.columns) * 26px; width: 26px; height: 26px; opacity: off ? 0.35 : 1;
+        accessible-role: radio-button; accessible-label: d.name; accessible-checkable: true; accessible-checked: i == root.current; accessible-enabled: !off;
+        accessible-action-default => { root.press(i); }
+        if i == root.current: Rectangle { border-width: 2px; border-radius: 13px; border-color: Theme.look.text; }
+        Rectangle {
+            x: 4px; y: 4px; width: 18px; height: 18px; border-radius: 9px; border-width: 1px; border-color: Theme.look.text;
+            background: d.kind == 1 ? @linear-gradient(90deg, #F00 0%, #FF0 17%, #0F0 33%, #0FF 50%, #00F 67%, #F0F 83%, #F00 100%) : d.kind == 2 ? white : d.color;
+            if d.kind == 2: Path { viewbox-width: 18; viewbox-height: 18; commands: "M4 14L14 4"; stroke: #E53935; stroke-width: 2px; }
+        }
+        Hover { tip: d.name; clicked => { root.press(i); } }
+        if keys.has-focus && root.cursor == i: Ring { radius: 15px; }
+    }
+}
+
+// Ce qui se presse sans être un bouton du kit.
+component Press inherits Rectangle {
+    in property <string> name;
+    in property <string> tip;
+    in property <bool> enabled: true;
+    in property <bool> checkable; in property <bool> checked;
+    in property <bool> opens; in property <bool> opened;
+    out property <bool> has-hover: over.has-hover;
+    callback clicked(); callback arrow(int);
+    border-radius: 4px;
+    accessible-role: button; accessible-label: name; accessible-description: tip == name ? "" : tip; accessible-enabled: enabled; accessible-checkable: checkable; accessible-checked: checked; accessible-expandable: opens; accessible-expanded: opened;
+    accessible-action-default => { if enabled { clicked(); } }
+    accessible-action-expand => { if enabled { clicked(); } }
+    forward-focus: keys;
+    @children
+    over := Hover { tip: root.tip; clicked => { if root.enabled { root.clicked(); } } }
+    keys := FocusScope {
+        x: 0; width: 0px; enabled: root.enabled;
+        key-pressed(e) => { if !e.repeat && (e.text == Key.Space || e.text == Key.Return) { root.clicked(); return accept; } return reject; }
+    }
+    if keys.has-focus: Ring { }
+}
+
+// Contour ou fond : celui que les couleurs et l'opacité changent.
+component Target inherits Press {
+    in property <color> shown; in property <bool> empty;
+    in property <string> label;
+    width: 54px; height: 56px; opacity: self.enabled ? 1 : 0.35;
+    name: label; accessible-role: radio-button; checkable: true;
+    Rectangle {
+        x: 8px; y: 0px; width: 38px; height: 38px; border-width: 2px; border-radius: 6px; border-color: root.checked ? Theme.look.accent : root.has-hover ? Theme.look.text : transparent;
+        Rectangle {
+            x: 4px; y: 4px; width: 30px; height: 30px; border-width: 1px; border-radius: 3px; border-color: Theme.look.text; background: root.empty ? white : root.shown;
+            if root.empty: Path { viewbox-width: 30; viewbox-height: 30; commands: "M2 28L28 2"; stroke: #E53935; stroke-width: 3.5px; }
+        }
+    }
+    Text { y: 40px; width: 54px; text: root.label; font-size: 12px; horizontal-alignment: center; color: Theme.look.text; accessible-role: none; }
+}
+
+component Colors inherits Rectangle {
+    in property <bool> opened; // dans un menu : prend le clavier dès qu'il s'ouvre
+    width: 390px; height: 72px;
+    init => { if opened { first.focus(); } }
+    property <bool> wanted: Work.again == T.Themes;
+    changed wanted => { if wanted { Work.again = ""; theme.focus(); } }
+    first := Target { x: 0; y: 8px; label: Work.color-name; shown: Work.color; checked: !Work.filling; enabled: Work.has-colors; clicked => { Work.filling = false; Work.retarget(); } }
+    Target { x: 54px; y: 8px; label: T.EditorFill; shown: Work.fill; empty: Work.no-fill; checked: Work.filling; enabled: Work.has-colors && Work.has-fill; clicked => { Work.filling = true; Work.retarget(); } }
+    Dots { x: 114px; y: 10px; name: T.GroupColors; dots: Work.swatches; current: Work.swatch; enabled: Work.has-colors; can-clear: Work.filling; picked(i) => { Work.picked-swatch(i); } }
+    theme := Btn {
+        x: 354px; y: 19px; width: 36px; flat: true; name: T.Themes; tip: Work.named(T.Themes, "", T.ThemesHint);
+        icon: "M8 1.5A6.5 6.5 0 1 0 8 14.5C9.6 14.5 9.6 13 9 12.2C8.2 11 9 9.8 10.4 9.8H12.4A2.1 2.1 0 0 0 14.5 7.7A6.5 6.2 0 0 0 8 1.5ZM4.6 8V8.1M6.2 4.9V5M9.8 4.6V4.7";
+        clicked => { Work.from = T.Themes; Work.menu-x = self.absolute-position.x; Work.menu-y = self.absolute-position.y + 38px; Work.do(Act.themes); }
+    }
+}
+
+component Small inherits Btn { flat: true; checkable: true; width: 28px; } // style du texte
+
+// Largeur fixe : aucun groupe ne bouge quand les réglages changent avec l'outil.
+component StyleSettings inherits Rectangle {
+    in property <bool> opened; // dans un menu : le premier réglage prend le clavier
+    width: 280px; height: 72px;
+    HorizontalLayout {
+        y: 0; height: 36px; spacing: 4px; alignment: start; padding-top: 1px; padding-bottom: 1px;
+        if Work.has-thickness: Combo { min-width: 88px; max-width: 88px; name: T.EditorThickness; tip: T.EditorThickness; model: Work.thicknesses; current: Work.thickness; picked(i) => { Work.set(StylePart.thickness, i); } closed => { Work.work(); } init => { if root.opened { self.focus(); } } }
+        if Work.has-dash: Combo { min-width: 150px; max-width: 150px; name: T.EditorDash; tip: T.EditorDash; model: [T.DashSolid, T.DashDashed, T.DashDotted]; pictures: Work.dashes; picture-width: 32px; tinted: true; current: Work.dash; picked(i) => { Work.set(StylePart.dash, i); } closed => { Work.work(); } }
+        if Work.has-text: Combo { min-width: 150px; max-width: 150px; name: T.EditorFont; tip: T.EditorFont; model: Work.fonts; current: Work.font; picked(i) => { Work.set(StylePart.font, i); } closed => { Work.work(); } init => { if root.opened { self.focus(); } } }
+        if Work.has-text: Combo { min-width: 88px; max-width: 88px; name: T.EditorTextSize; tip: T.EditorTextSize; model: Work.text-sizes; current: Work.text-size; picked(i) => { Work.set(StylePart.text-size, i); } closed => { Work.work(); } }
+        if Work.has-effect: Combo { min-width: 150px; max-width: 150px; name: T.EditorEffect; tip: T.EditorEffect; model: [T.EffectBlur, T.EffectPixelate, T.EffectSpotlight]; current: Work.effect; picked(i) => { Work.set(StylePart.effect, i); } closed => { Work.work(); } init => { if root.opened { self.focus(); } } }
+        if Work.has-effect: Combo { min-width: 88px; max-width: 88px; name: T.EditorEffectStrength; tip: T.EditorEffectStrength; model: Work.strengths; current: Work.strength; picked(i) => { Work.set(StylePart.strength, i); } closed => { Work.work(); } }
+        if Work.has-stamp: Combo { min-width: 180px; max-width: 180px; name: T.ToolStamp; tip: T.ToolStamp; model: Work.stamps; pictures: Work.stamp-pictures; current: Work.stamp; picked(i) => { Work.set(StylePart.stamp, i); } closed => { Work.work(); } init => { if root.opened { self.focus(); } } }
+        if Work.has-lens: Combo { min-width: 88px; max-width: 88px; name: T.LensZoom; tip: T.LensZoom; model: Work.lenses; current: Work.lens; picked(i) => { Work.set(StylePart.lens, i); } closed => { Work.work(); } init => { if root.opened && !Work.has-thickness { self.focus(); } } }
+        if Work.has-crop: Btn { text: T.CropApply; tip: T.KeyEnter; clicked => { Work.do(Act.crop-apply); } init => { if root.opened { self.focus(); } } }
+    }
+    if Work.has-shadow: Btn { x: 246px; y: 1px; width: 34px; flat: true; checkable: true; checked: Work.shadow; name: T.EditorShadow; icon: "M1.5 1.5H11V11H1.5ZM13 5V13H5M14.5 6.5V14.5H6.5"; clicked => { Work.do(Act.shadow); } }
+    HorizontalLayout {
+        y: 36px; height: 36px; padding-top: 1px; padding-bottom: 1px;
+        if Work.has-crop: HorizontalLayout { alignment: start; Btn { text: T.CropReset; tip: T.CropResetHint; enabled: Work.can-uncrop; clicked => { Work.do(Act.crop-reset); } } }
+        // La jauge prend toute la place laissée par les boutons du texte.
+        if Work.has-opacity: Rectangle {
+            horizontal-stretch: 1; opacity: Work.can-fade ? 1 : 0.35;
+            Text { x: 6px; y: -1px; text: Work.opacity-text; font-size: 12px; color: Theme.look.text; accessible-role: none; }
+            Bar { x: 0; y: 9px; width: parent.width; height: 26px; name: T.EditorOpacity; minimum: 5; maximum: 100; step: 5; enabled: Work.can-fade; value <=> Work.opacity; shown-value: Work.opacity-text; moved(v) => { Work.faded(v); } released => { Work.fade-done(); } dropped => { Work.work(); } }
+            Hover { y: 0; height: 9px; tip: T.EditorOpacity; }
+        }
+        if Work.has-text: HorizontalLayout {
+            padding-left: 4px;
+            Small { checked: Work.bold; name: T.TextBold; tip: Work.named(T.TextBold, "Ctrl+B", ""); icon: "M4 2H8.5A2.9 2.9 0 0 1 8.5 7.8H4ZM4 7.8H9.3A3.1 3.1 0 0 1 9.3 14H4ZM4.8 2.8V13"; clicked => { Work.do(Act.bold); } }
+            Small { checked: Work.italic; name: T.TextItalic; tip: Work.named(T.TextItalic, "Ctrl+I", ""); icon: "M6.5 2H12M4 14H9.5M9.3 2L6.7 14"; clicked => { Work.do(Act.italic); } }
+            Small { checked: Work.alignment == 0; name: T.AlignLeft; icon: "M2 3H14M2 8H9M2 13H12"; clicked => { Work.do(Act.left); } }
+            Small { checked: Work.alignment == 1; name: T.AlignCenter; icon: "M2 3H14M4.5 8H11.5M3 13H13"; clicked => { Work.do(Act.center); } }
+            Small { checked: Work.alignment == 2; name: T.AlignRight; icon: "M2 3H14M7 8H14M4 13H14"; clicked => { Work.do(Act.right); } }
+        }
+    }
+}
+
+// Un groupe ouvert dans la barre.
+component Group inherits Rectangle {
+    in property <string> name;
+    VerticalLayout {
+        padding-left: 10px; padding-right: 11px; padding-top: 6px; padding-bottom: 6px; spacing: 4px;
+        @children
+        Text { text: root.name; font-size: 12px; horizontal-alignment: center; color: Theme.look.text; accessible-role: none; }
+    }
+    Rectangle { x: parent.width - 1px; y: 8px; width: 1px; height: parent.height - 16px; background: Theme.look.text.with-alpha(0.2); }
+}
+// Le même, replié en un bouton.
+component Folded inherits Rectangle {
+    in property <int> index; in property <string> name; in property <string> icon;
+    width: 84px;
+    property <bool> wanted: Work.again != "" && Work.again == "#" + index;
+    changed wanted => { if wanted { Work.again = ""; button.focus(); } }
+    button := Press {
+        x: 4px; y: 6px; width: 75px; height: parent.height - 12px; border-width: 2px; border-color: Work.group == root.index ? Theme.look.accent : self.has-hover ? Theme.look.text : transparent;
+        name: root.name; opens: true; opened: Work.group == root.index;
+        clicked => { Work.group-x = root.absolute-position.x + 4px; Work.menu = Act.none; Work.group = root.index; }
+        VerticalLayout {
+            alignment: center; spacing: 8px;
+            HorizontalLayout { alignment: center; Icon { commands: root.icon; } }
+            Text { text: root.name; font-size: 12px; horizontal-alignment: center; color: Theme.look.text; accessible-role: none; }
+            HorizontalLayout { alignment: center; Icon { width: 8px; height: 5px; viewbox-width: 8; viewbox-height: 5; commands: "M0 0L4 4L8 0"; } }
+        }
+    }
+    Rectangle { x: parent.width - 1px; y: 8px; width: 1px; height: parent.height - 16px; background: Theme.look.text.with-alpha(0.2); }
+}
+
+component FinishPanel inherits VerticalLayout {
+    spacing: 8px; padding: 14px; padding-top: 10px; padding-bottom: 10px;
+    HorizontalLayout {
+        spacing: 8px;
+        Text { width: 56px; text: T.FinishSize; color: Theme.look.text; vertical-alignment: center; accessible-role: none; }
+        width-field := Field { width: 98px; name: T.FinishWidth; text <=> Work.width-text; accepted(t) => { Work.width-typed(t); } }
+        Text { width: 84px; text: Work.height-text; color: Theme.look.text; vertical-alignment: center; }
+        Combo { min-width: 92px; max-width: 92px; name: T.FinishScale; tip: T.FinishScale; model: Work.scales; current: Work.scale; picked(i) => { Work.set(StylePart.scale, i); } }
+    }
+    HorizontalLayout {
+        spacing: 8px; alignment: start;
+        Text { width: 56px; text: T.FinishBorder; color: Theme.look.text; vertical-alignment: center; accessible-role: none; }
+        Combo { min-width: 92px; max-width: 92px; name: T.FinishBorder; model: Work.borders; current: Work.border; picked(i) => { Work.set(StylePart.border, i); } }
+        VerticalLayout { alignment: center; Dots { name: T.FinishBorder + " "; columns: 6; dots: Work.border-swatches; current: Work.border-swatch; enabled: Work.border > 0; picked(i) => { Work.picked-border(i); } } }
+    }
+    Check { text: T.FinishShadow; checked <=> Work.frame-shadow; toggled(on) => { Work.frame-shadow-set(on); } }
+    init => { width-field.select-all(); }
+}
+
+component ThemesPanel inherits Rectangle {
+    min-width: 280px;
+    in property <length> room;
+    property <length> wanted: Work.themes.length * 38px + (Work.can-keep ? 44px : 4px);
+    height: Math.min(wanted, room);
+    rows := Scrolled {
+        content-height: root.wanted;
+        for t[i] in Work.themes: Rectangle {
+            y: i * 38px + 2px - rows.top; height: 34px;
+            Press {
+                x: 0; width: t.mine ? parent.width - 38px : parent.width; background: self.has-hover ? Theme.faint : transparent; name: t.name; tip: "";
+                clicked => { Work.picked-theme(i); }
+                init => { if i == 0 { self.focus(); } }
+                HorizontalLayout {
+                    padding-left: 8px; spacing: 6px; alignment: start;
+                    VerticalLayout { alignment: center; Rectangle { width: 32px; height: 22px; border-radius: 3px; border-width: 3px; border-color: t.line; background: t.fill; Text { text: t.letter; font-size: 11px; font-weight: 700; color: t.ink; accessible-role: none; } } }
+                    VerticalLayout { alignment: center; Rectangle { width: 14px; height: 14px; border-radius: 7px; background: t.accent; } }
+                    Text { text: t.name; color: Theme.look.text; vertical-alignment: center; accessible-role: none; }
+                }
+            }
+            if t.mine: Btn { x: parent.width - 36px; width: 34px; flat: true; name: t.remove; icon: "M4 4L12 12M12 4L4 12"; clicked => { Work.removed-theme(i); } }
+        }
+        if Work.can-keep: Btn { y: Work.themes.length * 38px + 8px - rows.top; width: parent.width; text: T.ThemeKeep; tip: T.ThemeKeepHint; clicked => { Work.do(Act.keep-theme); } }
+    }
+}
+
+component FreePanel inherits VerticalLayout {
+    spacing: 10px;
+    Rectangle {
+        width: 264px; height: 132px; accessible-role: image; accessible-label: T.ColorSpectrum;
+        Image { source: Work.spectrum; width: 100%; height: 100%; image-rendering: smooth; accessible-role: none; }
+        area := TouchArea {
+            mouse-cursor: crosshair;
+            pointer-event(e) => {
+                if e.button == PointerEventButton.left && e.kind == PointerEventKind.down { Work.spectrum-at(self.mouse-x / self.width, self.mouse-y / self.height); }
+                if e.button == PointerEventButton.left && e.kind == PointerEventKind.up { Work.spectrum-done(); }
+            }
+            moved => { Work.spectrum-at(self.mouse-x / self.width, self.mouse-y / self.height); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px; alignment: start;
+        Rectangle { width: 34px; height: 34px; border-width: 1px; border-radius: 3px; border-color: Theme.look.text; background: Work.code-color; }
+        field := Field { width: 120px; name: T.ColorCode; text <=> Work.code; edited(t) => { Work.coded(t); } accepted => { Work.close(false); } }
+    }
+    init => { field.select-all(); }
+}
+
+component Leave inherits FocusScope { x: 0; y: 0; width: 0px; height: 0px; focus-gained => { Work.close(true); } } // avant et après un menu : la tabulation qui en sort le ferme
+component Panel inherits Rectangle {
+    in property <length> wanted-x; in property <length> wanted-y; in property <length> right; in property <length> bottom; // place voulue, et bords de la fenêtre
+    x: Math.max(4px, Math.min(wanted-x, right - self.width - 4px)); y: Math.max(4px, Math.min(wanted-y, bottom - self.height - 4px));
+    width: inside.preferred-width; height: inside.preferred-height;
+    background: Theme.look.surface; border-width: 1px; border-radius: 6px; border-color: Theme.look.text;
+    TouchArea { } // un clic entre deux commandes ne ferme rien
+    FocusScope {
+        focus-on-tab-navigation: false; focus-on-click: false;
+        key-pressed(e) => { if e.text == Key.Escape { Work.close(true); return accept; } return reject; }
+        Leave { }
+        inside := VerticalLayout { width: self.preferred-width; height: self.preferred-height; @children }
+        Leave { }
+    }
+}
+
+component LayerList inherits Rectangle {
+    property <int> cursor;
+    function go(i: int, more: bool) { if Work.layers.length == 0 { return; } cursor = clamp(i, 0, Work.layers.length - 1); rows.reveal(cursor * 36px, 36px); Work.layer(cursor, false, more); }
+    background: Theme.look.surface;
+    Title { x: 12px; y: 8px; font-size: 14px; text: T.Layers; }
+    if Work.layers.length == 0: Words { x: 12px; y: 34px; width: parent.width - 24px; text: T.LayersEmpty; }
+    Rectangle {
+        x: 8px; y: 34px; width: parent.width - 12px; height: parent.height - 42px;
+        accessible-role: list; accessible-label: T.Layers; accessible-item-count: Work.layers.length; accessible-delegate-focus: root.cursor;
+        keys := FocusScope {
+            x: 0; width: 0px; enabled: Work.layers.length > 0;
+            key-pressed(e) => {
+                if e.modifiers.control || e.modifiers.alt { return reject; }
+                if e.text == Key.DownArrow { root.go(root.cursor + 1, e.modifiers.shift); return accept; }
+                if e.text == Key.UpArrow { root.go(root.cursor - 1, e.modifiers.shift); return accept; }
+                if e.text == Key.Home { root.go(0, e.modifiers.shift); return accept; }
+                if e.text == Key.End { root.go(Work.layers.length - 1, e.modifiers.shift); return accept; }
+                if e.text == Key.Space { root.go(root.cursor, false); return accept; }
+                return reject;
+            }
+        }
+        rows := Scrolled {
+            content-height: Work.layers.length * 36px;
+            for l[i] in Work.layers: Rectangle {
+                y: i * 36px - rows.top; height: 36px; width: rows.visible-width; border-radius: 4px;
+                background: l.chosen ? Theme.look.accent : over.has-hover ? Theme.faint : transparent;
+                property <color> ink: l.chosen ? Theme.look.on-accent : Theme.look.text;
+                accessible-role: list-item; accessible-label: l.name; accessible-item-selectable: true; accessible-item-selected: l.chosen; accessible-item-index: i;
+                accessible-action-default => { root.cursor = i; Work.layer(i, false, false); }
+                over := TouchArea { pointer-event(e) => { if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { keys.focus(); root.cursor = i; Work.layer(i, e.modifiers.control, e.modifiers.shift); } } }
+                Text { x: 10px; width: parent.width - 80px; text: l.name; color: ink; opacity: l.hidden ? 0.6 : 1; vertical-alignment: center; overflow: elide; accessible-role: none; }
+                Press {
+                    x: parent.width - 64px; y: 4px; width: 28px; height: 28px; name: T.LayerHide; tip: T.LayerHide; checkable: true; checked: l.hidden; background: self.has-hover ? Theme.faint : transparent; clicked => { Work.layer-hide(i); }
+                    Icon { ink: ink; commands: "M1 8C3.5 4 5.8 3.2 8 3.2C10.2 3.2 12.5 4 15 8C12.5 12 10.2 12.8 8 12.8C5.8 12.8 3.5 12 1 8Z" + (l.hidden ? "M2.5 14L13.5 2" : "M5.8 8A2.2 2.2 0 1 0 10.2 8A2.2 2.2 0 1 0 5.8 8Z"); }
+                }
+                Press {
+                    x: parent.width - 34px; y: 4px; width: 28px; height: 28px; name: T.LayerLock; tip: T.LayerLock; checkable: true; checked: l.locked; background: self.has-hover ? Theme.faint : transparent; clicked => { Work.layer-lock(i); }
+                    Icon { ink: ink; commands: l.locked ? "M3 7H13V14H3ZM5 7V4.8A3 3 0 0 1 11 4.8V7" : "M3 7H13V14H3ZM5 7V4.8A3 3 0 0 1 10.6 3.6"; }
+                }
+                if keys.has-focus && root.cursor == i: Ring { }
+            }
+        }
+    }
+}
+
+component Plain inherits Btn { horizontal-stretch: 0; } // à sa largeur : la place restante va au message
+component Flat inherits Btn { flat: true; width: 34px; }
+
+component Fact inherits HorizontalLayout { // mesure du bas de la fenêtre
+    in property <string> icon; in property <string> text;
+    spacing: 6px; horizontal-stretch: 0;
+    VerticalLayout { alignment: center; Icon { width: 14px; height: 14px; stroke-width: 1.2px; commands: root.icon; } }
+    Text { text: root.text; color: Theme.look.text; vertical-alignment: center; }
+}
+
+export component EditorWindow inherits Framed {
+    title: T.EditorTitle; min-width: 640px; min-height: 480px;
+    out property <length> view-width: view.width; out property <length> view-height: view.height;
+    in-out property <string> note <=> note-input.text;
+    public function focus-canvas() { canvas.focus(); }
+    public function focus-note() { note-input.focus(); }
+    public function end-note() { note-input.set-selection-offsets(1000000, 1000000); }
+    property <[length]> widths: [201px, 237px, 237px, 301px, 411px, 165px];
+    property <[bool]> folded: Work.fold(widths, self.width - 8px);
+    property <bool> narrow: self.width < 1000px; // la place va aux messages
+    changed width => { Work.group = -1; Work.menu = Act.none; Work.work(); } // un groupe qui se replie ou s'ouvre perd le clavier
+
+    FocusScope {
+        focus-on-tab-navigation: false; focus-on-click: false;
+        key-pressed(e) => { return Work.window-key(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt) ? accept : reject; }
+        VerticalLayout {
+            x: 0; width: 100%; height: 100%;
+            HorizontalLayout {
+                padding: 12px; padding-top: 8px; padding-bottom: 8px; spacing: 4px;
+                Plain { text: T.ActionCapture; tip: T.EditorCapture; icon: "M1.5 4.5H4.5L6 2.5H10L11.5 4.5H14.5V13H1.5ZM5.4 8.6A2.6 2.6 0 1 0 10.6 8.6A2.6 2.6 0 1 0 5.4 8.6Z"; clicked => { Work.do(Act.capture); } }
+                Rectangle { width: 0px; }
+                Plain {
+                    text: Work.filming ? T.ModeFilmStop : T.ModeFilm; tip: Work.filming ? "" : T.ModeFilmTip;
+                    icon: "M1.5 8A6.5 6.5 0 1 0 14.5 8A6.5 6.5 0 1 0 1.5 8Z" + (Work.filming ? "M5.75 5.75H10.25V10.25H5.75ZM7.25 7.25H8.75V8.75H7.25Z" : "M5.25 8A2.75 2.75 0 1 0 10.75 8A2.75 2.75 0 1 0 5.25 8ZM6.75 8A1.25 1.25 0 1 0 9.25 8A1.25 1.25 0 1 0 6.75 8Z");
+                    clicked => { Work.do(Act.film); }
+                }
+                Rectangle { width: 4px; }
+                Flat { name: T.EditorUndo; tip: Work.named(T.EditorUndo, "Ctrl+Z", ""); enabled: Work.can-undo; icon: "M5 2L2 5L5 8M2 5H10A4 4 0 0 1 10 13H6"; clicked => { Work.do(Act.undo); } }
+                Flat { name: T.EditorRedo; tip: Work.named(T.EditorRedo, "Ctrl+Y", ""); enabled: Work.can-redo; icon: "M11 2L14 5L11 8M14 5H6A4 4 0 0 0 6 13H10"; clicked => { Work.do(Act.redo); } }
+                Rectangle { horizontal-stretch: 1; }
+                Flat { name: T.SettingsName; icon: "M1.5 4H8.5M12.5 4H14.5M1.5 12H3.5M7.5 12H14.5M8.5 4A2 2 0 1 0 12.5 4A2 2 0 1 0 8.5 4ZM3.5 12A2 2 0 1 0 7.5 12A2 2 0 1 0 3.5 12Z"; clicked => { Work.do(Act.settings); } }
+                Flat { name: T.EditorPin; tip: Work.named(T.EditorPin, "Ctrl+E", ""); icon: "M5.5 2H10.5M6.5 2V7L4 9.5H12L9.5 7V2M8 9.5V14.5"; clicked => { Work.do(Act.pin); } }
+                Flat { name: T.EditorSave; tip: Work.named(T.EditorSave, "Ctrl+S", ""); icon: "M2 2H11L14 5V14H2ZM5 2V6H10V2M5 14V9.5H11V14"; clicked => { Work.do(Act.save); } }
+                Rectangle { // poignée de glissement : sur l'image, glisser dessine
+                    width: 34px; border-radius: 4px; background: grip.has-hover ? Theme.faint : transparent; accessible-role: image; accessible-label: T.EditorDrag;
+                    Icon { commands: "M9 2H2V14H14V9M7 9L14 2M10 2H14V6"; }
+                    grip := Hover { tip: T.EditorDrag; mouse-cursor: pointer; moved => { if Math.abs((self.mouse-x - self.pressed-x) / 1px) >= 4 || Math.abs((self.mouse-y - self.pressed-y) / 1px) >= 4 { Work.give(); } } }
+                }
+                Rectangle { width: 4px; }
+                Plain { min-width: 88px; primary: true; text: T.EditorCopy; tip: "Ctrl+C"; icon: "M2 2H10V10H2ZM6 10V14H14V6H10"; clicked => { Work.do(Act.copy); } }
+            }
+            Rectangle {
+                height: 104px; background: Theme.look.surface;
+                HorizontalLayout {
+                    x: 4px; width: self.preferred-width; alignment: start;
+                    if !root.folded[0]: Group { width: root.widths[0]; name: T.GroupImage; Tools { name: T.GroupImage; tools: Lists.picture; columns: 5; } }
+                    if root.folded[0]: Folded { index: 0; name: T.GroupImage; icon: "M4 1V12H15M1 4H12V15"; }
+                    if !root.folded[1]: Group { width: root.widths[1]; name: T.GroupTools; Tools { name: T.GroupTools; tools: Lists.tools; } }
+                    if root.folded[1]: Folded { index: 1; name: T.GroupTools; icon: "M3 1L3 13L6.2 10L8.5 15L10.5 14L8.3 9.3L12.5 9Z"; }
+                    if !root.folded[2]: Group { width: root.widths[2]; name: T.GroupShapes; Tools { name: T.GroupShapes; tools: Lists.shapes; } }
+                    if root.folded[2]: Folded { index: 2; name: T.GroupShapes; icon: "M1.5 3.5H14.5V12.5H1.5Z"; }
+                    if !root.folded[3]: Group { width: root.widths[3]; name: Work.header; StyleSettings { } }
+                    if root.folded[3]: Folded { index: 3; name: Work.header; icon: "M2 3H14M2 7.5H14M2 8.5H14M2 12.5H14M2 13.5H14M2 14.5H14"; }
+                    if !root.folded[4]: Group { width: root.widths[4]; name: T.GroupColors; Colors { } }
+                    if root.folded[4]: Folded { index: 4; name: T.GroupColors; icon: "M8 2A6 6 0 1 0 8 14A6 6 0 1 0 8 2ZM8 2V14M2 8H14"; }
+                    if !root.folded[5]: Group { width: root.widths[5]; name: T.GroupArrange; Tools { name: T.GroupArrange; tools: Lists.arrange; columns: 4; } }
+                    if root.folded[5]: Folded { index: 5; name: T.GroupArrange; icon: "M2 2H10V10H2ZM6 10V14H14V6H10"; }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.look.text.with-alpha(0.2); }
+            HorizontalLayout {
+                vertical-stretch: 1;
+                view := Rectangle {
+                    horizontal-stretch: 1; min-height: 60px; min-width: 100px; clip: true;
+                    Image { width: 100%; height: 100%; source: Work.picture; image-fit: fill; image-rendering: pixelated; accessible-role: none; }
+                    canvas := FocusScope {
+                        property <bool> tabbed; // contour seulement quand le clavier y mène
+                        accessible-role: image; accessible-label: T.EditorSurface; accessible-description: T.EditorKeys;
+                        focus-on-click: false;
+                        focus-gained(why) => { self.tabbed = why == FocusReason.tab-navigation; }
+                        focus-lost => { self.tabbed = false; }
+                        key-pressed(e) => { return Work.canvas-key(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt, e.repeat) ? accept : reject; }
+                        key-released(e) => { Work.canvas-key-up(e.text); return reject; }
+                        TouchArea {
+                            mouse-cursor: Work.cursor == 1 ? pointer : Work.cursor == 2 ? move : Work.cursor == 3 ? text : Work.cursor == 4 ? crosshair : default;
+                            pointer-event(e) => { Work.pointer(e.kind, e.button, self.mouse-x, self.mouse-y, e.modifiers.shift, e.modifiers.control); }
+                            scroll-event(e) => { Work.wheel(e.delta-x, e.delta-y, self.mouse-x, self.mouse-y, e.modifiers.shift, e.modifiers.control); return accept; }
+                            changed has-hover => { if !self.has-hover { Work.gone(); } }
+                        }
+                    }
+                    // Saisie posée sur l'image, à l'endroit et à la taille du texte final. Cadre dessiné hors du texte.
+                    if Work.typing: Rectangle { x: note-input.x - Work.note-padding; y: note-input.y - Work.note-padding; width: note-input.width + 2 * Work.note-padding; height: note-input.height + 2 * Work.note-padding; border-width: 1px; border-color: Theme.look.accent; background: Work.note-back; }
+                    note-input := TextInput {
+                        property <length> caret-x; property <length> caret-y; property <bool> lit: true;
+                        visible: Work.typing; enabled: Work.typing; x: Work.note-x; y: Work.note-y; width: max(2px, self.preferred-width); height: self.preferred-height;
+                        single-line: false; wrap: no-wrap; text-cursor-width: 2px;
+                        font-family: Work.note-font; font-size: Work.note-size; font-weight: Work.note-bold ? 700 : 400; font-italic: Work.note-italic; horizontal-alignment: Work.note-align == 1 ? center : Work.note-align == 2 ? right : left;
+                        color: Work.note-drawn ? transparent : Work.note-ink; selection-background-color: Theme.look.accent; selection-foreground-color: Theme.look.on-accent;
+                        accessible-label: T.ToolText;
+                        edited => { Work.typed(self.text); }
+                        cursor-position-changed(at) => { self.caret-x = at.x; self.caret-y = at.y; self.lit = true; }
+                        key-pressed(e) => { return Work.note-key(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt) ? accept : reject; }
+                    }
+                    if Work.typing && Work.note-drawn: Rectangle { // le curseur de Slint a la couleur du texte, ici invisible
+                        x: note-input.x + note-input.caret-x; y: note-input.y + note-input.caret-y; width: 2px; height: Work.note-size * 1.33; background: note-input.lit && note-input.has-focus ? Work.note-ink : transparent;
+                        Timer { interval: 500ms; running: !Theme.still; triggered => { note-input.lit = !note-input.lit; } }
+                    }
+                    if canvas.has-focus && canvas.tabbed: Rectangle { border-width: 2px; border-color: Theme.look.text; }
+                }
+                if Work.layers-shown: LayerList { width: 264px; }
+            }
+            if Work.history-shown: Rectangle {
+                background: Theme.look.surface;
+                VerticalLayout {
+                    padding: 12px; padding-top: 6px; padding-bottom: 4px; spacing: 4px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Title { font-size: 14px; text: T.History; vertical-alignment: center; horizontal-stretch: 1; }
+                        Plain { text: T.HistoryAll; tip: T.HistoryAllHint; clicked => { Work.do(Act.all-history); } }
+                        Plain { text: T.Hide; name: T.HistoryHide; tip: "Ctrl+H"; icon: "M4 6L8 10L12 6"; clicked => { Work.do(Act.history); } }
+                    }
+                    History { height: 138px; }
+                }
+            }
+            HorizontalLayout {
+                padding: 12px; padding-top: 4px; padding-bottom: 4px; spacing: 8px; height: 42px;
+                Fact { icon: "M1.5 3.5H14.5V12.5H1.5Z"; text: Work.size-text; }
+                if !root.narrow: Fact { width: 132px; opacity: Work.selection-text == "" ? 0 : 1; icon: "M2 5V2H5M11 2H14V5M14 11V14H11M5 14H2V11"; text: Work.selection-text; }
+                if !root.narrow: Fact { width: 112px; opacity: Work.pointer-text == "" ? 0 : 1; icon: "M4 1.5V12.5L7 9.8L9 14.2L10.9 13.4L9 9.1H13Z"; text: Work.pointer-text; }
+                if Work.has-effect: Text { text: T.EffectNote; color: Theme.look.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; min-width: 0px; accessible-live-region: polite; }
+                Text {
+                    text: Work.message; color: Theme.look.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; min-width: 0px; accessible-live-region: polite;
+                    Hover { tip: Work.message; }
+                }
+                if !Work.history-shown: Plain { text: T.History; name: T.HistoryShow; tip: "Ctrl+H"; icon: "M4 10L8 6L12 10"; clicked => { Work.do(Act.history); } }
+                Plain { text: T.Purge; tip: T.PurgeHint; enabled: Work.can-purge; clicked => { Work.do(Act.purge); } }
+                Plain { text: T.EditorFit; tip: "Ctrl+0"; clicked => { Work.do(Act.fit); } }
+                Plain { min-width: 64px; text: Work.zoom-text; tip: T.EditorActualSize; clicked => { Work.do(Act.actual); } }
+                HorizontalLayout {
+                    Flat { name: T.ZoomOut; tip: Work.named(T.ZoomOut, "Ctrl+-", ""); icon: "M2 7A5 5 0 1 0 12 7A5 5 0 1 0 2 7ZM10.6 10.6L14.5 14.5M4.5 7H9.5"; clicked => { Work.do(Act.zoom-out); } }
+                    if !root.narrow: Bar { width: 120px; name: T.ZoomLevel; minimum: -3.3219; maximum: 3; step: 0.25; shown-value: Work.zoom-text; value <=> Work.zoom; moved(v) => { Work.zoomed(v); } dropped => { Work.work(); } }
+                    Flat { name: T.ZoomIn; tip: Work.named(T.ZoomIn, "Ctrl++", ""); icon: "M2 7A5 5 0 1 0 12 7A5 5 0 1 0 2 7ZM10.6 10.6L14.5 14.5M4.5 7H9.5M7 4.5V9.5"; clicked => { Work.do(Act.zoom-in); } }
+                }
+            }
+        }
+
+        if Work.group >= 0: TouchArea { pointer-event(e) => { if e.kind == PointerEventKind.down { Work.menu = Act.none; Work.close(false); } } }
+        if Work.group >= 0: Panel {
+            wanted-x: Work.group-x; wanted-y: 148px; right: root.width; bottom: root.height;
+            VerticalLayout {
+                padding: 10px;
+                if Work.group == 0: Tools { opened: true; name: T.GroupImage; tools: Lists.picture; columns: 5; }
+                if Work.group == 1: Tools { opened: true; name: T.GroupTools; tools: Lists.tools; }
+                if Work.group == 2: Tools { opened: true; name: T.GroupShapes; tools: Lists.shapes; }
+                if Work.group == 3: StyleSettings { opened: true; }
+                if Work.group == 4: Colors { opened: true; }
+                if Work.group == 5: Tools { opened: true; name: T.GroupArrange; tools: Lists.arrange; columns: 4; }
+            }
+        }
+        if Work.menu != Act.none: TouchArea { pointer-event(e) => { if e.kind == PointerEventKind.down { Work.close(false); } } }
+        if Work.menu != Act.none: Panel {
+            wanted-x: Work.menu-x; wanted-y: Work.menu-y; right: root.width; bottom: root.height;
+            if Work.menu == Act.finish: FinishPanel { }
+            if Work.menu == Act.themes: VerticalLayout { padding: 10px; ThemesPanel { room: root.height - 40px; } }
+            if Work.menu == Act.align: VerticalLayout { padding: 10px; Tools { opened: true; name: T.ArrangeAlign; tools: Lists.edges; columns: 4; } }
+            if Work.menu == Act.free-color: VerticalLayout { padding: 10px; FreePanel { } }
+        }
+    }
+}

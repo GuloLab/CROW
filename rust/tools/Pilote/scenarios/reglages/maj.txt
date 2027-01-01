@@ -1,0 +1,46 @@
+copier sombre.json | {essai}/settings.json
+copier serveur.txt | {essai}/serveur.txt
+lancer --startup
+dormir 1200
+lancer --capture zone
+dormir 1200
+fenetre Sélecteur de CROW | 0
+bouton Réglages
+dormir 700
+fenetre Réglages de CROW
+# page absente
+bouton Chercher une nouvelle version
+voir HTTP 404
+image maj-echec.png
+copier mode-lent.txt | ./mode.txt
+bouton Chercher une nouvelle version
+voir 9.9.9
+reglage UpdateFound = 9.9.9
+image maj-trouvee.png
+# télécharger puis annuler
+bouton Télécharger et installer
+dormir 1000
+clavier Annuler
+image maj-encours.png
+touche espace
+dormir 300
+pas-voir Annuler
+clavier Télécharger et installer
+pas-fichier {essai}/installeur.txt
+# fichier abîmé
+copier mode-abime.txt | ./mode.txt
+bouton Télécharger et installer
+dormir 1500
+image maj-abimee.png
+pas-fichier {essai}/installeur.txt
+clavier Télécharger et installer
+# bon
+copier mode-bon.txt | ./mode.txt
+bouton Télécharger et installer
+dormir 1500
+image maj-fin.png
+contient {essai}/installeur.txt = /SILENT /SUPPRESSMSGBOXES /NORESTART /reopen
+
+journal
+touche echap
+absente Réglages

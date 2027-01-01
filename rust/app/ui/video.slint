@@ -1,0 +1,156 @@
+// Revoir une vidéo, en retirer des passages et l'exporter (REC-07 à REC-09, REC-12).
+import { Theme, T, Btn, Check, Combo, Bar, Field, Ring, Words, Framed } from "kit.slint";
+
+export component VideoWindow inherits Framed {
+    in property <image> picture; in property <image> line; // aux pixels de l'écran
+    in property <string> heading; in property <string> message; in property <float> progress;
+    in property <string> time; in property <string> length-text; in property <string> said; // l'heure et la durée, pour le lecteur d'écran
+    in property <bool> ready; in property <bool> busy; in property <bool> playing; in property <bool> is-cut;
+    in property <bool> can-remove; in property <bool> can-restore; in property <bool> can-undo; in property <bool> can-redo;
+    in property <string> cut-tip; in property <bool> on-handle;
+    out property <length> host-width: host.width; out property <length> host-height: host.height; out property <length> line-width: line-area.width;
+    callback laid-out(); callback news(); callback repaint();
+    callback key(string, bool, bool) -> bool; // touche, Maj, Ctrl
+    callback down(length, length, bool); callback moved(length, length, bool); callback up(); callback twice(length);
+    callback play(); callback step(int); callback remove(); callback restore(); callback undo(); callback redo();
+    callback reveal(); callback stop(); callback gif(length, length); callback export(); callback save();
+    public function take-keys() { line-keys.focus(); }
+    title: heading; min-width: 820px; min-height: 440px; preferred-width: 1000px; preferred-height: 680px;
+    property <float> scale: 1px / 1phx;
+    property <color> ink: Theme.look.text; property <color> accent: Theme.look.accent; property <color> back: Theme.look.background;
+    changed scale => { laid-out(); }
+    changed host-width => { laid-out(); }
+    changed host-height => { laid-out(); }
+    changed ink => { repaint(); } changed accent => { repaint(); } changed back => { repaint(); }
+    FocusScope {
+        focus-on-tab-navigation: false; focus-on-click: false;
+        capture-key-pressed(e) => { if e.text == Key.Space && !line-keys.has-focus { return reject; } return root.key(e.text, e.modifiers.shift, e.modifiers.control) ? accept : reject; }
+        VerticalLayout {
+            host := Rectangle {
+                background: #15181E; clip: true; vertical-stretch: 1;
+                Image {
+                    source: root.picture; image-fit: contain; accessible-role: none;
+                    width: min(parent.width, self.source.width * 1phx); height: min(parent.height, self.source.height * 1phx);
+                    x: floor((parent.width - self.width) / 2phx) * 1phx; y: floor((parent.height - self.height) / 2phx) * 1phx;
+                }
+            }
+            HorizontalLayout {
+                padding: 6px; padding-top: 8px; padding-bottom: 0;
+                line-area := Rectangle {
+                    height: 60px;
+                    accessible-role: slider; accessible-label: T.VideoTimeline; accessible-value: root.said;
+                    accessible-action-increment => { root.step(1); } accessible-action-decrement => { root.step(-1); }
+                    Image { width: 100%; height: 100%; source: root.line; image-fit: fill; accessible-role: none; }
+                    line-keys := FocusScope { x: 0; width: 0px; }
+                    TouchArea {
+                        mouse-cursor: root.on-handle ? ew-resize : text;
+                        pointer-event(e) => {
+                            if e.kind == PointerEventKind.move { root.moved(self.mouse-x, self.mouse-y, self.pressed); }
+                            else if e.kind == PointerEventKind.cancel { root.up(); }
+                            else if e.button == PointerEventButton.left { if e.kind == PointerEventKind.down { line-keys.focus(); root.down(self.mouse-x, self.mouse-y, e.modifiers.shift); } else { root.up(); } }
+                        }
+                        double-clicked => { root.twice(self.mouse-x); }
+                    }
+                    if line-keys.has-focus: Ring { radius: 4px; }
+                }
+            }
+            HorizontalLayout {
+                padding-left: 20px; padding-right: 20px; padding-top: 2px; padding-bottom: 8px; spacing: 4px;
+                Btn { horizontal-stretch: 0; flat: true; enabled: root.ready; icon: "M12 3.5L6 8L12 12.5ZM3.5 3.5V12.5"; name: T.VideoBack; tip: T.VideoBack + " (←)"; clicked => { root.step(-1); } }
+                Btn { horizontal-stretch: 0; width: 46px; enabled: root.ready; icon: root.playing ? "M4.5 2.5V13.5M11.5 2.5V13.5" : "M4 2.5L13 8L4 13.5Z"; name: root.playing ? T.VideoPause : T.VideoPlay; tip: self.name + " (" + T.KeySpace + ")"; clicked => { root.play(); } }
+                Btn { horizontal-stretch: 0; flat: true; enabled: root.ready; icon: "M4 3.5L10 8L4 12.5ZM12.5 3.5V12.5"; name: T.VideoNext; tip: T.VideoNext + " (→)"; clicked => { root.step(1); } }
+                Rectangle { width: 6px; }
+                Text { text: root.time; font-size: 15px; font-weight: 600; color: Theme.look.text; vertical-alignment: center; }
+                Rectangle { width: 6px; }
+                Text { text: root.length-text; color: Theme.look.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                Btn { horizontal-stretch: 0; enabled: root.can-remove; text: T.VideoRemove; tip: T.VideoRemoveTip + " (" + T.KeyDelete + ")"; icon: "M2 4.5A2 2 0 1 0 6 4.5A2 2 0 1 0 2 4.5ZM2 11.5A2 2 0 1 0 6 11.5A2 2 0 1 0 2 11.5ZM5.6 5.7L14 12M5.6 10.3L14 4"; clicked => { root.remove(); } changed enabled => { root.keep(self.enabled, self.has-focus); } }
+                Rectangle { width: 0px; }
+                Btn { horizontal-stretch: 0; enabled: root.can-restore; text: T.VideoRestore; tip: T.VideoRestoreTip; clicked => { root.restore(); } changed enabled => { root.keep(self.enabled, self.has-focus); } }
+                Rectangle { width: 0px; }
+                Btn { horizontal-stretch: 0; flat: true; enabled: root.can-undo; icon: "M5 2L2 5L5 8M2 5H10A4 4 0 0 1 10 13H6"; name: T.EditorUndo; tip: T.EditorUndo + " (Ctrl+Z)"; clicked => { root.undo(); } changed enabled => { root.keep(self.enabled, self.has-focus); } }
+                Btn { horizontal-stretch: 0; flat: true; enabled: root.can-redo; icon: "M11 2L14 5L11 8M14 5H6A4 4 0 0 0 6 13H10"; name: T.EditorRedo; tip: T.EditorRedo + " (Ctrl+Y)"; clicked => { root.redo(); } changed enabled => { root.keep(self.enabled, self.has-focus); } }
+            }
+            HorizontalLayout {
+                padding-left: 20px; padding-right: 20px; padding-top: 4px; padding-bottom: 14px; spacing: 8px;
+                if root.busy: VerticalLayout {
+                    alignment: center; padding-right: 6px;
+                    Rectangle {
+                        width: 160px; height: 6px; border-radius: 3px; background: Theme.look.line; clip: true;
+                        accessible-role: progress-indicator; accessible-label: T.ExportTitle; accessible-value: Math.round(root.progress * 100); accessible-value-minimum: 0; accessible-value-maximum: 100;
+                        Rectangle { x: 0; width: parent.width * root.progress; background: Theme.look.mark; }
+                    }
+                }
+                Text { text: root.message; color: Theme.look.text; vertical-alignment: center; horizontal-stretch: 1; min-width: 40px; overflow: elide; accessible-role: text; accessible-label: self.text; accessible-live-region: polite; }
+                Btn { horizontal-stretch: 0; flat: true; icon: "M1.5 13V3H6L7.5 5H14.5V13Z"; text: T.VideoReveal; clicked => { root.reveal(); } }
+                if root.busy: Btn { horizontal-stretch: 0; text: T.EditorUndo; clicked => { root.stop(); line-keys.focus(); } }
+                Btn { horizontal-stretch: 0; enabled: root.ready && !root.busy; text: T.VideoSaveGif; after: "M5 7L8 10L11 7"; expandable: true; clicked => { root.gif(self.absolute-position.x, self.absolute-position.y); } changed enabled => { root.keep(self.enabled, self.has-focus); } }
+                Btn { horizontal-stretch: 0; enabled: root.ready && !root.busy; text: T.VideoExport; tip: T.VideoExportTip + " (Ctrl+E)"; clicked => { root.export(); } changed enabled => { root.keep(self.enabled, self.has-focus); } }
+                Btn { horizontal-stretch: 0; primary: true; enabled: root.is-cut && !root.busy; icon: "M8 2V10M4.5 6.5L8 10L11.5 6.5M2.5 13.5H13.5"; text: T.VideoSaveCut; tip: root.cut-tip; clicked => { root.save(); } changed enabled => { root.keep(self.enabled, self.has-focus); } }
+            }
+        }
+    }
+    // Un bouton qui s'éteint sous le clavier le rend à la ligne de temps.
+    function keep(enabled: bool, focused: bool) { if !enabled && focused { line-keys.focus(); } }
+}
+
+// Ce que propose une liste, ce qui empêche chaque choix, et celui qui est fait.
+export struct ExportList { names: [string], why: [string], current: int }
+
+component Labeled inherits HorizontalLayout {
+    in property <string> name;
+    padding-bottom: 8px;
+    Text { text: root.name; color: Theme.look.text; wrap: word-wrap; width: 250px; vertical-alignment: center; accessible-role: none; } // déjà le nom du contrôle
+    @children
+}
+
+// Format, compression, taille, cadence et son du fichier à écrire (REC-12).
+export component ExportWindow inherits Framed {
+    in property <ExportList> preset; in property <ExportList> format; in property <ExportList> size; in property <ExportList> fps;
+    in property <ExportList> mode; in property <ExportList> encoder; in property <ExportList> sound-rate; in property <ExportList> gif-fps;
+    in-out property <string> width-text; in-out property <string> rate-text; in-out property <string> weight-text; in-out property <string> gif-width-text;
+    in property <bool> film; in property <bool> is-gif; in property <bool> free-width; in property <bool> by-rate; in property <bool> by-size;
+    in-out property <float> quality; in-out property <bool> sound; in property <bool> can-sound; in property <bool> has-sound; in-out property <bool> loops;
+    in property <string> about; in property <bool> can-save;
+    callback picked(int, int); // rangs de la liste et du choix
+    callback typed(int, string); callback graded(int); callback sounded(bool); callback looped(bool);
+    callback answered(bool);
+    public function take-keys() { first.focus(); }
+    property <int> typing; // nombre de champs où l'on écrit : 0 ou 1
+    title: T.ExportTitle; width: 600px; height: body.preferred-height;
+    FocusScope {
+        focus-on-tab-navigation: false; focus-on-click: false;
+        capture-key-pressed(e) => { if e.text == Key.Return && root.typing > 0 { if root.can-save { root.answered(true); } return accept; } return reject; }
+        key-pressed(e) => { if e.text == Key.Escape { root.answered(false); return accept; } return reject; }
+        body := VerticalLayout {
+            padding: 20px;
+            Labeled { name: T.ExportPreset; first := Combo { name: T.ExportPreset; model: root.preset.names; current: root.preset.current; picked(i) => { root.picked(0, i); } } }
+            Labeled { name: T.ExportFormat; Combo { name: T.ExportFormat; model: root.format.names; why: root.format.why; current: root.format.current; picked(i) => { root.picked(1, i); } } }
+            if root.film: Labeled { name: T.ExportSize; Combo { name: T.ExportSize; model: root.size.names; current: root.size.current; picked(i) => { root.picked(2, i); } } }
+            if root.free-width: Labeled { name: T.ExportWidth; Field { name: T.ExportWidth; text <=> root.width-text; edited(t) => { root.typed(0, t); } changed has-focus => { root.typing += self.has-focus ? 1 : -1; } } }
+            if root.film: Labeled { name: T.ExportRate; Combo { name: T.ExportRate; model: root.fps.names; current: root.fps.current; picked(i) => { root.picked(3, i); } } }
+            if root.film: Labeled { name: T.ExportMode; Combo { name: T.ExportMode; model: root.mode.names; current: root.mode.current; picked(i) => { root.picked(4, i); } } }
+            if root.film && !root.by-rate && !root.by-size: Labeled {
+                name: T.ExportQuality;
+                Bar { name: T.ExportQuality; minimum: 1; maximum: 100; step: 1; value <=> root.quality; moved(v) => { root.graded(Math.round(v)); } }
+                Text { color: Theme.look.text; text: Math.round(root.quality); width: 32px; horizontal-alignment: right; vertical-alignment: center; accessible-role: none; }
+            }
+            if root.by-rate: Labeled { name: T.ExportMegabits; Field { name: T.ExportMegabits; text <=> root.rate-text; edited(t) => { root.typed(1, t); } changed has-focus => { root.typing += self.has-focus ? 1 : -1; } } }
+            if root.by-size: Labeled { name: T.ExportMegabytes; Field { name: T.ExportMegabytes; text <=> root.weight-text; edited(t) => { root.typed(2, t); } changed has-focus => { root.typing += self.has-focus ? 1 : -1; } } }
+            if root.film: Labeled { name: T.ExportEncoder; Combo { name: T.ExportEncoder; model: root.encoder.names; why: root.encoder.why; current: root.encoder.current; picked(i) => { root.picked(5, i); } } }
+            if root.film: Labeled { Check { text: T.ExportKeepSound; enabled: root.can-sound; checked <=> root.sound; toggled(on) => { root.sounded(on); } } }
+            if !root.is-gif: Labeled { name: T.ExportSoundRate; Combo { name: T.ExportSoundRate; enabled: root.has-sound; model: root.sound-rate.names; why: root.sound-rate.why; current: root.sound-rate.current; picked(i) => { root.picked(6, i); } } }
+            if root.is-gif: Labeled { name: T.ExportWidth; Field { name: T.ExportWidth; text <=> root.gif-width-text; edited(t) => { root.typed(3, t); } changed has-focus => { root.typing += self.has-focus ? 1 : -1; } } }
+            if root.is-gif: Labeled { name: T.ExportRate; Combo { name: T.ExportRate; model: root.gif-fps.names; current: root.gif-fps.current; picked(i) => { root.picked(7, i); } } }
+            if root.is-gif: Labeled { Check { text: T.ExportLoop; checked <=> root.loops; toggled(on) => { root.looped(on); } } }
+            VerticalLayout { // trois lignes : la fenêtre ne saute pas
+                padding-top: 6px; padding-bottom: 14px;
+                Words { text: root.about; min-height: 56px; accessible-role: text; accessible-label: self.text; accessible-live-region: polite; }
+            }
+            HorizontalLayout {
+                alignment: end; spacing: 8px;
+                Btn { min-width: 110px; primary: true; enabled: root.can-save; text: T.ExportSave; clicked => { root.answered(true); } }
+                Btn { min-width: 110px; text: T.TagCancel; clicked => { root.answered(false); } }
+            }
+        }
+    }
+}

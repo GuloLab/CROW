@@ -1,0 +1,53 @@
+# Une panne pendant une vidéo, puis un nouveau lancement
+copier sombre.json | {essai}/settings.json
+lancer
+dormir 1500
+lancer --preset Film
+dormir 1000
+fenetre Sélecteur | 1
+glisser 300 200 1260 740
+dormir 400
+touche entree
+dormir 800
+fenetre Vidéo en cours | 2
+image f3-cadre.png
+dormir 9000
+fichier {essai}/Vidéos/*.part.mp4
+tuer
+lancer
+dormir 4000
+pas-fichier {essai}/Vidéos/*.part.mp4
+fichier {essai}/Vidéos/CROW_*.mp4
+fenetres
+journal
+# Windows se ferme pendant une vidéo
+lancer --preset Film
+dormir 1000
+fenetre Sélecteur | 1
+glisser 300 200 1260 740
+dormir 400
+touche entree
+dormir 7000
+fenetre Vidéo en cours
+fin-session
+pas-fichier {essai}/Vidéos/*.part.mp4
+pas-fichier {essai}/Vidéos/*.fin.mp4
+# Annuler le compte à rebours : ni vidéo, ni webcam
+lancer
+dormir 1500
+lancer --preset Film
+dormir 1000
+fenetre Sélecteur | 1
+glisser 300 200 1260 740
+dormir 400
+touche entree
+dormir 700
+fenetre Webcam
+fenetre Compte à rebours
+clic 100 50
+dormir 500
+absente Compte à rebours
+absente Webcam
+absente Vidéo en cours
+dormir 500
+journal

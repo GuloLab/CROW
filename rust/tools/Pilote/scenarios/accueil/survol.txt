@@ -1,0 +1,9 @@
+lancer
+dormir 2000
+fenetre CROW
+image survol.png
+touche ctrl+f
+touche tab
+touche suppr
+dormir 700
+fenetres

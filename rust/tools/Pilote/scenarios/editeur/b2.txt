@@ -1,0 +1,23 @@
+copier clair.json | {essai}/settings.json
+copier 06-dessin.crow | {essai}/Library/CROW_2026-07-20_101010.crow
+copier fige.crow | {essai}/Library/CROW_2026-07-20_101111.crow
+copier 05-bulles.crow | {essai}/Library/CROW_2026-07-20_101212.crow
+lancer {essai}/Library/CROW_2026-07-20_101111.crow
+dormir 2500
+fenetre Éditeur de CROW
+glisser 400 600 600 700
+dormir 1500
+clic 391 890
+dormir 900
+fenetre Éditeur de CROW | 0
+touche tab entree
+dormir 1200
+fenetre Éditeur de CROW
+image b2a.png
+touche s
+# suppression : la voisine prend la place
+clic-droit 391 890
+dormir 400
+fenetres
+image b2b.png
+journal

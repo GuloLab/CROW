@@ -1,0 +1,39 @@
+// Étiquettes d'une capture : celles déjà données ailleurs se cochent, une nouvelle s'écrit (LIB-04).
+import { T, Words, Btn, Check, Field, Framed } from "kit.slint";
+
+export struct Tag { name: string, on: bool }
+
+export component TagsWindow inherits Framed {
+    in property <[Tag]> tags;
+    callback toggled(int, bool); callback take(string); callback saved(string); callback closed();
+    public function take-keys() { box.select-all(); }
+    title: T.Tags; width: 440px;
+    FocusScope {
+        focus-on-tab-navigation: false; focus-on-click: false;
+        capture-key-pressed(e) => {
+            if e.text == Key.Escape { root.closed(); return accept; }
+            if e.text == Key.Return && box.has-focus { if box.text == "" { root.saved(""); } else { root.take(box.text); box.text = ""; } return accept; }
+            return reject;
+        }
+        key-pressed(e) => { if e.text == Key.Return { root.saved(box.text); return accept; } return reject; }
+        VerticalLayout {
+            padding: 20px;
+            FlexboxLayout { // à la ligne quand la place manque
+                spacing-horizontal: 18px; spacing-vertical: 4px;
+                for tag[i] in root.tags: Check { text: tag.name; checked: tag.on; toggled(on) => { root.toggled(i, on); } }
+            }
+            if root.tags.length > 0: Rectangle { height: 12px; }
+            Words { text: T.TagNew; accessible-role: none; }
+            Rectangle { height: 6px; }
+            box := Field { name: T.TagNew; }
+            Rectangle { height: 8px; }
+            Words { text: T.TagHint; }
+            Rectangle { height: 16px; }
+            HorizontalLayout {
+                alignment: end; spacing: 8px;
+                Btn { min-width: 100px; primary: true; text: T.TagSave; clicked => { root.saved(box.text); } }
+                Btn { min-width: 100px; text: T.TagCancel; clicked => { root.closed(); } }
+            }
+        }
+    }
+}
