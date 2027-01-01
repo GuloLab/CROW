@@ -70,7 +70,7 @@ try {
             Start-Process "$app\Crow.exe" '--startup'
             Assert-That (Wait-For { (Select-String "$data\logs\crow.log" -Pattern 'Démarrage').Line[-1] -like "*$old*" }) "c'est bien $old"
             Assert-That ((Get-Content "$data\settings.json" -Raw | ConvertFrom-Json).JpegQuality -eq 77) 'il relit les réglages'
-            Assert-That (@(Get-ChildItem "$data\Library" -Filter *.crow).Count -eq 1) 'il retrouve la capture'
+            Assert-That ((Get-Item $kept.FullName -ErrorAction SilentlyContinue).Length -gt 1000) 'il retrouve la capture'
             Start-Sleep 5
             Assert-That (Get-Running) 'il tient'
         }
@@ -82,7 +82,7 @@ try {
         Assert-That (-not (Test-Path 'HKLM:\Software\Classes\.crow', 'HKLM:\Software\Classes\CROW.Project' | Where-Object { $_ })) 'les fichiers .crow ne sont plus associés'
         if ($old) {
             Assert-That (-not (Get-ItemProperty $run).CROW) 'le démarrage avec Windows est retiré'
-            Assert-That (@(Get-ChildItem "$data\Library" -Filter *.crow).Count -eq 1) 'les captures restent'
+            Assert-That ((Get-Item $kept.FullName -ErrorAction SilentlyContinue).Length -gt 1000) 'les captures restent'
         }
         Remove-Item $data -Recurse
     }
