@@ -2,9 +2,9 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
-## À venir
+## 0.6.4 — 02/01/2027
 
-- Le sélecteur répond au clavier dès son ouverture, même si la souris bouge à cet instant : Windows pouvait le lui refuser, et `C`, `W` ou `Échap` allaient alors à l'application du dessous.
+- Quand Windows refuse le clavier au sélecteur à son ouverture, CROW insiste, puis le redemande dès que la souris bouge. Vu une fois : `C`, `W` ou `Échap` risquaient alors d'aller à l'application du dessous.
 
 ## 0.6.3 — 01/01/2027
 

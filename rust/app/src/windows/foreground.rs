@@ -99,12 +99,6 @@ mod tests {
     fn a_window_takes_the_keyboard_from_another_program_while_the_mouse_moves() {
         let mine = window(WS_EX_TOPMOST);
         insist(mine);
-        // Réglage d'un PC ordinaire, absent des serveurs : sans lui, Windows donne le premier plan à qui le demande.
-        let mut before = 0u32;
-        unsafe {
-            SystemParametersInfoW(SPI_GETFOREGROUNDLOCKTIMEOUT, 0, Some((&raw mut before).cast()), Default::default()).unwrap();
-            SystemParametersInfoW(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, Some(200_000 as _), Default::default()).unwrap();
-        }
         let mut other = Command::new(std::env::current_exe().unwrap()).args(["--ignored", "--exact", "windows::foreground::tests::neighbour"]).spawn().unwrap();
         let leads = |id: u32| { let mut now = 0; unsafe { GetWindowThreadProcessId(hwnd(current()), Some(&mut now)); } now == id };
         let end = Instant::now() + Duration::from_secs(40);
@@ -124,7 +118,7 @@ mod tests {
             needed
         });
         other.kill().and_then(|()| other.wait()).unwrap();
-        println!("Délai d'origine {before} ms. Mouvements nuls nécessaires, puis refus : {needed:?}");
+        println!("Mouvements nuls nécessaires, puis refus : {needed:?}");
         assert!(ready, "l'autre programme n'a pas eu le premier plan");
         for n in needed { assert_eq!((n.iter().sum::<i32>(), n[10]), (200, 0)); }
     }
