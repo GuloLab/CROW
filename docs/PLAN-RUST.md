@@ -252,7 +252,7 @@ flowchart LR
 | L7 | Fait | Découpe à l'image près, tous les codecs et le GIF essayés | Autres cartes graphiques |
 | L8 | Fait ; les 82 exigences du PRD comparées une à une avec la version C#, sans manque | Trait à main levée : 0,2 ms en médiane | Vrai stylet |
 | L9 | Écrit et testé en virtuel : X11, faux portail avec un vrai flux PipeWire, `.deb`, AppImage ouverte sur un écran virtuel | 27 suites et 4 scénarios verts ; `.deb` de 15 Mo, AppImage de 19 Mo | Recette sur un vrai PC : portails de GNOME et KDE, encodeurs de carte graphique, vrai son |
-| L10 | `installer/build.ps1 -Rust` essayé jusqu'à Inno Setup, absent du poste ; case « rust » du workflow « Paquets » écrite, jamais lancée | 47 Mio installés avec le relais ; installeur d'environ 12 Mo, par estimation | Installeur, mise à jour depuis cinq versions C#, désinstallation, quatre semaines d'usage |
+| L10 | 0.6.0 publiée en préversion le 01/01/2027. Sur des machines de GitHub : mise à jour depuis les versions 0.5.8 à 0.5.12 avec un éditeur ouvert, retour à la 0.5.12, première installation, désinstallation (`installer/essai.ps1`) | Installeur de 14,1 Mo au lieu de 63,6 ; 9 fichiers installés | Filmer avec son, micro et webcam sur un vrai poste ; quatre semaines d'usage, puis publication sous un numéro plus élevé |
 | L11 | À faire | | |
 
 **Essais** : 336 sous Windows, 27 suites sous Linux, et 55 scénarios joués sur le vrai programme, dans un bureau invisible (`rust/tools/Pilote/jouer.ps1`).
@@ -261,7 +261,7 @@ flowchart LR
 
 **Relais** : il reste en C# (§ 10, décision 5).
 
-**Mention de Slint** : à afficher sur la page publique de CROW (README) avant toute publication.
+**Mention de Slint** : affichée dans le README et sur la page de la 0.6.0.
 
 ## 12. Défauts vus dans la version C#
 
