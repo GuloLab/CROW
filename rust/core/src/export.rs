@@ -22,6 +22,7 @@ pub fn encode(path: &Path, image: &Bitmap, quality: u32) -> Result<Vec<u8>> {
 pub fn png(image: &Bitmap) -> Vec<u8> {
     let (mut out, mut options) = (vec![], png_encoder::Options::default());
     options.z_lib_level = 4; // deux fois plus rapide que 6, pour quelques pour cent de plus
+    options.filter_flags = png_encoder::FilterFlag::UP; // les essayer tous à chaque ligne prend jusqu'à deux fois plus de temps, pour 2 % de moins au mieux
     assert!(png_encoder::encode(&image.skia().peek_pixels().expect("pixels"), &mut out, &options));
     out
 }

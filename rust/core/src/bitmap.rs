@@ -57,7 +57,7 @@ impl Bitmap {
     }
 
     /// Sans perte, pixels seuls : ni date, ni texte, ni profil.
-    pub fn to_png(&self) -> Vec<u8> { self.0.encode(None, skia_safe::EncodedImageFormat::PNG, 100).expect("PNG").as_bytes().to_vec() }
+    pub fn to_png(&self) -> Vec<u8> { crate::export::png(self) }
 }
 
 impl PartialEq for Bitmap {

@@ -2,6 +2,10 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## À venir
+
+- Le PNG d'une grande image se fait d'une fois et demie à quatre fois plus vite : on attend moins pour copier, glisser ou enregistrer une capture.
+
 ## 0.6.1 — 01/01/2027 (préversion)
 
 - Filmer une zone d'un ou deux pixels de haut ou de large, par exemple après un clic où la souris a glissé, ne ferme plus CROW.

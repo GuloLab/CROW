@@ -106,6 +106,7 @@ fn every_format_keeps_the_image_and_nothing_else() {
     let image = finished(&Document { finish: Some(Finish { border: 2, color: Color::LIME, shadow: true, scale: 1.0 }), ..doc(50, 40, [rect(5.0, 5.0, 40.0, 30.0)]) }, &photo(50, 40));
     let decoded = |bytes: &[u8]| Bitmap::from_skia(&skia_safe::Image::from_encoded(skia_safe::Data::new_copy(bytes)).unwrap()).unwrap();
     assert_eq!(Bitmap::decode_png(&export::png(&image), 500, 250_000).unwrap(), image);
+    assert!(image.to_png() == export::png(&image)); // un seul réglage : copier serait sinon jusqu'à quatre fois plus lent qu'enregistrer
     let webp = decoded(&export::webp(&image).unwrap());
     for (a, b) in image.pixels().iter().zip(webp.pixels()) { if a >> 24 == 255 { assert_eq!(*a, b); } else { assert_eq!(a >> 24, b >> 24); } }
     assert!(damaged(export::webp(&plain(0xFF00_0000, 17_000, 1))));
