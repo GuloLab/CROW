@@ -5,6 +5,7 @@ Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; 
 ## 0.6.1 — 01/01/2027 (préversion)
 
 - Filmer une zone d'un ou deux pixels de haut ou de large, par exemple après un clic où la souris a glissé, ne ferme plus CROW.
+- L'icône des fichiers `.crow` est redessinée.
 
 ## 0.6.0 — 01/01/2027 (préversion)
 
