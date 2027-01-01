@@ -2,54 +2,78 @@ name: CI
 
 on:
   pull_request:
+    paths: ['rust/**', 'src/**', 'tests/**', 'branding/**', Directory.Build.props, global.json, .github/workflows/ci.yml]
   push:
     branches: [main]
+    paths: ['rust/**', 'src/**', 'tests/**', 'branding/**', Directory.Build.props, global.json, .github/workflows/ci.yml]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: rust
+    shell: bash
 
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
+      - run: rustup show active-toolchain || rustup toolchain install
       # Des essais cherchent des dates en français (« mars 2026 ») ; le runner est en anglais.
-      - run: Set-Culture fr-FR
-        shell: powershell
-      # Windows Server montre des icônes au lieu des vignettes ; Windows 11, lui, les montre.
-      - run: |
-          $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
-          "IconsOnly : $((Get-ItemProperty $k -ErrorAction SilentlyContinue).IconsOnly)"
-          Set-ItemProperty $k IconsOnly 0 -Type DWord -Force
-        shell: powershell
-      - run: dotnet build Crow.slnx -warnaserror
-      # Un projet à la fois : ensemble, ils se disputent les quatre processeurs et dépassent les durées limitées.
-      - run: dotnet test --solution Crow.slnx --no-build --max-parallel-test-modules 1
+      - run: powershell -Command "Set-Culture fr-FR"
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace --exclude crow-media
+      # Un à la fois : ils filment et lisent en temps réel, et se disputeraient les quatre processeurs.
+      - run: cargo test --locked -p crow-media -- --test-threads=1
 
   linux:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     env:
       LANG: fr_FR.UTF-8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: rustup show active-toolchain || rustup toolchain install
+      # Sans GStreamer, les essais de la vidéo passent sans rien essayer.
+      - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libfreetype-dev libssl-dev gstreamer1.0-plugins-{base,good,bad,ugly} gstreamer1.0-libav
+      # Sans les exemples : `mesure` est propre à Windows.
+      - run: cargo clippy --locked --workspace --lib --bins --tests -- -D warnings
+      - run: cargo test --locked --workspace --lib --bins --tests
+
+  relais:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: .
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      # La solution entière contient des projets WPF : seuls ceux de Linux sont compilés ici.
-      - run: dotnet build tests/Crow.Core.Tests -warnaserror
-      - run: dotnet build tests/Crow.Desktop.Tests -warnaserror
-      - run: dotnet test --project tests/Crow.Core.Tests --no-build
-      - run: dotnet test --project tests/Crow.Desktop.Tests --no-build
+      - run: dotnet build tests/Crow.Relay.Tests -warnaserror
+      - run: dotnet test --project tests/Crow.Relay.Tests --no-build
+
+  dependances:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo install cargo-deny --locked --version 0.22.3
+      - run: cargo deny --locked check

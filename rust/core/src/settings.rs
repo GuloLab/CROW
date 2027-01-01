@@ -1,4 +1,4 @@
-//! Réglages de l'utilisateur : le même `settings.json` que le C#, champ pour champ. Aucun champ nouveau avant L11.
+//! Réglages de l'utilisateur. `settings.json` garde les champs des versions en C# (jusqu'à la 0.5.12), pour relire ceux d'avant la mise à jour.
 //! Un champ inconnu est ignoré, un champ absent prend sa valeur par défaut. Le chemin est toujours donné par l'appelant.
 use crate::{
     Color, Dash, EffectKind, Moment, PixelRect, StampKind, Style, TextAlign,

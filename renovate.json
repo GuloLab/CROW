@@ -8,7 +8,7 @@
       "enabled": false
     },
     {
-      "description": "Aucune fusion automatique tant que la CI n'est pas stable. Ensuite : garder manuels src/Crow.Relay, NAudio et Vortice",
+      "description": "Aucune fusion automatique tant que la CI n'est pas stable. Ensuite : garder manuels src/Crow.Relay, Slint et Skia",
       "matchPackageNames": ["*"],
       "automerge": false
     }

@@ -1,4 +1,4 @@
-//! Textes visibles, générés par `build.rs` depuis `src/Crow/Resources/Strings.resx` : `ExportH264` → [`EXPORT_H264`].
+//! Textes visibles, générés par `build.rs` depuis `Strings.resx` : `ExportH264` → [`EXPORT_H264`].
 use std::fmt::Display;
 
 include!(concat!(env!("OUT_DIR"), "/strings.rs"));

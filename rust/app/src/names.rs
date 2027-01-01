@@ -1,4 +1,4 @@
-//! Noms par lesquels CROW se fait connaître du système. La version d'essai a les siens : elle vit à côté de la version C# sans toucher à ses captures ni à ses réglages (PLAN-RUST § 7).
+//! Noms par lesquels CROW se fait connaître du système. La version d'essai a les siens : elle vit à côté du CROW installé sans toucher à ses captures ni à ses réglages.
 use std::{path::PathBuf, sync::LazyLock};
 
 /// Seuls les scripts d'`installer/` fabriquent le programme livré : tout le reste ne touche jamais aux vraies captures.

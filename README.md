@@ -179,13 +179,13 @@ cargo test --workspace
 L'installeur demande en plus [Inno Setup 6](https://jrsoftware.org/isinfo.php) et le [SDK .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0), pour le petit programme administrateur. Depuis le dossier `CROW`, il est créé dans `installer/out` :
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Rust
+powershell -ExecutionPolicy Bypass -File installer\build.ps1
 ```
 
 Le paquet pour Debian et Ubuntu, encore à l'essai, se construit sous Linux avec Rust et PowerShell ; il est créé dans `installer/out` :
 
 ```sh
-sh installer/linux/build.sh rust
+sh installer/linux/build.sh
 ```
 
 L'AppImage se construit ensuite avec [appimagetool](https://github.com/AppImage/appimagetool) et le [runtime](https://github.com/AppImage/type2-runtime) du projet AppImage :
@@ -196,7 +196,7 @@ APPIMAGETOOL=/chemin/appimagetool RUNTIME=/chemin/runtime-x86_64 sh installer/li
 
 Pour que CROW sous Linux trouve une nouvelle version, joindre `CROW-<version>-x86_64.AppImage` et le `.deb` à la version publiée sur GitHub.
 
-La version publiée est dans [`rust`](rust). L'ancienne, en C# avec WPF, reste dans [`src`](src) le temps de la transition et ne reçoit plus que des corrections.
+Le programme est dans [`rust`](rust) ; seul le petit programme administrateur, dans [`src`](src), est en C#. L'ancienne version, en C# avec WPF, reste à l'étiquette Git [`csharp-final`](https://github.com/GuloLab/CROW/tree/csharp-final).
 
 | Pour savoir… | Lire |
 |---|---|

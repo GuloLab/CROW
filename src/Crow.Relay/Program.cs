@@ -37,7 +37,7 @@ static class Relay
     }
 }
 
-[Flags] public enum ModifierKeys { None = 0, Alt = 1, Control = 2, Shift = 4, Windows = 8 } // mêmes valeurs que WPF
+[Flags] public enum ModifierKeys { None = 0, Alt = 1, Control = 2, Shift = 4, Windows = 8 } // valeurs du contrat avec CROW
 
 static class Log
 {

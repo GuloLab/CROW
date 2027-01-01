@@ -2,7 +2,7 @@
 use std::{collections::HashMap, env, fs, path::Path};
 
 include!("../core/resx.rs");
-const RESX: &str = "../../src/Crow/Resources/Strings.resx";
+const RESX: &str = "../core/Strings.resx";
 const PROPS: &str = "../../Directory.Build.props"; // seul endroit où le numéro de version est écrit
 
 fn main() {
@@ -16,9 +16,9 @@ fn main() {
     slint_build::compile_with_config("ui/crow.slint", config).expect("fenêtres");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") { return; }
     let root = Path::new("../..");
-    let (icon, manifest) = (root.join("branding/crow.ico"), root.join("src/Crow/app.manifest"));
+    let (icon, manifest) = (root.join("branding/crow.ico"), Path::new("app.manifest"));
     let file = Path::new(&env::var("OUT_DIR").expect("OUT_DIR")).join("crow.res");
-    fs::write(&file, resources(&fs::read(&icon).expect("icône"), &fs::read(&manifest).expect("manifeste"))).expect("ressources");
+    fs::write(&file, resources(&fs::read(&icon).expect("icône"), &fs::read(manifest).expect("manifeste"))).expect("ressources");
     println!("cargo:rustc-link-arg-bins={}", file.display());
     println!("cargo:rustc-link-arg-bins=/MANIFEST:NO"); // celui des ressources suffit
     println!("cargo:rerun-if-changed={}", icon.display());

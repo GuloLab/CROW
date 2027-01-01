@@ -1,5 +1,5 @@
 //! Quinze projets écrits et dessinés par la version C# : `.wpf.png` par WPF, `.core.png` par son rendu Skia de Linux.
-//! Refaits par `spikes/SkiaReference`, puis `rust/tools/Reference dessine`.
+//! Figés : ce programme a quitté le dépôt, l'étiquette Git `csharp-final` le garde. Ils prouvent qu'un ancien projet se rouvre et se dessine pareil.
 use crow_core::{project, render::finished, *};
 use std::{fs, path::Path};
 
@@ -22,7 +22,6 @@ fn compare(a: &Bitmap, b: &Bitmap) -> (f64, f64) {
     (different as f64 / pa.len() as f64, out as f64 / pa.len() as f64)
 }
 
-/// `CROW_PARITE` : dossier où écrire chaque projet et son image, pour que le C# les relise (`rust/tools/Reference relit`).
 #[test]
 fn every_scene_of_the_first_version_looks_the_same() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/reference");
@@ -33,11 +32,6 @@ fn every_scene_of_the_first_version_looks_the_same() {
     for name in names {
         let project = project::read(&folder.join(format!("{name}.crow"))).unwrap();
         let image = finished(&project.document, &project.image);
-        if let Some(to) = std::env::var_os("CROW_PARITE") {
-            let to = Path::new(&to);
-            project::write(&to.join(format!("{name}.crow")), &project.document, &project.image, &project.png).unwrap();
-            fs::write(to.join(format!("{name}.png")), export::png(&image)).unwrap();
-        }
         let text = ["04", "05", "07", "13", "15"].iter().any(|n| name.starts_with(n)); // les polices de Windows
         if text && !cfg!(windows) { continue; }
         for kind in ["core", "wpf"] {

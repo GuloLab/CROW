@@ -1,5 +1,5 @@
 //! Recherche dans les captures (LIB-04, LIB-05). Les fichiers font foi : l'index se refait s'il est perdu.
-//! Même fichier d'index que la version C# : les deux peuvent s'en servir.
+//! Même fichier d'index que les versions en C#, jusqu'à la 0.5.12 : il se relit après la mise à jour.
 use crate::{Bitmap, Document, Fault, Moment, export, project, recent::{self, SavedCapture}, render};
 use serde::{Deserialize, Serialize};
 use std::{

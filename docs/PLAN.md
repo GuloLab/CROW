@@ -2,6 +2,8 @@
 
 Documents liés : [PRD](PRD.md), [ARCHITECTURE](ARCHITECTURE.md) (« ARCH »), [ROADMAP](ROADMAP.md).
 
+**Les tâches cochées décrivent la version C#**, remplacée par celle en Rust à la 0.6 ([PLAN-RUST](PLAN-RUST.md)). Les fichiers qu'elles citent sont à l'étiquette Git `csharp-final`. Ce qui reste à vérifier vaut pour la version Rust.
+
 ## Mode d'emploi pour l'agent
 
 1. Prendre la première tâche non cochée dont les dépendances sont terminées.
@@ -10,7 +12,7 @@ Documents liés : [PRD](PRD.md), [ARCHITECTURE](ARCHITECTURE.md) (« ARCH »), [
 4. Une mesure qui contredit un document impose de corriger ce document dans la même tâche.
 
 **Définition de terminé commune** (complétée par chaque tâche)
-- `dotnet build Crow.slnx -warnaserror` et `dotnet test --solution Crow.slnx` réussissent.
+- Les commandes de « Compiler et vérifier », dans `CLAUDE.md`, réussissent.
 - L'application se lance et les fonctions des tâches précédentes marchent encore.
 - Aucun texte d'interface en dur, aucune donnée sensible au journal.
 - Aucune dépendance absente du tableau d'ARCH § 2.

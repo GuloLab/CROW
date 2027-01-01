@@ -1,9 +1,9 @@
-//! Les textes de l'interface : une constante par entrée de `Strings.resx`, le même fichier que la version C#.
+//! Les textes de l'interface : une constante par entrée de `Strings.resx`.
 use std::{env, fmt::Write, fs, path::Path};
 
 include!("resx.rs");
 
-const RESX: &str = "../../src/Crow/Resources/Strings.resx";
+const RESX: &str = "Strings.resx";
 const PROPS: &str = "../../Directory.Build.props"; // seul endroit où le numéro de version est écrit
 
 fn main() {

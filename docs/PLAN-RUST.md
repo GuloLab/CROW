@@ -1,6 +1,6 @@
 # CROW — Plan de migration vers Rust
 
-Écrit le 01/01/2027 sur la version 0.5.12 (`d33dc90`). **Migration décidée et commencée le même jour** ; l'avancement est au § 11. L'audit qui précède, [AUDIT-RUST](AUDIT-RUST.md), conseillait de rester en C#.
+Écrit le 01/01/2027 sur la version 0.5.12 (`d33dc90`). **Migration décidée et commencée le même jour** ; l'avancement est au § 11. L'audit qui précède, [AUDIT-RUST](AUDIT-RUST.md), conseillait de rester en C#. **Terminée le même jour** : la version C# est retirée, l'étiquette Git `csharp-final` la garde.
 
 ## 1. En bref
 
@@ -68,7 +68,7 @@ La nouvelle version remplace l'ancienne chez des utilisateurs déjà installés.
 | Installeur | Inno Setup, même `AppId`, options `/SILENT … /reopen` | Mise à jour intégrée |
 | Fichiers publiés | `CROW-<version>.exe`, `CROW-<version>-x86_64.AppImage`, `.deb`, `SHA256SUMS.txt`, étiquette `v<version>` | Mise à jour intégrée |
 
-**Règle de retour arrière** : aucun champ nouveau dans `.crow` ni `settings.json` avant L11. La version C# refuserait le premier et effacerait le second.
+**Règle de retour arrière** : aucun champ nouveau dans `.crow` ni `settings.json` avant L11, fait depuis. Le premier champ ajouté rendra le retour à la 0.5.12 risqué : le dire alors dans le journal des versions. La version C# refuserait le premier et effacerait le second.
 
 ## 4. Prouver que c'est pareil
 
@@ -252,8 +252,8 @@ flowchart LR
 | L7 | Fait | Découpe à l'image près, tous les codecs et le GIF essayés | Autres cartes graphiques |
 | L8 | Fait ; les 82 exigences du PRD comparées une à une avec la version C#, sans manque | Trait à main levée : 0,2 ms en médiane | Vrai stylet |
 | L9 | Écrit et testé en virtuel : X11, faux portail avec un vrai flux PipeWire, `.deb`, AppImage ouverte sur un écran virtuel | 27 suites et 4 scénarios verts ; `.deb` de 15 Mo, AppImage de 19 Mo | Recette sur un vrai PC : portails de GNOME et KDE, encodeurs de carte graphique, vrai son |
-| L10 | Fait : 0.6.0 en préversion, puis 0.6.2 conseillée, le 01/01/2027. Sur des machines de GitHub : mise à jour depuis les versions 0.5.8 à 0.5.12 avec un éditeur ouvert, retour à la 0.5.12, première installation, désinstallation (`installer/essai.ps1`) | Installeur de 14,1 Mo au lieu de 63,6 ; 9 fichiers installés | Usage réel prolongé ; retour à la 0.5.12 possible en l'installant par-dessus |
-| L11 | À faire, deux versions après la 0.6.2 | | |
+| L10 | Fait : 0.6.0 en préversion, puis 0.6.2 conseillée, le 01/01/2027. Sur des machines de GitHub : mise à jour depuis les versions 0.5.8 à 0.5.12 avec un éditeur ouvert, retour à la 0.5.12, première installation, désinstallation (`installer/essai.ps1`) | Installeur de 14,1 Mo au lieu de 63,6 ; 9 fichiers installés | Usage réel prolongé. Retour à la 0.5.12 : l'installer par-dessus |
+| L11 | Fait le 01/01/2027, dès la 0.6.2 à la demande de l'utilisateur : `src/Crow`, `src/Crow.Core`, `src/Crow.Desktop`, leurs essais et leur CI retirés. Restent le relais et ses six essais, en C# | | |
 
 **Essais** : 336 sous Windows, 27 suites sous Linux, et 55 scénarios joués sur le vrai programme, dans un bureau invisible (`rust/tools/Pilote/jouer.ps1`).
 

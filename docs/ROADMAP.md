@@ -133,8 +133,8 @@ La 1.0 sort quand les critères de sortie des cinq jalons sont constatés sur le
 | Lot | Contenu | Ce qu'il faut pour le conclure | Taille |
 |---|---|---|---|
 | 0 | Étude, prototypes P-07 et P-08 | **Fait** sous Windows | S |
-| 1 | Code commun `Crow.Core` : document, historique, `.crow`, rendu, recherche, guides | **Fait**, testé sous Windows et Linux virtuel | L |
-| 2 | Éditeur, historique et exports en Avalonia | **Fait**, testé sans écran sous Windows et Linux virtuel | XL |
+| 1 | Code commun : document, historique, `.crow`, rendu, recherche, guides | **Fait**, testé sous Windows et Linux virtuel | L |
+| 2 | Éditeur, historique et exports | **Fait**, testé sans écran sous Windows et Linux virtuel | XL |
 | 3 | Capture | Linux : **écrite**, testée en virtuel. Reste un vrai Linux | L |
 | 4 | Raccourcis, notification, démarrage, épingles, dessin | Linux : **écrit**, testé en virtuel. Reste un vrai Linux | L |
 | 5 | Vidéo, son, webcam | Linux : **écrits**, testés en virtuel. Reste un vrai Linux | XL |
@@ -145,7 +145,7 @@ La 1.0 sort quand les critères de sortie des cinq jalons sont constatés sur le
 
 **Critère de sortie**, sur un vrai PC Linux ([RECETTE-LINUX](RECETTE-LINUX.md)) : capturer, annoter, masquer, copier, fermer, rouvrir sans perte, filmer 30 secondes avec le son ; mesures du PRD § 8 relevées ; tableau du PRD § 13 sans point d'interrogation.
 
-**Repoussé** : passage de la version Windows à Avalonia, seulement si elle égale WPF sur NFR-01, NFR-02 et NFR-09.
+Depuis la 0.6, les deux systèmes ont le même programme, en Rust ; les lots ci-dessus avaient été écrits en C# avec Avalonia.
 
 ## Règles de conduite
 

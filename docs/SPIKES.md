@@ -1,5 +1,7 @@
 # CROW — Résultats des prototypes
 
+P-01 à P-08 ont été faits pour la version C#. `spikes/Avalonia`, `spikes/Skia` et `spikes/SkiaReference` en compilent des fichiers : pour les relancer, partir de l'étiquette Git `csharp-final`.
+
 ## P-01 — Touche `Impr. écran` (T-002)
 
 **Configuration** : Windows 11 24H2, build 26100.9711. Réglage `PrintScreenKeyForSnippingEnabled` absent à l'origine, rétabli après chaque essai. Frappes simulées par `keybd_event`. Programme : `spikes/PrintScreen`.
