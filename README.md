@@ -93,7 +93,7 @@ Il vous faut **Windows 11 24H2 ou plus récent**, en 64 bits (x64).
 
 **Pour mettre à jour**, ouvrez les réglages de CROW et cliquez sur « Chercher une nouvelle version ». Rien n'est téléchargé ni installé sans votre clic. CROW contrôle le fichier reçu, Windows demande votre accord, puis CROW se rouvre à jour avec vos réglages et vos captures. Les versions 0.5.6 et antérieures n'ont pas ce bouton : installez la suivante par-dessus, avec l'installeur.
 
-**Une préversion 0.6.1 est à l'essai** sur la [page des versions](https://github.com/GuloLab/CROW/releases). CROW y est réécrit en Rust : mêmes fonctions et mêmes fichiers, en plus léger. Elle remplace la version installée et garde vos réglages et vos captures ; pour revenir en arrière, réinstallez la précédente par-dessus. La mise à jour intégrée ne la propose pas.
+**Une préversion 0.6.2 est à l'essai** sur la [page des versions](https://github.com/GuloLab/CROW/releases). CROW y est réécrit en Rust : mêmes fonctions et mêmes fichiers, en plus léger. Elle remplace la version installée et garde vos réglages et vos captures ; pour revenir en arrière, réinstallez la précédente par-dessus. La mise à jour intégrée ne la propose pas.
 
 À la désinstallation, vous choisissez de garder ou de supprimer vos réglages et votre historique. Vos vidéos et les images que vous avez exportées ne sont jamais effacées.
 

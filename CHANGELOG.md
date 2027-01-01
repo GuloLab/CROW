@@ -2,7 +2,7 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
-## À venir
+## 0.6.2 — 01/01/2027 (préversion)
 
 - Le PNG d'une grande image se fait d'une fois et demie à quatre fois plus vite : on attend moins pour copier, glisser ou enregistrer une capture.
 
