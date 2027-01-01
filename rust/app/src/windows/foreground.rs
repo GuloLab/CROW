@@ -78,7 +78,7 @@ mod tests {
     use std::{process::Command, thread::sleep, time::{Duration, Instant}};
     use windows::core::w;
 
-    fn window() -> isize { unsafe { CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), w!("essai"), WS_POPUP | WS_VISIBLE, 0, 0, 200, 200, None, None, None, None) }.expect("fenêtre").0 as isize }
+    fn window(level: WINDOW_EX_STYLE) -> isize { unsafe { CreateWindowExW(level, w!("STATIC"), w!("essai"), WS_POPUP | WS_VISIBLE, 0, 0, 200, 200, None, None, None, None) }.expect("fenêtre").0 as isize }
     /// Traite les messages en attente : sans cela, Windows tiendrait la fenêtre pour bloquée.
     fn breathe() { let mut m = MSG::default(); unsafe { while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() { DispatchMessageW(&m); } } }
 
@@ -87,7 +87,7 @@ mod tests {
     #[ignore = "lancé par l'essai suivant"]
     fn neighbour() {
         let end = Instant::now() + Duration::from_secs(60);
-        insist(window());
+        insist(window(WINDOW_EX_STYLE(0)));
         while Instant::now() < end {
             for step in [1, -1] { unsafe { mouse_event(MOUSEEVENTF_MOVE, step, 0, 0, 0); } }
             breathe();
@@ -97,22 +97,35 @@ mod tests {
     #[test]
     #[ignore = "prend le clavier et bouge la souris : sur une machine où personne ne travaille"]
     fn a_window_takes_the_keyboard_from_another_program_while_the_mouse_moves() {
+        let mine = window(WS_EX_TOPMOST);
+        insist(mine);
+        // Réglage d'un PC ordinaire, absent des serveurs : sans lui, Windows donne le premier plan à qui le demande.
+        let mut before = 0u32;
+        unsafe {
+            SystemParametersInfoW(SPI_GETFOREGROUNDLOCKTIMEOUT, 0, Some((&raw mut before).cast()), Default::default()).unwrap();
+            SystemParametersInfoW(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, Some(200_000 as _), Default::default()).unwrap();
+        }
         let mut other = Command::new(std::env::current_exe().unwrap()).args(["--ignored", "--exact", "windows::foreground::tests::neighbour"]).spawn().unwrap();
         let leads = |id: u32| { let mut now = 0; unsafe { GetWindowThreadProcessId(hwnd(current()), Some(&mut now)); } now == id };
         let end = Instant::now() + Duration::from_secs(40);
         let wait = || { while !leads(other.id()) && Instant::now() < end { breathe(); sleep(Duration::from_millis(1)); } leads(other.id()) };
         let ready = wait();
-        let (neighbour, mine) = (current(), window());
-        let mut needed = [0; 11]; // rang : mouvements nuls ; le dernier, les refus
-        for _ in 0..200 {
-            give(neighbour);
-            if !wait() { break; }
-            needed[insist(mine).unwrap_or(10)] += 1;
-            breathe();
-        }
+        let neighbour = current();
+        // La souris bouge ailleurs, puis au-dessus de la fenêtre. Rang : mouvements nuls ; le dernier, les refus.
+        let needed = [600, 100].map(|x| {
+            unsafe { let _ = SetCursorPos(x, 100); }
+            let mut needed = [0; 11];
+            for _ in 0..200 {
+                give(neighbour);
+                if !wait() { break; }
+                needed[insist(mine).unwrap_or(10)] += 1;
+                breathe();
+            }
+            needed
+        });
         other.kill().and_then(|()| other.wait()).unwrap();
-        println!("Mouvements nuls nécessaires, puis refus : {needed:?}");
+        println!("Délai d'origine {before} ms. Mouvements nuls nécessaires, puis refus : {needed:?}");
         assert!(ready, "l'autre programme n'a pas eu le premier plan");
-        assert_eq!((needed.iter().sum::<i32>(), needed[10]), (200, 0));
+        for n in needed { assert_eq!((n.iter().sum::<i32>(), n[10]), (200, 0)); }
     }
 }
