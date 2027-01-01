@@ -248,7 +248,7 @@ flowchart LR
 | L3 | Fait | Version optimisée, faux écran de 8560 × 1440 : sélecteur affiché en 36 à 58 ms, 12 Mo après dix captures, 0,02 % d'un cœur au repos pendant 5 min | Mesures sur les vrais écrans ; raccourcis, relais et icône, qui n'existent pas sur un bureau invisible |
 | L4 | Fait | Gestes sur une image 3840 × 2160 : rectangle 4,6 ms, loupe 3,8 ms, flou 8,6 ms en médiane (flou à 15,6 ms au 95ᵉ centile) | Vraie saisie IME, glisser vers une autre application, lecteur d'écran réel |
 | L5 | Fait | Historique de 2 000 captures ouvert en 46 ms, 18 à 23 Mo | Vrai glisser-déposer, ancrage des fenêtres |
-| L6 | Fait | 120 s en 2560 × 1440 à 60 images/s : aucune image perdue, avec la carte graphique comme sans ; son calé à moins de 15 ms ; 39,3 s retrouvées après un arrêt brutal | Son et webcam calés sur l'image, à relire dans une vraie vidéo |
+| L6 | Fait | 120 s en 2560 × 1440 à 60 images/s : aucune image perdue, avec la carte graphique comme sans ; son calé à moins de 15 ms ; 39,3 s retrouvées après un arrêt brutal | Calage des lèvres et de la voix plus fin qu'un dixième de seconde ; longue vidéo sur un vrai écran |
 | L7 | Fait | Découpe à l'image près, tous les codecs et le GIF essayés | Autres cartes graphiques |
 | L8 | Fait ; les 82 exigences du PRD comparées une à une avec la version C#, sans manque | Trait à main levée : 0,2 ms en médiane | Vrai stylet |
 | L9 | Écrit et testé en virtuel : X11, faux portail avec un vrai flux PipeWire, `.deb`, AppImage ouverte sur un écran virtuel | 27 suites et 4 scénarios verts ; `.deb` de 15 Mo, AppImage de 19 Mo | Recette sur un vrai PC : portails de GNOME et KDE, encodeurs de carte graphique, vrai son |
@@ -257,7 +257,7 @@ flowchart LR
 
 **Essais** : 336 sous Windows, 27 suites sous Linux, et 55 scénarios joués sur le vrai programme, dans un bureau invisible (`rust/tools/Pilote/jouer.ps1`).
 
-**Essai sur un vrai poste Windows**, le 01/01/2027 : captures, éditeur, puis la 0.6.0 installée. Filmer avec le son du PC y marche, en plein écran à 60 images/s sans image perdue ; une zone d'un pixel de haut fermait CROW, corrigé dans la 0.6.1. Micro et webcam validés par l'utilisateur avec la 0.6.2 ; le journal du poste n'en garde pas de trace.
+**Essai sur un vrai poste Windows**, le 01/01/2027 : captures, éditeur, puis la 0.6.0 installée. Filmer avec le son du PC y marche, en plein écran à 60 images/s sans image perdue ; une zone d'un pixel de haut fermait CROW, corrigé dans la 0.6.1. Avec la 0.6.3, une vidéo de 65 s en plein écran, son, micro et webcam, a été relue : 3 904 images régulières à 60 par seconde, aucune perdue, webcam sans arrêt de plus de 67 ms ; le micro coupé à la main se tait à moins d'un dixième de seconde du geste filmé.
 
 **Relais** : il reste en C# (§ 10, décision 5).
 
