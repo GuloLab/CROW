@@ -1,7 +1,7 @@
 #!/bin/sh
 # Construit le paquet Debian et Ubuntu de CROW : installer/out/crow_<version>_amd64.deb.
 # À lancer sous Linux, avec le SDK .NET 10 et dpkg-deb. Rien n'est installé ni envoyé.
-# build.sh rust : avec le programme de rust/, publié en préversion (docs/PLAN-RUST.md). Il faut alors cargo et PowerShell au lieu de .NET.
+# build.sh rust : avec le programme de rust/, celui qui est publié (docs/PLAN-RUST.md). Il faut alors cargo et PowerShell au lieu de .NET.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$(dirname "$here")")

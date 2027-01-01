@@ -7,7 +7,7 @@ on:
       rust:
         description: Avec le programme de rust/ (docs/PLAN-RUST.md, L10)
         type: boolean
-        default: false
+        default: true
   pull_request:
     paths: [Directory.Build.props, 'installer/**', .github/workflows/paquets.yml]
 

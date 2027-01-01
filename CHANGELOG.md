@@ -2,8 +2,9 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
-## 0.6.2 — 01/01/2027 (préversion)
+## 0.6.2 — 01/01/2027
 
+- CROW réécrit en Rust devient la version conseillée, et la mise à jour intégrée la propose. Ce qui change depuis la 0.5.12 est aussi décrit sous la 0.6.0 et la 0.6.1.
 - Le PNG d'une grande image se fait d'une fois et demie à quatre fois plus vite : on attend moins pour copier, glisser ou enregistrer une capture.
 
 ## 0.6.1 — 01/01/2027 (préversion)

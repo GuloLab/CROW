@@ -85,7 +85,7 @@ Trois choses à savoir avant de partager une capture :
 
 Il vous faut **Windows 11 24H2 ou plus récent**, en 64 bits (x64).
 
-[Téléchargez l'installeur](https://github.com/GuloLab/CROW/releases/latest) ou [compilez-le](#compiler-crow) en une commande. Il contient tout le nécessaire, y compris .NET.
+[Téléchargez l'installeur](https://github.com/GuloLab/CROW/releases/latest) ou [compilez-le](#compiler-crow) en une commande. Il contient tout le nécessaire.
 
 - **Windows demande un accord administrateur.** Il sert à un petit programme séparé, sans lequel `Impr. écran` ne répondrait pas devant un logiciel lancé en administrateur. CROW lui-même tourne avec des droits ordinaires.
 - **SmartScreen peut afficher un avertissement**, car l'installeur n'est pas signé.
@@ -93,7 +93,7 @@ Il vous faut **Windows 11 24H2 ou plus récent**, en 64 bits (x64).
 
 **Pour mettre à jour**, ouvrez les réglages de CROW et cliquez sur « Chercher une nouvelle version ». Rien n'est téléchargé ni installé sans votre clic. CROW contrôle le fichier reçu, Windows demande votre accord, puis CROW se rouvre à jour avec vos réglages et vos captures. Les versions 0.5.6 et antérieures n'ont pas ce bouton : installez la suivante par-dessus, avec l'installeur.
 
-**Une préversion 0.6.2 est à l'essai** sur la [page des versions](https://github.com/GuloLab/CROW/releases). CROW y est réécrit en Rust : mêmes fonctions et mêmes fichiers, en plus léger. Elle remplace la version installée et garde vos réglages et vos captures ; pour revenir en arrière, réinstallez la précédente par-dessus. La mise à jour intégrée ne la propose pas.
+**CROW est écrit en Rust depuis la 0.6**, et non plus en C# : mêmes fonctions et mêmes fichiers, en plus léger. Pour revenir à la [0.5.12](https://github.com/GuloLab/CROW/releases/tag/v0.5.12), installez-la par-dessus : vos réglages et vos captures restent.
 
 À la désinstallation, vous choisissez de garder ou de supprimer vos réglages et votre historique. Vos vidéos et les images que vous avez exportées ne sont jamais effacées.
 
@@ -160,32 +160,32 @@ $crow = "$env:ProgramFiles\CROW\Crow.exe"
 
 ## Compiler CROW
 
-Avec le [SDK .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0), sous Windows 11 :
+Avec [Rust](https://rustup.rs) et les outils C++ de Visual Studio, sous Windows 11 :
 
 ```powershell
 git clone https://github.com/GuloLab/CROW.git
-cd CROW
-dotnet run --project src/Crow
+cd CROW\rust
+cargo run --release
 ```
 
-Si CROW est déjà installé, quittez-le d'abord depuis son icône, près de l'horloge. Sinon, cette commande ouvre la version installée, pas la vôtre.
+Cette commande ouvre une version d'essai, qui a son propre dossier et ne touche pas à vos captures.
 
 Les tests :
 
 ```powershell
-dotnet test --solution Crow.slnx
+cargo test --workspace
 ```
 
-L'installeur demande en plus [Inno Setup 6](https://jrsoftware.org/isinfo.php) et les outils C++ de Visual Studio. Il est créé dans `installer/out` :
+L'installeur demande en plus [Inno Setup 6](https://jrsoftware.org/isinfo.php) et le [SDK .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0), pour le petit programme administrateur. Depuis le dossier `CROW`, il est créé dans `installer/out` :
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File installer\build.ps1
+powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Rust
 ```
 
-Le paquet pour Debian et Ubuntu, encore à l'essai, se construit sous Linux avec le SDK .NET 10 ; il est créé dans `installer/out` :
+Le paquet pour Debian et Ubuntu, encore à l'essai, se construit sous Linux avec Rust et PowerShell ; il est créé dans `installer/out` :
 
 ```sh
-sh installer/linux/build.sh
+sh installer/linux/build.sh rust
 ```
 
 L'AppImage se construit ensuite avec [appimagetool](https://github.com/AppImage/appimagetool) et le [runtime](https://github.com/AppImage/type2-runtime) du projet AppImage :
@@ -196,16 +196,7 @@ APPIMAGETOOL=/chemin/appimagetool RUNTIME=/chemin/runtime-x86_64 sh installer/li
 
 Pour que CROW sous Linux trouve une nouvelle version, joindre `CROW-<version>-x86_64.AppImage` et le `.deb` à la version publiée sur GitHub.
 
-La préversion écrite en Rust est dans [`rust`](rust). Avec [Rust](https://rustup.rs) et les outils C++ de Visual Studio, la commande suivante ouvre une version d'essai, qui a son propre dossier et ne touche pas à vos captures :
-
-```powershell
-cd rust
-cargo run --release
-```
-
-Son installeur se crée avec `installer\build.ps1 -Rust`, et son paquet Linux avec `installer/linux/build.sh rust`.
-
-La version publiée est écrite en C# avec WPF, dans un seul programme. Chaque lettre du nom a son dossier dans [`src/Crow`](src/Crow) : `Capture`, `Record`, `Overlay` et `Write`.
+La version publiée est dans [`rust`](rust). L'ancienne, en C# avec WPF, reste dans [`src`](src) le temps de la transition et ne reçoit plus que des corrections.
 
 | Pour savoir… | Lire |
 |---|---|

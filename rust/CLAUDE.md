@@ -1,6 +1,6 @@
 # CROW en Rust — consignes
 
-Portage de `src/`, qui reste la version livrée. Plan et état : [docs/PLAN-RUST.md](../docs/PLAN-RUST.md). Les règles du `CLAUDE.md` racine valent ici.
+La version publiée de CROW depuis la 0.6.2, portée de `src/`. Plan et état : [docs/PLAN-RUST.md](../docs/PLAN-RUST.md). Les règles du `CLAUDE.md` racine valent ici.
 
 | Crate | Contenu |
 |---|---|

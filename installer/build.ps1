@@ -1,6 +1,6 @@
 ﻿# Compile l'installeur de CROW : installer/out/CROW-<version>.exe
 # Il faut Inno Setup 6, et vswhere.exe pour le relais en code natif.
-# -Rust : avec le programme de rust/, publié en préversion (docs/PLAN-RUST.md).
+# -Rust : avec le programme de rust/, celui qui est publié (docs/PLAN-RUST.md).
 param([switch]$Rust)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot

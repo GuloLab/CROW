@@ -1,6 +1,6 @@
 # CROW — consignes pour l'agent
 
-Capture, vidéo et annotation d'écran. C# et .NET 10 : WPF sous Windows, Avalonia sous Linux.
+Capture, vidéo et annotation d'écran. La version publiée est en Rust, dans `rust/` : lire [rust/CLAUDE.md](rust/CLAUDE.md). L'ancienne, en C# et .NET 10 (WPF sous Windows, Avalonia sous Linux), reste dans `src/` jusqu'au lot L11 de [docs/PLAN-RUST.md](docs/PLAN-RUST.md) et ne reçoit que des corrections.
 Dépôt **public** : aucune donnée personnelle ni détail exploitable d'une faille dans un fichier, un commit ou un ticket.
 
 ## Où regarder
@@ -51,5 +51,5 @@ dotnet test --project tests/Crow.Tests --filter-class Crow.Tests.SettingsTests
 
 ## Publier, seulement sur demande
 - Le numéro de version n'est que dans `Directory.Build.props` ; les scripts refusent un numéro absent de `CHANGELOG.md`.
-- Le workflow « Paquets » fabrique les quatre fichiers sans rien publier ; le lancer sur `main`, au commit de la version.
+- Le workflow « Paquets » fabrique les quatre fichiers, avec le programme en Rust, sans rien publier ; le lancer sur `main`, au commit de la version.
 - Joindre à la version GitHub `CROW-<version>.exe`, `CROW-<version>-x86_64.AppImage`, le `.deb` et `SHA256SUMS.txt`. La mise à jour intégrée cherche les deux premiers sous ces noms exacts.
