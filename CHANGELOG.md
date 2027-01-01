@@ -2,6 +2,10 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## 0.6.3 — 01/01/2027
+
+- Rien ne change à l'usage. L'ancien programme en C# a quitté le projet, et l'installeur joint de nouveau la licence des composants de .NET, absente depuis la 0.6.0.
+
 ## 0.6.2 — 01/01/2027
 
 - CROW réécrit en Rust devient la version conseillée, et la mise à jour intégrée la propose. Ce qui change depuis la 0.5.12 est aussi décrit sous la 0.6.0 et la 0.6.1.

@@ -1,6 +1,6 @@
 ﻿# Essaie l'installeur sur une machine jetable de GitHub : mise à jour depuis des versions déjà publiées, un éditeur ouvert, puis désinstallation.
 # Il remplace, ferme et retire le vrai CROW, et efface ses données : jamais sur un poste de travail.
-param([string[]]$From = @('0.5.8', '0.5.9', '0.5.10', '0.5.11', '0.5.12', '0.6.2', ''))
+param([string[]]$From = @('0.5.8', '0.5.9', '0.5.10', '0.5.11', '0.5.12', '0.6.0', '0.6.1', '0.6.2', ''))
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'Réservé à une machine jetable de GitHub.' }
 $out = Join-Path $PSScriptRoot 'out'
