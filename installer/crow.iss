@@ -71,6 +71,7 @@ Type: files; Name: {app}\createdump.exe
 Type: files; Name: {app}\DOTNET-THIRD-PARTY-NOTICES.txt
 Type: files; Name: {app}\SKIA-THIRD-PARTY-NOTICES.txt
 Type: filesandordirs; Name: {app}\fr
+Type: files; Name: {app}\Assets\crow-tray-*.ico
 #endif
 
 [Files]
