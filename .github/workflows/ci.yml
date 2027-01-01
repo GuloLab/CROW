@@ -32,6 +32,8 @@ jobs:
       - run: powershell -Command "Set-Culture fr-FR"
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace --exclude crow-media
+      # Prend le clavier et bouge la souris : il ne se lance qu'ici, où personne ne travaille.
+      - run: cargo test --locked -p crow-app -- --ignored --exact --nocapture windows::foreground::tests::a_window_takes_the_keyboard_from_another_program_while_the_mouse_moves
       # Un à la fois : ils filment et lisent en temps réel, et se disputeraient les quatre processeurs.
       - run: cargo test --locked -p crow-media -- --test-threads=1
 

@@ -9,16 +9,17 @@ pub fn current() -> isize { unsafe { GetForegroundWindow().0 as isize } }
 pub fn give(window: isize) { if window != 0 { unsafe { let _ = SetForegroundWindow(hwnd(window)); } } }
 
 /// Met une fenêtre de CROW au premier plan, clavier compris. Windows ne l'accorde qu'au programme qui a reçu la dernière saisie ;
-/// or la touche de capture est interceptée avant d'arriver à CROW, d'où le mouvement de souris nul. Faux si Windows refuse.
+/// or la touche de capture est interceptée avant d'arriver à CROW, d'où un mouvement de souris nul. Faux si Windows refuse.
 pub fn take(window: isize) -> bool {
-    give(window);
-    if current() != window && TEST.is_none() {
-        unsafe { mouse_event(MOUSEEVENTF_MOVE, 0, 0, 0, 0); }
-        give(window);
-    }
-    else if TEST.is_some() { unsafe { let _ = FlashWindowEx(&FLASHWINFO { cbSize: size_of::<FLASHWINFO>() as u32, hwnd: hwnd(window), dwFlags: FLASHW_STOP, uCount: 0, dwTimeout: 0 }); } } // sur un bureau invisible Windows refuse, et la fenêtre clignoterait : active, inactive…
+    if TEST.is_none() { insist(window); }
+    else { give(window); unsafe { let _ = FlashWindowEx(&FLASHWINFO { cbSize: size_of::<FLASHWINFO>() as u32, hwnd: hwnd(window), dwFlags: FLASHW_STOP, uCount: 0, dwTimeout: 0 }); } } // sur un bureau invisible Windows refuse, et la fenêtre clignoterait : active, inactive…
     unsafe { let _ = SetFocus(Some(hwnd(window))); }
     current() == window
+}
+
+/// Nombre de mouvements nuls qu'il a fallu. Plusieurs, car une vraie saisie peut arriver entre le mouvement et la demande, et reprendre ce droit.
+fn insist(window: isize) -> Option<usize> {
+    (0..10).find(|n| { if *n > 0 { unsafe { mouse_event(MOUSEEVENTF_MOVE, 0, 0, 0, 0); } } give(window); current() == window })
 }
 
 /// Une fenêtre posée par-dessus tout. `quiet` : elle ne prend jamais le clavier, même cliquée. `cross` : le curseur du sélecteur.
@@ -70,3 +71,48 @@ pub fn is_enabled(window: isize) -> bool { unsafe { IsWindowEnabled(hwnd(window)
 pub fn set_mouse(x: i32, y: i32) { if TEST.is_some() { fake::set_mouse(x, y); } else { unsafe { let _ = SetCursorPos(x, y); } } }
 /// Crans de molette vers le bas, à l'endroit du pointeur.
 pub fn wheel(notches: i32) { if TEST.is_some() { fake::wheel(notches); } else { unsafe { mouse_event(MOUSEEVENTF_WHEEL, 0, 0, -120 * notches, 0); } } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{process::Command, thread::sleep, time::{Duration, Instant}};
+    use windows::core::w;
+
+    fn window() -> isize { unsafe { CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), w!("essai"), WS_POPUP | WS_VISIBLE, 0, 0, 200, 200, None, None, None, None) }.expect("fenêtre").0 as isize }
+    /// Traite les messages en attente : sans cela, Windows tiendrait la fenêtre pour bloquée.
+    fn breathe() { let mut m = MSG::default(); unsafe { while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() { DispatchMessageW(&m); } } }
+
+    /// L'application d'à côté, lancée par l'essai suivant : au premier plan, pendant que la souris bouge sans arrêt.
+    #[test]
+    #[ignore = "lancé par l'essai suivant"]
+    fn neighbour() {
+        let end = Instant::now() + Duration::from_secs(60);
+        insist(window());
+        while Instant::now() < end {
+            for step in [1, -1] { unsafe { mouse_event(MOUSEEVENTF_MOVE, step, 0, 0, 0); } }
+            breathe();
+        }
+    }
+
+    #[test]
+    #[ignore = "prend le clavier et bouge la souris : sur une machine où personne ne travaille"]
+    fn a_window_takes_the_keyboard_from_another_program_while_the_mouse_moves() {
+        let mut other = Command::new(std::env::current_exe().unwrap()).args(["--ignored", "--exact", "windows::foreground::tests::neighbour"]).spawn().unwrap();
+        let leads = |id: u32| { let mut now = 0; unsafe { GetWindowThreadProcessId(hwnd(current()), Some(&mut now)); } now == id };
+        let end = Instant::now() + Duration::from_secs(40);
+        let wait = || { while !leads(other.id()) && Instant::now() < end { breathe(); sleep(Duration::from_millis(1)); } leads(other.id()) };
+        let ready = wait();
+        let (neighbour, mine) = (current(), window());
+        let mut needed = [0; 11]; // rang : mouvements nuls ; le dernier, les refus
+        for _ in 0..200 {
+            give(neighbour);
+            if !wait() { break; }
+            needed[insist(mine).unwrap_or(10)] += 1;
+            breathe();
+        }
+        other.kill().and_then(|()| other.wait()).unwrap();
+        println!("Mouvements nuls nécessaires, puis refus : {needed:?}");
+        assert!(ready, "l'autre programme n'a pas eu le premier plan");
+        assert_eq!((needed.iter().sum::<i32>(), needed[10]), (200, 0));
+    }
+}

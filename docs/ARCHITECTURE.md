@@ -262,6 +262,8 @@ flowchart TD
 | Épingle | Premier plan ; `WS_EX_TRANSPARENT` en mode traversant | Oui, comme une fenêtre ordinaire |
 | Dessin en direct | Transparente, plein écran ; devient traversante hors dessin | Oui, en image comme en vidéo. Sur une fenêtre filmée seule, `media` la capture à part et la pose par-dessus, à sa place. Sa barre n'y figure jamais |
 
+**Clavier du sélecteur.** Windows ne donne le premier plan qu'au programme de la dernière saisie, et CROW ne reçoit pas la touche de capture. Il envoie donc un mouvement de souris nul avant de le demander, et recommence jusqu'à neuf fois, car une vraie saisie peut s'intercaler (`foreground::take`). En cas de refus, le sélecteur redemande au premier mouvement de la souris au-dessus de lui.
+
 **Règle unique en vidéo** : aucune fenêtre de commande de CROW n'est filmée, et les incrustations (webcam, clics, touches, dessin) sont composées par `media`. Le résultat est ainsi identique pour une zone, un écran ou une fenêtre.
 
 L'exclusion utilise `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` ([documentation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity)). Vérifiée par P-04 pour WGC et `BitBlt`, fenêtre ordinaire ou transparente, écran HDR ou non : la fenêtre est absente et le fond reste visible. Si l'appel échoue, la barre est réduite à l'icône de notification.

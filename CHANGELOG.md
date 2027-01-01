@@ -2,6 +2,10 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## À venir
+
+- Le sélecteur répond au clavier dès son ouverture, même si la souris bouge à cet instant : Windows pouvait le lui refuser, et `C`, `W` ou `Échap` allaient alors à l'application du dessous.
+
 ## 0.6.3 — 01/01/2027
 
 - Rien ne change à l'usage. L'ancien programme en C# a quitté le projet, et l'installeur joint de nouveau la licence des composants de .NET, absente depuis la 0.6.0.

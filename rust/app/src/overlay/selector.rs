@@ -48,6 +48,7 @@ pub struct Selector {
     capturer: Arc<Capturer>,
     sheets: RefCell<Vec<Rc<Sheet>>>,
     busy: Cell<bool>,
+    deaf: Cell<bool>, // ouvert sans le clavier
     previous: Cell<isize>, // rend le clavier à l'application d'avant, à la fermeture
     open: RefCell<Option<Open>>,
     aimed: Rc<RefCell<Aimed>>,
@@ -159,12 +160,18 @@ impl Selector {
             if let Some(dib) = &*s.dib.borrow() { dib.show(s.pane.handle, PixelRect::new(0, 0, b.width, b.height)); }
             surface::cloak(s.pane.handle, false);
         }
-        if !foreground::take(first) { log::info("Sélecteur : clavier refusé par Windows"); }
-        if let Some((bar, _)) = &*self.bar.borrow() && bar.handle() != 0 { surface::raise(bar.handle()); } // dès la deuxième capture, elle existait avant ces fenêtres et serait dessous
+        self.deaf.set(!self.take_keys(first));
+        if self.deaf.get() { log::info("Sélecteur : clavier refusé par Windows"); }
         self.update_bar();
         self.look_for_element();
         log::info_numbers("Sélecteur : écrans figés, puis affichés, en ms", &[frozen, watch.elapsed().as_millis() as i64]);
         Ok(())
+    }
+
+    fn take_keys(&self, window: isize) -> bool {
+        let taken = foreground::take(window);
+        if let Some((bar, _)) = &*self.bar.borrow() && bar.handle() != 0 { surface::raise(bar.handle()); } // dès la deuxième capture, elle existait avant ces fenêtres et serait dessous
+        taken
     }
 
     fn with<T>(&self, act: impl FnOnce(&mut Open) -> T) -> Option<T> { self.open.borrow_mut().as_mut().map(act) }
@@ -180,6 +187,8 @@ impl Selector {
                 let at = (b.x + position.x.floor() as i32, b.y + position.y.floor() as i32);
                 self.over_bar.set(false);
                 self.mouse.set(at);
+                // Le clavier avait été refusé : la souris étant maintenant chez CROW, il y a droit.
+                if self.deaf.get() && self.take_keys(sheet.pane.handle) { self.deaf.set(false); log::info("Sélecteur : clavier obtenu ensuite"); }
                 self.move_to(at);
             }
             WindowEvent::CursorLeft { .. } => { self.over_bar.set(self.bar_holds(screens::mouse())); self.refresh(); }
