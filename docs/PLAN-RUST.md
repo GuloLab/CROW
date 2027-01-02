@@ -257,7 +257,7 @@ flowchart LR
 
 **Essais** : 336 sous Windows, 27 suites sous Linux, et 55 scénarios joués sur le vrai programme, dans un bureau invisible (`rust/tools/Pilote/jouer.ps1`).
 
-**Essai sur un vrai poste Windows**, le 01/01/2027 : captures, éditeur, puis la 0.6.0 installée. Filmer avec le son du PC y marche, en plein écran à 60 images/s sans image perdue ; une zone d'un pixel de haut fermait CROW, corrigé dans la 0.6.1. Avec la 0.6.3, une vidéo de 65 s en plein écran, son, micro et webcam, a été relue : 3 904 images régulières à 60 par seconde, aucune perdue, webcam sans arrêt de plus de 67 ms ; le micro coupé à la main se tait à moins d'un dixième de seconde du geste filmé.
+**Essai sur un vrai poste Windows**, le 01/01/2027 : captures, éditeur, puis la 0.6.0 installée. Filmer avec le son du PC y marche, en plein écran à 60 images/s sans image perdue ; une zone d'un pixel de haut fermait CROW, corrigé dans la 0.6.1. Avec la 0.6.3, une vidéo de 65 s en plein écran, son, micro et webcam, a été relue : 3 904 images régulières à 60 par seconde, aucune perdue, webcam sans arrêt de plus de 67 ms ; le micro coupé à la main se tait à moins d'un dixième de seconde du geste filmé. La 0.6.5 est validée par l'utilisateur le 02/01/2027, sur trois écrans : le sélecteur y reste fluide d'un écran à l'autre, et `Impr. écran` ne lance plus l'Outil Capture quand il est ouvert. Reste ouvert : le clavier refusé au sélecteur, vu une fois avec la 0.6.3 et jamais reproduit.
 
 **Relais** : il reste en C# (§ 10, décision 5).
 
