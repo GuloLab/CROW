@@ -238,6 +238,7 @@ flowchart TD
 - Le relâchement est consommé comme l'appui. `Alt+Impr. écran` et `Win+Impr. écran` passent à Windows.
 - La fonction ne lit que le code de la touche et l'état des modificateurs. Les autres touches ne sont ni mémorisées ni journalisées.
 - Si l'utilisateur affecte `Impr. écran` à « Aucune action », le hook n'est pas installé.
+- CROW ne s'abonne pas au clavier brut. winit le fait de lui-même, et Windows n'appelle alors plus ce hook quand une fenêtre de CROW a le clavier ([winit, ticket 4972](https://github.com/rust-windowing/winit/issues/4972)) : `ui.rs` y renonce au démarrage.
 
 **Relais administrateur.** Devant un programme administrateur, Windows ne livre `Impr. écran` qu'à un autre programme administrateur (P-01). `Crow.Relay.exe` tient ce rôle :
 - Il pose le même hook, limité à `Impr. écran`, et prévient CROW par `PostMessage`. Rien d'autre : ni fichier, ni réseau, ni réglage lu, ni commande acceptée.
@@ -261,6 +262,8 @@ flowchart TD
 | Cadre de la zone filmée | Transparent et traversant, dessiné à l'extérieur de la zone | Non |
 | Épingle | Premier plan ; `WS_EX_TRANSPARENT` en mode traversant | Oui, comme une fenêtre ordinaire |
 | Dessin en direct | Transparente, plein écran ; devient traversante hors dessin | Oui, en image comme en vidéo. Sur une fenêtre filmée seule, `media` la capture à part et la pose par-dessus, à sa place. Sa barre n'y figure jamais |
+
+**Dessin du sélecteur.** Un écran n'est redessiné que si quelque chose y change (`Look`), et un seul message de dessin sert tous les écrans changés. Windows sert en effet les fenêtres de haut en bas, après la souris : redessiné à chaque mouvement, l'écran de départ privait les autres. Mesuré sur trois écrans, souris à 1 000 mouvements par seconde : 1 dessin en 2 s avant, plus de 100 par seconde après.
 
 **Clavier du sélecteur.** Windows ne donne le premier plan qu'au programme de la dernière saisie, et CROW ne reçoit pas la touche de capture. Il envoie donc un mouvement de souris nul avant de le demander, et recommence jusqu'à neuf fois, au cas où une vraie saisie s'intercale (`foreground::take`). Refus vu une fois sur 48 ouvertures, jamais reproduit : cette cause est une hypothèse. En cas de refus, le sélecteur redemande au premier mouvement de la souris au-dessus de lui.
 

@@ -63,6 +63,10 @@ thread_local! {
 
 struct Handler;
 impl CustomApplicationHandler for Handler {
+    // Abonné au clavier brut, comme winit le fait de lui-même, CROW ne reçoit plus Impr. écran dans son hook dès qu'une de ses fenêtres a le clavier, et la touche va à Windows (winit, ticket 4972).
+    #[cfg(windows)]
+    fn resumed(&mut self, events: &ActiveEventLoop) -> EventResult { events.listen_device_events(winit::event_loop::DeviceEvents::Never); EventResult::Propagate }
+
     fn window_event(&mut self, _: &ActiveEventLoop, id: WindowId, window: Option<&Window>, _: Option<&slint::Window>, event: &WindowEvent) -> EventResult {
         if window.is_some_and(|w| foreground::heard(hwnd_of(w), event)) { return EventResult::PreventDefault; }
         let Some(heard) = PANES.with_borrow(|p| p.get(&id).cloned()) else { return EventResult::Propagate };

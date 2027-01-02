@@ -2,6 +2,11 @@
 
 Le deuxième nombre suit les jalons de la [feuille de route](docs/ROADMAP.md) ; le troisième avance à chaque mise à jour installée.
 
+## À venir
+
+- Avec plusieurs écrans, le sélecteur reste fluide quand la souris passe d'un écran à l'autre : avant, celui où l'on avait appuyé accaparait le dessin.
+- Un second appui sur `Impr. écran`, sélecteur ouvert, ne lance plus l'Outil Capture de Windows. La touche échappait à CROW dès qu'une de ses fenêtres avait le clavier, depuis la 0.6.0.
+
 ## 0.6.4 — 02/01/2027
 
 - Quand Windows refuse le clavier au sélecteur à son ouverture, CROW insiste, puis le redemande dès que la souris bouge. Vu une fois : `C`, `W` ou `Échap` risquaient alors d'aller à l'application du dessous.

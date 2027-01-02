@@ -38,7 +38,27 @@ struct Open {
 }
 
 /// Fenêtre d'un écran, gardée cachée et vidée d'une capture à l'autre.
-struct Sheet { name: String, pane: Pane, display: RefCell<Option<Display>>, dib: RefCell<Option<Dib>>, veiled: RefCell<Vec<u32>>, shown: Cell<bool> }
+struct Sheet { name: String, pane: Pane, display: RefCell<Option<Display>>, dib: RefCell<Option<Dib>>, veiled: RefCell<Vec<u32>>, shown: Cell<bool>, seen: Cell<Option<Look>> }
+impl Sheet { fn show(&self) { if let Some(dib) = &*self.dib.borrow() { dib.show(self.pane.handle, PixelRect::new(0, 0, dib.width, dib.height)); } } }
+
+/// Tout ce qui change d'un dessin à l'autre sur un écran. Le même : il n'y a rien à refaire.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Look { at: Option<At>, zone: PixelRect, corner: Option<(bool, bool)>, guides: bool, magnifier: bool, measure: bool, pointer: bool }
+
+impl Look {
+    /// `aiming` : la souris n'est pas sur la barre.
+    fn of(b: PixelRect, cursor: &SelectionCursor, aiming: bool) -> Look {
+        const EDGE: i32 = 64; // au-delà, ni le cadre ni son coin ne se voient plus d'ici
+        let (at, zone) = (cursor.at(), cursor.selection());
+        let here = b.contains(at.0, at.1);
+        // Ailleurs que sous la souris, seule la partie visible compte.
+        let part = if zone.intersect(b).is_empty() { PixelRect::default() } else if here { zone } else { zone.intersect(PixelRect::new(b.x - EDGE, b.y - EDGE, b.width + 2 * EDGE, b.height + 2 * EDGE)) };
+        Look {
+            at: here.then_some(at), zone: part, guides: here && aiming && !cursor.drawing() && !cursor.windows_only(), magnifier: here && aiming,
+            corner: (!part.is_empty() && cursor.drawing() && !cursor.dragging()).then_some((at.0 > zone.x, at.1 > zone.y)), ..Default::default()
+        }
+    }
+}
 
 /// La barre, et la liste qu'elle déroule.
 type Bar = (Rc<Floating<SelectorBar>>, Rc<Floating<SelectorMenu>>);
@@ -85,7 +105,7 @@ impl Selector {
         if known.is_some() { return known; }
         let (me, of) = (Rc::downgrade(self), name.to_owned());
         let pane = Pane::new(PaneStyle { title: strings::SELECTOR_TITLE, cross: true, ..Default::default() }, move |event| if let Some(me) = me.upgrade() { me.heard(&of, event); }).await?;
-        let sheet = Rc::new(Sheet { name: name.into(), pane, display: RefCell::default(), dib: RefCell::default(), veiled: RefCell::default(), shown: Cell::new(false) });
+        let sheet = Rc::new(Sheet { name: name.into(), pane, display: RefCell::default(), dib: RefCell::default(), veiled: RefCell::default(), shown: Cell::new(false), seen: Cell::new(None) });
         self.sheets.borrow_mut().push(sheet.clone());
         Some(sheet)
     }
@@ -144,6 +164,7 @@ impl Selector {
             if !self.busy.get() { return Ok(()); }
             sheet.dib.replace(Dib::new(d.bounds.width, d.bounds.height));
             sheet.veiled.replace(veiled);
+            sheet.seen.set(None);
             if d.bounds == here { first = sheet.pane.handle; }
             sheet.display.replace(Some(d));
         }
@@ -157,7 +178,7 @@ impl Selector {
             surface::cloak(s.pane.handle, true); // sans quoi une image vide paraît un instant
             for _ in 0..2 { surface::place(s.pane.handle, b, false); } // deux fois : changer d'écran peut changer l'échelle
             surface::place(s.pane.handle, b, true);
-            if let Some(dib) = &*s.dib.borrow() { dib.show(s.pane.handle, PixelRect::new(0, 0, b.width, b.height)); }
+            s.show();
             surface::cloak(s.pane.handle, false);
         }
         self.deaf.set(!self.take_keys(first));
@@ -182,7 +203,8 @@ impl Selector {
         let Some(sheet) = self.sheets.borrow().iter().find(|s| s.name == of).cloned() else { return };
         let Some(b) = sheet.display.borrow().as_ref().map(|d| d.bounds) else { return };
         match event {
-            WindowEvent::RedrawRequested => if sheet.shown.get() { self.draw(&sheet); if let Some(dib) = &*sheet.dib.borrow() { dib.show(sheet.pane.handle, PixelRect::new(0, 0, b.width, b.height)); } },
+            // Un seul message dessine tous les écrans changés : Windows sert d'abord la fenêtre du dessus, et une souris rapide n'en laisserait aucun aux autres.
+            WindowEvent::RedrawRequested => for s in self.sheets.borrow().iter().filter(|s| s.shown.get()) { if self.draw(s) || Rc::ptr_eq(s, &sheet) { s.show(); } },
             WindowEvent::CursorMoved { position, .. } => {
                 let at = (b.x + position.x.floor() as i32, b.y + position.y.floor() as i32);
                 self.over_bar.set(false);
@@ -477,16 +499,28 @@ impl Selector {
     fn refresh(self: &Rc<Self>) {
         if self.open.borrow().is_none() { return; }
         self.update_bar();
-        for s in self.sheets.borrow().iter() { if s.shown.get() { s.pane.redraw(); } } // Windows regroupe les demandes : une souris rapide ne fait pas dessiner deux fois
+        let open = self.open.borrow();
+        for s in self.sheets.borrow().iter().filter(|s| s.shown.get()) {
+            let now = open.as_ref().zip(s.display.borrow().as_ref()).map(|(o, d)| self.look(o, d.bounds));
+            if now != s.seen.get() { s.pane.redraw(); } // Windows regroupe les demandes : une souris rapide ne fait pas dessiner deux fois
+        }
     }
 
+    fn look(&self, open: &Open, b: PixelRect) -> Look {
+        let l = Look::of(b, &open.cursor, !self.over_bar.get()); // la loupe et les lignes gêneraient le choix d'un bouton
+        Look { magnifier: l.magnifier && app().settings.borrow().show_magnifier, measure: l.at.is_some() && self.usage.get() == CaptureUse::Measure, pointer: self.show_pointer.get(), ..l }
+    }
+
+    /// Faux si cet écran montre déjà ce qu'il faut.
     // ponytail: tout l'écran est redessiné, 6 à 8 ms en 4K ; ne refaire que la partie changée si un écran plus grand ne suit pas.
-    fn draw(&self, sheet: &Sheet) {
+    fn draw(&self, sheet: &Sheet) -> bool {
         let (open, mut dib, veiled, display) = (self.open.borrow(), sheet.dib.borrow_mut(), sheet.veiled.borrow(), sheet.display.borrow());
-        let (Some(open), Some(dib), Some(d)) = (&*open, &mut *dib, &*display) else { return };
-        let Some(screen) = open.desktop.0.iter().find(|s| s.display.name == d.name) else { return };
+        let (Some(open), Some(dib), Some(d)) = (&*open, &mut *dib, &*display) else { return false };
+        let Some(screen) = open.desktop.0.iter().find(|s| s.display.name == d.name) else { return false };
         let (b, scale) = (d.bounds, d.scale);
-        let (at, selection) = (open.cursor.at(), open.cursor.selection());
+        let look = self.look(open, b);
+        if sheet.seen.replace(Some(look)) == Some(look) { return false; }
+        let selection = open.cursor.selection();
         let part = selection.intersect(b);
         let (x, y) = (part.x - b.x, part.y - b.y);
         let width = b.width as usize;
@@ -500,28 +534,26 @@ impl Selector {
                 }
             });
         });
-        let here = b.contains(at.0, at.1);
-        let drawing = open.cursor.drawing();
-        let aiming = here && !self.over_bar.get(); // la loupe et les lignes gêneraient le choix d'un bouton
         let local = |r: PixelRect| Rect::new((r.x - b.x) as f64 / scale, (r.y - b.y) as f64 / scale, r.width as f64 / scale, r.height as f64 / scale);
         let size = (b.width as f64 / scale, b.height as f64 / scale);
         paint::on(dib, true, |c| {
             c.scale((scale as f32, scale as f32));
-            if let Some((place, look)) = open.pointer.as_ref().filter(|_| self.show_pointer.get()) { paint::sharp_image(c, look, local(*place)); }
-            if aiming && !drawing && !open.cursor.windows_only() { paint::guides(c, ((at.0 - b.x) as f64 / scale, (at.1 - b.y) as f64 / scale), size, scale); }
+            if let Some((place, look)) = open.pointer.as_ref().filter(|_| look.pointer) { paint::sharp_image(c, look, local(*place)); }
+            if let Some(at) = look.at.filter(|_| look.guides) { paint::guides(c, ((at.0 - b.x) as f64 / scale, (at.1 - b.y) as f64 / scale), size, scale); }
             if !part.is_empty() {
                 // Cadre en entier autour de la zone : c'est sur l'écran qui l'affiche que ses côtés se voient.
-                paint::frame(c, local(selection), 1.0 / scale, (drawing && !open.cursor.dragging()).then_some((at.0 > selection.x, at.1 > selection.y)));
-                if here {
+                paint::frame(c, local(selection), 1.0 / scale, look.corner);
+                if look.at.is_some() {
                     let diagonal = crow_core::geom::round((selection.width as f64).hypot(selection.height as f64)) as i64;
-                    let text = strings::format(if self.usage.get() == CaptureUse::Measure { strings::SELECTOR_MEASURE } else { strings::SELECTOR_SIZE }, &[&selection.width, &selection.height, &diagonal]);
+                    let text = strings::format(if look.measure { strings::SELECTOR_MEASURE } else { strings::SELECTOR_SIZE }, &[&selection.width, &selection.height, &diagonal]);
                     let l = paint::words(&text, 13.0, true);
                     let at = place_size(local(part), paint::label_size(&l), size);
                     paint::label(c, &l, at.0, at.1);
                 }
             }
-            if aiming && app().settings.borrow().show_magnifier { magnifier(c, &open.desktop, d, at); }
+            if let Some(at) = look.at.filter(|_| look.magnifier) { magnifier(c, &open.desktop, d, at); }
         });
+        true
     }
 }
 
@@ -623,6 +655,19 @@ mod tests {
         assert_eq!(under(&a, (160, 160)), PixelRect::new(150, 150, 20, 20));
         assert_eq!(under(&a, (120, 120)), PixelRect::new(100, 100, 300, 300));
         assert_eq!(under(&a, (900, 600)), PixelRect::new(0, 0, 1000, 700), "sur le bureau, l'écran entier");
+    }
+
+    #[test]
+    fn a_screen_is_redrawn_only_when_something_changes_on_it() {
+        let screens = [PixelRect::new(-2560, 0, 2560, 1440), PixelRect::new(0, 0, 3440, 1440), PixelRect::new(3440, 0, 2560, 1440)];
+        let mut cursor = SelectionCursor::new(screens.to_vec(), (100, 100), move |at| *screens.iter().find(|s| s.contains(at.0, at.1)).unwrap());
+        let mut changed = |act: &dyn Fn(&mut SelectionCursor)| { let all = |c: &SelectionCursor| screens.map(|s| Look::of(s, c, true)); let before = all(&cursor); act(&mut cursor); let after = all(&cursor); [0, 1, 2].map(|i| before[i] != after[i]) };
+        assert_eq!(changed(&|c| c.move_to((200, 100))), [false, true, false], "la souris bouge sur l'écran de départ");
+        assert_eq!(changed(&|c| c.move_to((4000, 100))), [false, true, true], "elle change d'écran : celui qu'elle quitte s'efface");
+        assert_eq!(changed(&|c| c.move_to((4100, 100))), [false, false, true], "elle bouge sur l'autre");
+        assert_eq!(changed(&|c| { c.move_to((-500, 300)); c.press((-500, 300)); c.move_to((3000, 800)); }), [true, true, true], "zone tracée d'un écran à l'autre");
+        assert_eq!(changed(&|c| c.move_to((3100, 800))), [false, true, false], "seul son bord droit avance");
+        assert_eq!(changed(&|c| c.move_to((3100, 900))), [true, true, false], "son bord bas se voit sur les deux");
     }
 
     #[test]
