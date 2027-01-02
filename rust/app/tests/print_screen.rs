@@ -34,6 +34,7 @@ fn leader() -> (u32, String) {
 fn click(w: HWND) {
     let mut r = RECT::default();
     unsafe {
+        SetWindowPos(w, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE).unwrap(); // une autre fenêtre pourrait la couvrir et prendre le clic
         GetWindowRect(w, &mut r).unwrap();
         SetCursorPos(r.left + 200, r.top + 12).unwrap();
         for what in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] { sleep(Duration::from_millis(50)); mouse_event(what, 0, 0, 0, 0); }
@@ -89,7 +90,7 @@ fn print_screen_stays_with_crow_while_its_windows_have_the_keyboard() {
     let shown = |title| unsafe { FindWindowW(None, title) }.ok().filter(|w| unsafe { IsWindowVisible(*w).as_bool() });
 
     assert!(until(|| { if let Some(w) = shown(w!("CROW")) { click(w); } leader().0 == crow.0.id() }), "CROW n'a pas le clavier : {:?}", leader());
-    assert!(!reaches_windows(), "fenêtre de CROW : Windows reçoit la touche");
+    assert!(until(|| !reaches_windows()), "fenêtre de CROW : Windows reçoit la touche"); // plusieurs appuis : le hook peut ne pas être encore posé
     assert!(until(|| shown(w!("Sélecteur de CROW")).is_some()), "la touche n'ouvre pas le sélecteur");
     sleep(Duration::from_millis(500));
     println!("Sélecteur ouvert, clavier à {:?}", leader());
